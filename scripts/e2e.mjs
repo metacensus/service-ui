@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +15,18 @@ const serviceImage = `metacensus/service-api-chain:e2e-${chainRevision}`;
 const chaincodeImage = `metacensus/service-api-chain-chaincode:e2e-${chainRevision}`;
 
 function run(program, args, options) {
-  execFileSync(program, args, { cwd: fixture, stdio: "inherit", ...options });
+  try {
+    execFileSync(program, args, { cwd: fixture, stdio: "inherit", ...options });
+  } catch (error) {
+    if (error.code === "ENOENT") throw new Error(`npm run e2e needs ${program} on PATH`, { cause: error });
+    throw error;
+  }
+}
+
+async function pickLocalOrigin() {
+  await using server = createServer();
+  await once(server.listen(0, "localhost"), "listening");
+  return `http://localhost:${server.address().port}`;
 }
 
 try {
@@ -30,10 +43,9 @@ try {
       ...process.env,
       SERVICE_IMAGE: serviceImage,
       CHAINCODE_IMAGE: chaincodeImage,
-      SPA_ORIGIN: process.env.SPA_ORIGIN || "http://localhost:41731",
+      SPA_ORIGIN: process.env.SPA_ORIGIN || await pickLocalOrigin(),
       BROWSER_TEST_SCRIPT: fileURLToPath(new URL("./e2e-topic.mjs", import.meta.url)),
       BROWSER_VOTE_RESULT: voteResult,
-      BROWSER_PROPOSAL_RESULT: "",
     },
   });
   assert.ok(statSync(voteResult, { throwIfNoEntry: false })?.size, "Chromium did not complete the vote read-back");

@@ -74,6 +74,19 @@ npm run dev
 3. Cast a vote with an explanation if the statement has no votes yet (seed does not insert votes).
 4. Click **View Votes** and confirm columns left-to-right: **Contributor**, **Position**, **Explanation**.
 
+### End-to-end test
+
+On pull requests, headless Chromium signs up, signs in, reloads the session, then signs and reads back a topic, a proposal and a vote on a disposable Fabric network.
+
+From the repository root, run these commands with Node 26+, Git, the Go 1.27.4 toolchain or later, and Docker running Linux containers.
+
+```sh
+npx playwright install --only-shell chromium
+npm run e2e
+```
+
+Allow network access and several minutes for the first run to fetch dependencies and images, apply `scripts/fabric-browser.patch` to the pinned `service-api-chain` checkout, and build the API and chaincode images.
+
 ### Real-device checks
 
 Record the build, device, OS and browser versions, and a pass or the first unexpected result for each check. For the cookie exchange, record cookie names and HTTP statuses only. [First manual run (#14)](https://github.com/metacensus/service-ui/issues/14)

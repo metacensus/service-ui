@@ -5,14 +5,12 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
 
+for (const name of ["SPA_ORIGIN", "API_PROXY_TARGET", "PROVISION_TOPIC_URL", "BROWSER_VOTE_RESULT"]) {
+  assert.ok(process.env[name], `${name} is unset. Run npm run e2e to start the Fabric fixture.`);
+}
 const origin = new URL(process.env.SPA_ORIGIN);
-assert.equal(origin.href, `http://localhost:${origin.port}/`, "SPA_ORIGIN must be an HTTP localhost origin with an explicit port");
-assert.ok(Number(origin.port) > 0, "SPA_ORIGIN needs a fixed port");
-assert.ok(process.env.API_PROXY_TARGET, "the chain fixture must supply its API address");
-const checkVote = process.argv.includes("--vote");
-const refreshOnly = process.argv.includes("--refresh");
-const checkProposal = checkVote || process.argv.includes("--proposal");
-if (checkProposal) assert.ok(process.env.PROVISION_TOPIC_URL, "the proposal test needs the chain fixture's provisioner");
+assert.ok(Number(origin.port) > 0 && origin.href === `http://localhost:${origin.port}/`,
+  "SPA_ORIGIN must be an HTTP localhost origin with an explicit nonzero port");
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 
 async function createAccountAndLogIn(page) {
@@ -59,11 +57,17 @@ function parseRefreshPayload(text) {
 }
 
 async function checkReload(page, userBeforeReload) {
-  const refreshURL = new URL("/metacensus/api/v1/refresh", origin).href;
-  const selfURL = new URL("/metacensus/api/v1/self", origin).href;
+  async function waitForRequest(method, path) {
+    const url = new URL(path, origin).href;
+    try {
+      return await page.waitForRequest(req => req.method() === method && req.url() === url);
+    } catch (error) {
+      throw new Error(`Reload did not send ${method} ${path}`, { cause: error });
+    }
+  }
   const [refresh, self] = await Promise.all([
-    page.waitForRequest(req => req.method() === "POST" && req.url() === refreshURL),
-    page.waitForRequest(req => req.method() === "GET" && req.url() === selfURL),
+    waitForRequest("POST", "/metacensus/api/v1/refresh"),
+    waitForRequest("GET", "/metacensus/api/v1/self"),
     page.reload(),
   ]);
   const cookieSent = /(?:^|;\s*)mc_refresh=[^;\s]+/.test(await refresh.headerValue("cookie") ?? "");
@@ -141,13 +145,7 @@ async function checkWrites(browser) {
     },
   });
   const userId = await createAccountAndLogIn(page);
-  if (refreshOnly || checkVote) await checkReload(page, userId);
-  if (refreshOnly) {
-    if (process.env.BROWSER_REFRESH_RESULT) {
-      await writeFile(process.env.BROWSER_REFRESH_RESULT, userId, { flag: "wx" });
-    }
-    return;
-  }
+  await checkReload(page, userId);
   await page.getByRole("link", { name: "Topics", exact: true }).first().click();
   await page.getByRole("button", { name: "Create Topic" }).click();
   const dialog = page.getByRole("dialog");
@@ -167,7 +165,6 @@ async function checkWrites(browser) {
     button: "Create Topic", content: { name, description },
   });
   console.log(JSON.stringify({ chromium: browser.version(), origin: origin.origin, topic }));
-  if (!checkProposal) return;
 
   const topicID = encodeURIComponent(topic.id);
   const provisioned = await fetch(process.env.PROVISION_TOPIC_URL + "/" + topicID, { method: "PUT", redirect: "error" });
@@ -182,10 +179,6 @@ async function checkWrites(browser) {
     button: "Submit", content: { topicId: topic.id, type: "Statement", description: statement },
   });
   console.log(JSON.stringify({ channel, proposal }));
-  if (process.env.BROWSER_PROPOSAL_RESULT) {
-    await writeFile(process.env.BROWSER_PROPOSAL_RESULT, proposal.id, { flag: "wx" });
-  }
-  if (!checkVote) return;
 
   const row = page.getByRole("row").filter({ has: page.getByText(statement, { exact: true }) });
   await row.getByRole("button", { name: "Vote", exact: true }).click();
@@ -199,9 +192,7 @@ async function checkWrites(browser) {
     content: { topicId: topic.id, propId: proposal.id, userId, position: "For", explanation },
   });
   console.log(JSON.stringify({ channel, vote }));
-  if (process.env.BROWSER_VOTE_RESULT) {
-    await writeFile(process.env.BROWSER_VOTE_RESULT, vote.content.userId, { flag: "wx" });
-  }
+  await writeFile(process.env.BROWSER_VOTE_RESULT, vote.content.userId, { flag: "wx" });
 }
 
 await build({ logLevel: "warn" });

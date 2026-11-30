@@ -14,10 +14,6 @@
     "tsc": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "node scripts/e2e.mjs",
-    "e2e:topic": "node scripts/e2e-topic.mjs",
-    "e2e:proposal": "node scripts/e2e-topic.mjs --proposal",
-    "e2e:vote": "node scripts/e2e-topic.mjs --vote",
-    "e2e:refresh": "node scripts/e2e-topic.mjs --refresh",
     "test:watch": "vitest"
   },
   "dependencies": {
