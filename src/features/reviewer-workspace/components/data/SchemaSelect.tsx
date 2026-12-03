@@ -128,7 +128,7 @@ function InfoTip({ label, text }: { label: string; text: string }) {
         onKeyDown={(event) => {
           if (event.key === "Escape") setOpen(false);
         }}
-        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Info className="h-4 w-4" aria-hidden />
       </button>
@@ -373,7 +373,7 @@ export default function SchemaSelect({
         {state.scope === "one" && (
           <select
             aria-label="Paper"
-            className="h-10 min-w-0 rounded-md border border-mc-line-input bg-white px-3 text-sm font-medium text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring/20 md:max-w-md md:flex-1"
+            className="h-10 min-w-0 rounded-md border border-mc-line-input bg-white px-3 text-sm font-medium text-foreground shadow-sm focus:outline-hidden focus:ring-2 focus:ring-ring/20 md:max-w-md md:flex-1"
             value={state.scopePaper}
             onChange={(event) => setState((current) => ({ ...current, scopePaper: event.target.value }))}
           >
@@ -585,7 +585,7 @@ export default function SchemaSelect({
               aria-label="Sort papers"
               value={state.sort}
               onChange={(event) => setState((current) => ({ ...current, sort: event.target.value as SortMode }))}
-              className="h-9 rounded-md border border-mc-line-input bg-white px-2 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring/20"
+              className="h-9 rounded-md border border-mc-line-input bg-white px-2 text-sm text-foreground shadow-sm focus:outline-hidden focus:ring-2 focus:ring-ring/20"
             >
               <option value="custom">Sort: custom order</option>
               <option value="matches">Sort: most matches</option>
@@ -854,7 +854,7 @@ function ItemPanel({
                 if (event.key === "Escape") setQuery("");
               }}
               placeholder={`Search ${items.length} items`}
-              className="h-9 w-full rounded-md border border-mc-line-input bg-white pl-8 pr-3 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring/20"
+              className="h-9 w-full rounded-md border border-mc-line-input bg-white pl-8 pr-3 text-sm shadow-sm focus:outline-hidden focus:ring-2 focus:ring-ring/20"
             />
           </div>
         )}
@@ -927,7 +927,7 @@ function PaperPicker({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="inline-flex h-10 w-full items-center justify-between gap-2 rounded-md border border-mc-line-input bg-white px-3 text-sm font-medium text-foreground shadow-sm hover:bg-secondary/50 focus:outline-none focus:ring-2 focus:ring-ring/20 md:w-96"
+            className="inline-flex h-10 w-full items-center justify-between gap-2 rounded-md border border-mc-line-input bg-white px-3 text-sm font-medium text-foreground shadow-sm hover:bg-secondary/50 focus:outline-hidden focus:ring-2 focus:ring-ring/20 md:w-96"
           >
             <span className={picked.length ? "" : "text-muted-foreground"}>
               {picked.length === 0 ? "Select papers" : `${picked.length} ${picked.length === 1 ? "paper" : "papers"} selected`}
@@ -945,7 +945,7 @@ function PaperPicker({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Author, year or journal"
-                className="h-9 w-full rounded-md border border-mc-line-input bg-white pl-8 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring/20"
+                className="h-9 w-full rounded-md border border-mc-line-input bg-white pl-8 pr-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-ring/20"
               />
             </div>
           </div>

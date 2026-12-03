@@ -340,7 +340,6 @@ export const BulkImportPapers: FC<BulkImportPapersProps> = ({
               <Input
                 id="field-term"
                 aria-label="Search term for the field"
-                className="flex-2"
                 name="field-term"
                 placeholder="Enter a search term"
                 type="text"

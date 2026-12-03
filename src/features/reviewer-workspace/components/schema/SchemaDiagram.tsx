@@ -248,7 +248,7 @@ function SchemaDiagramBody({
             <button
               aria-pressed={group === name}
               className={cn(
-                "flex min-h-[60px] items-center justify-center rounded-[10px] border px-2 py-2.5 text-center text-sm font-semibold leading-[1.5] text-foreground shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring md:whitespace-nowrap md:px-4 md:py-3",
+                "flex min-h-[60px] items-center justify-center rounded-[10px] border px-2 py-2.5 text-center text-sm font-semibold leading-[1.5] text-foreground shadow-sm transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:whitespace-nowrap md:px-4 md:py-3",
                 group === name
                   ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
                   : "border-border bg-white hover:border-mc-blue-mid"
@@ -294,7 +294,7 @@ function SchemaDiagramBody({
                       <button
                         aria-pressed={entry.key === nodeKey}
                         className={cn(
-                          "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[13px] font-semibold leading-[1.5] shadow-sm transition-colors [overflow-wrap:anywhere] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
+                          "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[13px] font-semibold leading-[1.5] shadow-sm transition-colors [overflow-wrap:anywhere] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
                           !entry.entry.primary && "text-[11px] leading-[1.35]",
                           entry.key === nodeKey
                             ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
@@ -312,7 +312,7 @@ function SchemaDiagramBody({
                         aria-label={spaceSchemaFieldName(entry.view.name)}
                         aria-pressed={entry.key === nodeKey}
                         className={cn(
-                          "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[11px] font-medium leading-[1.35] shadow-sm transition-colors [overflow-wrap:normal] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
+                          "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[11px] font-medium leading-[1.35] shadow-sm transition-colors [overflow-wrap:normal] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
                           entry.key === nodeKey
                             ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
                             : "border-border bg-white text-foreground hover:border-mc-blue-mid"
@@ -358,7 +358,7 @@ function SchemaDiagramBody({
                           <button
                             aria-pressed={entry.raw === form}
                             className={cn(
-                              "line-clamp-2 min-w-0 flex-1 text-left font-mono text-[12.5px] font-normal leading-[1.5] [overflow-wrap:anywhere] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "line-clamp-2 min-w-0 flex-1 text-left font-mono text-[12.5px] font-normal leading-[1.5] [overflow-wrap:anywhere] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                               entry.raw === form &&
                                 "text-mc-tint-blue-ink"
                             )}
@@ -380,7 +380,7 @@ function SchemaDiagramBody({
                                 <button
                                   aria-expanded={papersOpen}
                                   className={cn(
-                                    "shrink-0 cursor-pointer self-start border-b border-dotted border-mc-ink-secondary bg-transparent p-0 text-left text-[11.5px] no-underline transition-colors hover:border-mc-blue-mid hover:text-mc-tint-blue-ink focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-auto",
+                                    "shrink-0 cursor-pointer self-start border-b border-dotted border-mc-ink-secondary bg-transparent p-0 text-left text-[11.5px] no-underline transition-colors hover:border-mc-blue-mid hover:text-mc-tint-blue-ink focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:ml-auto",
                                     entry.raw === form &&
                                       "text-mc-tint-blue-ink"
                                   )}
@@ -419,7 +419,7 @@ function SchemaDiagramBody({
                                     event.stopPropagation();
                                     closePapers();
                                   }}
-                                  className="z-50 flex max-h-[var(--radix-popper-available-height)] w-[min(390px,calc(100vw-2rem))] flex-col rounded-lg border border-border bg-white p-4 text-left shadow-md outline-none"
+                                  className="z-50 flex max-h-[var(--radix-popper-available-height)] w-[min(390px,calc(100vw-2rem))] flex-col rounded-lg border border-border bg-white p-4 text-left shadow-md outline-hidden"
                                 >
                                   <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-mc-tint-blue-ink">
                                     Reported in {entry.papers.length} papers
@@ -459,7 +459,7 @@ function SchemaDiagramBody({
                           aria-expanded={open}
                           aria-label={`${saved ? "Edit concern for" : "Flag concern about"} ${entry.raw}`}
                           className={cn(
-                            "grid w-[38px] min-w-[38px] shrink-0 place-items-center self-stretch rounded-lg border bg-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "grid w-[38px] min-w-[38px] shrink-0 place-items-center self-stretch rounded-lg border bg-white transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                             saved
                               ? "border-mc-line-accent bg-mc-fill-emphasis text-mc-ink-accent"
                               : "border-border text-muted-foreground hover:border-mc-blue-mid hover:text-mc-tint-blue-ink aria-expanded:border-mc-blue-mid aria-expanded:text-mc-tint-blue-ink"

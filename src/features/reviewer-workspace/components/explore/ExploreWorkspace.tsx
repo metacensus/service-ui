@@ -226,7 +226,7 @@ function EvidenceProvenanceLink({ evidence, sources, children, onSelect }: {
           onFocus={onClaimFocus}
           onClick={pinOpen}
           onKeyDown={onClaimKeyDown}
-          className="inline cursor-pointer border-b border-dotted border-mc-ink-secondary bg-transparent p-0 font-inherit text-inherit no-underline transition-colors hover:border-mc-ink-accent hover:bg-secondary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="inline cursor-pointer border-b border-dotted border-mc-ink-secondary bg-transparent p-0 font-inherit text-inherit no-underline transition-colors hover:border-mc-ink-accent hover:bg-secondary focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {children}
         </button>
@@ -253,7 +253,7 @@ function EvidenceProvenanceLink({ evidence, sources, children, onSelect }: {
           }}
           aria-label="Value and sources"
           style={{ maxHeight: "var(--radix-popover-content-available-height)" }}
-          className="z-50 w-[min(390px,calc(100vw-2rem))] overflow-y-auto rounded-lg border bg-card p-4 text-left shadow-[0_14px_40px_-16px_rgba(15,23,42,0.45)] outline-none"
+          className="z-50 w-[min(390px,calc(100vw-2rem))] overflow-y-auto rounded-lg border bg-card p-4 text-left shadow-[0_14px_40px_-16px_rgba(15,23,42,0.45)] outline-hidden"
         >
           <div data-hover-block="value" className="text-xs font-semibold leading-5 text-foreground">
             <span className="font-mono font-normal text-muted-foreground">{evidence.field}</span>{" "}
@@ -284,7 +284,7 @@ function EvidenceProvenanceLink({ evidence, sources, children, onSelect }: {
                     type="button"
                     onClick={() => activateQuote(item)}
                     aria-label={`${quote} — ${item.pdf_available ? "opens the PDF at this passage" : "opens the source details"}`}
-                    className="block w-full cursor-pointer text-left text-xs italic leading-5 text-muted-foreground decoration-mc-ink-accent hover:text-mc-ink-accent hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="block w-full cursor-pointer text-left text-xs italic leading-5 text-muted-foreground decoration-mc-ink-accent hover:text-mc-ink-accent hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     {quote}
                     <span aria-hidden="true" className="not-italic text-mc-ink-accent"> ↗</span>
@@ -623,7 +623,7 @@ const ExploreWorkspace = ({ topicId }: { topicId: string }) => {
             <form onSubmit={submit} className="border-t bg-secondary/50 p-4">
               <label htmlFor="explore-question" className="sr-only">Ask the reviewed evidence</label>
               <div className="flex items-end gap-2 rounded-md border border-mc-line-input bg-white p-2 shadow-sm focus-within:border-mc-line-accent">
-                <textarea id="explore-question" rows={2} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submit(); } }} placeholder="Ask about variants, outcomes, effect estimates, or extraction quality…" className="min-h-12 flex-1 resize-none px-2 py-2 text-sm focus:outline-none" />
+                <textarea id="explore-question" rows={2} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submit(); } }} placeholder="Ask about variants, outcomes, effect estimates, or extraction quality…" className="min-h-12 flex-1 resize-none px-2 py-2 text-sm focus:outline-hidden" />
                 <button disabled={!question.trim() || !runId || loading} className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Search the evidence"><ArrowRight className="h-4 w-4" /></button>
               </div>
             </form>
