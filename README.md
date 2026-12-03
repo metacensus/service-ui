@@ -106,7 +106,7 @@ src/
   router.tsx    TanStack Router route tree
   main.tsx      App entry point
 types/          Shared domain TypeScript types
-public/         Static assets, app icons, and the PDF.js worker
+public/         Static assets and app icons
 ```
 
 The public pages (home, partner, stewards) are a separate site. This app runs on its own `app.` hostname, so links to them are absolute: `src/lib/publicUrl.ts` derives the origin from the page's hostname (`app.staging.example.test` → `staging.example.test`) and falls back to `https://metacensus.org` anywhere else, which keeps one image for every environment.
