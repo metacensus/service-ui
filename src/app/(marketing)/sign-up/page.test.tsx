@@ -7,7 +7,7 @@ import { apiClient } from "@/lib/apiClient";
 import { PasskeyError, getPasskey, registerPasskey } from "@/lib/passkey";
 import { passkeySigner } from "@/lib/passkeySigner";
 import { router } from "@/router";
-import { signUpNotice, submitSignUp } from "./page";
+import { SignUpFormSchema, signUpNotice, submitSignUp } from "./page";
 
 vi.mock("@/lib/passkey", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/passkey")>()),
@@ -33,6 +33,16 @@ const cancelled = new PasskeyError("cancelled");
 
 beforeEach(() => {
   vi.resetAllMocks();
+});
+
+describe("SignUpFormSchema", () => {
+  it("reports a short name and mismatched passwords together", () => {
+    const result = SignUpFormSchema.safeParse({ ...input, name: "", passwordConfirmation: "another password" });
+
+    expect(result.error?.issues.map(({ message }) => message)).toEqual(
+      expect.arrayContaining(["Name is too short", "Passwords do not match"])
+    );
+  });
 });
 
 describe("submitSignUp", () => {

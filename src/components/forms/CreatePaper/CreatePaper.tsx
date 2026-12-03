@@ -14,7 +14,7 @@ import { FieldError } from "@metacensus/library-ui";
 import axios from "axios";
 import { UploadIcon } from "lucide-react";
 import React, { useCallback, useReducer, useState } from "react";
-import { FileRejection, useDropzone } from "react-dropzone";
+import { ErrorCode, FileRejection, useDropzone } from "react-dropzone";
 
 type CreatePaperProps = {
   topicId: string;
@@ -90,6 +90,17 @@ function reducer(state: State, action: Action): State {
   }
 }
 
+/** The file a drop attaches: none when the drop held more PDFs than one, as react-dropzone 14 rejected the whole drop. */
+export function droppedFile(
+  acceptedFiles: File[],
+  fileRejections: FileRejection[]
+): File | undefined {
+  const tooMany = fileRejections.some(({ errors }) =>
+    errors.some(({ code }) => code === ErrorCode.TooManyFiles)
+  );
+  return tooMany ? undefined : acceptedFiles[0];
+}
+
 const CreatePaper: React.FC<CreatePaperProps> = ({
   topicId,
   setDrawerOpen,
@@ -146,8 +157,9 @@ const CreatePaper: React.FC<CreatePaperProps> = ({
 
   const onDrop = useCallback(
     (acceptedFiles: File[], fileRejections: FileRejection[]) => {
-      if (acceptedFiles && acceptedFiles.length > 0) {
-        dispatch({ type: "SET_FILE", file: acceptedFiles[0] });
+      const file = droppedFile(acceptedFiles, fileRejections);
+      if (file) {
+        dispatch({ type: "SET_FILE", file });
         setErrorMessage("");
       }
 
