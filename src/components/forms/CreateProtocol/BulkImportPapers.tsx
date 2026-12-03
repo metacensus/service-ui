@@ -147,7 +147,7 @@ const fieldNames = [
 ];
 
 const FormData = z.object({
-  searchTerm: z.string().min(3),
+  searchTerm: z.string().min(3, { error: "String must contain at least 3 character(s)" }),
 });
 
 type FormDataSchema = z.infer<typeof FormData>;
@@ -372,7 +372,7 @@ export const BulkImportPapers: FC<BulkImportPapersProps> = ({
                       mode="single"
                       selected={fieldStart}
                       onSelect={setFieldStart}
-                      initialFocus
+                      autoFocus
                     />
                     <div className="flex justify-end">
                       <Button
@@ -408,7 +408,7 @@ export const BulkImportPapers: FC<BulkImportPapersProps> = ({
                       mode="single"
                       selected={fieldEnd}
                       onSelect={setFieldEnd}
-                      initialFocus
+                      autoFocus
                     />
                     <div className="flex justify-end">
                       <Button

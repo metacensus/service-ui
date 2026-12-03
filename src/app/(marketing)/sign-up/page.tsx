@@ -23,39 +23,28 @@ import { z } from "zod";
 import { countryOptions, isCountryCode } from "@/lib/countries";
 import { AuthShell, authLink, fieldError } from "../AuthShell";
 
-const SignUpFormSchema = z
+/** Names a missing field, leaving zod's own message for any other invalid input. */
+const required = (message: string) => ({
+  error: (issue: { input: unknown }) => (issue.input === undefined ? message : undefined),
+});
+
+export const SignUpFormSchema = z
   .object({
-    name: z
-      .string({
-        required_error: "Name is required",
-      })
-      .min(2, { message: "Name is too short" }),
-    email: z
-      .string({
-        required_error: "Email is required",
-      })
-      .email(),
+    name: z.string(required("Name is required")).min(2, { error: "Name is too short" }),
+    email: z.string(required("Email is required")).email({ error: "Invalid email" }),
     // The ISO 3166-1 alpha-2 code, not the name — see `@/lib/countries`.
     country: z
-      .string({
-        required_error: "Country is required",
-      })
-      .refine(isCountryCode, { message: "Country is required" }),
+      .string(required("Country is required"))
+      .refine(isCountryCode, { error: "Country is required" }),
     password: z
-      .string({
-        required_error: "Password is required",
-      })
-      .min(10, { message: "Password is too short" })
-      .max(72, { message: "Password is too long" }),
-    passwordConfirmation: z.string({
-      required_error: "Password confirmation is required",
-    }),
-    verify: z.boolean({
-      required_error: "You must verify the information",
-    }),
+      .string(required("Password is required"))
+      .min(10, { error: "Password is too short" })
+      .max(72, { error: "Password is too long" }),
+    passwordConfirmation: z.string(required("Password confirmation is required")),
+    verify: z.boolean(required("You must verify the information")),
   })
   .refine((data) => data.passwordConfirmation === data.password, {
-    message: "Passwords do not match",
+    error: "Passwords do not match",
     path: ["passwordConfirmation"],
   })
   .superRefine(({ password }, ctx) => {
