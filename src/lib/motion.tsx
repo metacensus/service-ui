@@ -114,7 +114,7 @@ export function useClock(
   const durationRef = useRef(durationMs);
   durationRef.current = durationMs;
 
-  const clock = useRef<Clock | undefined>(undefined);
+  const clock = useRef<Clock>(undefined);
   if (!clock.current) {
     const emit = () => tickRef.current(elapsedRef.current);
 
