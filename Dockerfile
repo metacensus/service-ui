@@ -3,9 +3,9 @@
 # --- Build stage: compile the Vite SPA to static assets in /app/dist ---
 # Pin to the native build platform ($BUILDPLATFORM), NOT the target arch: the
 # output is static files (architecture-independent), so there's no reason to run
-# the Node/esbuild build under QEMU emulation for each target — esbuild's Go
-# binary crashes under emulation ("lfstack.push"), and it would be needlessly
-# slow. Only the Caddy runtime stage below varies per target architecture.
+# the Node build and its native binaries under QEMU emulation for each target,
+# which is needlessly slow. Only the Caddy runtime stage below varies per target
+# architecture.
 FROM --platform=$BUILDPLATFORM node:26-alpine AS builder
 WORKDIR /app
 
