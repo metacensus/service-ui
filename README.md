@@ -6,7 +6,7 @@ The SPA host never proxies to an API. Putting the SPA and the API on one origin 
 
 ## Tech stack
 
-- **React 18** + **TypeScript**
+- **React 19** + **TypeScript**
 - **Vite** — dev server and build tooling
 - **TanStack Router** — client-side routing
 - **TanStack Query** — server state and data fetching
