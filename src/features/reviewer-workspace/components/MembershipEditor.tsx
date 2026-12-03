@@ -27,7 +27,7 @@ export type MembershipEditorPanelProps = PanelText & {
   pending: boolean;
   onConfirm: () => void;
   onCancel: () => void;
-  textareaRef?: RefObject<HTMLTextAreaElement>;
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
 };
 
 /** The editor's contents, without the popover around them. */

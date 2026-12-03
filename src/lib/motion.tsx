@@ -42,7 +42,7 @@ export function useReducedMotion(): boolean {
  */
 export function useInView<T extends Element>(
   options: { threshold?: number; rootMargin?: string; once?: boolean } = {}
-): [RefObject<T>, boolean] {
+): [RefObject<T | null>, boolean] {
   const { threshold = 0.2, rootMargin = "0px 0px -10% 0px", once = true } =
     options;
   const ref = useRef<T>(null);
@@ -114,7 +114,7 @@ export function useClock(
   const durationRef = useRef(durationMs);
   durationRef.current = durationMs;
 
-  const clock = useRef<Clock>();
+  const clock = useRef<Clock | undefined>(undefined);
   if (!clock.current) {
     const emit = () => tickRef.current(elapsedRef.current);
 
