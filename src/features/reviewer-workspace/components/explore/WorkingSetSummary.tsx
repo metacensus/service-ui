@@ -60,7 +60,7 @@ export function WorkingSetSummary({
               aria-expanded={open}
               aria-controls={listId}
               onClick={() => setOpen((current) => !current)}
-              className="text-xs font-bold text-mc-ink-accent underline decoration-mc-line-accent underline-offset-2 hover:decoration-mc-ink-accent focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="text-xs font-bold text-mc-ink-accent underline decoration-mc-line-accent underline-offset-2 hover:decoration-mc-ink-accent focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               {open ? "Hide papers" : "Show papers"}
             </button>

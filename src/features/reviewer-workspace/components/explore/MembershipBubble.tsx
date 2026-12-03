@@ -106,7 +106,7 @@ export function MembershipBubble({
         type="button"
         data-membership-paper={paperId}
         aria-label={bubbleAriaLabel(title, member)}
-        className={`${BUBBLE_CLASS} cursor-pointer hover:border-mc-line-accent hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1`}
+        className={`${BUBBLE_CLASS} cursor-pointer hover:border-mc-line-accent hover:bg-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1`}
       >
         <span aria-hidden="true" data-membership-dot className={`box-border h-2.5 w-2.5 shrink-0 ${DOT_CLASS[membershipDot(member)]}`} />
         <span>{membershipShortLabel(member)}</span>
