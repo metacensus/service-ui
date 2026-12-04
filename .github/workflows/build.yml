@@ -11,7 +11,7 @@ on:
   push:
     branches: [main]
   # Weekly, so the image takes up the base images' fixes: a fresh build of main's
-  # head published as `main`. It rolls no deployment.
+  # head published as `main`.
   schedule:
     - cron: "43 4 * * 1"
 
@@ -178,7 +178,7 @@ jobs:
           images: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
           flavor: latest=false
           tags: |
-            type=sha,prefix=sha-,format=short,enable=${{ github.event_name == 'push' }}
+            type=raw,value=${{ steps.existing.outputs.tag }},enable=${{ github.event_name == 'push' }}
             type=ref,event=branch,enable=${{ steps.head.outputs.current == 'true' }}
 
       # One platform, the nodes', and no attestations: the push is a single
