@@ -24,5 +24,5 @@
     },
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "types", "vite.config.ts"]
+  "include": ["src", "types", "browser", "vite.config.ts"]
 }

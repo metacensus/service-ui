@@ -10,3 +10,5 @@ dist-ssr
 *.log
 .claude/settings.local.json
 public/reviewer-snapshots/
+test-results/
+playwright-report/

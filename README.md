@@ -49,16 +49,17 @@ production:
 | `npm run preview`        | Preview the production build locally                |
 | `npm run tsc`            | Type-check the SPA (`tsc --noEmit`)                 |
 | `npm test`               | Run the test suite                                  |
+| `npm run test:browser`   | Run the browser specs against the built app         |
 
 ## Testing
 
-There is no linter (`eslint` / `npm run lint`). Before push or PR, run the Node checks that CI runs in `.github/workflows/build.yml`:
+There is no linter (`eslint` / `npm run lint`). Before push or PR, run the gate that CI runs in `.github/workflows/build.yml`:
 
 ```bash
-npm run tsc
-npm test
-npm run build
+make check
 ```
+
+`make check` type-checks, runs the Vitest tests, then builds the app and runs the browser specs in `browser/` against it with Playwright, in a light and a dark Chromium project, each page also passing an axe accessibility check. Run `make browsers` once to install Chromium, and `make help` to list the targets. Set `BASE_URL` to run the specs against a server that is already up.
 
 CI also builds the `metacensus/service-ui` image and smoke-tests that it serves `/` and SPA deep links; run that only if you changed the Dockerfile or Caddy config.
 
