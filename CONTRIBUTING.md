@@ -7,5 +7,5 @@ The icons in `public/` are not contributed to or licensed for reuse; see [public
 Before a pull request:
 
 ```shell
-npm run tsc && npm test && npm run build
+make check
 ```

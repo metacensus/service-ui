@@ -43,13 +43,13 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: make deps
 
-      - name: Type-check the SPA
-        run: npm run tsc
+      - name: Install the browser
+        run: make browsers
 
-      - name: Run tests
-        run: npm test
+      - name: Run the gate
+        run: make check
 
   build-and-smoke-test:
     name: Build and smoke-test the SPA image
