@@ -18,7 +18,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useLoaderData } from "@tanstack/react-router";
 import { useRouter } from "@/lib/next-navigation-compat";
 import owasp from "owasp-password-strength-test";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { z } from "zod";
 import { countryOptions, isCountryCode } from "@/lib/countries";
@@ -102,6 +102,7 @@ export default function SignUp() {
   const router = useRouter();
   const passkey = useLoaderData({ from: "/sign-up" });
   const registered = useRef(false);
+  const warning = useId();
   const [notice, setNotice] = useState<ReturnType<typeof signUpNotice>>();
 
   const form = useForm<SignUpFormInputs>({
@@ -134,119 +135,120 @@ export default function SignUp() {
 
   return (
     <AuthShell title="Get started.">
-              <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
-          <Field error={fieldError(errors.name)}>
-            <Label>Name</Label>
-            <Input
-              type="text"
-              autoComplete="name"
-              placeholder="Jane Smith"
-              {...form.register("name", { required: true })}
-            />
-          </Field>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
+        <Field error={fieldError(errors.name)}>
+          <Label>Name</Label>
+          <Input
+            type="text"
+            autoComplete="name"
+            placeholder="Jane Smith"
+            {...form.register("name", { required: true })}
+          />
+        </Field>
 
-          <Field error={fieldError(errors.email)}>
-            <Label>Email</Label>
-            <Input
-              type="email"
-              autoComplete="email"
-              placeholder="you@organization.org"
-              {...form.register("email", { required: true })}
-            />
-            {passkey && (
-              <p className="text-sm" role="status">
-                This device already has a passkey, and registering replaces it. If you have an account,{" "}
-                <Link to={LOGIN_PATH} className={authLink}>
-                  log in
-                </Link>{" "}
-                instead.
-              </p>
-            )}
-          </Field>
+        <Field error={fieldError(errors.email)}>
+          <Label>Email</Label>
+          <Input
+            type="email"
+            autoComplete="email"
+            placeholder="you@organization.org"
+            {...form.register("email", { required: true })}
+          />
+          {passkey && (
+            <p className="text-sm" role="status">
+              This device already has a passkey, and registering replaces it. If you have an account,{" "}
+              <Link to={LOGIN_PATH} className={authLink}>
+                log in
+              </Link>{" "}
+              instead.
+            </p>
+          )}
+        </Field>
 
-          <Field error={fieldError(errors.country)}>
-            <Label>Country</Label>
-            <Select
-              autoComplete="country"
-              className="h-[42px]"
-              {...form.register("country", { required: true })}
-            >
-              <option value="">Select a country</option>
-              {countryList.map((country) => (
-                <option key={country.code} value={country.code}>
-                  {country.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field
-            error={errors.password?.message?.split("||").map((message) => (
-              <span className="block" role="alert" key={message}>
-                {message}
-              </span>
+        <Field error={fieldError(errors.country)}>
+          <Label>Country</Label>
+          <Select
+            autoComplete="country"
+            className="h-[42px]"
+            {...form.register("country", { required: true })}
+          >
+            <option value="">Select a country</option>
+            {countryList.map((country) => (
+              <option key={country.code} value={country.code}>
+                {country.name}
+              </option>
             ))}
-          >
-            <Label>Password</Label>
-            <Input
-              type="password"
-              autoComplete="new-password"
-              placeholder="Your password"
-              {...form.register("password", { required: true })}
-            />
-          </Field>
+          </Select>
+        </Field>
 
-          <Field error={fieldError(errors.passwordConfirmation)}>
-            <Label>Re-enter password</Label>
-            <Input
-              type="password"
-              autoComplete="new-password"
-              placeholder="Re-enter your password"
-              {...form.register("passwordConfirmation", { required: true })}
-            />
-          </Field>
+        <Field
+          error={errors.password?.message?.split("||").map((message) => (
+            <span className="block" role="alert" key={message}>
+              {message}
+            </span>
+          ))}
+        >
+          <Label>Password</Label>
+          <Input
+            type="password"
+            autoComplete="new-password"
+            placeholder="Your password"
+            {...form.register("password", { required: true })}
+          />
+        </Field>
 
-          <Card title="Create a passkey" level={2} as="section">
-            <p className="text-sm">
-              Registering asks your device twice: once to create the passkey,
-              then once to sign with it.
-            </p>
-            <p className="mt-4 text-sm leading-relaxed">
-              MetaCensus creates a passkey for each contributor, used to
-              attribute the data you contribute. It is stored on this device,
-              not on our servers, so we cannot help you recover it if it is lost.
-            </p>
-            <p className="mt-4 text-sm font-medium">
-              Before proceeding, please verify the following:
-            </p>
-            <ul className="mt-2 list-disc pl-5 text-sm">
-              <li>I am using a secure computer that is not shared with others</li>
-              <li>I am not using incognito or private mode in my browser</li>
-            </ul>
+        <Field error={fieldError(errors.passwordConfirmation)}>
+          <Label>Re-enter password</Label>
+          <Input
+            type="password"
+            autoComplete="new-password"
+            placeholder="Re-enter your password"
+            {...form.register("passwordConfirmation", { required: true })}
+          />
+        </Field>
 
-            <Notice className="mt-6">
-              I am responsible for keeping my passkey safe. If I lose it, I will
-              not be able to contribute from this account, and the passkey
-              cannot be recovered.
-            </Notice>
-            <Checkbox
-              className="mt-4"
-              label="I confirm that I have read and understood the information."
-              disabled={!form.watch("email")}
-              {...form.register("verify")}
-            />
-          </Card>
+        <Card title="Create a passkey" level={2} as="section">
+          <p className="text-sm">
+            Registering asks your device twice: once to create the passkey,
+            then once to sign with it.
+          </p>
+          <p className="mt-4 text-sm leading-relaxed">
+            MetaCensus creates a passkey for each contributor, used to
+            attribute the data you contribute. It is stored on this device,
+            not on our servers, so we cannot help you recover it if it is lost.
+          </p>
+          <p className="mt-4 text-sm font-medium">
+            Before proceeding, please verify the following:
+          </p>
+          <ul className="mt-2 list-disc pl-5 text-sm">
+            <li>I am using a secure computer that is not shared with others</li>
+            <li>I am not using incognito or private mode in my browser</li>
+          </ul>
 
-          <Button type="submit" disabled={isSubmitting || !form.watch("verify")}>
-            Register
-          </Button>
+          <Notice id={warning} className="mt-6">
+            I am responsible for keeping my passkey safe. If I lose it, I will
+            not be able to contribute from this account, and the passkey
+            cannot be recovered.
+          </Notice>
+          <Checkbox
+            className="mt-4"
+            aria-describedby={warning}
+            label="I confirm that I have read and understood the information."
+            disabled={!form.watch("email")}
+            {...form.register("verify")}
+          />
+        </Card>
 
-          <StatusLine
-            state={isSubmitting ? "busy" : notice?.isError ? "failed" : "idle"}
-          >
-            {isSubmitting ? "Registering…" : notice?.text}
-          </StatusLine>
-        </form>
+        <Button type="submit" disabled={isSubmitting || !form.watch("verify")}>
+          Register
+        </Button>
+
+        <StatusLine
+          state={isSubmitting ? "busy" : notice?.isError ? "failed" : "idle"}
+        >
+          {isSubmitting ? "Registering…" : notice?.text}
+        </StatusLine>
+      </form>
     </AuthShell>
   );
 }

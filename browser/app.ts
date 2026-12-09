@@ -47,18 +47,19 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
 
 export const test = base.extend<{ app: void; signedIn: boolean; tolerated: string[] }>({
   signedIn: [false, { option: true }],
-  // Console errors a spec provokes on purpose, such as the browser's line for a 409.
+  // Paths whose failed requests a spec provokes on purpose, such as the 409 the browser logs.
   tolerated: [[], { option: true }],
   app: [
     async ({ page, baseURL, signedIn, tolerated }, use) => {
       const errors: string[] = [];
       page.on("console", (message) => {
         // A signed-out refresh answers 401 by design.
-        const refresh = message.location().url.endsWith(`${api}/refresh`);
+        const from = message.location().url;
+        const refresh = from.endsWith(`${api}/refresh`);
         if (
           message.type() === "error" &&
           !(refresh && !signedIn) &&
-          !tolerated.some((text) => message.text().includes(text))
+          !tolerated.some((path) => from.endsWith(path))
         )
           errors.push(message.text());
       });
@@ -72,6 +73,16 @@ export const test = base.extend<{ app: void; signedIn: boolean; tolerated: strin
 });
 
 export { expect };
+
+/** Marks the window, so `survived` can tell a client-side navigation from a document load. */
+export const mark = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as { marker: boolean }).marker = true;
+  });
+
+/** Whether the window still carries `mark`'s marker: no document load since. */
+export const survived = (page: Page) =>
+  page.evaluate(() => (window as unknown as { marker?: boolean }).marker === true);
 
 /** An axe run against WCAG 2.0 to 2.2 A and AA. */
 export const axe = (page: Page) =>

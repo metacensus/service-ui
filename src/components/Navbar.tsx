@@ -23,7 +23,6 @@ const Navbar: FC = () => {
   const { toast } = useToast();
 
   const routerLink = useRouterLink();
-
   const userName = useSelf().data?.name;
   const home = routerLink("/dashboard");
   const links = [
