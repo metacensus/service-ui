@@ -1,5 +1,5 @@
 import { apiPrefix as api } from "@metacensus/api";
-import { axe, expect, test } from "./app";
+import { axe, expect, mark, survived, test } from "./app";
 
 test.use({ signedIn: true });
 
@@ -30,11 +30,7 @@ test("the shell's links navigate without a document load", async ({ page }) => {
   });
   await page.goto("/dashboard");
   await expect(page.getByRole("button", { name: "Test User" })).toBeVisible();
-  await page.evaluate(() => {
-    (window as unknown as { marker: boolean }).marker = true;
-  });
-  const marked = () =>
-    page.evaluate(() => (window as unknown as { marker?: boolean }).marker === true);
+  await mark(page);
 
   const header = page.getByRole("banner");
   const footer = page.getByRole("contentinfo");
@@ -54,21 +50,18 @@ test("the shell's links navigate without a document load", async ({ page }) => {
     // the library: see the test.fail below.
     const sweep = path === "/dashboard" ? axe(page).disableRules("nested-interactive") : axe(page);
     expect((await sweep.analyze()).violations).toEqual([]);
-    expect(await marked()).toBe(true);
+    expect(await survived(page)).toBe(true);
   }
 
   await page.goto("/topics");
-  await page.evaluate(() => {
-    (window as unknown as { marker: boolean }).marker = true;
-  });
+  await mark(page);
   await header.getByRole("link", { name: /metacensus/i }).first().click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  expect(await marked()).toBe(true);
+  expect(await survived(page)).toBe(true);
   expect(refreshes).toHaveLength(2);
 });
 
-// Tracked in #71's walk of the signed-in pages. Remove this test, and the
-// disableRules above, once the dashboard's link is no longer inside a button.
+// Tracked in #90. Remove this test, and the disableRules above, once the dashboard's link is no longer inside a button.
 test("the dashboard has no link inside a button", async ({ page }) => {
   test.fail();
   await page.goto("/dashboard");

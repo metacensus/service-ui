@@ -34,6 +34,7 @@ test("signing up needs the tick, shows one warning, and reaches the dashboard", 
   await expect(tick).toBeEnabled();
   await expect(register).toBeDisabled();
   await expect(page.getByRole("note")).toHaveCount(1);
+  await expect(tick).toHaveAccessibleDescription(/I am responsible for keeping my passkey safe/);
   await tick.check();
   await expect(register).toBeEnabled();
 
@@ -42,19 +43,19 @@ test("signing up needs the tick, shows one warning, and reaches the dashboard", 
 });
 
 test.describe("rejected", () => {
-  test.use({ tolerated: ["409 (Conflict)"] });
+  test.use({ tolerated: [`${api}/signup`] });
 
-test("a rejected sign-up says so and keeps what was typed", async ({ page }) => {
-  await page.route(`**${api}/signup`, (route) =>
-    route.fulfill({ status: 409, contentType: "application/json", body: "{}" })
-  );
-  await fill(page);
-  await page.getByLabel("I confirm that I have read and understood the information.").check();
-  await page.getByRole("button", { name: "Register" }).click();
+  test("a rejected sign-up says so and keeps what was typed", async ({ page }) => {
+    await page.route(`**${api}/signup`, (route) =>
+      route.fulfill({ status: 409, contentType: "application/json", body: "{}" })
+    );
+    await fill(page);
+    await page.getByLabel("I confirm that I have read and understood the information.").check();
+    await page.getByRole("button", { name: "Register" }).click();
 
-  await expect(page.getByRole("alert").filter({ hasText: "We couldn't create your account" })).toBeVisible();
-  await expect(page.getByLabel("Name")).toHaveValue("Ada Lovelace");
-  await expect(page.getByLabel("Email")).toHaveValue("ada@example.com");
-  expect((await axe(page).analyze()).violations).toEqual([]);
-});
+    await expect(page.getByRole("alert").filter({ hasText: "We couldn't create your account" })).toBeVisible();
+    await expect(page.getByLabel("Name")).toHaveValue("Ada Lovelace");
+    await expect(page.getByLabel("Email")).toHaveValue("ada@example.com");
+    expect((await axe(page).analyze()).violations).toEqual([]);
+  });
 });
