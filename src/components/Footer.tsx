@@ -1,5 +1,6 @@
 import { Footer as PackageFooter, type NavLink } from "@metacensus/library-ui";
 import type { ReactNode } from "react";
+import Link from "@/components/shared/Link";
 import { publicUrl } from "@/lib/publicUrl";
 
 const FooterColumn = ({ title, links }: { title: string; links: NavLink[] }) => (
@@ -8,9 +9,9 @@ const FooterColumn = ({ title, links }: { title: string; links: NavLink[] }) => 
     <ul className="space-y-4">
       {links.map((link) => (
         <li key={link.href}>
-          <a href={link.href} className="hover:underline">
+          <Link href={link.href} className="hover:underline">
             {link.label}
-          </a>
+          </Link>
         </li>
       ))}
     </ul>

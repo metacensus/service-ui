@@ -45,15 +45,21 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
   await respond("/signup", 200, session);
 }
 
-export const test = base.extend<{ app: void; signedIn: boolean }>({
+export const test = base.extend<{ app: void; signedIn: boolean; tolerated: string[] }>({
   signedIn: [false, { option: true }],
+  // Console errors a spec provokes on purpose, such as the browser's line for a 409.
+  tolerated: [[], { option: true }],
   app: [
-    async ({ page, baseURL, signedIn }, use) => {
+    async ({ page, baseURL, signedIn, tolerated }, use) => {
       const errors: string[] = [];
       page.on("console", (message) => {
         // A signed-out refresh answers 401 by design.
         const refresh = message.location().url.endsWith(`${api}/refresh`);
-        if (message.type() === "error" && !(refresh && !signedIn))
+        if (
+          message.type() === "error" &&
+          !(refresh && !signedIn) &&
+          !tolerated.some((text) => message.text().includes(text))
+        )
           errors.push(message.text());
       });
       page.on("pageerror", (error) => errors.push(error.message));
