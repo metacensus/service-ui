@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.BASE_URL ?? "http://localhost:4173";
+const port = 4173;
+const baseURL = process.env.BASE_URL ?? `http://localhost:${port}`;
 
 export default defineConfig({
   // Vitest collects `*.spec.ts`, so the browser specs are `*.pw.ts`.
@@ -15,7 +16,7 @@ export default defineConfig({
   webServer: process.env.BASE_URL
     ? undefined
     : {
-        command: "npm run -s preview -- --port 4173 --strictPort",
+        command: `npm run -s preview -- --port ${port} --strictPort`,
         url: baseURL,
       },
 });

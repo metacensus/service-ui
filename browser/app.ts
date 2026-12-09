@@ -1,14 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
-import type {
-  LogoutResponse,
-  Session,
-  TopicList,
-  UserList,
-  UserSigned,
+import {
+  apiPrefix as api,
+  type LogoutResponse,
+  type Session,
+  type TopicList,
+  type UserList,
+  type UserSigned,
 } from "@metacensus/api";
 import { expect, test as base, type Page } from "@playwright/test";
 
-const api = "/metacensus/api/v1";
 const json = (body: unknown) => ({
   contentType: "application/json",
   body: JSON.stringify(body),
@@ -29,7 +29,7 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
   // doubles below leave alone.
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
-    return url.origin === origin && !url.pathname.startsWith(api)
+    return url.origin === origin && !(url.pathname === api || url.pathname.startsWith(`${api}/`))
       ? route.continue()
       : route.abort();
   });
@@ -51,7 +51,10 @@ export const test = base.extend<{ app: void; signedIn: boolean }>({
     async ({ page, baseURL, signedIn }, use) => {
       const errors: string[] = [];
       page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text());
+        // A signed-out refresh answers 401 by design.
+        const refresh = message.location().url.endsWith(`${api}/refresh`);
+        if (message.type() === "error" && !(refresh && !signedIn))
+          errors.push(message.text());
       });
       page.on("pageerror", (error) => errors.push(error.message));
       await stubApi(page, new URL(baseURL!).origin, signedIn);
@@ -64,7 +67,7 @@ export const test = base.extend<{ app: void; signedIn: boolean }>({
 
 export { expect };
 
-/** An axe run against WCAG 2.0 to 2.2 A and AA; call `.analyze()` for the results. */
+/** An axe run against WCAG 2.0 to 2.2 A and AA. */
 export const axe = (page: Page) =>
   new AxeBuilder({ page }).withTags([
     "wcag2a",
