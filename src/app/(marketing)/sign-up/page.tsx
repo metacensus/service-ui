@@ -1,18 +1,19 @@
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-} from "@/components/ui/form";
 import { apiClient } from "@/lib/apiClient";
 import { PasskeyError, registerPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
 import { ApiError } from "@metacensus/api";
-import { Button, Field, Input, Label, Notice, Select } from "@metacensus/library-ui";
+import {
+  Button,
+  Card,
+  Checkbox,
+  Field,
+  Input,
+  Label,
+  Notice,
+  Select,
+  StatusLine,
+} from "@metacensus/library-ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useLoaderData } from "@tanstack/react-router";
 import { useRouter } from "@/lib/next-navigation-compat";
@@ -133,8 +134,7 @@ export default function SignUp() {
 
   return (
     <AuthShell title="Get started.">
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
           <Field error={fieldError(errors.name)}>
             <Label>Name</Label>
             <Input
@@ -206,9 +206,8 @@ export default function SignUp() {
             />
           </Field>
 
-          <div className="rounded-md border bg-card p-6">
-            <h2 className="text-xl font-medium">Create a passkey</h2>
-            <p className="mt-1 text-sm">
+          <Card title="Create a passkey" level={2} as="section">
+            <p className="text-sm">
               Registering asks your device twice: once to create the passkey,
               then once to sign with it.
             </p>
@@ -225,47 +224,29 @@ export default function SignUp() {
               <li>I am not using incognito or private mode in my browser</li>
             </ul>
 
-            <FormField
-              control={form.control}
-              name="verify"
-              render={({ field }) => (
-                <FormItem className="mt-6 flex flex-row items-start space-x-3 space-y-0 rounded-md border border-border p-4">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      disabled={!form.watch("email")}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div className="space-y-1 leading-none">
-                    <FormLabel>
-                      I confirm that I have read and understood the information.
-                    </FormLabel>
-                    <FormDescription>
-                      I am responsible for keeping my passkey safe. If I lose
-                      it, I will not be able to contribute from this account,
-                      and the passkey cannot be recovered.
-                    </FormDescription>
-                  </div>
-                </FormItem>
-              )}
+            <Notice className="mt-6">
+              I am responsible for keeping my passkey safe. If I lose it, I will
+              not be able to contribute from this account, and the passkey
+              cannot be recovered.
+            </Notice>
+            <Checkbox
+              className="mt-4"
+              label="I confirm that I have read and understood the information."
+              disabled={!form.watch("email")}
+              {...form.register("verify")}
             />
-          </div>
-
-          {notice &&
-            (notice.isError ? (
-              <Notice role="alert">{notice.text}</Notice>
-            ) : (
-              <p className="text-sm" role="status">
-                {notice.text}
-              </p>
-            ))}
+          </Card>
 
           <Button type="submit" disabled={isSubmitting || !form.watch("verify")}>
-            {isSubmitting ? "Registering…" : "Register"}
+            Register
           </Button>
+
+          <StatusLine
+            state={isSubmitting ? "busy" : notice?.isError ? "failed" : "idle"}
+          >
+            {isSubmitting ? "Registering…" : notice?.text}
+          </StatusLine>
         </form>
-      </Form>
     </AuthShell>
   );
 }
