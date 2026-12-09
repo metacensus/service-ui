@@ -59,7 +59,7 @@ There is no linter (`eslint` / `npm run lint`). Before push or PR, run the gate 
 make check
 ```
 
-`make check` type-checks, runs the Vitest tests, then builds the app and runs the browser specs in `browser/` against it with Playwright, in a light and a dark Chromium project, each page also passing an axe accessibility check. Run `make browsers` once to install Chromium, and `make help` to list the targets. Set `BASE_URL` to run the specs against a server that is already up.
+`make help` lists the targets; run `make browsers` once to install Chromium. The browser specs are in `browser/`, in a light and a dark project (the dark one renders as light until the app has a dark theme), and each page also passes an axe accessibility check. Set `BASE_URL` to run them against a server that is already up.
 
 CI also builds the `metacensus/service-ui` image and smoke-tests that it serves `/` and SPA deep links; run that only if you changed the Dockerfile or Caddy config.
 
