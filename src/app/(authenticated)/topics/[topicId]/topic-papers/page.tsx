@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchAllTopicPapers } from "@/functions/fetchAllTopicPapers";
 import { useFetchData } from "@/hooks/useFetchData";
-import { useTopics } from "@/hooks/useTopics";
+import { useTopic } from "@/hooks/useTopics";
 import { usePaperReviewProgress } from "@/hooks/usePaperReviewProgress";
 import { usePapersMembership } from "@/hooks/usePapersMembership";
 import { routes } from "@/lib/routes";
@@ -23,8 +23,7 @@ interface Props {
 }
 
 const TopicPapers = ({ params }: Props) => {
-  const { topicId: topicIdEncoded } = params;
-  const topicId = topicIdEncoded; // TanStack Router already decodes path params
+  const { topicId } = params;
 
   const [activeView, setActiveView] = useState<"grid" | "table">("grid");
   const [createPaperOpen, setCreatePaperOpen] = useState(false);
@@ -55,9 +54,7 @@ const TopicPapers = ({ params }: Props) => {
     return null;
   }, [data]);
 
-  const { data: topics } = useTopics();
-
-  const topic = topics?.find((item) => item.id === topicId) || null;
+  const { data: topic } = useTopic(topicId);
 
   return (
     <div className="mt-6">

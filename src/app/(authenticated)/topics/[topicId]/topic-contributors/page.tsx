@@ -3,64 +3,40 @@
 import UserAvatar from "@/components/partials/UserAvatar";
 import TableSimple from "@/components/shared/TableSimple";
 import { useMembers } from "@/hooks/useTopics";
-import { useMemo } from "react";
+import AsyncSection from "@/components/shared/AsyncSection";
+
+const columns = [
+  { content: <span>Name</span>, className: "text-lg", columnId: "name" },
+];
 
 interface Props {
   params: { topicId: string };
 }
 
 const TopicContributors = ({ params }: Props) => {
-  const { topicId: topicIdEncoded } = params;
-  const topicId = topicIdEncoded; // TanStack Router already decodes path params
-
-  const { data: contributors } = useMembers(topicId);
-
-  const columns = useMemo(
-    () => [
-      {
-        content: <span>Name</span>,
-        className: "text-lg",
-        columnId: "name",
-      },
-      {
-        content: <span>Role</span>,
-        className: "text-lg",
-        columnId: "role",
-      },
-    ],
-    []
-  );
-
-  const rows = useMemo(
-    () =>
-      (contributors &&
-        contributors.map((contributor) => [
-          {
-            content: <UserAvatar name={contributor.name} />,
-
-            className: "text-wrap",
-            columnId: "name",
-          },
-          // {
-          //   content: (
-          //     <TextBubble
-          //       text={contributor.role}
-          //       color="gray"
-          //       className="w-fit"
-          //     />
-          //   ),
-          //   className: "",
-          //   columnId: "role",
-          // },
-        ])) ||
-      [],
-    [contributors]
-  );
+  const contributors = useMembers(params.topicId);
 
   return (
-    <div className="w-full flex flex-col mt-6">
-      <TableSimple columns={columns} rows={rows} tableTitle="" />
-    </div>
+    <AsyncSection
+      className="w-full flex flex-col mt-6"
+      query={contributors}
+      isEmpty={(members) => members.length === 0}
+      empty={<p>No one has joined this topic yet.</p>}
+      error={<p role="alert">Could not load contributors. Please try again later.</p>}
+    >
+      {(members) => (
+        <TableSimple
+          columns={columns}
+          rows={members.map(({ name }) => [
+            {
+              content: <UserAvatar name={name} />,
+              className: "text-wrap",
+              columnId: "name",
+            },
+          ])}
+        />
+      )}
+    </AsyncSection>
   );
 };
 

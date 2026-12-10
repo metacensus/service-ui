@@ -12,7 +12,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { apiClient } from "@/lib/apiClient";
 import Providers from "@/app/providers";
 import { DocumentHead } from "@/components/DocumentHead";
-import { topicsQuery } from "@/hooks/useTopics";
+import { topicQuery } from "@/hooks/useTopics";
 import { pageHead } from "@/lib/head";
 import { getPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
@@ -91,8 +91,7 @@ const authenticatedLayoutRoute = createRoute({
 // ---------------------------------------------------------------------------
 // Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
 // Wraps every topic sub-page with the topic title header, the sub-navigation
-// tab bar, and the recently-viewed side effect. (topicId is already decoded by
-// TanStack Router — do NOT decodeURIComponent it again.)
+// tab bar, and the recently-viewed side effect.
 // ---------------------------------------------------------------------------
 const topicLayoutRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
@@ -100,10 +99,10 @@ const topicLayoutRoute = createRoute({
   // Loads the topic's name for the tab title. A failed fetch only costs the
   // name: the page's own queries surface the error.
   loader: async ({ params }) => {
-    const topics = await queryClient
-      .ensureQueryData(topicsQuery)
+    const topic = await queryClient
+      .ensureQueryData(topicQuery(params.topicId))
       .catch(() => undefined);
-    return { topicName: topics?.find((t) => t.id === params.topicId)?.name };
+    return { topicName: topic?.name };
   },
   component: function TopicLayout() {
     const { topicId } = topicLayoutRoute.useParams();

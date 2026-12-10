@@ -21,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useExtractionSummary } from "@/features/reviewer-workspace/hooks/useExtractionSummary";
 import { useFetchData } from "@/hooks/useFetchData";
 import { useProps, useVotes } from "@/hooks/useProps";
-import { useMembers, useTopics } from "@/hooks/useTopics";
+import { useMembers, useTopic } from "@/hooks/useTopics";
 import { routes } from "@/lib/routes";
 import { Prop_Type } from "@metacensus/api";
 import { useMemo, useState } from "react";
@@ -40,11 +40,11 @@ const INVESTIGATIONAL_APPROACHES = [
 ];
 
 const TopicsDashboard = ({ params }: Props) => {
-  const { topicId } = params; // TanStack Router already decodes path params
+  const { topicId } = params;
 
-  const topicsQuery = useTopics();
-  const topic = topicsQuery.data?.find((item) => item.id === topicId) || null;
-  const { data: members = [] } = useMembers(topicId);
+  const topicQuery = useTopic(topicId);
+  const { data: topic } = topicQuery;
+  const members = useMembers(topicId);
 
   const propsQuery = useProps(topicId);
 
@@ -184,7 +184,14 @@ const TopicsDashboard = ({ params }: Props) => {
         <TopicStatementsCard topicId={topicId} propsQuery={propsQuery} />
       </div>
 
-      <TopicGroupMembers members={members} />
+      <AsyncSection
+        query={members}
+        isEmpty={() => false}
+        empty={null}
+        error={<p role="alert">Could not load group members. Please try again later.</p>}
+      >
+        {(roster) => <TopicGroupMembers members={roster} />}
+      </AsyncSection>
 
       {createProtocolOpen && (
         <MyDrawer
@@ -250,7 +257,7 @@ const TopicsDashboard = ({ params }: Props) => {
 
   return (
     <AsyncSection
-      query={topicsQuery}
+      query={topicQuery}
       isEmpty={() => false}
       empty={null}
       loading={skeleton}

@@ -18,17 +18,16 @@ export class PasskeyError extends Error {
   }
 }
 
-/**
- * Below Safari 18.2 and Chrome 140, `encodePublicKey` and `keyId` find no
- * `Uint8Array.prototype.toBase64` and throw after the sheet has been answered,
- * so the check runs before the sheet is shown.
- */
-function passkeysSupported(): boolean {
-  return (
-    typeof navigator !== "undefined" &&
-    navigator.credentials !== undefined &&
-    "toBase64" in Uint8Array.prototype
-  );
+/** The SDK needs both base64 methods before a signed write can reach the prompt. */
+export function requirePasskeySupport(): void {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.credentials ||
+    !("toBase64" in Uint8Array.prototype) ||
+    !("fromBase64" in Uint8Array)
+  ) {
+    throw new PasskeyError("unsupported");
+  }
 }
 
 /**
@@ -38,7 +37,6 @@ function passkeysSupported(): boolean {
 export async function passkeyCeremony(
   call: () => Promise<Credential | null>
 ): Promise<PublicKeyCredential> {
-  if (!passkeysSupported()) throw new PasskeyError("unsupported");
   let credential: Credential | null;
   try {
     credential = await call();
@@ -57,6 +55,7 @@ export async function registerPasskey(user: {
   name: string;
   email: string;
 }): Promise<void> {
+  requirePasskeySupport();
   const credential = await passkeyCeremony(() =>
     navigator.credentials.create({
       publicKey: {

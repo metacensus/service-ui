@@ -18,6 +18,10 @@ describe("signedWriteError", () => {
     expect(signedWriteError(new PasskeyError("failed"))).toMatch(/couldn't use its passkey/);
   });
 
+  it("offers a browser upgrade when passkeys are unsupported", () => {
+    expect(signedWriteError(new PasskeyError("unsupported"))).toContain("use another browser");
+  });
+
   it("does not show the server's body", () => {
     const error = new ApiError("POST", "/topic", 400, "pq: violates constraint");
     expect(signedWriteError(error)).not.toContain("pq:");

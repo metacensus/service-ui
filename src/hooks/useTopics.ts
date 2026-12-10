@@ -10,27 +10,35 @@ export const topicsQuery = queryOptions({
 
 export const useTopics = () => useQuery(topicsQuery);
 
-export const useTopic = (topicId: string) =>
-  useQuery({
+export const topicQuery = (topicId: string) =>
+  queryOptions({
     queryKey: [`topic-details-${topicId}`],
     queryFn: (): Promise<Topic> => apiClient.getTopic({ topicId }),
   });
 
+export const useTopic = (topicId: string) => useQuery(topicQuery(topicId));
+
 export type NamedMember = Member & { name: string };
 
-export const membersQuery = (topicId: string) =>
+async function nameMember(member: Member): Promise<NamedMember> {
+  try {
+    const { name } = await apiClient.getUser({ userId: member.id });
+    return { ...member, name };
+  } catch {
+    return { ...member, name: "Name unavailable" };
+  }
+}
+
+export const membersQuery = (topicId: string, userId?: string) =>
   queryOptions({
-    queryKey: ["members", topicId],
-    queryFn: async (): Promise<NamedMember[]> => {
-      const members = await apiClient.listMembers({ topicId });
-      return Promise.all(
-        members.map(async (member) => ({
-          ...member,
-          name: (await apiClient.getUser({ userId: member.id })).name,
-        }))
-      );
+    queryKey: userId === undefined ? ["members", topicId] : ["members", topicId, userId],
+    queryFn: async () => {
+      const members = userId === undefined
+        ? await apiClient.listMembers({ topicId })
+        : [await apiClient.getMember({ topicId, userId })];
+      return Promise.all(members.map(nameMember));
     },
   });
 
-export const useMembers = (topicId: string) =>
-  useQuery(membersQuery(topicId));
+export const useMembers = (topicId: string, userId?: string) =>
+  useQuery(membersQuery(topicId, userId));

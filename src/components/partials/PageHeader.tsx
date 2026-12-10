@@ -1,6 +1,6 @@
 "use client";
 
-import { useTopics } from "@/hooks/useTopics";
+import { useTopic } from "@/hooks/useTopics";
 import Link from "@/components/shared/Link";
 import { useMemo } from "react";
 import { statusMap } from "../../../types/enums";
@@ -14,8 +14,7 @@ type PageHeaderProps = {
 };
 
 const PageHeader = ({ pageName, id, titleProp }: PageHeaderProps) => {
-  const { data: topics } = useTopics();
-  const topic = topics?.find((item) => item.id === id) || null;
+  const { data: topic } = useTopic(id);
 
   const title = useMemo(() => {
     if (topic) {
@@ -46,11 +45,6 @@ const PageHeader = ({ pageName, id, titleProp }: PageHeaderProps) => {
     return "";
   }, [topic]);
 
-  const tags = useMemo(() => {
-    //combine the status and categories
-    return [status, categories];
-  }, [status, categories]);
-
   return (
     <div>
       <div className="flex flex-row space-x-2">
@@ -64,7 +58,10 @@ const PageHeader = ({ pageName, id, titleProp }: PageHeaderProps) => {
           {`${title}`}
         </div>
       </div>
-      <div className="flex gap-2 mt-5 flex-wrap">{tags}</div>
+      <div className="flex gap-2 mt-5 flex-wrap">
+        {status}
+        {categories}
+      </div>
     </div>
   );
 };

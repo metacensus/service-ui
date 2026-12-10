@@ -1,8 +1,8 @@
 import { apiClient } from "@/lib/apiClient";
-import { PasskeyError, registerPasskey } from "@/lib/passkey";
+import { registerPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
-import { ApiError } from "@metacensus/api";
+import { signedWriteNotice } from "@/components/shared/SignedWrite";
 import {
   Button,
   Card,
@@ -76,26 +76,8 @@ export async function submitSignUp(
   await apiClient.signUp({ content: { name, email, country }, password });
 }
 
-export function signUpNotice(error: unknown): { text: string; isError: boolean } {
-  if (error instanceof PasskeyError) {
-    if (error.reason === "cancelled") {
-      return { text: "The passkey prompt didn't finish. Select Register to try again.", isError: false };
-    }
-    if (error.reason === "unsupported") {
-      return {
-        text: "This browser can't create a passkey. Update it to Safari 18.2 or Chrome 140 or later, or use another browser.",
-        isError: true,
-      };
-    }
-    return { text: "Your device couldn't create or use a passkey.", isError: true };
-  }
-  if (error instanceof ApiError) {
-    return { text: "We couldn't create your account. Check your details and try again.", isError: true };
-  }
-  return {
-    text: error instanceof Error ? error.message : "There was a problem with your request.",
-    isError: true,
-  };
+export function signUpNotice(error: unknown) {
+  return signedWriteNotice(error, "register");
 }
 
 export default function SignUp() {

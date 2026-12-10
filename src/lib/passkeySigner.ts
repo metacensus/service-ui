@@ -6,7 +6,7 @@ import {
   userChallenge,
 } from "@metacensus/api/signing";
 
-import { getPasskey, passkeyCeremony, PasskeyError } from "@/lib/passkey";
+import { getPasskey, passkeyCeremony, PasskeyError, requirePasskeySupport } from "@/lib/passkey";
 
 const base64url = (bytes: ArrayBuffer) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -15,6 +15,7 @@ const base64url = (bytes: ArrayBuffer) =>
     .replace(/=+$/, "");
 
 export const passkeySigner: Signer = async (content, contentType) => {
+  requirePasskeySupport();
   const passkey = await getPasskey();
   if (!passkey) throw new PasskeyError("failed");
 

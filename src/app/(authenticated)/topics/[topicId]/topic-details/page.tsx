@@ -17,8 +17,7 @@ interface Props {
 }
 
 const TopicDetails = ({ params }: Props) => {
-  const { topicId: topicIdEncoded } = params;
-  const topicId = topicIdEncoded; // TanStack Router already decodes path params
+  const { topicId } = params;
 
   const topicQuery = useTopic(topicId);
 

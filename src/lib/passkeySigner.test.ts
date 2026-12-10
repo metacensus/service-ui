@@ -78,6 +78,17 @@ afterEach(() => {
 });
 
 describe("passkeySigner", () => {
+  it("reports an unsupported browser before decoding the stored key", async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Uint8Array, "fromBase64")!;
+    try {
+      Reflect.deleteProperty(Uint8Array, "fromBase64");
+      await expect(sign()).rejects.toMatchObject({ reason: "unsupported" });
+      expect(get).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(Uint8Array, "fromBase64", descriptor);
+    }
+  });
+
   it("signs with the stored passkey, verified, in a signature the participant policy accepts", async () => {
     const { interpretation, publicKey, signature } = await sign();
 

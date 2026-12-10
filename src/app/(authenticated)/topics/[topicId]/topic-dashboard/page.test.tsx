@@ -11,8 +11,8 @@ vi.mock("@/hooks/useProps", () => ({
   useVotes: () => ({ isPending: true, failureCount: 0 }),
 }));
 vi.mock("@/hooks/useTopics", () => ({
-  useTopics: () => ({ isPending: false, isError: false, data: [] }),
-  useMembers: () => ({ data: undefined }),
+  useTopic: () => ({ isPending: false, isError: false, data: { id: "t1" } }),
+  useMembers: () => ({ isError: true }),
 }));
 vi.mock("@/hooks/useGetUserId", () => ({
   useGetUserId: () => ({ userId: undefined }),
@@ -25,6 +25,12 @@ vi.mock("@/components/shared/Link", () => ({
 }));
 
 describe("TopicDashboard", () => {
+  it("does not show a failed roster as an empty group", () => {
+    const markup = renderToStaticMarkup(<TopicDashboard params={{ topicId: "t1" }} />);
+    expect(markup).toContain("Could not load group members");
+    expect(markup).not.toContain("No one has joined");
+  });
+
   it("says the topic question is still trying while its props query retries", () => {
     const markup = renderToStaticMarkup(
       <TopicDashboard params={{ topicId: "t1" }} />

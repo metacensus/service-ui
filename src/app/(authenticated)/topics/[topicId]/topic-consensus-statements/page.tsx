@@ -7,7 +7,7 @@ import MyDrawer from "@/components/shared/Drawer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useProps } from "@/hooks/useProps";
-import { useTopics } from "@/hooks/useTopics";
+import { useTopic } from "@/hooks/useTopics";
 import Link from "@/components/shared/Link";
 import { Prop_Type } from "@metacensus/api";
 import { useMemo, useState } from "react";
@@ -18,8 +18,7 @@ interface Props {
 }
 
 const TopicConsensusStatements = ({ params }: Props) => {
-  const { topicId: topicIdEncoded } = params;
-  const topicId = topicIdEncoded; // TanStack Router already decodes path params
+  const { topicId } = params;
 
   const [createStatementOpen, setCreateStatementOpen] = useState(false);
 
@@ -35,9 +34,7 @@ const TopicConsensusStatements = ({ params }: Props) => {
     return null;
   }, [props]);
 
-  const { data: topics } = useTopics();
-
-  const topic = topics?.find((item) => item.id === topicId) || null;
+  const { data: topic } = useTopic(topicId);
 
   return (
     <div className="mt-6">
