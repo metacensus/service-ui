@@ -1,6 +1,6 @@
 # MetaCensus UI
 
-The MetaCensus application: log-in, sign-up and everything after them, a single-page React application built with Vite and TanStack Router, served as static assets and published as the **`metacensus/service-ui`** container image. It talks to the MetaCensus API for authentication, topics, papers, protocols, data extraction, and consensus voting.
+The MetaCensus application: log-in, sign-up and everything after them, a single-page React application built with Vite and TanStack Router, served as static assets and published as the **`metacensus/service-ui-app`** container image. It talks to the MetaCensus API for authentication, topics, papers, protocols, data extraction, and consensus voting.
 
 The SPA host never proxies to an API. Putting the SPA and the API on one origin is the job of whatever reverse proxy fronts them (a load balancer, ingress or local proxy) — which is what lets one image work in every environment.
 
@@ -61,7 +61,7 @@ make check
 
 `make help` lists the targets; run `make browsers` once to install Chromium. The browser specs are in `browser/`, in a light and a dark project, and each page also passes an axe accessibility check. Set `BASE_URL` to run them against a server that is already up.
 
-CI also builds the `metacensus/service-ui` image and smoke-tests that it serves `/` and SPA deep links; run that only if you changed the Dockerfile or Caddy config.
+CI also builds the `metacensus/service-ui-app` image and smoke-tests that it serves `/` and SPA deep links; run that only if you changed the Dockerfile or Caddy config.
 
 For a browser check of the vote list, start an API on `:3001` (for example [service-api-standard](https://github.com/metacensus/service-api-standard), following its README, with seed data), then:
 
@@ -83,17 +83,17 @@ See `.env.example` for the full list. Key values:
 
 ## Container images
 
-### `metacensus/service-ui` — the SPA host
+### `metacensus/service-ui-app` — the SPA host
 
-The published `metacensus/service-ui` image (`Dockerfile`, served by Caddy) is a static host
+The published `metacensus/service-ui-app` image (`Dockerfile`, served by Caddy) is a static host
 for the built SPA — it does **not** proxy or route to the API itself.
 
-- **Listens on port `8080`** — e.g. `docker run -p 8080:8080 metacensus/service-ui`.
+- **Listens on port `8080`** — e.g. `docker run -p 8080:8080 metacensus/service-ui-app`.
 - **Requires the fronting proxy/ingress to route `/metacensus/*` to the API.** Same-origin routing is the consumer's edge concern (a load balancer, ingress or local proxy) and is deliberately not baked into the image.
 
 ### Publishing
 
-`.github/workflows/release.yml` publishes the image multi-arch (`linux/amd64,linux/arm64`) to Docker Hub on `v*` tags, tagged with the git tag, short SHA, and `latest`. `.github/workflows/build.yml` type-checks, tests, and builds and smoke-tests the image on every PR. On every push to `main`, once those pass, it pushes a linux/arm64 image tagged `sha-<short>` and `main` to a private registry repository (not Docker Hub), for environments that track `main`; it signs in through the role in the repository variable `MAIN_IMAGE_ROLE_ARN`. It then restarts the `service-ui` Deployment in staging and waits for the rollout, through the role in `STAGING_ROLLOUT_ROLE_ARN`. Both jobs fail until those variables are set.
+`.github/workflows/release.yml` publishes the image multi-arch (`linux/amd64,linux/arm64`) to Docker Hub on `v*` tags, tagged with the git tag, short SHA, and `latest`. `.github/workflows/build.yml` type-checks, tests, and builds and smoke-tests the image on every PR. On every push to `main`, once those pass, it pushes a linux/arm64 image tagged `sha-<short>` and `main` to a private registry repository (not Docker Hub), for environments that track `main`; it signs in through the role in the repository variable `MAIN_IMAGE_ROLE_ARN`. It then restarts the `service-ui-app` Deployment in staging and waits for the rollout, through the role in `STAGING_ROLLOUT_ROLE_ARN`. Both jobs fail until those variables are set.
 
 ## Project structure
 
