@@ -1,4 +1,4 @@
-.PHONY: help deps browsers typecheck test build test-browser check
+.PHONY: help deps browsers typecheck test build test-browser e2e check
 .DEFAULT_GOAL := help
 
 help: ## — list the targets
@@ -22,4 +22,7 @@ build: ## — compile to dist
 test-browser: build ## — the browser specs, against the build, in light and dark
 	npm run -s test:browser
 
-check: typecheck test test-browser ## — everything CI runs
+e2e: ## — Chromium against the standard API and Postgres (requires Docker)
+	npm run e2e
+
+check: typecheck test test-browser ## — the required Node checks
