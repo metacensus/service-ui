@@ -27,7 +27,7 @@ export type MembershipEditorPanelProps = PanelText & {
   pending: boolean;
   onConfirm: () => void;
   onCancel: () => void;
-  textareaRef?: RefObject<HTMLTextAreaElement>;
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
 };
 
 /** The editor's contents, without the popover around them. */
@@ -166,7 +166,7 @@ export function MembershipEditor({
               triggerRef.current?.focus({ preventScroll: true });
           }}
           data-membership-editor
-          className="z-[60] w-[min(320px,calc(100vw-2rem))] rounded-lg border border-border bg-white p-3.5 text-left text-[13px] shadow-[0_8px_24px_rgba(0,0,0,0.15)] outline-none"
+          className="z-[60] w-[min(320px,calc(100vw-2rem))] rounded-lg border border-border bg-white p-3.5 text-left text-[13px] shadow-[0_8px_24px_rgba(0,0,0,0.15)] outline-hidden"
         >
           <MembershipEditorPanel
             {...text}

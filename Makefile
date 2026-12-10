@@ -1,0 +1,28 @@
+.PHONY: help deps browsers typecheck test build test-browser e2e check
+.DEFAULT_GOAL := help
+
+help: ## — list the targets
+	@awk -F':.*## ' '/^[a-z-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+deps: ## — install from the lockfile
+	npm ci
+
+browsers: ## — install Chromium and, on Linux, its system libraries
+	npx playwright install --with-deps chromium
+
+typecheck: ## — tsc without emit
+	npm run -s tsc
+
+test: ## — the Vitest tests
+	npm test
+
+build: ## — compile to dist
+	npm run -s build
+
+test-browser: build ## — the browser specs, against the build, in light and dark
+	npm run -s test:browser
+
+e2e: ## — Chromium against the standard API and Postgres (requires Docker)
+	npm run e2e
+
+check: typecheck test test-browser ## — the required Node checks

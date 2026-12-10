@@ -1,15 +1,45 @@
+@layer theme, base, mc, components, utilities;
+
+@import "tailwindcss";
+@import "tw-animate-css";
 @import "@metacensus/library-ui/fonts.css";
 @import "@metacensus/library-ui/tokens.css";
 @import "@metacensus/library-ui/styles.css";
+@import "@metacensus/library-ui/theme.css";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@plugin "@tailwindcss/typography";
 
-@layer base {
-  :root {
-    --radius: 0.5rem;
-  }
+/* TextBubble builds these from its `color` prop. */
+@source inline("bg-{sky,blue,red,orange,indigo,emerald,gray}-200 text-{sky,blue,red,orange,indigo,emerald,gray}-700");
+
+@theme inline {
+  --color-background: var(--mc-ground);
+  --color-foreground: var(--mc-ink);
+  --color-primary: var(--mc-action);
+  --color-primary-foreground: var(--mc-ink-on-fill);
+  --color-secondary: var(--mc-surface);
+  --color-secondary-foreground: var(--mc-ink);
+  --color-destructive: var(--mc-alert-border);
+  --color-destructive-foreground: var(--mc-ink-on-fill);
+  --color-muted: var(--mc-surface);
+  --color-muted-foreground: var(--mc-ink);
+  --color-accent: var(--mc-surface);
+  --color-accent-foreground: var(--mc-ink);
+  --color-popover: var(--mc-card);
+  --color-popover-foreground: var(--mc-ink);
+  --color-card: var(--mc-card);
+  --color-card-foreground: var(--mc-ink);
+  --color-border: var(--mc-hairline);
+  --color-input: var(--mc-line-input);
+  --color-ring: var(--mc-line-accent);
+  /* Palette steps, not roles: theme.css maps roles only. */
+  --color-mc-blue-bold: var(--mc-blue-bold);
+  --color-mc-blue-mid: var(--mc-blue-mid);
+}
+
+/* Tailwind 3's shadow-sm, which these classes were written against. */
+@theme {
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 }
 
 @layer base {
@@ -28,6 +58,11 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Tailwind 4's preflight leaves buttons the default cursor. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 }
 

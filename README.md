@@ -6,7 +6,7 @@ The SPA host never proxies to an API. Putting the SPA and the API on one origin 
 
 ## Tech stack
 
-- **React 18** + **TypeScript**
+- **React 19** + **TypeScript**
 - **Vite** — dev server and build tooling
 - **TanStack Router** — client-side routing
 - **TanStack Query** — server state and data fetching
@@ -49,17 +49,18 @@ production:
 | `npm run preview`        | Preview the production build locally                |
 | `npm run tsc`            | Type-check the SPA (`tsc --noEmit`)                 |
 | `npm test`               | Run the test suite                                  |
-| `npm run e2e`            | Run Chromium against a disposable Fabric network    |
+| `npm run e2e`            | Check signed writes against the standard API        |
+| `npm run test:browser`   | Run the browser specs against the built app         |
 
 ## Testing
 
-There is no linter (`eslint` / `npm run lint`). Before push or PR, run the Node checks that CI runs in `.github/workflows/build.yml`:
+There is no linter (`eslint` / `npm run lint`). Before push or PR, run the gate that CI runs in `.github/workflows/build.yml`:
 
 ```bash
-npm run tsc
-npm test
-npm run build
+make check
 ```
+
+`make help` lists the targets; run `make browsers` once to install Chromium. The browser specs are in `browser/`, in a light and a dark project, and each page also passes an axe accessibility check. Set `BASE_URL` to run them against a server that is already up.
 
 CI also builds the `metacensus/service-ui` image and smoke-tests that it serves `/` and SPA deep links; run that only if you changed the Dockerfile or Caddy config.
 
@@ -76,16 +77,9 @@ npm run dev
 
 ### End-to-end test
 
-On pull requests, headless Chromium signs up, signs in, reloads the session, then signs and reads back a topic, a proposal and a vote on a disposable Fabric network.
+After `npm ci` and `make browsers`, run `npm run e2e` with Node 26 and Docker Compose v2 or later using Linux containers. The first run downloads the [standard API](https://github.com/metacensus/service-api-standard) and Postgres images.
 
-From the repository root, run these commands with Node 26+, Git, the Go 1.27.4 toolchain or later, and Docker running Linux containers.
-
-```sh
-npx playwright install --only-shell chromium
-npm run e2e
-```
-
-Allow network access and several minutes for the first run to fetch dependencies and images, apply `scripts/fabric-browser.patch` to the pinned `service-api-chain` checkout, and build the API and chaincode images.
+The test builds the SPA and starts a disposable Compose project. Chromium registers a virtual passkey, signs out and back in, and reloads the dashboard with the refresh cookie. For a topic, a proposal and a vote, the test checks the signing notice, counts one passkey assertion and reads the saved record back from the API. Each pull request runs this test separately from `make check`.
 
 ### Real-device checks
 
@@ -93,14 +87,14 @@ Record the build, device, OS and browser versions, and a pass or the first unexp
 
 #### After each staging deploy · Safari and Chrome
 
-Run both steps in **each browser** on a physical device with passkeys enabled. Use a disposable browser profile and a fresh test account in each. The staging SPA must use `service-api-chain` with the SPA origin in the chaincode's `ALLOWED_ORIGINS`.
+Run both steps in **each browser** on a physical device with passkeys enabled. Use a disposable browser profile and a fresh test account in each. The staging SPA must use `service-api-standard` with the SPA origin in the API's `ALLOWED_ORIGINS`.
 
 1. **Sign up.** Complete the form and select **Register** once. The native passkey sheet should offer to create a passkey. Approve creation, then approve signing the registration with it. The signed-in dashboard should open from that single submission, including in Safari.
 2. **Sign a topic.** Under **Topics → Create Topic**, enter a unique name and a description. Check that the form explains the Face ID, Touch ID or PIN request, then select **Create Topic**. The native passkey sheet should ask you to authorize the write once. Approve it, reload Topics, and confirm the saved topic appears.
 
 #### When session handling changes · Safari on localhost
 
-On a Mac, run the dev server against a local `service-api-chain` API and open `http://localhost:5173` in Safari. Use an account registered with that API. Open Web Inspector before signing in.
+On a Mac, run the dev server against a local `service-api-standard` API and open `http://localhost:5173` in Safari. Use an account registered with that API. Open Web Inspector before signing in.
 
 1. **Check storage.** Sign in and inspect **Storage → Cookies** for localhost. Safari should store `mc_refresh` with **Secure** set. Note the user ID in the `GET /metacensus/api/v1/self` response.
 2. **Check reload.** Reload the dashboard. In **Network**, inspect the request cookies on `POST /metacensus/api/v1/refresh`. The request should carry `mc_refresh` and return HTTP 200. The next `/self` should return HTTP 200 with the same user ID, and the dashboard should stay open.
@@ -139,7 +133,7 @@ src/
   router.tsx    TanStack Router route tree
   main.tsx      App entry point
 types/          Shared domain TypeScript types
-public/         Static assets, app icons, and the PDF.js worker
+public/         Static assets and app icons
 ```
 
 The public pages (home, partner, stewards) are a separate site. This app runs on its own `app.` hostname, so links to them are absolute: `src/lib/publicUrl.ts` derives the origin from the page's hostname (`app.staging.example.test` → `staging.example.test`) and falls back to `https://metacensus.org` anywhere else, which keeps one image for every environment.

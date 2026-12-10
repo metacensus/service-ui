@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    environment:
+      POSTGRES_PASSWORD: ${E2E_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      retries: 30
+
+  api:
+    image: metacensus/service-api-standard:v0.3.0@sha256:1b41c78dc4b4a744be9da97948267b377dedf22161a12be495b8fb0bec857888
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:${E2E_PASSWORD:?}@db:5432/postgres?sslmode=disable
+      ALLOWED_ORIGINS: ${SPA_ORIGIN:?}
+    ports:
+      - "127.0.0.1::3001"
+    healthcheck:
+      interval: 1s
+      retries: 30

@@ -1,11 +1,12 @@
 //icon is a JSX element, so we can use it directly in the component
 
+import type { ReactElement } from "react";
 import { cn } from "@/lib/utils";
 import { Card } from "../ui/card";
 
 // count is a number, so we need to convert it to a string before using it in the component
 type CardIndicatorsProps = {
-  icon: JSX.Element;
+  icon: ReactElement;
   count: number;
   className?: string;
   name?: string;

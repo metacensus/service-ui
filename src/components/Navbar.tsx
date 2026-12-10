@@ -1,4 +1,4 @@
-import { Button, Header, Nav } from "@metacensus/library-ui";
+import { Header, Menu, Nav } from "@metacensus/library-ui";
 import { ToastAction } from "@radix-ui/react-toast";
 import { FC } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -8,6 +8,7 @@ import { del } from "@/lib/indexdb";
 import { usePathname, useRouter } from "@/lib/next-navigation-compat";
 import queryClient from "@/lib/queryClient";
 import { publicUrl } from "@/lib/publicUrl";
+import { useRouterLink } from "@/lib/routerLink";
 import { LOGIN_PATH } from "@/lib/session";
 
 export const APP_LINKS = [
@@ -21,8 +22,13 @@ const Navbar: FC = () => {
   const router = useRouter();
   const { toast } = useToast();
 
+  const routerLink = useRouterLink();
   const userName = useSelf().data?.name;
-  const links = [...APP_LINKS, { href: publicUrl("/stewards"), label: "About" }];
+  const home = routerLink("/dashboard");
+  const links = [
+    ...APP_LINKS.map((link) => ({ ...link, linkProps: routerLink(link.href).linkProps })),
+    { href: publicUrl("/stewards"), label: "About" },
+  ];
 
   const logOut = async () => {
     try {
@@ -46,7 +52,8 @@ const Navbar: FC = () => {
 
   return (
     <Header
-      homeHref="/dashboard"
+      homeHref={home.href}
+      homeLinkProps={home.linkProps}
       nav={
         <Nav
           links={links.map((link) => ({
@@ -56,12 +63,12 @@ const Navbar: FC = () => {
         />
       }
       actions={
-        <>
-          {userName && <span className="hidden text-sm sm:ml-4 sm:inline">{userName}</span>}
-          <Button variant="secondary" onClick={logOut}>
-            Log out
-          </Button>
-        </>
+        <Menu
+          trigger={userName ?? "Account"}
+          align="end"
+          items={[{ id: "log-out", label: "Log out" }]}
+          onAction={logOut}
+        />
       }
     />
   );

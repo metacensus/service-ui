@@ -25,9 +25,7 @@ import {
   stepMatch,
   TextRun,
 } from "./pdfSearch";
-
-// The worker is vendored in public/ and must match the installed pdfjs-dist.
-pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.js";
+import "./ViewPDF.css";
 
 type ViewPDFProps = {
   fileLocation: string;
@@ -103,22 +101,24 @@ function PdfPage({
       const ratio = window.devicePixelRatio || 1;
       canvas.width = Math.floor(viewport.width * ratio);
       canvas.height = Math.floor(viewport.height * ratio);
-      const context = canvas.getContext("2d");
-      if (!context) return;
       const task = page.render({
-        canvasContext: context,
+        canvas,
         viewport,
         transform: [ratio, 0, 0, ratio, 0, 0],
       });
       renderTask = task;
       textLayer.replaceChildren();
-      const text = pdfjs.renderTextLayer({
-        textContentStream: page.streamTextContent(),
+      textLayer.style.setProperty(
+        "--total-scale-factor",
+        String(viewport.scale * viewport.userUnit)
+      );
+      const text = new pdfjs.TextLayer({
+        textContentSource: page.streamTextContent(),
         container: textLayer,
         viewport,
       });
       textTask = text;
-      await Promise.all([task.promise, text.promise]);
+      await Promise.all([task.promise, text.render()]);
     })().catch(() => {
       // A cancelled render rejects; anything else leaves the page blank.
     });
@@ -141,10 +141,7 @@ function PdfPage({
         ref={canvasRef}
         className="absolute inset-0 h-full w-full"
       />
-      <div
-        ref={textRef}
-        className="absolute inset-0 overflow-hidden leading-none [&_span]:absolute [&_span]:origin-top-left [&_span]:cursor-text [&_span]:whitespace-pre [&_span]:text-transparent"
-      />
+      <div ref={textRef} className="pdf-text" />
       {rects && rects.length > 0 && (
         <div className="pointer-events-none absolute inset-0">
           {rects.map((r, i) => (

@@ -7,7 +7,7 @@ function useDebounce<T extends (...args: any[]) => void>(
   func: T,
   wait: number
 ): T {
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const debouncedFunction = useCallback(
     (...args: Parameters<T>) => {
@@ -25,7 +25,7 @@ function useDebounce<T extends (...args: any[]) => void>(
 }
 
 function useOnClickOutside<T extends HTMLElement = HTMLElement>(
-  ref: RefObject<T>,
+  ref: RefObject<T | null>,
   handler: Handler,
   mouseEvent: "mousedown" | "mouseup" = "mousedown",
   delay = 150
