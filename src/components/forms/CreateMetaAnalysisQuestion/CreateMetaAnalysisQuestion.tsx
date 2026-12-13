@@ -1,6 +1,6 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
-import { useCanSign } from "@/hooks/useCanSign";
+import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
 import { propsQuery } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
@@ -59,6 +59,7 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
       setDrawerOpen(false);
       reset();
     } catch (error) {
+      recheckSigning(error);
       toast({
         title: "Meta Analysis Question",
         description: signedWriteError(error),

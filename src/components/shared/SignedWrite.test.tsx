@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
-import CreateTopic from "@/components/forms/CreateTopic";
 import { ProposeStatementDialog } from "@/features/consensus-statements/ProposeStatementDialog";
 import { VoteDialog } from "@/features/consensus-statements/VoteDialog";
+import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialog";
 import { canSignQuery } from "@/hooks/useCanSign";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
@@ -45,7 +45,7 @@ describe("SignPrompt", () => {
 describe("signed write controls", () => {
   const noop = () => {};
   it.each([
-    ["create topic", <CreateTopic setOpen={noop} />],
+    ["create topic", <CreateTopicDialog open onClose={noop} />],
     ["propose a statement", <ProposeStatementDialog open onClose={noop} topicId="t" topicName="T" />],
     ["propose a question", <CreateMetaAnalysisQuestion topicId="t" setDrawerOpen={noop} />],
     [

@@ -1,9 +1,11 @@
+import { ApiError } from "@metacensus/library-api";
 import { encodePublicKey, generateKeyPair, keyId } from "@metacensus/library-api/signing";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Passkey } from "@/lib/passkey";
-import { canSignQuery } from "./useCanSign";
+import { PasskeyError, type Passkey } from "@/lib/passkey";
+import queryClient from "@/lib/queryClient";
+import { canSignQuery, recheckSigning } from "./useCanSign";
 
 const { getPasskey } = vi.hoisted(() => ({
   getPasskey: vi.fn<() => Promise<Passkey | undefined>>(),
@@ -61,5 +63,31 @@ describe("canSignQuery", () => {
 
     await expect(canSign()).resolves.toBe(true);
     expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/self$/);
+  });
+});
+
+describe("recheckSigning", () => {
+  const invalidated = () => queryClient.getQueryState(canSignQuery.queryKey)?.isInvalidated;
+  const failedWrite = (error: Error) =>
+    queryClient
+      .getMutationCache()
+      .build(queryClient, { mutationFn: () => Promise.reject(error) })
+      .execute(undefined)
+      .catch(() => {});
+
+  beforeEach(() => {
+    queryClient.clear();
+    queryClient.setQueryData(canSignQuery.queryKey, true);
+  });
+
+  it("reads again after a write the API rejects", async () => {
+    await failedWrite(new ApiError("POST", "/topic", 400, ""));
+    expect(invalidated()).toBe(true);
+  });
+
+  it("leaves the read alone when the passkey prompt fails before the API is asked", async () => {
+    await failedWrite(new PasskeyError("cancelled"));
+    recheckSigning(new PasskeyError("failed"));
+    expect(invalidated()).toBe(false);
   });
 });
