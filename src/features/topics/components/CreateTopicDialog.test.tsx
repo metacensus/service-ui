@@ -1,0 +1,122 @@
+import { ApiError, Prop_Type } from "@metacensus/library-api";
+import { MutationObserver, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { createTopic, createProp, failure } = vi.hoisted(() => ({
+  createTopic: vi.fn(),
+  createProp: vi.fn(),
+  failure: { error: undefined as Error | undefined },
+}));
+vi.mock("@/lib/apiClient", () => ({ apiClient: { createTopic, createProp } }));
+// A server render runs no submit, so a failed one is set on the mutation's result.
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-query")>();
+  return {
+    ...actual,
+    useMutation: ((options) => {
+      const result = actual.useMutation(options);
+      return failure.error ? { ...result, error: failure.error } : result;
+    }) as typeof actual.useMutation,
+  };
+});
+
+import { createTopicMutation, type NewTopic } from "../data/createTopic";
+import { CreateTopicDialog } from "./CreateTopicDialog";
+
+const render = () =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <CreateTopicDialog open onClose={() => {}} />
+    </QueryClientProvider>
+  );
+
+const topic = { name: "Statins", description: "Do statins help?", question: "Do statins cut cardiac events?" };
+const proposal = {
+  topicId: "topic:1",
+  content: { topicId: "topic:1", type: Prop_Type.TopicQuestion, description: topic.question },
+};
+
+function submitter() {
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+  const onTopicCreated = vi.fn();
+  const onCreated = vi.fn();
+  const observer = new MutationObserver(
+    queryClient,
+    createTopicMutation(queryClient, onTopicCreated, onCreated)
+  );
+  const submit = (variables: NewTopic) => observer.mutate(variables).catch(() => {});
+  return { observer, invalidate, onTopicCreated, onCreated, submit };
+}
+
+describe("creating a topic", () => {
+  beforeEach(() => {
+    createTopic.mockReset().mockResolvedValue({ id: "topic:1", name: topic.name, description: topic.description });
+    createProp.mockReset().mockResolvedValue({ id: "prop:1" });
+  });
+
+  it("signs the topic, proposes its question, refreshes both, then closes", async () => {
+    const { invalidate, onTopicCreated, onCreated, submit } = submitter();
+
+    await submit(topic);
+
+    expect(createTopic).toHaveBeenCalledWith({ content: { name: topic.name, description: topic.description } });
+    expect(onTopicCreated).toHaveBeenCalledWith("topic:1");
+    expect(createProp).toHaveBeenCalledWith(proposal);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["topics"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["props", "topic:1"] });
+    expect(onCreated).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the dialog open on a failed create", async () => {
+    createTopic.mockRejectedValue(new ApiError("POST", "/topic", 400, "bad"));
+    const { observer, onCreated, submit } = submitter();
+
+    await submit(topic);
+
+    expect(observer.getCurrentResult().error).toBeInstanceOf(ApiError);
+    expect(createProp).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it("keeps the created topic when its question fails, and a retry proposes only the question", async () => {
+    createProp.mockRejectedValueOnce(new ApiError("POST", "/topic/topic:1/prop", 400, "bad"));
+    const { observer, invalidate, onTopicCreated, onCreated, submit } = submitter();
+
+    await submit(topic);
+
+    expect(onTopicCreated).toHaveBeenCalledWith("topic:1");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["topics"] });
+    expect(observer.getCurrentResult().error).toBeInstanceOf(ApiError);
+    expect(onCreated).not.toHaveBeenCalled();
+
+    await submit({ ...topic, topicId: "topic:1" });
+
+    expect(createTopic).toHaveBeenCalledOnce();
+    expect(createProp).toHaveBeenCalledTimes(2);
+    expect(createProp).toHaveBeenLastCalledWith(proposal);
+    expect(onCreated).toHaveBeenCalledOnce();
+  });
+
+  it("holds the name, description and question fields and the passkey prompt", () => {
+    const html = render();
+
+    expect(html).toContain("Create a topic");
+    expect(html).toMatch(/<label[^>]*>Name<\/label>/);
+    expect(html).toMatch(/<label[^>]*>Description<\/label>/);
+    expect(html).toMatch(/<label[^>]*>Question<\/label>/);
+    expect(html).toContain("Creating a topic and proposing its question asks your device");
+  });
+
+  it("says why a create failed, in an alert", () => {
+    failure.error = new ApiError("POST", "/topic", 400, "bad");
+    try {
+      expect(render()).toMatch(
+        /<div[^>]*role="alert"[^>]*>.*We couldn(&#x27;|')t save this\. Check your details and try again\./
+      );
+    } finally {
+      failure.error = undefined;
+    }
+  });
+});

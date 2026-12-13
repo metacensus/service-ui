@@ -33,7 +33,6 @@ interface ProtocolFormProps {
   paperId: number;
   extractionReviewId?: string | null;
   viewOnly?: boolean;
-  onShowSource?: (location: SourceLocation | null) => void;
 }
 
 type FormState = {
@@ -69,7 +68,6 @@ const ProtocolForm: React.FC<ProtocolFormProps> = ({
   paperId,
   extractionReviewId,
   viewOnly = false,
-  onShowSource,
 }) => {
   const router = useRouter();
 
@@ -217,7 +215,6 @@ const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 selection={selection}
                 resetSelection={resetSelection}
                 viewOnly={viewOnly}
-                onShowSource={onShowSource}
               />
             ))}
           </div>
