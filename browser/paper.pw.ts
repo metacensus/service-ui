@@ -1,12 +1,14 @@
 import { apiPrefix as api, type Publication, type PaperSigned } from "@metacensus/library-api";
 import { axe, expect, test } from "./app";
 
-test.use({ signedIn: true, tolerated: [
+test.use({
+  signedIn: true,
+  tolerated: [
     `${api}/topic/t1/paper/missing`,
     `${api}/topic/t1/paper/broken`,
-    `${api}/topic/t1/paper/p2`,
     `${api}/publication/gone`,
-  ], });
+  ],
+});
 
 const paper: PaperSigned = {
   id: "p1",
@@ -77,4 +79,5 @@ test("a missing publication reads as a missing paper", async ({ page }) => {
   );
   await page.goto("/topics/t1/topic-papers/p2");
   await expect(page.getByText("This topic has no such paper.")).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
 });

@@ -22,8 +22,7 @@ export const memberListQuery = (topicId: string) =>
 
 export type TopicMember = Member & { user?: UserRecord; userPending?: boolean };
 
-/** Each member beside its user's query result: a member whose user is still
- *  loading or failed stays in the list, without a user. */
+/** A member whose user is still loading or failed stays in the list, without a user. */
 export const joinMembers = (
   members: readonly Member[],
   users: readonly { data?: UserRecord; isPending?: boolean }[]
@@ -34,6 +33,5 @@ export const joinMembers = (
     userPending: users[i]?.isPending,
   }));
 
-/** What a member is called: its user's name, a placeholder while that loads, else its id. */
 export const memberName = (member: TopicMember): string =>
   member.user?.name ?? (member.userPending ? "Loading…" : member.id);
