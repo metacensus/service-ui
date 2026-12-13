@@ -1,4 +1,4 @@
-import { encodePublicKey } from "@metacensus/api/signing";
+import { encodePublicKey } from "@metacensus/library-api/signing";
 import { get, set } from "@/lib/indexdb";
 
 const STORE_KEY = "passkey";

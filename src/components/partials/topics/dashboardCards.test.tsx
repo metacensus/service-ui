@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Prop_Type } from "@metacensus/api";
+import { Prop_Type } from "@metacensus/library-api";
 import type { Prop } from "../../../../types/Prop";
 import TopicGroupMembers, { groupMembers } from "./TopicGroupMembers";
 import { dashboardStatements } from "./TopicStatementsCard";

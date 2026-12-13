@@ -6,7 +6,7 @@ import {
   type TopicList,
   type UserList,
   type UserSigned,
-} from "@metacensus/api";
+} from "@metacensus/library-api";
 import { expect, test as base, type Page } from "@playwright/test";
 
 const json = (body: unknown) => ({

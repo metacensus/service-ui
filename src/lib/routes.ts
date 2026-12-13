@@ -1,4 +1,4 @@
-import { apiPrefix } from "@metacensus/api";
+import { apiPrefix } from "@metacensus/library-api";
 
 // Single backend URL surface. Every backend call the UI makes goes through
 // `/metacensus/api/v1/*` as a relative path; the reverse proxy in front of the
@@ -7,7 +7,7 @@ import { apiPrefix } from "@metacensus/api";
 // everywhere.
 //
 // Paths the generated Client doesn't serve yet; each leaves when
-// metacensus/api declares its route.
+// metacensus/library-api declares its route.
 
 export const routes = {
   api: {

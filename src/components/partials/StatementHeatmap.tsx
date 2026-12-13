@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import type { VoteRecord } from "@metacensus/api";
+import type { VoteRecord } from "@metacensus/library-api";
 import { citationsFromVotes } from "./statementCitations";
 
 export const StatementHeatmap = ({

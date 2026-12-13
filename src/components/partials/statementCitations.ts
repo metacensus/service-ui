@@ -1,4 +1,4 @@
-import { Vote_Position, type PropCitation, type VoteRecord } from "@metacensus/api";
+import { Vote_Position, type PropCitation, type VoteRecord } from "@metacensus/library-api";
 
 /**
  * Against-vote spans over a statement. Ranges are half-open [start, end) and may start at index 0.

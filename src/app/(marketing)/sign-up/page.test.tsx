@@ -1,4 +1,4 @@
-import { ApiError } from "@metacensus/api";
+import { ApiError } from "@metacensus/library-api";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";

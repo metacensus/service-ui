@@ -1,4 +1,4 @@
-import { apiPrefix as api } from "@metacensus/api";
+import { apiPrefix as api } from "@metacensus/library-api";
 import { axe, expect, mark, survived, test } from "./app";
 
 test.use({ signedIn: true });

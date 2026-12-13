@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { propsQuery } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
-import { Prop_Type } from "@metacensus/api";
+import { Prop_Type } from "@metacensus/library-api";
 import { FieldError } from "@metacensus/library-ui";
 import React from "react";
 import { SubmitHandler, useForm } from "react-hook-form";

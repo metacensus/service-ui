@@ -1,4 +1,4 @@
-import { apiPrefix as api } from "@metacensus/api";
+import { apiPrefix as api } from "@metacensus/library-api";
 import { axe, expect, test } from "./app";
 
 test.beforeEach(async ({ context, page }) => {

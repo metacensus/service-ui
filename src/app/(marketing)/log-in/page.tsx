@@ -1,4 +1,4 @@
-import { ApiError } from "@metacensus/api";
+import { ApiError } from "@metacensus/library-api";
 import { Button, Field, Input, Label, Notice } from "@metacensus/library-ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
