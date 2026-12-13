@@ -1,0 +1,1 @@
+export { pdfAssetsBase } from "./assets";
