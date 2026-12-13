@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import Providers from "./providers";
 
-function Raiser() {
+function Consumer() {
   useToast();
   return <p>ready</p>;
 }
@@ -14,7 +14,7 @@ describe("Providers", () => {
     expect(
       renderToStaticMarkup(
         <Providers>
-          <Raiser />
+          <Consumer />
         </Providers>
       )
     ).toContain("ready");
