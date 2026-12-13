@@ -1,13 +1,14 @@
-import { ApiError } from "@metacensus/library-api";
+import { ApiError, Prop_Type } from "@metacensus/library-api";
 import { MutationObserver, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createTopic, failure } = vi.hoisted(() => ({
+const { createTopic, createProp, failure } = vi.hoisted(() => ({
   createTopic: vi.fn(),
+  createProp: vi.fn(),
   failure: { error: undefined as Error | undefined },
 }));
-vi.mock("@/lib/apiClient", () => ({ apiClient: { createTopic } }));
+vi.mock("@/lib/apiClient", () => ({ apiClient: { createTopic, createProp } }));
 // A server render runs no submit, so a failed one is set on the mutation's result.
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>();
@@ -20,7 +21,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
-import { createTopicMutation } from "../data/createTopic";
+import { createTopicMutation, type NewTopic } from "../data/createTopic";
 import { CreateTopicDialog } from "./CreateTopicDialog";
 
 const render = () =>
@@ -30,47 +31,82 @@ const render = () =>
     </QueryClientProvider>
   );
 
-const content = { name: "Statins", description: "Do statins help?" };
+const topic = { name: "Statins", description: "Do statins help?", question: "Do statins cut cardiac events?" };
+const proposal = {
+  topicId: "topic:1",
+  content: { topicId: "topic:1", type: Prop_Type.TopicQuestion, description: topic.question },
+};
 
-function submit(queryClient: QueryClient, onCreated: () => void) {
-  const observer = new MutationObserver(queryClient, createTopicMutation(queryClient, onCreated));
-  return { observer, done: observer.mutate(content).catch(() => {}) };
+function submitter() {
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+  const onTopicCreated = vi.fn();
+  const onCreated = vi.fn();
+  const observer = new MutationObserver(
+    queryClient,
+    createTopicMutation(queryClient, onTopicCreated, onCreated)
+  );
+  const submit = (variables: NewTopic) => observer.mutate(variables).catch(() => {});
+  return { observer, invalidate, onTopicCreated, onCreated, submit };
 }
 
 describe("creating a topic", () => {
-  it("signs the create, refreshes the topics, then closes", async () => {
-    createTopic.mockResolvedValue({ id: "topic:1", ...content });
-    const queryClient = new QueryClient();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    const onCreated = vi.fn();
+  beforeEach(() => {
+    createTopic.mockReset().mockResolvedValue({ id: "topic:1", name: topic.name, description: topic.description });
+    createProp.mockReset().mockResolvedValue({ id: "prop:1" });
+  });
 
-    await submit(queryClient, onCreated).done;
+  it("signs the topic, proposes its question, refreshes both, then closes", async () => {
+    const { invalidate, onTopicCreated, onCreated, submit } = submitter();
 
-    expect(createTopic).toHaveBeenCalledWith({ content });
+    await submit(topic);
+
+    expect(createTopic).toHaveBeenCalledWith({ content: { name: topic.name, description: topic.description } });
+    expect(onTopicCreated).toHaveBeenCalledWith("topic:1");
+    expect(createProp).toHaveBeenCalledWith(proposal);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["topics"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["props", "topic:1"] });
     expect(onCreated).toHaveBeenCalledOnce();
-    expect(invalidate.mock.invocationCallOrder[0]).toBeLessThan(onCreated.mock.invocationCallOrder[0]);
   });
 
   it("keeps the dialog open on a failed create", async () => {
     createTopic.mockRejectedValue(new ApiError("POST", "/topic", 400, "bad"));
-    const queryClient = new QueryClient();
-    const onCreated = vi.fn();
+    const { observer, onCreated, submit } = submitter();
 
-    const { observer, done } = submit(queryClient, onCreated);
-    await done;
+    await submit(topic);
 
     expect(observer.getCurrentResult().error).toBeInstanceOf(ApiError);
+    expect(createProp).not.toHaveBeenCalled();
     expect(onCreated).not.toHaveBeenCalled();
   });
 
-  it("holds the name and description fields and the passkey prompt", () => {
+  it("keeps the created topic when its question fails, and a retry proposes only the question", async () => {
+    createProp.mockRejectedValueOnce(new ApiError("POST", "/topic/topic:1/prop", 400, "bad"));
+    const { observer, invalidate, onTopicCreated, onCreated, submit } = submitter();
+
+    await submit(topic);
+
+    expect(onTopicCreated).toHaveBeenCalledWith("topic:1");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["topics"] });
+    expect(observer.getCurrentResult().error).toBeInstanceOf(ApiError);
+    expect(onCreated).not.toHaveBeenCalled();
+
+    await submit({ ...topic, topicId: "topic:1" });
+
+    expect(createTopic).toHaveBeenCalledOnce();
+    expect(createProp).toHaveBeenCalledTimes(2);
+    expect(createProp).toHaveBeenLastCalledWith(proposal);
+    expect(onCreated).toHaveBeenCalledOnce();
+  });
+
+  it("holds the name, description and question fields and the passkey prompt", () => {
     const html = render();
 
     expect(html).toContain("Create a topic");
     expect(html).toMatch(/<label[^>]*>Name<\/label>/);
     expect(html).toMatch(/<label[^>]*>Description<\/label>/);
-    expect(html).toContain("Creating a topic asks your device");
+    expect(html).toMatch(/<label[^>]*>Question<\/label>/);
+    expect(html).toContain("Creating a topic and proposing its question asks your device");
   });
 
   it("says why a create failed, in an alert", () => {

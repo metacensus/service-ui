@@ -1,11 +1,14 @@
 import { groupMembers } from "@/components/partials/topics/TopicGroupMembers";
+import { useProps } from "@/hooks/useProps";
 import { useMembers, useTopic, type NamedMember } from "@/hooks/useTopics";
 import { DescriptionList, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { TopicRecord } from "@metacensus/library-api";
+import { topicQuestion } from "../data/topicQuestion";
 
 export function TopicDetailsPage({ topicId }: { topicId: string }) {
   const topic = useTopic(topicId);
   const members = useMembers(topicId);
+  const props = useProps(topicId);
 
   if (topic.isPending) return <LoadingState label="Loading the topic" />;
   if (topic.isError)
@@ -13,7 +16,11 @@ export function TopicDetailsPage({ topicId }: { topicId: string }) {
 
   return (
     <div className="mt-6 flex flex-col gap-8">
-      <TopicDetails topic={topic.data} memberCount={members.data?.length} />
+      <TopicDetails
+        topic={topic.data}
+        question={props.data && topicQuestion(props.data)}
+        memberCount={members.data?.length}
+      />
       <section className="flex flex-col gap-4" aria-labelledby="topic-members">
         <h2 id="topic-members" className="text-xl font-bold">
           Members
@@ -30,12 +37,21 @@ export function TopicDetailsPage({ topicId }: { topicId: string }) {
   );
 }
 
-function TopicDetails({ topic, memberCount }: { topic: TopicRecord; memberCount?: number }) {
+export function TopicDetails({
+  topic,
+  question,
+  memberCount,
+}: {
+  topic: TopicRecord;
+  question?: string;
+  memberCount?: number;
+}) {
   return (
     <DescriptionList
       items={[
         { label: "Name", value: topic.name },
         { label: "Description", value: topic.description },
+        ...(question ? [{ label: "Question", value: question }] : []),
         {
           label: "Created",
           value: topic.recorded ? new Date(topic.recorded).toLocaleDateString() : "—",
