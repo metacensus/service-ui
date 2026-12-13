@@ -1,0 +1,32 @@
+import { Prop_Type, type PropRecord, type VoteRecord } from "@metacensus/library-api";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { failed, loaded, pending } from "../queryFixtures";
+import Question from "./Question";
+
+const question: PropRecord = { id: "q", type: Prop_Type.TopicQuestion, recorded: "", topicId: "t1", description: "Does it work?" };
+const render = (props = loaded([question]), votes = loaded<VoteRecord[]>([])) =>
+  renderToStaticMarkup(<Question propsQuery={props} votesQuery={votes} onPropose={() => {}} />);
+
+describe("Question", () => {
+  it("is loading while the props are pending", () => {
+    expect(render(pending())).toContain("Loading the question");
+  });
+
+  it("offers a retry when the props fail", () => {
+    const html = render(failed());
+    expect(html).toContain("Could not load the scientific question.");
+    expect(html).toContain("Try again");
+  });
+
+  it("offers to propose a question when there is none", () => {
+    expect(render(loaded([]))).toContain("Propose a scientific question");
+  });
+
+  it("shows the question and its tally, and no outcome", () => {
+    const html = render(loaded([question]), loaded([{ position: "For" } as VoteRecord]));
+    expect(html).toContain("Does it work?");
+    expect(html).toContain("1 for");
+    expect(html).not.toMatch(/passed|failed|locked/i);
+  });
+});
