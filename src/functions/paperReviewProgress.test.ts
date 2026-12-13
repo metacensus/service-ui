@@ -13,14 +13,21 @@ import { reviewTasksFromIndex } from "@/features/reviewer-workspace/model/review
 import type { ReviewSeed } from "@/features/reviewer-workspace/model/rowStatus";
 import type { ReviewAction } from "@/features/reviewer-workspace/types";
 import type { ReviewIndex } from "@/features/reviewer-workspace/data/reviewIndex";
+import type { Publication } from "@metacensus/library-api";
 import type { Paper } from "../../types/Paper";
 import { getPaperLifecycleStage } from "./getPaperStatusCount";
 import {
   computePaperReviewProgress,
   progressForPaper,
   reviewPaperIdsByPmid,
+  type PmidRecord,
   seededTaskIds,
 } from "./paperReviewProgress";
+
+// Both records carry a PMID, so review progress reads either.
+type Satisfies = [Paper, Publication] extends [PmidRecord, PmidRecord] ? true : never;
+const _bothCarryAPmid: Satisfies = true;
+void _bothCarryAPmid;
 
 const tasks = reviewTasksFromIndex(fixtureIndex());
 const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -75,6 +82,8 @@ describe("paper adjudication from Review tasks", () => {
     expect(progressForPaper({ pmid: "111" }, byPmid, progress)).toBeNull();
     expect(progressForPaper({ pmid: "999" }, byPmid, progress)).toBeNull();
     expect(progressForPaper({ pmid: "" }, byPmid, progress)).toBeNull();
+    expect(progressForPaper({ pmid: null }, byPmid, progress)).toBeNull();
+    expect(progressForPaper({}, byPmid, progress)).toBeNull();
   });
 
   it("working-set membership plays no part", () => {

@@ -6,7 +6,6 @@ import {
   type ReviewTaskRow,
 } from "@/features/reviewer-workspace/model/reviewTasks";
 import type { StoredReviewAction } from "@/features/reviewer-workspace/types";
-import type { Paper } from "../../types/Paper";
 
 export type TierProgress = {
   decided: number;
@@ -91,8 +90,11 @@ export function reviewPaperIdsByPmid(paperIds: Iterable<string>): Map<string, st
   return byPmid;
 }
 
+/** Any record carrying a PMID: the legacy `Paper` and the contract's `Publication` both are one. */
+export type PmidRecord = { pmid?: string | null };
+
 export function progressForPaper(
-  paper: Pick<Paper, "pmid">,
+  paper: PmidRecord,
   byPmid: ReadonlyMap<string, string>,
   progress: ReadonlyMap<string, PaperReviewProgress>
 ): PaperReviewProgress | null {
