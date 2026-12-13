@@ -1,5 +1,4 @@
 import { Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
-import type { UseQueryResult } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Prop } from "../../../types/Prop";
@@ -24,9 +23,6 @@ const vote = (userId: string, position: Vote_Position, extra: Partial<VoteRecord
   citations: [],
   ...extra,
 });
-
-const loaded = (data: VoteRecord[]) =>
-  ({ isPending: false, isError: false, data }) as UseQueryResult<VoteRecord[]>;
 
 const noop = () => {};
 
@@ -61,7 +57,9 @@ describe("statement card", () => {
     const html = renderToStaticMarkup(
       <StatementCardView
         statement={statement}
-        votes={loaded(votes)}
+        votes={votes}
+        status="success"
+        onRetry={noop}
         mine={votes[1]}
         onVote={noop}
         onViewVotes={noop}
@@ -77,7 +75,9 @@ describe("statement card", () => {
     const html = renderToStaticMarkup(
       <StatementCardView
         statement={statement}
-        votes={loaded([])}
+        votes={[]}
+        status="success"
+        onRetry={noop}
         mine={undefined}
         onVote={noop}
         onViewVotes={noop}
@@ -92,13 +92,34 @@ describe("statement card", () => {
     const html = renderToStaticMarkup(
       <StatementCardView
         statement={{ ...statement, authorId: "user:9", conclusion: "passed", concluded: "2026-02-01" }}
-        votes={loaded(votes)}
+        votes={votes}
+        status="success"
+        onRetry={noop}
         mine={undefined}
         onVote={noop}
         onViewVotes={noop}
       />
     );
-    expect(html).not.toMatch(/author|passed|failed/i);
+    expect(html).not.toContain("user:9");
+    expect(html).not.toContain("passed");
+  });
+
+  it("says votes are loading, or could not load", () => {
+    const render = (status: "pending" | "error") =>
+      renderToStaticMarkup(
+        <StatementCardView
+          statement={statement}
+          votes={undefined}
+          status={status}
+          error="boom"
+          onRetry={noop}
+          mine={undefined}
+          onVote={noop}
+          onViewVotes={noop}
+        />
+      );
+    expect(render("pending")).toContain("Loading votes");
+    expect(render("error")).toContain("Could not load the votes: boom");
   });
 });
 

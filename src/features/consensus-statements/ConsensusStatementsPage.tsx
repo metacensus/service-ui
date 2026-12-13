@@ -7,7 +7,6 @@ import { statementsOf } from "./positions";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { StatementCard } from "./StatementCard";
 
-/** A topic's statements, each voted on in place. */
 export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
   const props = useProps(topicId);
   const topic = useTopic(topicId);
