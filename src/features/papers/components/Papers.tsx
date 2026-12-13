@@ -97,6 +97,7 @@ export function Papers({ topicId }: { topicId: string }) {
         onClose={() => setImporting(false)}
         side="end"
         title="Import from PubMed"
+        className="w-[min(64rem,calc(100vw-3rem))]"
       >
         {importing && (
           <BulkImportPapers

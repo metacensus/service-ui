@@ -1,10 +1,8 @@
 import type { Author, PublicationCreateRequest } from "@metacensus/library-api";
 
-/** An author as citation lists name one: a group by its name, a person as given then family. */
-export const authorName = ({ literal, given, family }: Author): string =>
+const authorName = ({ literal, given, family }: Author): string =>
   literal || [given, family].filter(Boolean).join(" ");
 
-/** The first `max` authors, then "et al." for the rest. */
 export function authorsLine(authors: Author[], max = 3): string {
   const names = authors.map(authorName).filter(Boolean);
   return names.length > max ? `${names.slice(0, max).join(", ")}, et al.` : names.join(", ");

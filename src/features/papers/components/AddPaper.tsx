@@ -22,7 +22,6 @@ type AddPaperDialogProps = {
   topicName: string | undefined;
 };
 
-/** Add paper, as the papers page opens it. */
 export function AddPaperDialog({ open, onClose, topicId, topicName }: AddPaperDialogProps) {
   const [busy, setBusy] = useState(false);
   return (
@@ -31,6 +30,7 @@ export function AddPaperDialog({ open, onClose, topicId, topicName }: AddPaperDi
       onClose={onClose}
       title={topicName ? `Add a paper to ${topicName}` : "Add a paper"}
       busy={busy}
+      // Tailwind's preflight zeroes the margin the browser centres a modal with.
       className="m-auto"
     >
       {open && <AddPaperForm topicId={topicId} onDone={onClose} onBusy={setBusy} />}

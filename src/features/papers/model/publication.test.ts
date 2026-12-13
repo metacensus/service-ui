@@ -1,15 +1,8 @@
 import type { Author } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { authorName, authorsLine, lookupOf } from "./publication";
+import { authorsLine, lookupOf } from "./publication";
 
 const person = (given: string, family: string): Author => ({ given, family, literal: "", orcid: "" });
-
-describe("authorName", () => {
-  it("names a person given then family, and a group by its name", () => {
-    expect(authorName(person("Jane A", "Smith"))).toBe("Jane A Smith");
-    expect(authorName({ ...person("", ""), literal: "Sleep Study Group" })).toBe("Sleep Study Group");
-  });
-});
 
 describe("authorsLine", () => {
   it("lists up to three authors, then et al.", () => {

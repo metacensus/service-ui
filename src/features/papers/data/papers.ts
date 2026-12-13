@@ -1,3 +1,5 @@
+// Every unsigned call this feature makes is here, so library-api#242's move of
+// them to `client.unsigned` changes one place.
 import { apiClient } from "@/lib/apiClient";
 import type { PaperRecord, Publication, PublicationCreateRequest } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
@@ -28,6 +30,5 @@ export const papersQuery = (topicId: string) =>
 export const lookUpPublication = (lookup: PublicationCreateRequest) =>
   apiClient.createPublication(lookup);
 
-/** The topic takes up the publication: one signed write. */
 export const addPaper = (topicId: string, publicationId: string) =>
   apiClient.createPaper({ topicId, content: { topicId, publicationId } });
