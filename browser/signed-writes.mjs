@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { apiPrefix } from "@metacensus/api";
+import { apiPrefix } from "@metacensus/library-api";
 
 async function createAccountAndLogIn(page, origin) {
   const email = `topic-${randomUUID()}@example.test`;
