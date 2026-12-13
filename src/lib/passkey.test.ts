@@ -3,7 +3,7 @@ import {
   encodePublicKey,
   generateKeyPair,
   keyId,
-} from "@metacensus/api/signing";
+} from "@metacensus/library-api/signing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = new Map<string, unknown>();

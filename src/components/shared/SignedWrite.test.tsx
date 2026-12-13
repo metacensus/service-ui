@@ -1,4 +1,4 @@
-import { ApiError } from "@metacensus/api";
+import { ApiError } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PasskeyError } from "@/lib/passkey";

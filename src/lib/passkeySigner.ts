@@ -1,10 +1,10 @@
-import type { Signer } from "@metacensus/api";
+import type { Signer } from "@metacensus/library-api";
 import {
   decodePublicKey,
   interpretation,
   keyId,
   userChallenge,
-} from "@metacensus/api/signing";
+} from "@metacensus/library-api/signing";
 
 import { getPasskey, passkeyCeremony, PasskeyError } from "@/lib/passkey";
 
@@ -21,7 +21,7 @@ export const passkeySigner: Signer = async (content, contentType) => {
   const interp = interpretation(contentType);
   const kid = await keyId(await decodePublicKey(passkey.publicKey));
   // Whole seconds: the server re-emits `time` through protojson, which drops a
-  // `.000` and breaks the digest (metacensus/api#109).
+  // `.000` and breaks the digest (metacensus/library-api#109).
   const time = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const challenge = await userChallenge(content, interp, kid, time);
 

@@ -11,7 +11,7 @@ import { useGetUserId } from "@/hooks/useGetUserId";
 import { useProps } from "@/hooks/useProps";
 import { routes } from "@/lib/routes";
 import Link from "@/components/shared/Link";
-import { Prop_Type } from "@metacensus/api";
+import { Prop_Type } from "@metacensus/library-api";
 import { useMemo } from "react";
 import { Paper } from "../../../../types/Paper";
 import { ChevronRight, CircleCheck, Clipboard } from "lucide-react";

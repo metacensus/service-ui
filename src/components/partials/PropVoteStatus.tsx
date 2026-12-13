@@ -4,7 +4,7 @@ import formatIsoDate from "@/functions/formatIsoDate";
 import { useUsers } from "@/hooks/useUsers";
 import { sameEntityId } from "@/lib/entityId";
 import { tallyVotes } from "./voteTally";
-import type { VoteRecord } from "@metacensus/api";
+import type { VoteRecord } from "@metacensus/library-api";
 import { useState } from "react";
 import { Prop } from "../../../types/Prop";
 import MyDrawer from "../shared/Drawer";

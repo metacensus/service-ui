@@ -1,4 +1,4 @@
-import type { TopicRecord } from "@metacensus/api";
+import type { TopicRecord } from "@metacensus/library-api";
 
 /** Fields the contract's Topic lacks; the Client never fills them. #11 drops domain and categories; the rest wait on the contract. */
 export type Topic = TopicRecord & {

@@ -2,7 +2,7 @@ import { apiClient } from "@/lib/apiClient";
 import { PasskeyError, registerPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
-import { ApiError } from "@metacensus/api";
+import { ApiError } from "@metacensus/library-api";
 import {
   Button,
   Card,

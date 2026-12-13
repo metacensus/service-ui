@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Vote_Position, type VoteRecord } from "@metacensus/api";
+import { Vote_Position, type VoteRecord } from "@metacensus/library-api";
 import {
   citationsFromVotes,
   excerptForCitation,
