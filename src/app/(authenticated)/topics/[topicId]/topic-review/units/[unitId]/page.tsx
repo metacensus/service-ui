@@ -2,8 +2,8 @@
 
 import { useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import Link from "@/components/shared/Link";
-import { Button } from "@/components/ui/button";
+import { Button } from "@metacensus/library-ui";
+import { useRouterLink } from "@/lib/routerLink";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSearchParams } from "@/lib/next-navigation-compat";
 import {
@@ -37,6 +37,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
   const backHref = reviewBackHref(base, origin);
   const backLabel = reviewBackLabel(origin);
+  const backLink = useRouterLink()(backHref);
 
   const runId = resolveRunId(topicId);
   const { query: indexQuery, index, tasks } = useReviewIndex(runId);
@@ -52,7 +53,6 @@ const TopicReviewUnit = ({ params }: Props) => {
     reviewSeed,
     reviewSeedPending,
     actionsQuery,
-    setReviewerName,
     bulkUpsertActions,
     addComment,
   } = useReviewState(topicId, runId);
@@ -86,15 +86,17 @@ const TopicReviewUnit = ({ params }: Props) => {
     [schemaQuery.data]
   );
 
-  const frame = (children: ReactNode) => (
+  const frame = (children: ReactNode, { back = true }: { back?: boolean } = {}) => (
     <div>
       <ReviewSubNav topicId={topicId} dataMode={origin?.mode ?? null} />
       <ReviewStorageNotice mode={storageMode} />
-      <div className="mt-6">
-        <Button asChild size="xs" variant="outline">
-          <Link href={backHref}>{backLabel}</Link>
-        </Button>
-      </div>
+      {back && (
+        <div className="mt-6">
+          <Button variant="secondary" href={backLink.href} {...backLink.linkProps}>
+            {backLabel}
+          </Button>
+        </div>
+      )}
       {children}
     </div>
   );
@@ -152,6 +154,7 @@ const TopicReviewUnit = ({ params }: Props) => {
       base={base}
       origin={origin}
       backHref={backHref}
+      backLabel={backLabel}
       doc={docQuery.data}
       detail={detail}
       task={inScope}
@@ -163,10 +166,10 @@ const TopicReviewUnit = ({ params }: Props) => {
       reviewSeed={reviewSeed}
       comments={comments}
       reviewerName={reviewerName}
-      setReviewerName={setReviewerName}
       bulkUpsertActions={bulkUpsertActions}
       addComment={addComment}
-    />
+    />,
+    { back: false }
   );
 };
 
