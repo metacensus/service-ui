@@ -4,10 +4,11 @@ import type { Paper } from "../../types/Paper";
 import { papersReviewStatus, type PapersReview } from "./usePaperReviewProgress";
 
 // The hook's per-paper reads take the legacy Paper and the contract's Publication alike.
-type Args = Parameters<PapersReview["progressFor"] | PapersReview["isAdjudicated"]>[0];
-type Satisfies = [Paper, Publication] extends [Args, Args] ? true : never;
-const _bothCarryAPmid: Satisfies = true;
-void _bothCarryAPmid;
+type Reads<Arg> = [Paper, Publication] extends [Arg, Arg] ? true : never;
+const _progressFor: Reads<Parameters<PapersReview["progressFor"]>[0]> = true;
+const _isAdjudicated: Reads<Parameters<PapersReview["isAdjudicated"]>[0]> = true;
+void _progressFor;
+void _isAdjudicated;
 
 describe("papersReviewStatus", () => {
   it("is loading while the index, actions or seed is pending, so seeded papers never flash unreviewed", () => {
