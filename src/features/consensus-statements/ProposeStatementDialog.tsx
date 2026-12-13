@@ -1,0 +1,97 @@
+import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { useToast } from "@/hooks/use-toast";
+import { propsQuery } from "@/hooks/useProps";
+import { apiClient } from "@/lib/apiClient";
+import { Prop_Type } from "@metacensus/library-api";
+import { Button, Dialog, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+
+type ProposeStatementDialogProps = {
+  open: boolean;
+  onClose: () => void;
+  topicId: string;
+  topicName: string | undefined;
+};
+
+export function ProposeStatementDialog({
+  open,
+  onClose,
+  topicId,
+  topicName,
+}: ProposeStatementDialogProps) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={topicName ? `Propose a statement for ${topicName}` : "Propose a statement"}
+      busy={busy}
+      className="m-auto"
+    >
+      {open && <ProposeForm topicId={topicId} onDone={onClose} onBusy={setBusy} />}
+    </Dialog>
+  );
+}
+
+type ProposeFormProps = {
+  topicId: string;
+  onDone: () => void;
+  onBusy: (busy: boolean) => void;
+};
+
+function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<{ statement: string }>();
+
+  const propose = useMutation({
+    mutationFn: (description: string) =>
+      apiClient.createProp({
+        topicId,
+        content: { topicId, type: Prop_Type.Statement, description },
+      }),
+    onMutate: () => onBusy(true),
+    onSettled: () => onBusy(false),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: propsQuery(topicId).queryKey });
+      toast({ title: "Statement proposed", description: "It is open for votes." });
+      onDone();
+    },
+  });
+
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={handleSubmit(({ statement }) => propose.mutate(statement))}
+    >
+      <Field error={errors.statement?.message}>
+        <Label>Statement</Label>
+        <Textarea
+          {...register("statement", { required: "Write the statement to vote on." })}
+          placeholder="What should the topic agree on?"
+        />
+      </Field>
+      <StatusLine state={propose.isPending ? "busy" : propose.isError ? "failed" : "idle"}>
+        {propose.isPending
+          ? "Proposing the statement…"
+          : propose.isError
+            ? `The statement was not proposed: ${signedWriteError(propose.error)}`
+            : "Members vote on it once it is proposed."}
+      </StatusLine>
+      <div className="flex flex-col gap-2">
+        <div>
+          <Button type="submit" disabled={propose.isPending}>
+            Propose
+          </Button>
+        </div>
+        <SignPrompt action="Proposing a statement" />
+      </div>
+    </form>
+  );
+}

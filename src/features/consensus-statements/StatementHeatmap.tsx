@@ -9,7 +9,7 @@ export const StatementHeatmap = ({
   votes = [],
 }: {
   statement: string;
-  votes: VoteRecord[];
+  votes: readonly VoteRecord[];
 }) => {
   const citations = useMemo(() => citationsFromVotes(votes), [votes]);
 
