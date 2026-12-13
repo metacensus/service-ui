@@ -236,6 +236,9 @@ export function computeReviewPanelStats(
 export type DecidedTaskEntry = {
   row: ReviewTaskRow;
   action: StoredReviewAction["action"];
+  /** Who decided it, and when. */
+  reviewer: string;
+  at: string;
   /** Decided by the simulated seed alone, with no real action. */
   seeded?: true;
 };
@@ -254,8 +257,14 @@ export function decidedTaskHistory(
         if (a && (!last || a.id > last.id)) last = a;
       }
       return last
-        ? { row, action: last.action }
-        : { row, action: seed?.action ?? "approve", seeded: true as const };
+        ? { row, action: last.action, reviewer: last.reviewed_by, at: last.reviewed_at }
+        : {
+            row,
+            action: seed?.action ?? "approve",
+            reviewer: seed?.reviewer ?? "",
+            at: seed?.reviewedAt ?? "",
+            seeded: true as const,
+          };
     });
 }
 

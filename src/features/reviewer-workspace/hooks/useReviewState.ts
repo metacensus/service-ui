@@ -10,6 +10,7 @@ import type {
   ReviewAction,
   ReviewerPersistenceAdapter,
 } from "../types";
+import { useReviewerIdentity } from "./useReviewerIdentity";
 import { reviewerWorkspaceQueryKeys } from "./useRunSnapshot";
 
 function requireAdapter(
@@ -21,6 +22,7 @@ function requireAdapter(
 
 export function useReviewState(topicId: string, runId: string | null) {
   const queryClient = useQueryClient();
+  const member = useReviewerIdentity();
   const enabled = runId !== null;
   const queryRunId = runId ?? "unresolved";
 
@@ -144,7 +146,7 @@ export function useReviewState(topicId: string, runId: string | null) {
     reviewSeedPending: enabled && seedQuery.isPending,
     actionHistory: actionHistoryQuery.data ?? [],
     comments: commentsQuery.data ?? [],
-    reviewerName: reviewerNameQuery.data ?? null,
+    reviewerName: member ?? reviewerNameQuery.data ?? null,
     storageMode: storageModeQuery.data ?? "persistent",
     actionsQuery,
     actionHistoryQuery,
