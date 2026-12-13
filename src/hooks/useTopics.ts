@@ -34,3 +34,11 @@ export const membersQuery = (topicId: string) =>
 
 export const useMembers = (topicId: string) =>
   useQuery(membersQuery(topicId));
+
+/** Under `membersQuery`'s key, so invalidating a topic's members recounts them. */
+export const memberCountQuery = (topicId: string) =>
+  queryOptions({
+    queryKey: ["members", topicId, "count"],
+    queryFn: async (): Promise<number> =>
+      (await apiClient.listMembers({ topicId })).length,
+  });

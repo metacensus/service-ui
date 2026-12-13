@@ -1,0 +1,34 @@
+import { propsQuery } from "@/hooks/useProps";
+import { topicsQuery } from "@/hooks/useTopics";
+import { apiClient } from "@/lib/apiClient";
+import { Prop_Type, type TopicRecord } from "@metacensus/library-api";
+import { mutationOptions, type QueryClient } from "@tanstack/react-query";
+
+export type NewTopic = Pick<TopicRecord, "name" | "description"> & {
+  question: string;
+  /** The topic an earlier attempt created, so a retry proposes only its question. */
+  topicId?: string;
+};
+
+/** Two signed writes: the topic, then its question as a `TopicQuestion` prop. */
+export const createTopicMutation = (
+  queryClient: QueryClient,
+  onTopicCreated: (topicId: string) => void,
+  onCreated: () => void
+) =>
+  mutationOptions({
+    mutationFn: async ({ question, topicId: created, ...content }: NewTopic) => {
+      let topicId = created;
+      if (topicId === undefined) {
+        topicId = (await apiClient.createTopic({ content })).id;
+        onTopicCreated(topicId);
+        await queryClient.invalidateQueries({ queryKey: topicsQuery.queryKey });
+      }
+      await apiClient.createProp({
+        topicId,
+        content: { topicId, type: Prop_Type.TopicQuestion, description: question },
+      });
+      await queryClient.invalidateQueries({ queryKey: propsQuery(topicId).queryKey });
+    },
+    onSuccess: onCreated,
+  });

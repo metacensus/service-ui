@@ -26,9 +26,7 @@ import NotFoundPage from "@/app/(marketing)/not-found/page";
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
 import Contributors from "@/app/(authenticated)/contributors/page";
-import Topics from "@/app/(authenticated)/topics/page";
 import TopicDashboard from "@/app/(authenticated)/topics/[topicId]/topic-dashboard/page";
-import TopicDetails from "@/app/(authenticated)/topics/[topicId]/topic-details/page";
 import TopicPapers from "@/app/(authenticated)/topics/[topicId]/topic-papers/page";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import TopicContributors from "@/app/(authenticated)/topics/[topicId]/topic-contributors/page";
@@ -39,6 +37,7 @@ import TopicReviewUnit from "@/app/(authenticated)/topics/[topicId]/topic-review
 import TopicReviewSchema from "@/app/(authenticated)/topics/[topicId]/topic-review/schema/page";
 import TopicReviewData from "@/app/(authenticated)/topics/[topicId]/topic-review/data/page";
 import { Analysis } from "@/features/analysis";
+import { TopicDetailsPage, TopicsPage } from "@/features/topics";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
   parseDataMode,
@@ -47,7 +46,7 @@ import {
 } from "@/features/reviewer-workspace/model/dataMode";
 
 // Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
-import PageHeader from "@/components/partials/PageHeader";
+import TopicHeader from "@/components/partials/TopicHeader";
 import TopicFlowNav from "@/components/partials/topics/TopicFlowNav";
 import { PushRecentlyViewedTopic } from "@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic";
 
@@ -109,7 +108,7 @@ const topicLayoutRoute = createRoute({
     const { topicId } = topicLayoutRoute.useParams();
     return (
       <>
-        <PageHeader pageName="topics" id={topicId} titleProp="name" />
+        <TopicHeader topicId={topicId} />
         <TopicFlowNav topicId={topicId} />
         <PushRecentlyViewedTopic topicId={topicId} />
         <Outlet />
@@ -185,7 +184,7 @@ const topicsRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: "/topics",
   head: () => pageHead({ title: "Topics" }),
-  component: Topics,
+  component: TopicsPage,
 });
 
 const topicDashboardRoute = createRoute({
@@ -204,7 +203,7 @@ const topicDetailsRoute = createRoute({
   head: topicHead("Details"),
   component: function TopicDetailsRoute() {
     const { topicId } = topicDetailsRoute.useParams();
-    return <TopicDetails params={{ topicId }} />;
+    return <TopicDetailsPage topicId={topicId} />;
   },
 });
 
