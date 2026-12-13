@@ -7,8 +7,8 @@ help: ## — list the targets
 deps: ## — install from the lockfile
 	npm ci
 
-browsers: ## — install Chromium and, on Linux, its system libraries
-	npx playwright install --with-deps chromium
+browsers: ## — install Chromium, Firefox and WebKit and, on Linux, their system libraries
+	npx playwright install --with-deps chromium firefox webkit
 
 typecheck: ## — tsc without emit
 	npm run -s tsc
