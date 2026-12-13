@@ -46,7 +46,7 @@ import {
 } from "@/features/reviewer-workspace/model/dataMode";
 
 // Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
-import PageHeader from "@/components/partials/PageHeader";
+import TopicHeader from "@/components/partials/TopicHeader";
 import TopicFlowNav from "@/components/partials/topics/TopicFlowNav";
 import { PushRecentlyViewedTopic } from "@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic";
 
@@ -108,7 +108,7 @@ const topicLayoutRoute = createRoute({
     const { topicId } = topicLayoutRoute.useParams();
     return (
       <>
-        <PageHeader pageName="topics" id={topicId} titleProp="name" />
+        <TopicHeader topicId={topicId} />
         <TopicFlowNav topicId={topicId} />
         <PushRecentlyViewedTopic topicId={topicId} />
         <Outlet />
