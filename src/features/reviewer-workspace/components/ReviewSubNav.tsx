@@ -1,6 +1,6 @@
 "use client";
 
-import { Tabs } from "@metacensus/library-ui";
+import { Tabs, type NavLink } from "@metacensus/library-ui";
 import { usePathname, useSearchParams } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
 import type { DataMode } from "@/features/reviewer-workspace/model/dataMode";
@@ -31,11 +31,10 @@ const ReviewSubNav = ({ topicId, dataMode }: ReviewSubNavProps) => {
     <Tabs
       label="Review sections"
       className="mt-6"
-      links={sections.map(({ label, path, search }) => ({
-        label,
-        ...routerLink(path + search),
-        current: activePath === path,
-      }))}
+      links={sections.map(({ label, path, search }): NavLink => {
+        const { href, linkProps } = routerLink(path + search);
+        return { label, href, linkProps, current: activePath === path };
+      })}
     />
   );
 };

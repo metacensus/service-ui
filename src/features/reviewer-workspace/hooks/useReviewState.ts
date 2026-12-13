@@ -146,7 +146,7 @@ export function useReviewState(topicId: string, runId: string | null) {
     reviewSeedPending: enabled && seedQuery.isPending,
     actionHistory: actionHistoryQuery.data ?? [],
     comments: commentsQuery.data ?? [],
-    reviewerName: member ?? reviewerNameQuery.data ?? null,
+    reviewerName: member,
     storageMode: storageModeQuery.data ?? "persistent",
     actionsQuery,
     actionHistoryQuery,

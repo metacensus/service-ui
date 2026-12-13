@@ -49,6 +49,7 @@ const ReviewWorkspaceMenu = ({
   };
 
   const reset = async () => {
+    if (resetting) return;
     setResetting(true);
     try {
       await onReset();

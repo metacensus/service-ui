@@ -250,21 +250,19 @@ export function decidedTaskHistory(
 ): DecidedTaskEntry[] {
   return rows
     .filter((row) => row.progress.cleared)
-    .map((row) => {
+    .flatMap((row): DecidedTaskEntry[] => {
       let last: StoredReviewAction | null = null;
       for (const m of row.task.unit.members) {
         const a = resolveReview(actions, row.task.paperId, m.row_index, m.field, seed).action;
         if (a && (!last || a.id > last.id)) last = a;
       }
-      return last
-        ? { row, action: last.action, reviewer: last.reviewed_by, at: last.reviewed_at }
-        : {
-            row,
-            action: seed?.action ?? "approve",
-            reviewer: seed?.reviewer ?? "",
-            at: seed?.reviewedAt ?? "",
-            seeded: true as const,
-          };
+      if (last) {
+        return [{ row, action: last.action, reviewer: last.reviewed_by, at: last.reviewed_at }];
+      }
+      // A cleared task with no action is cleared by the seed.
+      return seed
+        ? [{ row, action: seed.action, reviewer: seed.reviewer, at: seed.reviewedAt, seeded: true }]
+        : [];
     });
 }
 
