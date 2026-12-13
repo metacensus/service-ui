@@ -59,6 +59,10 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Preflight zeroes a dialog's margin, which is what centres it. */
+  dialog {
+    margin: auto;
+  }
   /* Tailwind 4's preflight leaves buttons the default cursor. */
   button:not(:disabled),
   [role="button"]:not(:disabled) {
