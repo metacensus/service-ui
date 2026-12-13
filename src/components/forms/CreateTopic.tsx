@@ -1,6 +1,7 @@
 "use client";
 
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { useCanSign } from "@/hooks/useCanSign";
 import { apiClient } from "@/lib/apiClient";
 import { FieldError, Notice } from "@metacensus/library-ui";
 import { PlusIcon, X } from "lucide-react";
@@ -31,6 +32,7 @@ const CreateTopic = ({ setOpen }: CreateTopicProps) => {
     formState: { errors },
   } = useForm<CreateTopicInputs>();
 
+  const canSign = useCanSign();
   const { mutate, isPending, error } = useMutation({
     mutationFn: (content: CreateTopicInputs) =>
       apiClient.createTopic({ content }),
@@ -78,7 +80,7 @@ const CreateTopic = ({ setOpen }: CreateTopicProps) => {
       </div>
       {error && <Notice role="alert">{signedWriteError(error)}</Notice>}
       <div className="flex gap-3 mt-0 xl:mt-12">
-        <Button variant="primary" type="submit" size="sm" disabled={isPending}>
+        <Button variant="primary" type="submit" size="sm" disabled={isPending || !canSign}>
           <PlusIcon className="w-5 h-5 mr-2" />
           <span>Create Topic</span>
         </Button>

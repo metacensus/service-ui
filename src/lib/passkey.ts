@@ -1,4 +1,4 @@
-import { encodePublicKey } from "@metacensus/library-api/signing";
+import { decodePublicKey, encodePublicKey, keyId } from "@metacensus/library-api/signing";
 import { get, set } from "@/lib/indexdb";
 
 const STORE_KEY = "passkey";
@@ -8,12 +8,21 @@ export interface Passkey {
   publicKey: string;
 }
 
+/** What each way a passkey can fail tells the person, at sign-up and at a signed write alike. */
+export const passkeyReasons = {
+  cancelled: "The passkey prompt didn't finish. Try again.",
+  failed: "Your device couldn't create or use a passkey.",
+  unsupported:
+    "This browser can't use a passkey. Update it to Safari 18.2 or Chrome 140 or later, or use another browser.",
+  unset: "Signing isn't set up on this device.",
+} as const;
+
 export class PasskeyError extends Error {
   constructor(
-    readonly reason: "cancelled" | "failed" | "unsupported",
+    readonly reason: keyof typeof passkeyReasons,
     options?: ErrorOptions
   ) {
-    super(`Passkey ${reason}`, options);
+    super(passkeyReasons[reason], options);
     this.name = "PasskeyError";
   }
 }
@@ -99,3 +108,7 @@ export async function registerPasskey(user: {
 export function getPasskey(): Promise<Passkey | undefined> {
   return get<Passkey>(STORE_KEY);
 }
+
+/** The id a signature by this passkey carries. */
+export const passkeyKeyId = async (passkey: Passkey): Promise<string> =>
+  keyId(await decodePublicKey(passkey.publicKey));

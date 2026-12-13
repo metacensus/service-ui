@@ -1,21 +1,61 @@
 import { ApiError } from "@metacensus/library-api";
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PasskeyError } from "@/lib/passkey";
+import CreateConsensusStatement from "@/components/forms/CreateConsensusStatement/CreateConsensusStatement";
+import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
+import CreateTopic from "@/components/forms/CreateTopic";
+import { canSignQuery } from "@/hooks/useCanSign";
+import { PasskeyError, passkeyReasons } from "@/lib/passkey";
+import queryClient from "@/lib/queryClient";
 import { SignPrompt, signedWriteError } from "./SignedWrite";
 
+/** As the markup escapes it. */
+const READ_ONLY = "Signing isn&#x27;t set up on this device.";
+
+/** Renders `node` once the device's signing has been read as `canSign`, or while it is still loading. */
+function renderOn(canSign: boolean | undefined, node: ReactNode): string {
+  queryClient.clear();
+  if (canSign !== undefined) queryClient.setQueryData(canSignQuery.queryKey, canSign);
+  return renderToStaticMarkup(<QueryClientProvider client={queryClient}>{node}</QueryClientProvider>);
+}
+
+const submitDisabled = (html: string) => /<button[^>]*type="submit"[^>]*disabled=""/.test(html);
+
 describe("SignPrompt", () => {
-  it("names the prompt the write raises", () => {
-    expect(renderToStaticMarkup(<SignPrompt action="Creating a topic" />)).toContain(
-      "Creating a topic asks your device for Face ID, Touch ID or your PIN."
-    );
+  it.each([
+    ["can sign", true],
+    ["is still being read", undefined],
+  ])("names the prompt the write raises when the device %s", (_, canSign) => {
+    const html = renderOn(canSign, <SignPrompt action="Creating a topic" />);
+    expect(html).toContain("Creating a topic asks your device for Face ID, Touch ID or your PIN.");
+    expect(html).not.toContain(READ_ONLY);
+  });
+
+  it("says signing isn't set up when the device can't sign", () => {
+    const html = renderOn(false, <SignPrompt action="Creating a topic" />);
+    expect(html).toContain(READ_ONLY);
+    expect(html).not.toContain("Face ID");
+  });
+});
+
+describe("signed write controls", () => {
+  const noop = () => {};
+  it.each([
+    ["create topic", <CreateTopic setOpen={noop} />],
+    ["propose a statement", <CreateConsensusStatement topicId="t" setDrawerOpen={noop} />],
+    ["propose a question", <CreateMetaAnalysisQuestion topicId="t" setDrawerOpen={noop} />],
+  ])("%s is disabled only on a device that can't sign", (_, control) => {
+    expect(submitDisabled(renderOn(false, control))).toBe(true);
+    expect(submitDisabled(renderOn(true, control))).toBe(false);
+    expect(submitDisabled(renderOn(undefined, control))).toBe(false);
   });
 });
 
 describe("signedWriteError", () => {
-  it("tells a cancelled prompt from a failed passkey", () => {
-    expect(signedWriteError(new PasskeyError("cancelled"))).toMatch(/didn't finish/);
-    expect(signedWriteError(new PasskeyError("failed"))).toMatch(/couldn't use its passkey/);
+  it.each(Object.entries(passkeyReasons))("says a %s passkey in the shared words", (reason, text) => {
+    expect(signedWriteError(new PasskeyError(reason as keyof typeof passkeyReasons))).toBe(text);
   });
 
   it("does not show the server's body", () => {

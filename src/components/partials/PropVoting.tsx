@@ -1,5 +1,6 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
+import { useCanSign } from "@/hooks/useCanSign";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { voteKey } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
@@ -44,6 +45,7 @@ const PropVoting = ({
 }: PropVotingProps) => {
   const { toast } = useToast();
   const { userId } = useGetUserId();
+  const canSign = useCanSign();
   const statementRef = useRef<HTMLParagraphElement>(null);
 
   const [votingComment, setVotingComment] = useState("");
@@ -251,7 +253,7 @@ const PropVoting = ({
               type="button"
               className="gap-2 px-2 py-1"
               onClick={handleSubmitVote}
-              disabled={!votingOption || !userId}
+              disabled={!votingOption || !userId || !canSign}
             >
               <span className="text-sm">Cast Vote</span>
             </Button>

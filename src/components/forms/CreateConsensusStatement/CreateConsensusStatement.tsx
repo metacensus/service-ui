@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
+import { useCanSign } from "@/hooks/useCanSign";
 import { propsQuery } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
@@ -34,6 +35,7 @@ const CreateConsensusStatement: React.FC<CreateConsensusStatementProps> = ({
   } = useForm<FormValues>();
 
   const { toast } = useToast();
+  const canSign = useCanSign();
 
   const onSubmit: SubmitHandler<FormValues> = async (data) => {
     try {
@@ -91,7 +93,7 @@ const CreateConsensusStatement: React.FC<CreateConsensusStatementProps> = ({
 
       {/* Submit Button */}
       <div className="mt-6">
-        <Button type="submit" variant="primary" disabled={isSubmitting}>
+        <Button type="submit" variant="primary" disabled={isSubmitting || !canSign}>
           {isSubmitting ? "Submitting..." : "Submit"}
         </Button>
       </div>

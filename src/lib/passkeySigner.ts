@@ -1,12 +1,10 @@
 import type { Signer } from "@metacensus/library-api";
 import {
-  decodePublicKey,
   interpretation,
-  keyId,
   userChallenge,
 } from "@metacensus/library-api/signing";
 
-import { getPasskey, passkeyCeremony, PasskeyError } from "@/lib/passkey";
+import { getPasskey, passkeyCeremony, PasskeyError, passkeyKeyId } from "@/lib/passkey";
 
 const base64url = (bytes: ArrayBuffer) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -16,10 +14,10 @@ const base64url = (bytes: ArrayBuffer) =>
 
 export const passkeySigner: Signer = async (content, contentType) => {
   const passkey = await getPasskey();
-  if (!passkey) throw new PasskeyError("failed");
+  if (!passkey) throw new PasskeyError("unset");
 
   const interp = interpretation(contentType);
-  const kid = await keyId(await decodePublicKey(passkey.publicKey));
+  const kid = await passkeyKeyId(passkey);
   // Whole seconds: the server re-emits `time` through protojson, which drops a
   // `.000` and breaks the digest (metacensus/library-api#109).
   const time = new Date().toISOString().replace(/\.\d+Z$/, "Z");
