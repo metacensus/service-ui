@@ -72,8 +72,8 @@ export function DashboardView({
         </EmptyState>
       ) : (
         <DataTable
-          label="Your topics"
-          filterLabel="Filter your topics"
+          label="Topics"
+          filterLabel="Filter topics"
           rows={state.rows}
           columns={columns}
           rowKey={(row) => row.id}
