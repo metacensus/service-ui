@@ -21,6 +21,11 @@ describe("joinMembers", () => {
     const joined = joinMembers([{ id: "u1" }, { id: "u2" }], [{ data: ada }, {}]);
     expect(joined.map(memberName)).toEqual(["Ada", "u2"]);
   });
+
+  it("names a member whose user is loading with a placeholder", () => {
+    const joined = joinMembers([{ id: "u1" }], [{ isPending: true }]);
+    expect(joined.map(memberName)).toEqual(["Loading…"]);
+  });
 });
 
 describe("userQuery", () => {

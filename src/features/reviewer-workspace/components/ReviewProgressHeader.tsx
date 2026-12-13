@@ -1,6 +1,6 @@
 "use client";
 
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, Checkbox, StatusChip } from "@metacensus/library-ui";
 import { REVIEW_TASK_KINDS } from "../data/reviewIndex";
 import { fmt } from "../model/display";
 import type { ReviewPanelStats } from "../model/reviewTasks";
@@ -16,31 +16,32 @@ const ReviewProgressHeader = ({
   onIncludeNonAmbiguous,
 }: ReviewProgressHeaderProps) => {
   return (
-    <Card>
-      <CardContent className="p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="text-sm text-foreground">
-            <span className="text-2xl font-bold text-foreground">
-              {fmt(panel.made)}/{fmt(panel.total)}
-            </span>{" "}
-            review tasks decided
-          </div>
-          <div className="text-sm">
-            {panel.allDecided ? (
-              <span className="rounded-md bg-green-100 px-2 py-1 text-xs font-bold text-green-800">
-                {panel.includeNonAmbiguous
-                  ? "All review tasks decided"
-                  : "All ambiguous review tasks decided"}
-              </span>
-            ) : (
-              <span className="text-foreground">
-                {fmt(panel.remaining)}{" "}
-                {panel.remaining === 1 ? "task" : "tasks"} remaining
-              </span>
-            )}
-          </div>
-        </div>
-
+    <Card
+      title="Progress"
+      level={2}
+      meta={
+        <>
+          <strong>
+            {fmt(panel.made)}/{fmt(panel.total)}
+          </strong>{" "}
+          review tasks decided
+        </>
+      }
+      status={
+        panel.allDecided ? (
+          <StatusChip tone="positive">
+            {panel.includeNonAmbiguous
+              ? "All review tasks decided"
+              : "All ambiguous review tasks decided"}
+          </StatusChip>
+        ) : (
+          <StatusChip tone="progress">
+            {`${fmt(panel.remaining)} ${panel.remaining === 1 ? "task" : "tasks"} remaining`}
+          </StatusChip>
+        )
+      }
+    >
+      <div>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {REVIEW_TASK_KINDS.map((kind) => {
             const progress = panel.byKind[kind];
@@ -69,16 +70,13 @@ const ReviewProgressHeader = ({
           })}
         </div>
 
-        <label className="mt-4 flex w-fit cursor-pointer items-center gap-1.5 text-xs text-foreground">
-          <input
-            type="checkbox"
-            className="h-4 w-4"
-            checked={panel.includeNonAmbiguous}
-            onChange={(event) => onIncludeNonAmbiguous(event.target.checked)}
-          />
-          Include non-ambiguous extractions
-        </label>
-      </CardContent>
+        <Checkbox
+          className="mt-4"
+          label="Include non-ambiguous extractions"
+          checked={panel.includeNonAmbiguous}
+          onChange={(event) => onIncludeNonAmbiguous(event.target.checked)}
+        />
+      </div>
     </Card>
   );
 };

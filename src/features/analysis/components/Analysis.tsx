@@ -5,7 +5,6 @@ import { questionOf } from "../model/question";
 
 const noop = () => {};
 
-/** A topic's report: its question, then what the papers found. */
 const Analysis = ({ topicId }: { topicId: string }) => {
   const { data, isPending, isError, refetch } = useProps(topicId);
   const question = data ? questionOf(data) : undefined;
