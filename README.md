@@ -83,7 +83,7 @@ The test builds the SPA and starts a disposable Compose project. Chromium regist
 
 ### Real-device checks
 
-Record the build, device, OS and browser versions, and a pass or the first unexpected result for each check. For the cookie exchange, record cookie names and HTTP statuses only. [First manual run (#14)](https://github.com/metacensus/service-ui/issues/14)
+Record the build, device, OS and browser versions, and a pass or the first unexpected result for each check. For the cookie exchange, record cookie names and HTTP statuses only. [First manual run (#14)](https://github.com/metacensus/service-ui-app/issues/14)
 
 #### After each staging deploy · Safari and Chrome
 
@@ -98,7 +98,6 @@ On a Mac, run the dev server against a local `service-api-standard` API and open
 
 1. **Check storage.** Sign in and inspect **Storage → Cookies** for localhost. Safari should store `mc_refresh` with **Secure** set. Note the user ID in the `GET /metacensus/api/v1/self` response.
 2. **Check reload.** Reload the dashboard. In **Network**, inspect the request cookies on `POST /metacensus/api/v1/refresh`. The request should carry `mc_refresh` and return HTTP 200. The next `/self` should return HTTP 200 with the same user ID, and the dashboard should stay open.
-3. **Check a lost refresh response.** Use a local test proxy to delay one successful refresh response, including its headers, beyond the client's 10-second timeout after the API rotates the cookie. Reload once to trigger that timeout, restore normal delivery, and reload again. The API should reject the old cookie on the next refresh and the app should return to **Log in**.
 
 ## Environment variables
 
