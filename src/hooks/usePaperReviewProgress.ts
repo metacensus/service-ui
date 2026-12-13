@@ -11,14 +11,14 @@ import {
   progressForPaper,
   reviewPaperIdsByPmid,
   type PaperReviewProgress,
+  type PmidRecord,
 } from "@/functions/paperReviewProgress";
-import type { Paper } from "../../types/Paper";
 
 export type PapersReview = {
   /** "unavailable": no run, or the index or the Review store failed; place by stored status. */
   status: "loading" | "ready" | "unavailable";
-  progressFor: (paper: Paper) => PaperReviewProgress | null;
-  isAdjudicated: (paper: Paper) => boolean;
+  progressFor: (paper: PmidRecord) => PaperReviewProgress | null;
+  isAdjudicated: (paper: PmidRecord) => boolean;
   actions: StoredReviewAction[];
   seed: ReviewSeed | null;
 };
@@ -57,11 +57,11 @@ export function usePaperReviewProgress(topicId: string): PapersReview {
     [status, tasks, actions, reviewSeed]
   );
   const progressFor = useCallback(
-    (paper: Paper) => progressForPaper(paper, byPmid, progress),
+    (paper: PmidRecord) => progressForPaper(paper, byPmid, progress),
     [byPmid, progress]
   );
   const isAdjudicated = useCallback(
-    (paper: Paper) => progressFor(paper)?.adjudicated ?? false,
+    (paper: PmidRecord) => progressFor(paper)?.adjudicated ?? false,
     [progressFor]
   );
   return { status, progressFor, isAdjudicated, actions, seed: reviewSeed };
