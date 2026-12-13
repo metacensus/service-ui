@@ -43,8 +43,7 @@ const box = (r: SourceRect) => ({
 });
 
 // A page is a canvas with a transparent text layer over it, so the browser can
-// select text, and overlays for highlights. The wrapper's `aria-label` is how
-// capturePdfSelection finds the page a selection falls on. Pages draw once they
+// select text, and overlays for highlights. The wrapper's `aria-label` names its page. Pages draw once they
 // scroll near the viewport and are released when they leave it.
 function PdfPage({
   pdf,

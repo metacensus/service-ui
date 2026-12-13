@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useSessionNameSuggestion } from "../hooks/useReviewerIdentity";
+import { useReviewerIdentity } from "../hooks/useReviewerIdentity";
 
 type ReviewerIdentityControlProps = {
   reviewerName: string | null;
@@ -17,7 +17,7 @@ const ReviewerIdentityControl = ({
   reviewerName,
   onSave,
 }: ReviewerIdentityControlProps) => {
-  const suggestion = useSessionNameSuggestion();
+  const suggestion = useReviewerIdentity();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
 
