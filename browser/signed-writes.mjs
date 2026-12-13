@@ -96,12 +96,14 @@ export async function checkWrites(browser, origin, api) {
   const userId = await createAccountAndLogIn(page, origin);
   await checkReload(page, origin, userId);
   await page.getByRole("link", { name: "Topics", exact: true }).first().click();
-  await page.getByRole("button", { name: "Create Topic" }).click();
+  await page.getByRole("button", { name: "Create topic", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const name = `Browser topic ${randomUUID()}`;
   const description = "Topic signed in Chromium and read back from Postgres.";
-  await dialog.getByLabel("Topic Name").fill(name);
-  await dialog.getByLabel("Topic Description").fill(description);
+  const question = "Does the evidence support this topic?";
+  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await dialog.getByLabel("Description", { exact: true }).fill(description);
+  await dialog.getByLabel("Question", { exact: true }).fill(question);
 
   async function credential() {
     const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });
@@ -109,21 +111,19 @@ export async function checkWrites(browser, origin, api) {
     return credentials[0];
   }
 
-  async function submitSignedRecord({ path, notice, button, content }) {
-    await dialog.getByText(notice, { exact: true }).waitFor();
-    const before = await credential();
-    const createURL = new URL(path, origin);
+  const posted = (url) => (response) => response.url() === url && response.request().method() === "POST";
+  // WebAuthn puts the four-byte signature counter after the RP ID hash and flags.
+  const signedCount = (record) =>
+    Buffer.from(record.userSignature.assertion.authenticatorData, "base64url").readUInt32BE(33);
+
+  /** Checks one signed POST's response against the API's read of the record it wrote. */
+  async function readBack({ created, path, content }) {
     const voteList = path.endsWith("/vote");
-    const [created] = await Promise.all([
-      page.waitForResponse((response) => response.url() === createURL.href && response.request().method() === "POST"),
-      dialog.getByRole("button", { name: button, exact: true }).click(),
-    ]);
     assert.equal(created.status(), 200, `POST ${path} failed`);
     const record = await created.json();
     if (!voteList) assert.ok(record.id, "creation must return the minted ID");
     const authorization = await created.request().headerValue("authorization");
     assert.ok(authorization, "creation must use the logged-in session");
-    await dialog.waitFor({ state: "hidden" });
 
     const readPath = voteList ? path : path + "/" + encodeURIComponent(record.id);
     const readURL = new URL(readPath, api);
@@ -135,22 +135,52 @@ export async function checkWrites(browser, origin, api) {
     assert.deepEqual(stored, record, "the API read must return the record just written");
     assert.deepEqual(stored.userSignature.assertion, created.request().postDataJSON().userSignature.assertion);
     assert.partialDeepStrictEqual(stored.content, content);
+    return stored;
+  }
+
+  async function submitSignedRecord({ path, notice, button, content }) {
+    await dialog.getByText(notice, { exact: true }).waitFor();
+    const before = await credential();
+    const [created] = await Promise.all([
+      page.waitForResponse(posted(new URL(path, origin).href)),
+      dialog.getByRole("button", { name: button, exact: true }).click(),
+    ]);
+    const stored = await readBack({ created, path, content });
+    await dialog.waitFor({ state: "hidden" });
     const after = await credential();
     assert.equal(after.credentialId, before.credentialId);
     assert.equal(after.signCount - before.signCount, 1, "one submit must produce exactly one passkey assertion");
-    // WebAuthn puts the four-byte signature counter after the RP ID hash and flags.
-    const authData = Buffer.from(stored.userSignature.assertion.authenticatorData, "base64url");
-    const storedCount = authData.readUInt32BE(33);
-    assert.equal(storedCount, after.signCount, "stored signature must match the submitted assertion counter");
+    assert.equal(signedCount(stored), after.signCount, "stored signature must match the submitted assertion counter");
     console.log(`POST ${path} signed once (${before.signCount} → ${after.signCount}) and verified by GET`);
     return stored;
   }
 
+  // One submit signs the topic, then proposes its question.
   const topicPath = `${apiPrefix}/topic`;
-  const topic = await submitSignedRecord({
-    path: topicPath, notice: "Creating a topic asks your device for Face ID, Touch ID or your PIN.",
-    button: "Create Topic", content: { name, description },
+  await dialog
+    .getByText("Creating a topic and proposing its question asks your device for Face ID, Touch ID or your PIN.", { exact: true })
+    .waitFor();
+  const before = await credential();
+  const topicURL = new URL(topicPath, origin).href;
+  const [createdTopic, createdQuestion] = await Promise.all([
+    page.waitForResponse(posted(topicURL)),
+    page.waitForResponse((response) =>
+      response.request().method() === "POST" && response.url().startsWith(`${topicURL}/`) && response.url().endsWith("/prop")),
+    dialog.getByRole("button", { name: "Create topic", exact: true }).click(),
+  ]);
+  const topic = await readBack({ created: createdTopic, path: topicPath, content: { name, description } });
+  const questionPath = `${topicPath}/${encodeURIComponent(topic.id)}/prop`;
+  assert.equal(new URL(createdQuestion.url()).pathname, questionPath, "the question must be proposed on the new topic");
+  const topicQuestion = await readBack({
+    created: createdQuestion, path: questionPath, content: { topicId: topic.id, type: "TopicQuestion", description: question },
   });
+  await dialog.waitFor({ state: "hidden" });
+  const after = await credential();
+  assert.equal(after.credentialId, before.credentialId);
+  assert.equal(after.signCount - before.signCount, 2, "creating a topic must produce exactly two passkey assertions");
+  assert.equal(signedCount(topic), before.signCount + 1, "the topic's signature must be the first assertion");
+  assert.equal(signedCount(topicQuestion), after.signCount, "the question's signature must be the second assertion");
+  console.log(`POST ${topicPath} and its question signed twice (${before.signCount} → ${after.signCount}) and verified by GET`);
 
   const topicID = encodeURIComponent(topic.id);
   await page.goto(new URL(`/topics/${topicID}/topic-consensus-statements`, origin).href);
