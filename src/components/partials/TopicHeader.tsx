@@ -2,13 +2,13 @@
 
 import type { TopicRecord } from "@metacensus/library-api";
 import { PageHeader } from "@metacensus/library-ui";
-import { useTopics } from "@/hooks/useTopics";
+import { useTopic } from "@/hooks/useTopics";
 import { useRouterLink } from "@/lib/routerLink";
 
 const TopicHeader = ({ topicId }: { topicId: string }) => {
-  const { data: topics } = useTopics();
+  const { data } = useTopic(topicId);
   const link = useRouterLink();
-  const topic: TopicRecord | undefined = topics?.find((item) => item.id === topicId);
+  const topic: TopicRecord | undefined = data;
 
   return (
     <PageHeader

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import TopicHeader from "./TopicHeader";
 
 vi.mock("@/hooks/useTopics", () => ({
-  useTopics: () => ({
-    data: [{ id: "t1", name: "Sleep", description: "How sleep shapes memory." }],
+  useTopic: () => ({
+    data: { id: "t1", name: "Sleep", description: "How sleep shapes memory." },
   }),
 }));
 vi.mock("@/lib/routerLink", () => ({
