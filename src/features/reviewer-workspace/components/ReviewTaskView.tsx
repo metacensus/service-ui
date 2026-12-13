@@ -11,7 +11,11 @@ import {
 import { useMemo, useState } from "react";
 import { useRouter } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
-import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
+import type {
+  ReviewSource,
+  ReviewTaskDetail,
+  ReviewTasksDocument,
+} from "../data/reviewIndex";
 import { pdfUrl } from "../data/snapshot";
 import type { TaskDecision } from "../model/actionBuilders";
 import { count, displayValue } from "../model/display";
@@ -36,7 +40,7 @@ import {
   type ReviewTask,
   type ReviewTaskRow,
 } from "../model/reviewTasks";
-import type { ReviewSeed } from "../model/rowStatus";
+import { stateTone, type ReviewSeed } from "../model/rowStatus";
 import { REVIEW_TASK_KIND_HEADINGS } from "../model/unitMeta";
 import type {
   CorrectedPayload,
@@ -45,9 +49,11 @@ import type {
   ReviewComment,
   StoredReviewAction,
 } from "../types";
-import ActionControls, { stateTone } from "./ActionControls";
+import ActionControls from "./ActionControls";
 import EvidencePanel from "./EvidencePanel";
-import ReviewTaskQuestionList, { QuestionRowsToggle } from "./ReviewTaskQuestionList";
+import ReviewTaskQuestionList, {
+  QuestionRowsToggle,
+} from "./ReviewTaskQuestionList";
 import ReviewValueDetail from "./ReviewValueDetail";
 
 type ReviewTaskViewProps = {
@@ -101,15 +107,23 @@ const ReviewTaskView = ({
   const single = n === 1;
   const states = useMemo(
     () => taskQuestionStates(paperId, detail, actions, reviewSeed),
-    [paperId, detail, actions, reviewSeed]
+    [paperId, detail, actions, reviewSeed],
   );
   const questionMembers = useMemo(() => taskQuestionMembers(detail), [detail]);
-  const rowEntries = questionMembers.reduce((sum, members) => sum + members.length, 0);
+  const rowEntries = questionMembers.reduce(
+    (sum, members) => sum + members.length,
+    0,
+  );
   const decidedCount = states.filter(isDecided).length;
 
-  const [checked, setChecked] = useState<Set<number>>(() => new Set(openQuestions(states)));
+  const [checked, setChecked] = useState<Set<number>>(
+    () => new Set(openQuestions(states)),
+  );
   const checkedIdx = [...checked].sort((a, b) => a - b);
-  const checkedEntries = checkedIdx.reduce((sum, i) => sum + questionMembers[i].length, 0);
+  const checkedEntries = checkedIdx.reduce(
+    (sum, i) => sum + questionMembers[i].length,
+    0,
+  );
   const [focusIdx, setFocusIdx] = useState<number | null>(null);
   const [activeQuote, setActiveQuote] = useState<ReviewSource | null>(null);
   const [singleRowsOpen, setSingleRowsOpen] = useState(false);
@@ -118,13 +132,17 @@ const ReviewTaskView = ({
   const focusDetail = questionDetail(doc, detail, focus);
   const evidence =
     activeQuote ??
-    (focusIdx !== null ? questionEvidence(doc, detail, focusIdx) : taskFirstQuote(doc, detail));
-  const pdfPath = evidence?.pdf ?? doc.evidence.sources.find((s) => s.pdf)?.pdf ?? null;
+    (focusIdx !== null
+      ? questionEvidence(doc, detail, focusIdx)
+      : taskFirstQuote(doc, detail));
+  const pdfPath =
+    evidence?.pdf ?? doc.evidence.sources.find((s) => s.pdf)?.pdf ?? null;
 
   const taskState = combinedState(states);
 
   const oneChecked = checkedIdx.length === 1 ? checkedIdx[0] : null;
-  const oneCheckedDetail = oneChecked !== null ? questionDetail(doc, detail, oneChecked) : null;
+  const oneCheckedDetail =
+    oneChecked !== null ? questionDetail(doc, detail, oneChecked) : null;
 
   const history = useMemo(
     () =>
@@ -133,7 +151,7 @@ const ReviewTaskView = ({
         paperId,
         members: questionMembers.flat(),
       }),
-    [actions, actionHistory, detail.id, reviewSeed, paperId, questionMembers]
+    [actions, actionHistory, detail.id, reviewSeed, paperId, questionMembers],
   );
 
   // A rejected save throws to the controls, which show it.
@@ -142,10 +160,11 @@ const ReviewTaskView = ({
     const scope: readonly number[] | "all" = single ? "all" : checkedIdx;
     if (!reviewer) return;
     if (scope !== "all" && scope.length === 0) return;
-    if (decision.action === "correct" && scope !== "all" && scope.length !== 1) return;
+    if (decision.action === "correct" && scope !== "all" && scope.length !== 1)
+      return;
     const before = actions;
     await bulkUpsertActions(
-      buildTaskDecisionActions(doc, detail, scope, decision, runId, reviewer)
+      buildTaskDecisionActions(doc, detail, scope, decision, runId, reviewer),
     );
     if (scope !== "all") {
       setChecked((prev) => {
@@ -154,13 +173,26 @@ const ReviewTaskView = ({
         return next;
       });
     }
-    if (shouldAdvanceAfterDecision(paperId, detail, before, decision, scope, reviewSeed)) {
+    if (
+      shouldAdvanceAfterDecision(
+        paperId,
+        detail,
+        before,
+        decision,
+        scope,
+        reviewSeed,
+      )
+    ) {
       const next = nextUndecidedTask(queue, includeNonAmbiguous, detail.id);
-      router.push(next ? unitHrefWithOrigin(base, next.task.id, origin) : backHref);
+      router.push(
+        next ? unitHrefWithOrigin(base, next.task.id, origin) : backHref,
+      );
     }
   };
 
-  const taskComments = comments.filter((comment) => comment.unit_id === detail.id);
+  const taskComments = comments.filter(
+    (comment) => comment.unit_id === detail.id,
+  );
   const backLink = useRouterLink()(backHref);
   const commenter = reviewerName?.trim() || null;
 
@@ -196,7 +228,11 @@ const ReviewTaskView = ({
       <Card
         as="section"
         level={2}
-        title={n === 1 ? "Question" : `Question ${(focus + 1).toLocaleString("en-US")} of ${n.toLocaleString("en-US")}`}
+        title={
+          n === 1
+            ? "Question"
+            : `Question ${(focus + 1).toLocaleString("en-US")} of ${n.toLocaleString("en-US")}`
+        }
       >
         <p
           data-testid="task-focus-question"
@@ -219,15 +255,26 @@ const ReviewTaskView = ({
       <Card
         as="section"
         level={2}
-        title={single ? "Your decision on this value" : "Your decision on the checked questions"}
+        title={
+          single
+            ? "Your decision on this value"
+            : "Your decision on the checked questions"
+        }
       >
         <div data-testid="task-decision" className="flex flex-col gap-4">
           {!single && (
             <p data-testid="task-decision-scope">
-              Applies to the {count(checkedIdx.length, "checked question", "checked questions")}
-              {checkedIdx.length > 0 && ` (${count(checkedEntries, "row entry", "row entries")})`}.{" "}
-              {(n - decidedCount).toLocaleString("en-US")} of {n.toLocaleString("en-US")} still open;
-              unchecked questions stay open.
+              Applies to the{" "}
+              {count(
+                checkedIdx.length,
+                "checked question",
+                "checked questions",
+              )}
+              {checkedIdx.length > 0 &&
+                ` (${count(checkedEntries, "row entry", "row entries")})`}
+              . {(n - decidedCount).toLocaleString("en-US")} of{" "}
+              {n.toLocaleString("en-US")} still open; unchecked questions stay
+              open.
             </p>
           )}
           <ActionControls
@@ -241,16 +288,24 @@ const ReviewTaskView = ({
                   ? (fieldTypes.get(detail.questions[oneChecked].field) ?? null)
                   : null
             }
-            originalValue={(single ? focusDetail : oneCheckedDetail)?.value ?? null}
+            originalValue={
+              (single ? focusDetail : oneCheckedDetail)?.value ?? null
+            }
             onApprove={() => decide({ action: "approve" })}
-            onCorrect={(corrected: CorrectedPayload) => decide({ action: "correct", corrected })}
+            onCorrect={(corrected: CorrectedPayload) =>
+              decide({ action: "correct", corrected })
+            }
             onFlag={(reason) => decide({ action: "flag", reason })}
           />
         </div>
       </Card>
 
       {history.length > 0 && (
-        <Card as="section" level={2} title={`Decision history (${history.length})`}>
+        <Card
+          as="section"
+          level={2}
+          title={`Decision history (${history.length})`}
+        >
           <div data-testid="task-history">
             <Timeline
               label="Decision history"
@@ -285,7 +340,9 @@ const ReviewTaskView = ({
       ) : (
         <>
           <CommentThread {...thread} />
-          <p className="text-sm">Set your reviewer name on the review page to comment.</p>
+          <p className="text-sm">
+            Decisions and comments need a signed-in member's name.
+          </p>
         </>
       )}
     </div>
@@ -311,7 +368,13 @@ const ReviewTaskView = ({
               {task.paperLabel} · {detail.title}
             </span>
           }
-          breadcrumb={[{ href: backLink.href, label: backLabel, linkProps: backLink.linkProps }]}
+          breadcrumb={[
+            {
+              href: backLink.href,
+              label: backLabel,
+              linkProps: backLink.linkProps,
+            },
+          ]}
           status={
             <span data-testid="task-header-count">
               <StatusChip tone={stateTone(taskState)}>
@@ -327,11 +390,17 @@ const ReviewTaskView = ({
                 {REVIEW_TASK_KIND_HEADINGS[detail.kind]}
               </span>
               {detail.source_line && (
-                <span data-testid="task-header-source" className="block [overflow-wrap:anywhere]">
+                <span
+                  data-testid="task-header-source"
+                  className="block [overflow-wrap:anywhere]"
+                >
                   {detail.source_line}
                 </span>
               )}
-              <span data-testid="task-header-questions" className="block [overflow-wrap:anywhere]">
+              <span
+                data-testid="task-header-questions"
+                className="block [overflow-wrap:anywhere]"
+              >
                 {single
                   ? `1 question${
                       rowEntries > 1

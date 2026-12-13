@@ -9,21 +9,11 @@ import {
   RadioGroup,
   StatusChip,
   Textarea,
-  type Tone,
 } from "@metacensus/library-ui";
 import { useState } from "react";
 import { parseCorrectionValue } from "../model/correctionValue";
-import type { RowReviewState } from "../model/rowStatus";
+import { stateTone, type RowReviewState } from "../model/rowStatus";
 import type { CorrectedPayload } from "../types";
-
-/** The tone each review state is said in. */
-const TONES: Record<RowReviewState, Tone> = {
-  approved: "positive",
-  corrected: "progress",
-  flagged: "caution",
-  open: "neutral",
-};
-export const stateTone = (state: RowReviewState): Tone => TONES[state];
 
 type ActionControlsProps = {
   state: RowReviewState;
@@ -66,7 +56,8 @@ const ActionControls = ({
   const hasReviewer = Boolean(reviewerName?.trim());
   const noneChecked = selectedCount === 0;
   const disabled = !hasReviewer || busy || noneChecked;
-  const choice: Choice | null = picked === "correct" && !canCorrect ? null : picked;
+  const choice: Choice | null =
+    picked === "correct" && !canCorrect ? null : picked;
   const isDate = fieldType?.trim().toLowerCase() === "date";
   const scope = multi ? `${k} selected` : "";
 
@@ -93,7 +84,11 @@ const ActionControls = ({
       return void run(() => onFlag(flagReason.trim()));
     }
     if (choice === "correct") {
-      const parsed = parseCorrectionValue(correctedValue, fieldType, originalValue);
+      const parsed = parseCorrectionValue(
+        correctedValue,
+        fieldType,
+        originalValue,
+      );
       if (!parsed.ok) {
         setError(parsed.error);
         return;
@@ -102,7 +97,7 @@ const ActionControls = ({
         onCorrect({
           value: parsed.value,
           ...(correctedNote.trim() ? { note: correctedNote.trim() } : {}),
-        })
+        }),
       );
     }
   };
@@ -112,15 +107,17 @@ const ActionControls = ({
     (choice === "correct" && correctedValue.trim() !== "") ||
     (choice === "flag" && flagReason.trim() !== "");
   const submitLabel =
-    choice === "correct"
-      ? "Save correction"
-      : choice === "flag"
-        ? multi
-          ? `Flag ${scope}`
-          : "Flag for follow-up"
-        : multi
-          ? `Approve ${scope}`
-          : "Approve";
+    choice === null
+      ? "Decide"
+      : choice === "correct"
+        ? "Save correction"
+        : choice === "flag"
+          ? multi
+            ? `Flag ${scope}`
+            : "Flag for follow-up"
+          : multi
+            ? `Approve ${scope}`
+            : "Approve";
 
   return (
     <form
@@ -133,7 +130,8 @@ const ActionControls = ({
     >
       {state !== "open" && (
         <p className="flex items-center gap-2 text-sm">
-          Latest decision <StatusChip tone={stateTone(state)}>{state}</StatusChip>
+          Latest decision{" "}
+          <StatusChip tone={stateTone(state)}>{state}</StatusChip>
         </p>
       )}
       <RadioGroup
@@ -151,14 +149,17 @@ const ActionControls = ({
             value: "correct",
             label: "Correct",
             disabled: !canCorrect,
-            description: multi && !canCorrect ? "needs exactly one checked question" : undefined,
+            description:
+              multi && !canCorrect
+                ? "needs exactly one checked question"
+                : undefined,
           },
           { value: "flag", label: "Flag for follow-up" },
         ]}
       />
       {choice === "correct" && (
         <>
-          <Field>
+          <Field error={error}>
             <Label>Corrected value</Label>
             <Input
               type={isDate ? "date" : "text"}
@@ -181,7 +182,9 @@ const ActionControls = ({
       {choice === "flag" && (
         <Field>
           <Label>
-            {multi ? "Why do the checked questions need attention?" : "Why does this need attention?"}
+            {multi
+              ? "Why do the checked questions need attention?"
+              : "Why does this need attention?"}
           </Label>
           <Textarea
             rows={2}
@@ -200,10 +203,18 @@ const ActionControls = ({
             Cancel
           </Button>
         )}
-        {!hasReviewer && <span className="text-sm">Set your reviewer name on the review page to enable decisions.</span>}
-        {hasReviewer && noneChecked && <span className="text-sm">Check at least one question to decide.</span>}
+        {!hasReviewer && (
+          <span className="text-sm">
+            Decisions and comments need a signed-in member's name.
+          </span>
+        )}
+        {hasReviewer && noneChecked && (
+          <span className="text-sm">
+            Check at least one question to decide.
+          </span>
+        )}
       </div>
-      {error && <FieldError>{error}</FieldError>}
+      {error && choice !== "correct" && <FieldError>{error}</FieldError>}
     </form>
   );
 };

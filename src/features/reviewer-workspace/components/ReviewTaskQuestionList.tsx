@@ -2,7 +2,10 @@
 
 import { Button, Card, Checkbox, StatusChip } from "@metacensus/library-ui";
 import { Fragment, useMemo, useState } from "react";
-import type { ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
+import type {
+  ReviewTaskDetail,
+  ReviewTasksDocument,
+} from "../data/reviewIndex";
 import { count } from "../model/display";
 import {
   openQuestions,
@@ -11,8 +14,7 @@ import {
   questionRowHeaders,
   taskQuestionSections,
 } from "../model/reviewTaskPage";
-import type { RowReviewState } from "../model/rowStatus";
-import { stateTone } from "./ActionControls";
+import { stateTone, type RowReviewState } from "../model/rowStatus";
 
 type ReviewTaskQuestionListProps = {
   doc: ReviewTasksDocument;
@@ -62,7 +64,8 @@ export const QuestionRowsToggle = ({
         aria-controls={listId}
         onClick={onToggle}
       >
-        {open ? "▾" : "▸"} applies to {count(questionRowCount(task, questionIndex), "row", "rows")}
+        {open ? "▾" : "▸"} applies to{" "}
+        {count(questionRowCount(task, questionIndex), "row", "rows")}
       </Button>
       {open && (
         <ul
@@ -98,7 +101,9 @@ const ReviewTaskQuestionList = ({
   focus,
   onFocus,
 }: ReviewTaskQuestionListProps) => {
-  const [openRows, setOpenRows] = useState<ReadonlySet<number>>(() => new Set());
+  const [openRows, setOpenRows] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
   const sections = useMemo(() => taskQuestionSections(doc, task), [doc, task]);
   const n = task.questions.length;
   const studyWide = doc.study_wide.context;
@@ -115,7 +120,11 @@ const ReviewTaskQuestionList = ({
       <Card
         key={i}
         level={3}
-        title={<span data-testid="task-question-text" title={question.field}>{label}</span>}
+        title={
+          <span data-testid="task-question-text" title={question.field}>
+            {label}
+          </span>
+        }
         status={
           <span data-testid="task-question-state">
             <StatusChip tone={stateTone(state)}>{state}</StatusChip>
@@ -124,11 +133,18 @@ const ReviewTaskQuestionList = ({
         meta={
           <>
             {question.basis && (
-              <span data-testid="task-question-basis" className="block [overflow-wrap:anywhere]">
+              <span
+                data-testid="task-question-basis"
+                className="block [overflow-wrap:anywhere]"
+              >
                 {question.basis}
               </span>
             )}
-            {rows > 1 && !spans && <span className="block">applies to {count(rows, "row", "rows")}</span>}
+            {rows > 1 && !spans && (
+              <span className="block">
+                applies to {count(rows, "row", "rows")}
+              </span>
+            )}
           </>
         }
         actions={
@@ -147,7 +163,7 @@ const ReviewTaskQuestionList = ({
         <div className="flex flex-col gap-2">
           <Checkbox
             data-testid="task-question-check"
-            label="Include in the decision"
+            label={`Include ${label} in the decision`}
             checked={checked.has(i)}
             onChange={() => onCheckedChange(toggle(checked, i))}
           />
@@ -164,9 +180,15 @@ const ReviewTaskQuestionList = ({
   };
 
   return (
-    <section data-testid="task-questions" aria-labelledby="task-questions-heading" className="flex flex-col gap-3">
+    <section
+      data-testid="task-questions"
+      aria-labelledby="task-questions-heading"
+      className="flex flex-col gap-3"
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h2 id="task-questions-heading">Questions in this task ({n.toLocaleString("en-US")})</h2>
+        <h2 id="task-questions-heading">
+          Questions in this task ({n.toLocaleString("en-US")})
+        </h2>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Button
             type="button"
@@ -186,7 +208,8 @@ const ReviewTaskQuestionList = ({
             Unselect all
           </Button>
           <span data-testid="checked-count">
-            {checked.size.toLocaleString("en-US")} of {n.toLocaleString("en-US")} checked
+            {checked.size.toLocaleString("en-US")} of{" "}
+            {n.toLocaleString("en-US")} checked
           </span>
         </div>
       </div>
@@ -209,28 +232,42 @@ const ReviewTaskQuestionList = ({
           )}
         </p>
       )}
-      {sections.map(({ header, questionIndexes }, s) => (
-        <Fragment key={s}>
-          {header && (
-            <div data-testid="task-row-header" data-state={header.state} title={header.full || undefined}>
-              <div className="text-sm font-bold [overflow-wrap:anywhere]">
-                {header.text}
-                {header.state === "several" && (
-                  <span className="font-normal">
-                    {" "}
-                    · same answer on rows with different headers; one decision covers every row
-                  </span>
-                )}
-                {header.rows > 1 && (
-                  <span className="font-normal"> · {count(header.rows, "row", "rows")}</span>
+      <div className="flex max-h-96 flex-col gap-3 overflow-y-auto">
+        {sections.map(({ header, questionIndexes }, s) => (
+          <Fragment key={s}>
+            {header && (
+              <div
+                data-testid="task-row-header"
+                data-state={header.state}
+                title={header.full || undefined}
+              >
+                <div className="text-sm font-bold [overflow-wrap:anywhere]">
+                  {header.text}
+                  {header.state === "several" && (
+                    <span className="font-normal">
+                      {" "}
+                      · same answer on rows with different headers; one decision
+                      covers every row
+                    </span>
+                  )}
+                  {header.rows > 1 && (
+                    <span className="font-normal">
+                      {" "}
+                      · {count(header.rows, "row", "rows")}
+                    </span>
+                  )}
+                </div>
+                {header.detail && (
+                  <div className="text-sm [overflow-wrap:anywhere]">
+                    {header.detail}
+                  </div>
                 )}
               </div>
-              {header.detail && <div className="text-sm [overflow-wrap:anywhere]">{header.detail}</div>}
-            </div>
-          )}
-          {questionIndexes.map(questionItem)}
-        </Fragment>
-      ))}
+            )}
+            {questionIndexes.map(questionItem)}
+          </Fragment>
+        ))}
+      </div>
     </section>
   );
 };
