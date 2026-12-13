@@ -16,34 +16,51 @@ function listFiles(dir: string, rel = ""): string[] {
     (entry) =>
       entry.isDirectory()
         ? listFiles(dir, `${rel}${entry.name}/`)
-        : [`${rel}${entry.name}`]
+        : [`${rel}${entry.name}`],
   );
 }
 
-// pdf.js fetches its worker, image decoders, character maps and fonts at run
-// time. library-ui's pdf-assets set holds them; this serves it in dev and emits
-// it in a build, under a path named for the installed pdfjs-dist's version,
-// since pdf.js refuses a worker of another version. src/features/pdf-reader
-// names the same prefix.
-function pdfjsAssets(): Plugin {
-  const require = createRequire(import.meta.url);
-  const version = JSON.parse(
-    readFileSync(require.resolve("pdfjs-dist/package.json"), "utf8")
-  ).version;
-  const dir = `assets/pdfjs-${version}`;
-  const root = path.dirname(
-    require.resolve("@metacensus/library-ui/pdf-assets/pdf.worker.min.mjs")
+// library-ui's pdf-assets set and the pdfjs-dist it was copied from. pdf.js
+// refuses a worker of another version, so the app's pdfjs-dist must be that one.
+const libraryRequire = createRequire(import.meta.url);
+const pdfAssetsRoot = path.dirname(
+  libraryRequire.resolve(
+    "@metacensus/library-ui/pdf-assets/pdf.worker.min.mjs",
+  ),
+);
+const pdfjsVersion = (from: NodeRequire) =>
+  JSON.parse(readFileSync(from.resolve("pdfjs-dist/package.json"), "utf8"))
+    .version as string;
+const assetsVersion = pdfjsVersion(
+  createRequire(path.join(pdfAssetsRoot, "../../package.json")),
+);
+if (pdfjsVersion(libraryRequire) !== assetsVersion)
+  throw new Error(
+    `pdfjs-dist ${pdfjsVersion(libraryRequire)} differs from library-ui's ${assetsVersion}: pin the app's to it`,
   );
+
+// pdf.js fetches its worker, image decoders, character maps and fonts at run
+// time. This serves library-ui's pdf-assets set in dev and emits it in a build,
+// under a path named for the pdfjs-dist version it was copied from.
+// src/features/pdf-reader names the same prefix through __PDFJS_VERSION__.
+function pdfjsAssets(): Plugin {
+  const dir = `assets/pdfjs-${assetsVersion}`;
+  const root = pdfAssetsRoot;
   const names = new Set(listFiles(root));
   return {
     name: "pdfjs-assets",
     configureServer(server) {
       server.middlewares.use(`/${dir}`, (req, res, next) => {
-        const name = decodeURIComponent(req.url?.split("?")[0].slice(1) ?? "");
+        let name: string;
+        try {
+          name = decodeURIComponent(req.url?.split("?")[0].slice(1) ?? "");
+        } catch {
+          return next();
+        }
         if (!names.has(name)) return next();
         res.setHeader(
           "Content-Type",
-          contentTypes[path.extname(name)] ?? "application/octet-stream"
+          contentTypes[path.extname(name)] ?? "application/octet-stream",
         );
         res.end(readFileSync(path.join(root, name)));
       });
@@ -69,6 +86,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss(), pdfjsAssets()],
+    define: { __PDFJS_VERSION__: JSON.stringify(assetsVersion) },
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),
