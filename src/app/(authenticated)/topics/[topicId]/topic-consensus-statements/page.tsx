@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { useProps } from "@/hooks/useProps";
 import { useTopics } from "@/hooks/useTopics";
 import Link from "@/components/shared/Link";
-import { Prop_Type } from "@metacensus/api";
+import { Prop_Type } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
 import { Vote } from "lucide-react";
 

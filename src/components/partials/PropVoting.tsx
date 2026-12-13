@@ -4,7 +4,7 @@ import { useGetUserId } from "@/hooks/useGetUserId";
 import { voteKey } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
-import { Vote_Position, type PropCitation, type PropRecord } from "@metacensus/api";
+import { Vote_Position, type PropCitation, type PropRecord } from "@metacensus/library-api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";

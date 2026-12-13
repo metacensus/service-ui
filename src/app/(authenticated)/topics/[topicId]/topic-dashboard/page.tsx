@@ -23,7 +23,7 @@ import { useFetchData } from "@/hooks/useFetchData";
 import { useProps, useVotes } from "@/hooks/useProps";
 import { useMembers, useTopics } from "@/hooks/useTopics";
 import { routes } from "@/lib/routes";
-import { Prop_Type } from "@metacensus/api";
+import { Prop_Type } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
 import { Protocol } from "../../../../../../types/Protocol";
 import { Eye, FilePlus, Plus, SquarePen } from "lucide-react";

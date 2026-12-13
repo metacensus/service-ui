@@ -1,4 +1,4 @@
-import { Prop_Type, Vote_Position } from "@metacensus/api";
+import { Prop_Type, Vote_Position } from "@metacensus/library-api";
 import {
   assert,
   authenticatorData,
@@ -10,7 +10,7 @@ import {
   participantPolicy,
   TYPE_GET,
   verifyUser,
-} from "@metacensus/api/signing";
+} from "@metacensus/library-api/signing";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "./apiClient";

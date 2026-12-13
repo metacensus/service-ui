@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/apiClient";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { Member } from "@metacensus/api";
+import type { Member } from "@metacensus/library-api";
 import type { Topic } from "../../types/Topic";
 
 export const topicsQuery = queryOptions({

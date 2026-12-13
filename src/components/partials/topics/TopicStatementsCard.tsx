@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useVotes } from "@/hooks/useProps";
-import { Prop_Type } from "@metacensus/api";
+import { Prop_Type } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { Prop } from "../../../../types/Prop";

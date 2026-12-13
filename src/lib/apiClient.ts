@@ -7,7 +7,7 @@ import {
   type LogoutResponse,
   type RefreshRequest,
   type Session,
-} from "@metacensus/api";
+} from "@metacensus/library-api";
 
 import { passkeySigner } from "@/lib/passkeySigner";
 import { LOGIN_PATH } from "@/lib/session";
@@ -100,7 +100,7 @@ class SessionClient extends Client {
 }
 
 /**
- * The one `@metacensus/api` Client the SPA calls the API through, on the SPA's
+ * The one `@metacensus/library-api` Client the SPA calls the API through, on the SPA's
  * own origin: `credentials` stays at fetch's `same-origin`, which carries
  * `mc_refresh`.
  */

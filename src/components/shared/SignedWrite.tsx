@@ -1,5 +1,5 @@
 import { PasskeyError } from "@/lib/passkey";
-import { ApiError } from "@metacensus/api";
+import { ApiError } from "@metacensus/library-api";
 
 /** Every write is signed, so each is its own passkey prompt. */
 export const SignPrompt = ({ action }: { action: string }) => (
