@@ -4,7 +4,7 @@ import type { Protocol } from "../../../../types/Protocol";
 type EditProtocolProps = {
   setDrawerOpen: (open: boolean) => void;
   topicId: string;
-  /** Unread: the protocol is loaded by topic. Goes once the topic pages stop passing it. */
+  /** Unread: the protocol is loaded by topic. metacensus/service-ui-app#104 stops passing it. */
   protocol?: Protocol;
 };
 

@@ -1,4 +1,4 @@
-import { ID_KINDS, newId } from "../data/protocolApi";
+import { ID_KINDS, newId } from "./ids";
 
 // metacensus/library-api#209's `Protocol` messages, field for field, as JSON
 // carries them. metacensus/service-ui-app#67 replaces them with the generated

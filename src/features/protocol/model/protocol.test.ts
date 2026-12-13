@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { newId } from "../data/protocolApi";
+import { newId } from "./ids";
 import {
   addElement,
   addOption,

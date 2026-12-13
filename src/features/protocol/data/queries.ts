@@ -37,8 +37,8 @@ export function useSaveProtocol(topicId: string, exists: boolean) {
         : createProtocol({ topicId, content }),
     onSuccess: async (saved) => {
       client.setQueryData(protocolQuery(topicId).queryKey, saved);
-      // The topic pages read the protocol under this key until they read
-      // `protocolQuery`.
+      // The topic pages read the protocol under this key until
+      // metacensus/service-ui-app#104 moves them to `protocolQuery`.
       await client.invalidateQueries({ queryKey: [`topic-protocol-${topicId}`] });
     },
   });
