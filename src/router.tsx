@@ -47,7 +47,7 @@ import {
 } from "@/features/reviewer-workspace/model/dataMode";
 
 // Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
-import TopicHeader from "@/components/partials/PageHeader";
+import TopicHeader from "@/components/partials/TopicHeader";
 import TopicFlowNav from "@/components/partials/topics/TopicFlowNav";
 import { PushRecentlyViewedTopic } from "@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic";
 
