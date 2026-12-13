@@ -363,6 +363,9 @@ describe("decided history", () => {
       [T2.id, "approve"],
       [T3.id, "correct"],
     ]);
+    expect(entries.map((e) => [e.reviewer, e.at])).toEqual(
+      entries.map((e) => ["Reviewer", expect.any(String)])
+    );
     const p2Only = resolveReviewScope(fixtureIndex(), true, active(workingSetOf(["P2"])));
     expect(decidedTaskHistory(landing(p2Only, flagged).rows, flagged)).toEqual([]);
   });

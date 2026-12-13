@@ -26,7 +26,7 @@ import NotFoundPage from "@/app/(marketing)/not-found/page";
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
 import Contributors from "@/app/(authenticated)/contributors/page";
-import TopicDashboard from "@/app/(authenticated)/topics/[topicId]/topic-dashboard/page";
+import { TopicDashboard } from "@/features/topic-dashboard";
 import TopicPapers from "@/app/(authenticated)/topics/[topicId]/topic-papers/page";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import TopicContributors from "@/app/(authenticated)/topics/[topicId]/topic-contributors/page";
@@ -46,7 +46,7 @@ import {
 } from "@/features/reviewer-workspace/model/dataMode";
 
 // Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
-import PageHeader from "@/components/partials/PageHeader";
+import TopicHeader from "@/components/partials/TopicHeader";
 import TopicFlowNav from "@/components/partials/topics/TopicFlowNav";
 import { PushRecentlyViewedTopic } from "@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic";
 
@@ -108,7 +108,7 @@ const topicLayoutRoute = createRoute({
     const { topicId } = topicLayoutRoute.useParams();
     return (
       <>
-        <PageHeader pageName="topics" id={topicId} titleProp="name" />
+        <TopicHeader topicId={topicId} />
         <TopicFlowNav topicId={topicId} />
         <PushRecentlyViewedTopic topicId={topicId} />
         <Outlet />
@@ -193,7 +193,7 @@ const topicDashboardRoute = createRoute({
   head: topicHead("Dashboard"),
   component: function TopicDashboardRoute() {
     const { topicId } = topicDashboardRoute.useParams();
-    return <TopicDashboard params={{ topicId }} />;
+    return <TopicDashboard topicId={topicId} />;
   },
 });
 

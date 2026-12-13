@@ -10,7 +10,6 @@ type Choice = ComponentProps<typeof ChoiceCards<Position>>["options"][number] & 
   chip: NonNullable<ComponentProps<typeof Chip>["family"]>;
 };
 
-/** The positions as ChoiceCards offers them, each with the Chip family that names it in a list. */
 export const POSITIONS = [
   {
     value: Vote_Position.For,
@@ -38,7 +37,6 @@ export const POSITIONS = [
 export const positionOf = (position: Vote_Position) =>
   POSITIONS.find((choice) => choice.value === position);
 
-/** A topic's statements, newest first. */
 export const statementsOf = (props: readonly Prop[]) =>
   props
     .filter((prop) => prop.type === Prop_Type.Statement)

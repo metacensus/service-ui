@@ -4,6 +4,7 @@ import {
   type LogoutResponse,
   type Session,
   type TopicList,
+  type TopicSigned,
   type UserList,
   type UserSigned,
 } from "@metacensus/library-api";
@@ -40,6 +41,15 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
   await respond("/refresh", signedIn ? 200 : 401, signedIn ? session : {});
   await respond("/self", 200, self);
   await respond("/topic", 200, topics);
+  await page.route(`${origin}${api}/topic/*`, (route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()!);
+    const topic: TopicSigned = {
+      id,
+      recorded: "2026-01-01T00:00:00Z",
+      content: { name: "Sleep", description: "How sleep shapes memory." },
+    };
+    return route.fulfill({ status: 200, ...json(topic) });
+  });
   await respond("/user", 200, users);
   await respond("/logout", 200, loggedOut);
   await respond("/signup", 200, session);
