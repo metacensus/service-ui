@@ -16,6 +16,14 @@ updates:
       docker:
         applies-to: version-updates
         patterns: ["*"]
+  - package-ecosystem: docker-compose
+    directory: /browser
+    schedule:
+      interval: weekly
+    groups:
+      docker-compose:
+        applies-to: version-updates
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
