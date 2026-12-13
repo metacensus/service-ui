@@ -8,12 +8,12 @@ import {
   type DataTableColumn,
   type LinkProps,
 } from "@metacensus/library-ui";
-import { formatJoined, type TopicRef, type TopicRow } from "./model";
+import { type TopicRef, type TopicRow } from "./model";
 
 export type DashboardState =
   | { kind: "loading" }
   | { kind: "error" }
-  | { kind: "ready"; name: string; rows: TopicRow[]; recent: TopicRef[] };
+  | { kind: "ready"; name?: string; rows: TopicRow[]; recent: TopicRef[] };
 
 type Link = (to: string) => { href: string; linkProps: LinkProps };
 
@@ -52,12 +52,6 @@ export function DashboardView({
       sortable: true,
       value: (row) => row.props ?? -1,
       render: (row) => row.props ?? "—",
-    },
-    {
-      key: "joined",
-      header: "Joined",
-      sortable: true,
-      render: (row) => formatJoined(row.joined),
     },
   ];
 
