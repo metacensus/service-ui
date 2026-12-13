@@ -1,9 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "@/components/shared/Link";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Notice,
+  PageHeader,
+} from "@metacensus/library-ui";
+import { useRouterLink } from "@/lib/routerLink";
 import ReviewDecidedHistory from "@/features/reviewer-workspace/components/ReviewDecidedHistory";
 import ReviewKindSection from "@/features/reviewer-workspace/components/ReviewKindSection";
 import ReviewLandingFilters from "@/features/reviewer-workspace/components/ReviewLandingFilters";
@@ -14,7 +20,6 @@ import {
   parseReviewOrigin,
   unitHrefWithOrigin,
 } from "@/features/reviewer-workspace/model/returnContext";
-import ReviewerIdentityControl from "@/features/reviewer-workspace/components/ReviewerIdentityControl";
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewWorkspaceMenu from "@/features/reviewer-workspace/components/ReviewWorkspaceMenu";
 import {
@@ -47,6 +52,7 @@ interface Props {
 const TopicReview = ({ params }: Props) => {
   const { topicId } = params;
   const base = `/topics/${topicId}/topic-review`;
+  const routerLink = useRouterLink();
   const searchParams = useSearchParams();
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
   const [filters, setFilters] = useState(REVIEW_TASK_DEFAULT_FILTERS);
@@ -74,7 +80,6 @@ const TopicReview = ({ params }: Props) => {
     storageMode,
     reviewSeed,
     reviewSeedPending,
-    setReviewerName,
     resetReviewState,
   } = useReviewState(topicId, runId);
 
@@ -138,83 +143,84 @@ const TopicReview = ({ params }: Props) => {
     />
   );
 
+  const startNext = landing?.next ? routerLink(taskHref(landing.next)) : null;
+  const dataTable = routerLink(`${base}/data?mode=table`);
+
   return (
     <div>
       <ReviewSubNav topicId={topicId} dataMode={origin?.mode ?? null} />
       <ReviewStorageNotice mode={storageMode} />
 
-      <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-bold text-2xl">Extraction review</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+      <PageHeader
+        title="Extraction review"
+        description={
+          <>
             High-leverage extraction decisions, ordered by their impact on the
             evidence base.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <ReviewerIdentityControl
-            reviewerName={reviewerName}
-            onSave={setReviewerName}
-          />
-          {runId && (
-            <ReviewWorkspaceMenu
-              runId={runId}
-              reviewerName={reviewerName}
-              actions={actions}
-              actionHistory={actionHistory}
-              comments={comments}
-              onReset={resetReviewState}
-            />
-          )}
-        </div>
-      </div>
+            {reviewerName && (
+              <>
+                {" "}
+                Reviewing as <strong>{reviewerName}</strong>.
+              </>
+            )}
+          </>
+        }
+        actions={
+          <>
+            {startNext && (
+              <Button variant="primary" {...startNext.linkProps} href={startNext.href}>
+                Start next task
+              </Button>
+            )}
+            {runId && (
+              <ReviewWorkspaceMenu
+                runId={runId}
+                reviewerName={reviewerName}
+                actions={actions}
+                actionHistory={actionHistory}
+                comments={comments}
+                onReset={resetReviewState}
+              />
+            )}
+          </>
+        }
+      />
 
       {!runId && (
-        <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+        <EmptyState className="mt-6">
           No Comparanda extraction run is linked to this topic yet.
-        </div>
+        </EmptyState>
       )}
 
-      {loading && (
-        <div className="mt-6 flex flex-col gap-4">
-          <Skeleton className="h-36 w-full" />
-          <Skeleton className="h-48 w-full" />
-        </div>
-      )}
+      {loading && <LoadingState className="mt-6" label="Loading the review" />}
 
       {indexQuery.isError && (
-        <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+        <ErrorState className="mt-6">
           No extraction run is available to review for this topic yet. Run an
           extraction first, then return here to review it.
-        </div>
+        </ErrorState>
       )}
 
       {workingSetFailed && (
         <div className="mt-6 flex flex-col gap-4">
           {filterBar}
-          <div
-            role="alert"
-            className="mc-notice text-sm"
-          >
+          <ErrorState>
             The working set could not be loaded, so no tasks are shown. Try
             again later, or turn off “Use working set” to review all papers.
-          </div>
+          </ErrorState>
         </div>
       )}
 
       {landing && emptyWorkingSet && (
         <div className="mt-6 flex flex-col gap-4">
           {filterBar}
-          <div className="rounded-md bg-secondary p-3 text-sm text-foreground">
+          <Notice tone="info">
             The working set is empty. Add papers in{" "}
-            <Link
-              href={`${base}/data?mode=table`}
-              className="whitespace-nowrap font-bold underline"
-            >
+            <a {...dataTable.linkProps} href={dataTable.href}>
               Data → Table
-            </Link>
+            </a>
             .
-          </div>
+          </Notice>
         </div>
       )}
 
@@ -227,26 +233,16 @@ const TopicReview = ({ params }: Props) => {
 
           {filterBar}
 
-          {landing.next ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button asChild variant="primary">
-                <Link href={taskHref(landing.next)}>Start next task</Link>
-              </Button>
-            </div>
-          ) : (
-            landing.panel.allDecided && (
-              <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-                {includeNonAmbiguous
-                  ? "All review tasks decided."
-                  : "All ambiguous review tasks decided."}
-              </div>
-            )
+          {!landing.next && landing.panel.allDecided && (
+            <Notice tone="success">
+              {includeNonAmbiguous
+                ? "All review tasks decided."
+                : "All ambiguous review tasks decided."}
+            </Notice>
           )}
 
           {listedCount === 0 && (
-            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-              No tasks match these filters.
-            </div>
+            <EmptyState>No tasks match these filters.</EmptyState>
           )}
 
           {landing.sections.map((section) => (
