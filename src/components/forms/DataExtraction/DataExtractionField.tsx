@@ -7,7 +7,7 @@ import { format, isValid, parse } from "date-fns";
 import React, { ChangeEvent } from "react";
 import { SourceLocation } from "../../../../types/DataExtraction";
 import { ProtocolElement } from "../../../../types/ProtocolElement";
-import { Copy, MapPin } from "lucide-react";
+import { Copy } from "lucide-react";
 
 interface DataExtractionFieldProps {
   field: ProtocolElement;
@@ -17,7 +17,6 @@ interface DataExtractionFieldProps {
   selection?: PdfSelection | null;
   resetSelection: () => void;
   viewOnly?: boolean;
-  onShowSource?: (location: SourceLocation | null) => void;
 }
 
 const dateFormats = [
@@ -42,22 +41,8 @@ const DataExtractionField: React.FC<DataExtractionFieldProps> = ({
   selection,
   resetSelection,
   viewOnly = false,
-  onShowSource,
 }) => {
   const { type } = field;
-
-  const hasSource = !!(sourceLocation && sourceLocation.length > 0);
-  const showSourceButton = viewOnly && hasSource && !!onShowSource;
-  const sourceButton = showSourceButton ? (
-    <button
-      type="button"
-      title="Show in PDF"
-      onClick={() => onShowSource?.(sourceLocation ?? null)}
-      className="text-mc-ink-accent hover:opacity-70"
-    >
-      <MapPin className="h-4 w-4" />
-    </button>
-  ) : null;
 
   const controlId = `field_${field.id}`;
 
@@ -72,7 +57,6 @@ const DataExtractionField: React.FC<DataExtractionFieldProps> = ({
           </>
         )}
       </span>
-      {sourceButton}
     </Label>
   );
 
@@ -173,8 +157,7 @@ const DataExtractionField: React.FC<DataExtractionFieldProps> = ({
               </>
             )}
           </span>
-          {sourceButton}
-        </span>
+            </span>
         <div className="mt-2 space-y-2">
           {field.options.map((option, index) => (
             <div key={index} className="flex items-center">
@@ -232,8 +215,7 @@ const DataExtractionField: React.FC<DataExtractionFieldProps> = ({
               </>
             )}
           </span>
-          {sourceButton}
-        </span>
+            </span>
         <div className="mt-2 space-y-2">
           {field.options.map((option, index) => (
             <div key={index} className="flex items-center">

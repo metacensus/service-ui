@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import Link from "@/components/shared/Link";
+import { Card, Timeline, type TimelineEvent } from "@metacensus/library-ui";
+import { useRouterLink } from "@/lib/routerLink";
+import { fmt } from "../model/display";
 import type { DecidedTaskEntry, ReviewTaskRow } from "../model/reviewTasks";
 
 type ReviewDecidedHistoryProps = {
@@ -10,42 +11,37 @@ type ReviewDecidedHistoryProps = {
 };
 
 const ReviewDecidedHistory = ({ entries, taskHref }: ReviewDecidedHistoryProps) => {
-  const [open, setOpen] = useState(false);
+  const routerLink = useRouterLink();
+  const events: TimelineEvent[] = entries.map(
+    ({ row, action, reviewer, at, seeded }) => {
+      const link = routerLink(taskHref(row));
+      return {
+        id: row.task.id,
+        at,
+        actor: { kind: "person", name: reviewer },
+        act: (
+          <a {...link.linkProps} href={link.href} data-task-id={row.task.id}>
+            {row.task.paperLabel} · {row.task.title} → <strong>{action}</strong>
+          </a>
+        ),
+        detail: seeded ? "Simulated seed" : undefined,
+      };
+    }
+  );
+
   return (
-    <div data-testid="decided-history" className="rounded-lg border bg-white">
-      <button
-        type="button"
-        data-testid="decided-history-toggle"
-        aria-expanded={open}
-        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-bold text-foreground"
-        onClick={() => setOpen(!open)}
+    <div data-testid="decided-history">
+      <Card
+        title={`Decided history (${fmt(entries.length)})`}
+        level={2}
+        collapsible
       >
-        <span aria-hidden="true" className="text-xs text-muted-foreground">
-          {open ? "▾" : "▸"}
-        </span>
-        Decided history ({entries.length.toLocaleString("en-US")})
-      </button>
-      {open && (
-        <ul
-          data-testid="decided-history-list"
-          className="divide-y divide-border border-t px-4 py-2 text-xs text-foreground"
-        >
-          {entries.length === 0 && <li className="py-1">No tasks decided yet.</li>}
-          {entries.map(({ row, action, seeded }) => (
-            <li key={row.task.id} className="py-1 [overflow-wrap:anywhere]">
-              <Link
-                href={taskHref(row)}
-                data-task-id={row.task.id}
-                className="hover:underline"
-              >
-                {row.task.paperLabel} · {row.task.title} →{" "}
-                <strong className="font-bold text-foreground">{action}</strong>
-                {seeded && <span className="text-muted-foreground"> (simulated seed)</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+        {events.length === 0 ? (
+          <p>No tasks decided yet.</p>
+        ) : (
+          <Timeline label="Decided tasks" order="newest" events={events} />
+        )}
+      </Card>
     </div>
   );
 };

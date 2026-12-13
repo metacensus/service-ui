@@ -5,7 +5,6 @@ import { useVotes } from "@/hooks/useProps";
 import { findVoteForUser } from "@/lib/entityId";
 import type { VoteRecord } from "@metacensus/library-api";
 import { Button, Card, Chip, ErrorState, LoadingState } from "@metacensus/library-ui";
-import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Prop } from "../../../types/Prop";
 import { positionOf } from "./positions";
@@ -14,16 +13,21 @@ import { VotesDrawer } from "./VotesDrawer";
 
 type StatementCardViewProps = {
   statement: Prop;
-  votes: UseQueryResult<VoteRecord[]>;
+  votes: readonly VoteRecord[] | undefined;
+  status: "pending" | "error" | "success";
+  error?: string;
+  onRetry: () => void;
   mine: VoteRecord | undefined;
   onVote: () => void;
   onViewVotes: () => void;
 };
 
-/** One statement: its text, its tally, the caller's own position, and the ways to vote and to read the votes. */
 export function StatementCardView({
   statement,
   votes,
+  status,
+  error,
+  onRetry,
   mine,
   onVote,
   onViewVotes,
@@ -40,20 +44,20 @@ export function StatementCardView({
           <Button variant="secondary" onClick={onVote}>
             {mine ? "Change your vote" : "Vote"}
           </Button>
-          <Button variant="text" disabled={!votes.data?.length} onClick={onViewVotes}>
+          <Button variant="text" disabled={!votes?.length} onClick={onViewVotes}>
             View votes
           </Button>
         </>
       }
     >
-      {votes.isPending ? (
+      {status === "pending" ? (
         <LoadingState label="Loading votes" lines={1} />
-      ) : votes.isError ? (
-        <ErrorState onRetry={() => votes.refetch()}>
-          Could not load the votes: {votes.error.message}
+      ) : status === "error" ? (
+        <ErrorState onRetry={onRetry}>
+          Could not load the votes: {error}
         </ErrorState>
       ) : (
-        <VoteBar tally={tallyVotes(votes.data)} />
+        <VoteBar tally={tallyVotes(votes ?? [])} />
       )}
     </Card>
   );
@@ -75,7 +79,10 @@ export function StatementCard({ topicId, statement, userId }: StatementCardProps
     <>
       <StatementCardView
         statement={statement}
-        votes={votes}
+        votes={votes.data}
+        status={votes.status}
+        error={votes.error?.message}
+        onRetry={() => void votes.refetch()}
         mine={mine}
         onVote={() => setVoting(true)}
         onViewVotes={() => setViewing(true)}
