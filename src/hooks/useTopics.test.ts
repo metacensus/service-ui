@@ -6,7 +6,7 @@ const { listMembers, getUser } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { listMembers, getUser } }));
 
-import { membersQuery } from "./useTopics";
+import { memberCountQuery, membersQuery } from "./useTopics";
 
 describe("membersQuery", () => {
   it("names each member from its user", async () => {
@@ -27,5 +27,18 @@ describe("membersQuery", () => {
       { id: "user:a", joined: "2026-01-01T00:00:00Z", name: "Ada" },
       { id: "user:b", name: "Ben" },
     ]);
+  });
+});
+
+describe("memberCountQuery", () => {
+  it("counts the topic's members without naming them", async () => {
+    listMembers.mockResolvedValue([{ id: "user:a" }, { id: "user:b" }]);
+    getUser.mockClear();
+
+    const { queryKey, queryFn } = memberCountQuery("topic:1");
+
+    expect(queryKey).toEqual(["members", "topic:1", "count"]);
+    expect(await (queryFn as () => Promise<number>)()).toBe(2);
+    expect(getUser).not.toHaveBeenCalled();
   });
 });
