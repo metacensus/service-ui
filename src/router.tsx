@@ -32,13 +32,13 @@ import TopicDetails from "@/app/(authenticated)/topics/[topicId]/topic-details/p
 import TopicPapers from "@/app/(authenticated)/topics/[topicId]/topic-papers/page";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import TopicContributors from "@/app/(authenticated)/topics/[topicId]/topic-contributors/page";
-import TopicConsensusStatements from "@/app/(authenticated)/topics/[topicId]/topic-consensus-statements/page";
+import { ConsensusStatementsPage } from "@/features/consensus-statements";
 import TopicExtraction from "@/app/(authenticated)/topics/[topicId]/topic-extraction/[paperId]/page";
 import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
 import TopicReviewUnit from "@/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page";
 import TopicReviewSchema from "@/app/(authenticated)/topics/[topicId]/topic-review/schema/page";
 import TopicReviewData from "@/app/(authenticated)/topics/[topicId]/topic-review/data/page";
-import TopicAnalysis from "@/app/(authenticated)/topics/[topicId]/topic-analysis/page";
+import { Analysis } from "@/features/analysis";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
   parseDataMode,
@@ -244,7 +244,7 @@ const topicConsensusStatementsRoute = createRoute({
   head: topicHead("Statements"),
   component: function TopicConsensusStatementsRoute() {
     const { topicId } = topicConsensusStatementsRoute.useParams();
-    return <TopicConsensusStatements params={{ topicId }} />;
+    return <ConsensusStatementsPage topicId={topicId} />;
   },
 });
 
@@ -315,7 +315,11 @@ const topicReviewDataRoute = createRoute({
 const topicAnalysisRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-analysis",
-  component: TopicAnalysis,
+  head: topicHead("Analysis"),
+  component: function TopicAnalysisRoute() {
+    const { topicId } = topicAnalysisRoute.useParams();
+    return <Analysis topicId={topicId} />;
+  },
 });
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,4 @@
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
-import type { NamedMember } from "@/hooks/useTopics";
 
 const HYPOTHETICAL = /\s*\(hypothetical\)\s*$/i;
 
@@ -11,7 +10,7 @@ export type GroupMember = {
 
 /** Seeded stand-ins carry a "(hypothetical)" suffix in their name; it becomes
  *  a flag so the chip can mark it without repeating it inline. */
-export function groupMembers(members: Pick<NamedMember, "id" | "name">[]): GroupMember[] {
+export function groupMembers(members: { id: string; name: string }[]): GroupMember[] {
   return members.map(({ id, name }) => ({
     id,
     name: name.replace(HYPOTHETICAL, ""),
@@ -27,7 +26,7 @@ const initials = (name: string) =>
     .filter((_, i, all) => i === 0 || i === all.length - 1)
     .join("");
 
-const TopicGroupMembers = (props: { members: NamedMember[] }) => {
+const TopicGroupMembers = (props: { members: { id: string; name: string }[] }) => {
   const members = groupMembers(props.members);
   const anyHypothetical = members.some((m) => m.hypothetical);
 
