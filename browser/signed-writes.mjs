@@ -22,6 +22,7 @@ async function createAccountAndLogIn(page, origin) {
   await page.getByRole("button", { name: "Browser Tester" }).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await page.waitForURL("**/log-in");
+  // Reload so the login starts from a page that holds no session state from the first sign-up.
   await page.reload();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
