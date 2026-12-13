@@ -1,7 +1,14 @@
 import { apiPrefix as api, type Publication, type PaperSigned } from "@metacensus/library-api";
 import { axe, expect, test } from "./app";
 
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/paper/missing`] });
+test.use({
+  signedIn: true,
+  tolerated: [
+    `${api}/topic/t1/paper/missing`,
+    `${api}/topic/t1/paper/broken`,
+    `${api}/publication/gone`,
+  ],
+});
 
 const paper: PaperSigned = {
   id: "p1",
@@ -45,6 +52,32 @@ test("a missing paper says so", async ({ page }) => {
     route.fulfill({ status: 404, contentType: "text/plain", body: "not found" })
   );
   await page.goto("/topics/t1/topic-papers/missing");
+  await expect(page.getByText("This topic has no such paper.")).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a failed paper read offers a retry", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/paper/broken`, (route) =>
+    route.fulfill({ status: 500, contentType: "text/plain", body: "boom" })
+  );
+  await page.goto("/topics/t1/topic-papers/broken");
+  await expect(page.getByText("The paper could not be loaded.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a missing publication reads as a missing paper", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/paper/p2`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...paper, id: "p2", content: { topicId: "t1", publicationId: "gone" } }),
+    })
+  );
+  await page.route(`**${api}/publication/gone`, (route) =>
+    route.fulfill({ status: 404, contentType: "text/plain", body: "not found" })
+  );
+  await page.goto("/topics/t1/topic-papers/p2");
   await expect(page.getByText("This topic has no such paper.")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
