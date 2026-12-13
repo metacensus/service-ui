@@ -1,7 +1,6 @@
 import { apiClient } from "@/lib/apiClient";
 import { queryOptions } from "@tanstack/react-query";
 
-/** A paper, then the publication it takes up. */
 export const paperQuery = (topicId: string, paperId: string) =>
   queryOptions({
     queryKey: ["paper", topicId, paperId],

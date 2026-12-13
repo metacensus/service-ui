@@ -12,11 +12,10 @@ import { paperQuery } from "./queries";
 const name = ({ literal, given, family }: Author) =>
   literal || [given, family].filter(Boolean).join(" ");
 
-/** A paper's publication: its title, where and when it appeared, who wrote it, and its abstract. */
 export default function Paper({ topicId, paperId }: { topicId: string; paperId: string }) {
   const { data, error, isPending, refetch } = useQuery(paperQuery(topicId, paperId));
 
-  if (isPending && !error) return <LoadingState label="Loading the paper" />;
+  if (isPending) return <LoadingState label="Loading the paper" />;
   if (error instanceof ApiError && error.status === 404)
     return <EmptyState title="Paper not found">This topic has no such paper.</EmptyState>;
   if (!data)

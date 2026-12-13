@@ -1,5 +1,3 @@
-"use client";
-
 import { useMemo } from "react";
 import type { VoteRecord } from "@metacensus/library-api";
 import { citationsFromVotes } from "./statementCitations";
