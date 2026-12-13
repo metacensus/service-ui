@@ -7,11 +7,12 @@ vi.mock("@/lib/routerLink", async () => (await import("./queryFixtures")).router
 vi.mock("@/hooks/useGetUserId", () => ({ useGetUserId: () => ({ userId: "7" }) }));
 vi.mock("@/hooks/useTopics", async () => {
   const { loaded } = await import("./queryFixtures");
-  return {
-    useTopic: () => loaded({ id: "t1", name: "Creatine" }),
-    useMembers: () => loaded([{ id: "user:7", name: "Sophia Taylor" }]),
-  };
+  return { useTopic: () => loaded({ id: "t1", name: "Creatine" }) };
 });
+vi.mock("@/features/members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/members")>()),
+  useTopicMembers: () => ({ members: [{ id: "user:7", user: { name: "Sophia Taylor" } }] }),
+}));
 vi.mock("@/hooks/useProps", async () => {
   const { loaded } = await import("./queryFixtures");
   const prop = (id: string, type: Prop_Type) => ({ id, type, recorded: "", topicId: "t1", description: `${id} text` });
@@ -41,6 +42,7 @@ describe("TopicDashboard", () => {
   it("shows every card", () => {
     for (const title of ["Protocol", "Papers", "Paper extraction", "Analysis and results", "Consensus statements", "Group members"])
       expect(html).toContain(title);
+    expect(html).toContain("Sophia Taylor");
   });
 
   it("shows no scope and no vote outcome", () => {

@@ -5,9 +5,10 @@ import CreateProtocol from "@/components/forms/CreateProtocol/CreateProtocol";
 import EditProtocol from "@/components/forms/EditProtocol/EditProtocol";
 import TopicGroupMembers from "@/components/partials/topics/TopicGroupMembers";
 import TopicProtocolView from "@/components/partials/topics/TopicProtocolView";
+import { memberName, useTopicMembers } from "@/features/members";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { useProps, useVotes } from "@/hooks/useProps";
-import { useMembers, useTopic } from "@/hooks/useTopics";
+import { useTopic } from "@/hooks/useTopics";
 import { Drawer } from "@metacensus/library-ui";
 import { useState, type ReactNode } from "react";
 import ActionItems from "./components/ActionItems";
@@ -28,7 +29,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
   const topicQuery = useTopic(topicId);
   const propsQuery = useProps(topicId);
   const votesQuery = useVotes(topicId, questionOf(propsQuery.data ?? [])?.id);
-  const membersQuery = useMembers(topicId);
+  const { members } = useTopicMembers(topicId);
   const protocolQuery = useProtocol(topicId);
   const papersQuery = usePapers(topicId);
   const myVotesQuery = useMyVotes(topicId);
@@ -87,7 +88,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
         <AnalysisReadiness topicId={topicId} ambiguous={extraction.summary?.ambiguousTasks ?? null} />
         <Statements topicId={topicId} propsQuery={propsQuery} />
       </div>
-      <TopicGroupMembers members={membersQuery.data ?? []} />
+      <TopicGroupMembers members={(members ?? []).map((m) => ({ id: m.id, name: memberName(m) }))} />
 
       <Drawer open={form !== null} onClose={close} title={form ? forms[form].title : ""}>
         {form && forms[form].body()}
