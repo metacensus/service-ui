@@ -46,10 +46,8 @@ test("the shell's links navigate without a document load", async ({ page }) => {
     await scope.getByRole("link", { name }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(scope.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
-    // The dashboard's empty state nests a link in a button, a gap that predates
-    // the library: see the test.fail below.
-    const sweep = path === "/dashboard" ? axe(page).disableRules("nested-interactive") : axe(page);
-    expect((await sweep.analyze()).violations).toEqual([]);
+    if (path === "/dashboard") await expect(page.getByText("View Topics", { exact: true })).toBeVisible();
+    expect((await axe(page).analyze()).violations).toEqual([]);
     expect(await survived(page)).toBe(true);
   }
 
@@ -59,13 +57,4 @@ test("the shell's links navigate without a document load", async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard$/);
   expect(await survived(page)).toBe(true);
   expect(refreshes).toHaveLength(2);
-});
-
-// Tracked in #90. Remove this test, and the disableRules above, once the dashboard's link is no longer inside a button.
-test("the dashboard has no link inside a button", async ({ page }) => {
-  test.fail();
-  await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "View Topics" })).toBeVisible();
-  const { violations } = await axe(page).withRules("nested-interactive").analyze();
-  expect(violations).toEqual([]);
 });
