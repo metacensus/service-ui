@@ -30,7 +30,7 @@ import TopicDashboard from "@/app/(authenticated)/topics/[topicId]/topic-dashboa
 import TopicPapers from "@/app/(authenticated)/topics/[topicId]/topic-papers/page";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import TopicContributors from "@/app/(authenticated)/topics/[topicId]/topic-contributors/page";
-import TopicConsensusStatements from "@/app/(authenticated)/topics/[topicId]/topic-consensus-statements/page";
+import { ConsensusStatementsPage } from "@/features/consensus-statements";
 import TopicExtraction from "@/app/(authenticated)/topics/[topicId]/topic-extraction/[paperId]/page";
 import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
 import TopicReviewUnit from "@/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page";
@@ -243,7 +243,7 @@ const topicConsensusStatementsRoute = createRoute({
   head: topicHead("Statements"),
   component: function TopicConsensusStatementsRoute() {
     const { topicId } = topicConsensusStatementsRoute.useParams();
-    return <TopicConsensusStatements params={{ topicId }} />;
+    return <ConsensusStatementsPage topicId={topicId} />;
   },
 });
 

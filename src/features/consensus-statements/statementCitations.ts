@@ -26,7 +26,7 @@ export function parseStatementCitation(
   return { start, end };
 }
 
-export function citationsFromVotes(votes: VoteRecord[]): PropCitation[] {
+export function citationsFromVotes(votes: readonly VoteRecord[]): PropCitation[] {
   return votes
     .filter((vote) => vote.position === Vote_Position.Against)
     .flatMap((vote) => vote.citations ?? [])

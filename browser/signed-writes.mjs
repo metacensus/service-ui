@@ -184,23 +184,23 @@ export async function checkWrites(browser, origin, api) {
 
   const topicID = encodeURIComponent(topic.id);
   await page.goto(new URL(`/topics/${topicID}/topic-consensus-statements`, origin).href);
-  await page.getByRole("button", { name: "Create Consensus Statement", exact: true }).click();
+  await page.getByRole("button", { name: "Propose a statement", exact: true }).click();
   const statement = "Review the evidence for this topic.";
-  await dialog.getByLabel("Consensus Statement", { exact: true }).fill(statement);
+  await dialog.getByLabel("Statement", { exact: true }).fill(statement);
   const proposal = await submitSignedRecord({
     path: `${topicPath}/${topicID}/prop`, notice: "Proposing a statement asks your device for Face ID, Touch ID or your PIN.",
-    button: "Submit", content: { topicId: topic.id, type: "Statement", description: statement },
+    button: "Propose", content: { topicId: topic.id, type: "Statement", description: statement },
   });
 
-  const row = page.getByRole("row").filter({ has: page.getByText(statement, { exact: true }) });
-  await row.getByRole("button", { name: "Vote", exact: true }).click();
-  await dialog.getByLabel("Toggle accept").click();
+  // The topic is new, so its one statement holds the page's one Vote button.
+  await page.getByRole("button", { name: "Vote", exact: true }).click();
+  await dialog.getByRole("radio", { name: /^For\b/ }).check();
   const explanation = "I support this statement.";
-  await dialog.getByPlaceholder("Comment on Vote").fill(explanation);
+  await dialog.getByLabel("Explanation", { exact: true }).fill(explanation);
   await submitSignedRecord({
     path: `${topicPath}/${topicID}/prop/${encodeURIComponent(proposal.id)}/vote`,
     notice: "Casting a vote asks your device for Face ID, Touch ID or your PIN.",
-    button: "Cast Vote",
+    button: "Cast vote",
     content: { topicId: topic.id, propId: proposal.id, userId, position: "For", explanation },
   });
 }
