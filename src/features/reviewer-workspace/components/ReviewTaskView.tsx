@@ -1,7 +1,16 @@
 "use client";
 
+import {
+  Card,
+  CommentThread,
+  PageHeader,
+  SplitView,
+  StatusChip,
+  Timeline,
+} from "@metacensus/library-ui";
 import { useMemo, useState } from "react";
 import { useRouter } from "@/lib/next-navigation-compat";
+import { useRouterLink } from "@/lib/routerLink";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { pdfUrl } from "../data/snapshot";
 import type { TaskDecision } from "../model/actionBuilders";
@@ -28,7 +37,7 @@ import {
   type ReviewTaskRow,
 } from "../model/reviewTasks";
 import type { ReviewSeed } from "../model/rowStatus";
-import { KIND_ACCENTS, REVIEW_TASK_KIND_HEADINGS } from "../model/unitMeta";
+import { REVIEW_TASK_KIND_HEADINGS } from "../model/unitMeta";
 import type {
   CorrectedPayload,
   NewReviewComment,
@@ -36,10 +45,8 @@ import type {
   ReviewComment,
   StoredReviewAction,
 } from "../types";
-import ActionControls from "./ActionControls";
-import CommentThread from "./CommentThread";
+import ActionControls, { stateTone } from "./ActionControls";
 import EvidencePanel from "./EvidencePanel";
-import ReviewerIdentityControl from "./ReviewerIdentityControl";
 import ReviewTaskQuestionList, { QuestionRowsToggle } from "./ReviewTaskQuestionList";
 import ReviewValueDetail from "./ReviewValueDetail";
 
@@ -49,6 +56,8 @@ type ReviewTaskViewProps = {
   origin: ReviewOrigin | null;
   /** The landing, where the view goes when no task is next. */
   backHref: string;
+  /** What the breadcrumb to the landing says. */
+  backLabel: string;
   doc: ReviewTasksDocument;
   detail: ReviewTaskDetail;
   task: ReviewTask;
@@ -61,7 +70,6 @@ type ReviewTaskViewProps = {
   reviewSeed?: ReviewSeed | null;
   comments: ReviewComment[];
   reviewerName: string | null;
-  setReviewerName: (name: string) => Promise<unknown>;
   bulkUpsertActions: (actions: ReviewAction[]) => Promise<unknown>;
   addComment: (comment: NewReviewComment) => Promise<unknown>;
 };
@@ -72,6 +80,7 @@ const ReviewTaskView = ({
   base,
   origin,
   backHref,
+  backLabel,
   doc,
   detail,
   task,
@@ -83,7 +92,6 @@ const ReviewTaskView = ({
   reviewSeed = null,
   comments,
   reviewerName,
-  setReviewerName,
   bulkUpsertActions,
   addComment,
 }: ReviewTaskViewProps) => {
@@ -152,210 +160,215 @@ const ReviewTaskView = ({
     }
   };
 
-  const accent = KIND_ACCENTS[detail.kind];
   const taskComments = comments.filter((comment) => comment.unit_id === detail.id);
+  const backLink = useRouterLink()(backHref);
+  const commenter = reviewerName?.trim() || null;
+
+  const thread = {
+    about: "Discussion on this task",
+    level: 2 as const,
+    defaultOpen: true,
+    comments: taskComments.map((comment) => ({
+      id: String(comment.id),
+      author: { kind: "person" as const, name: comment.author },
+      at: comment.created_at,
+      body: comment.text,
+    })),
+  };
+
+  const work = (
+    <div className="flex flex-col gap-4">
+      {!single && (
+        <ReviewTaskQuestionList
+          doc={doc}
+          task={detail}
+          states={states}
+          checked={checked}
+          onCheckedChange={setChecked}
+          focus={focusIdx}
+          onFocus={(i) => {
+            setFocusIdx(i);
+            setActiveQuote(null);
+          }}
+        />
+      )}
+
+      <Card
+        as="section"
+        level={2}
+        title={n === 1 ? "Question" : `Question ${(focus + 1).toLocaleString("en-US")} of ${n.toLocaleString("en-US")}`}
+      >
+        <p
+          data-testid="task-focus-question"
+          className="font-bold [overflow-wrap:anywhere]"
+        >
+          {`Should ${detail.questions[focus].field} = ${displayValue(detail.questions[focus].values[0].value)}?`}
+        </p>
+      </Card>
+
+      {focusDetail && (
+        <ReviewValueDetail
+          sources={focusDetail.sources}
+          derivation={focusDetail.derivation}
+          reasoning={focusDetail.reasoning}
+          activeSource={evidence}
+          onSourceSelect={setActiveQuote}
+        />
+      )}
+
+      <Card
+        as="section"
+        level={2}
+        title={single ? "Your decision on this value" : "Your decision on the checked questions"}
+      >
+        <div data-testid="task-decision" className="flex flex-col gap-4">
+          {!single && (
+            <p data-testid="task-decision-scope">
+              Applies to the {count(checkedIdx.length, "checked question", "checked questions")}
+              {checkedIdx.length > 0 && ` (${count(checkedEntries, "row entry", "row entries")})`}.{" "}
+              {(n - decidedCount).toLocaleString("en-US")} of {n.toLocaleString("en-US")} still open;
+              unchecked questions stay open.
+            </p>
+          )}
+          <ActionControls
+            state={taskState}
+            reviewerName={reviewerName}
+            selectedCount={single ? undefined : checkedIdx.length}
+            fieldType={
+              single
+                ? (fieldTypes.get(detail.questions[0].field) ?? null)
+                : oneChecked !== null
+                  ? (fieldTypes.get(detail.questions[oneChecked].field) ?? null)
+                  : null
+            }
+            originalValue={(single ? focusDetail : oneCheckedDetail)?.value ?? null}
+            onApprove={() => decide({ action: "approve" })}
+            onCorrect={(corrected: CorrectedPayload) => decide({ action: "correct", corrected })}
+            onFlag={(reason) => decide({ action: "flag", reason })}
+          />
+        </div>
+      </Card>
+
+      {history.length > 0 && (
+        <Card as="section" level={2} title={`Decision history (${history.length})`}>
+          <div data-testid="task-history">
+            <Timeline
+              label="Decision history"
+              order="newest"
+              events={history.map((entry) => ({
+                id: `${entry.action}|${entry.reviewedAt}|${entry.reviewedBy}`,
+                at: entry.reviewedAt,
+                actor: { kind: "person", name: entry.reviewedBy },
+                act: `${entry.action.replace(/_/g, " ")} · ${count(entry.rowEntries, "row entry", "row entries")}`,
+              }))}
+            />
+          </div>
+        </Card>
+      )}
+
+      {commenter ? (
+        <CommentThread
+          {...thread}
+          me={{ kind: "person", name: commenter }}
+          onReply={async (text) => {
+            await addComment({
+              run_id: runId,
+              paper_id: paperId,
+              row_index: null,
+              field: null,
+              unit_id: detail.id,
+              author: commenter,
+              text,
+            });
+          }}
+        />
+      ) : (
+        <>
+          <CommentThread {...thread} />
+          <p className="text-sm">Set your reviewer name on the review page to comment.</p>
+        </>
+      )}
+    </div>
+  );
+
+  const evidencePane = pdfPath ? (
+    <EvidencePanel
+      runId={runId}
+      paperId={paperId}
+      pdfUrl={pdfUrl(runId, pdfPath)}
+      source={evidence}
+    />
+  ) : (
+    <p>No source document for this task.</p>
+  );
 
   return (
-    <div data-testid="review-task" className="min-w-0">
-      <div
-        data-testid="task-header"
-        className={`mt-6 rounded-lg border border-l-4 ${accent.border} bg-white p-5 shadow-sm`}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 basis-64">
-            <span data-testid="task-header-kind" className={`text-xs font-bold ${accent.text}`}>
-              {REVIEW_TASK_KIND_HEADINGS[detail.kind]}
-            </span>
-            <h1
-              data-testid="task-header-title"
-              className="mt-2 font-bold text-2xl [overflow-wrap:anywhere]"
-            >
+    <div data-testid="review-task" className="my-6 flex min-w-0 flex-col gap-6">
+      <div data-testid="task-header" className="flex flex-col gap-3">
+        <PageHeader
+          title={
+            <span data-testid="task-header-title">
               {task.paperLabel} · {detail.title}
-            </h1>
-            {detail.source_line && (
-              <p
-                data-testid="task-header-source"
-                className="mt-1 text-sm text-foreground [overflow-wrap:anywhere]"
-              >
-                {detail.source_line}
-              </p>
-            )}
-            <p
-              data-testid="task-header-questions"
-              className="mt-1 max-w-3xl text-sm text-muted-foreground [overflow-wrap:anywhere]"
-            >
-              {single
-                ? `1 question${
-                    rowEntries > 1
-                      ? ` · it applies to ${rowEntries.toLocaleString("en-US")} rows; the decision covers every one.`
-                      : "."
-                  }`
-                : `${count(n, "question", "questions")}${
-                    detail.citations.length > 1
-                      ? `, all citing the same ${detail.citations.length.toLocaleString("en-US")} quotes`
-                      : ""
-                  } (${count(rowEntries, "row entry", "row entries")}) · a decision covers the questions you check; the rest stay open.`}
-            </p>
-            {single && detail.questions[0].spans && (
-              <div data-testid="task-single-rows" className="-mx-2 mt-1">
-                <QuestionRowsToggle
-                  doc={doc}
-                  task={detail}
-                  questionIndex={0}
-                  open={singleRowsOpen}
-                  onToggle={() => setSingleRowsOpen((open) => !open)}
-                  bounded
-                />
-              </div>
-            )}
-          </div>
-          <div className="flex w-full min-w-0 flex-col items-start gap-2 max-xl:[&_form]:w-full max-xl:[&_form]:min-w-0 max-xl:[&_form]:flex-wrap max-xl:[&_label]:min-w-0 max-xl:[&_input]:w-full max-xl:[&_input]:min-w-0 max-xl:[&_input]:flex-1 max-xl:[&_input]:shrink max-xl:[&_button]:shrink-0 xl:w-auto xl:items-end">
-            <ReviewerIdentityControl reviewerName={reviewerName} onSave={setReviewerName} />
-            <span data-testid="task-header-count" className="text-xs text-muted-foreground">
-              {decidedCount.toLocaleString("en-US")}/{n.toLocaleString("en-US")}{" "}
-              {n === 1 ? "question" : "questions"} decided
             </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-4 flex min-w-0 flex-col gap-4 xl:flex-row">
-        <div className="flex w-full min-w-0 flex-col gap-4 xl:w-1/2">
-          {!single && (
-            <ReviewTaskQuestionList
+          }
+          breadcrumb={[{ href: backLink.href, label: backLabel, linkProps: backLink.linkProps }]}
+          status={
+            <span data-testid="task-header-count">
+              <StatusChip tone={stateTone(taskState)}>
+                {`${decidedCount.toLocaleString("en-US")}/${n.toLocaleString("en-US")} ${
+                  n === 1 ? "question" : "questions"
+                } decided`}
+              </StatusChip>
+            </span>
+          }
+          description={
+            <>
+              <span data-testid="task-header-kind" className="block font-bold">
+                {REVIEW_TASK_KIND_HEADINGS[detail.kind]}
+              </span>
+              {detail.source_line && (
+                <span data-testid="task-header-source" className="block [overflow-wrap:anywhere]">
+                  {detail.source_line}
+                </span>
+              )}
+              <span data-testid="task-header-questions" className="block [overflow-wrap:anywhere]">
+                {single
+                  ? `1 question${
+                      rowEntries > 1
+                        ? ` · it applies to ${rowEntries.toLocaleString("en-US")} rows; the decision covers every one.`
+                        : "."
+                    }`
+                  : `${count(n, "question", "questions")}${
+                      detail.citations.length > 1
+                        ? `, all citing the same ${detail.citations.length.toLocaleString("en-US")} quotes`
+                        : ""
+                    } (${count(rowEntries, "row entry", "row entries")}) · a decision covers the questions you check; the rest stay open.`}
+              </span>
+            </>
+          }
+        />
+        {single && detail.questions[0].spans && (
+          <div data-testid="task-single-rows">
+            <QuestionRowsToggle
               doc={doc}
               task={detail}
-              states={states}
-              checked={checked}
-              onCheckedChange={setChecked}
-              focus={focusIdx}
-              onFocus={(i) => {
-                setFocusIdx(i);
-                setActiveQuote(null);
-              }}
+              questionIndex={0}
+              open={singleRowsOpen}
+              onToggle={() => setSingleRowsOpen((open) => !open)}
+              bounded
             />
-          )}
-
-          <div data-testid="task-focus" className="rounded-lg border bg-white p-4 shadow-sm">
-            <div className="text-xs font-bold uppercase text-muted-foreground">
-              {n === 1 ? "Question" : `Question ${(focus + 1).toLocaleString("en-US")} of ${n.toLocaleString("en-US")}`}
-            </div>
-            <div className="mt-3">
-              <div
-                data-testid="decision-question"
-                className="rounded-lg border bg-white p-4 shadow-sm [overflow-wrap:anywhere]"
-              >
-                <div
-                  data-testid="task-focus-question"
-                  className="text-base font-bold text-foreground [overflow-wrap:anywhere]"
-                >
-                  {`Should ${detail.questions[focus].field} = ${displayValue(detail.questions[focus].values[0].value)}?`}
-                </div>
-              </div>
-            </div>
           </div>
+        )}
+      </div>
 
-          {focusDetail && (
-            <ReviewValueDetail
-              sources={focusDetail.sources}
-              derivation={focusDetail.derivation}
-              reasoning={focusDetail.reasoning}
-              activeSource={evidence}
-              onSourceSelect={setActiveQuote}
-            />
-          )}
-
-          <div data-testid="task-decision" className="rounded-lg border bg-white p-4 shadow-sm">
-            <div className="text-xs font-bold uppercase text-muted-foreground">
-              {single ? "Your decision on this value" : "Your decision on the checked questions"}
-            </div>
-            {!single && (
-              <p data-testid="task-decision-scope" className="mt-2 text-sm text-foreground">
-                Applies to the {count(checkedIdx.length, "checked question", "checked questions")}
-                {checkedIdx.length > 0 && ` (${count(checkedEntries, "row entry", "row entries")})`}.{" "}
-                {(n - decidedCount).toLocaleString("en-US")} of {n.toLocaleString("en-US")} still open;
-                unchecked questions stay open.
-              </p>
-            )}
-            <div className="mt-3">
-              <ActionControls
-                state={taskState}
-                reviewerName={reviewerName}
-                selectedCount={single ? undefined : checkedIdx.length}
-                fieldType={
-                  single
-                    ? (fieldTypes.get(detail.questions[0].field) ?? null)
-                    : oneChecked !== null
-                      ? (fieldTypes.get(detail.questions[oneChecked].field) ?? null)
-                      : null
-                }
-                originalValue={(single ? focusDetail : oneCheckedDetail)?.value ?? null}
-                onApprove={() => decide({ action: "approve" })}
-                onCorrect={(corrected: CorrectedPayload) => decide({ action: "correct", corrected })}
-                onFlag={(reason) => decide({ action: "flag", reason })}
-              />
-              {history.length > 0 && (
-                <details data-testid="task-history" className="mt-4 border-t pt-3">
-                  <summary className="cursor-pointer text-xs font-bold text-foreground">
-                    Decision history ({history.length})
-                  </summary>
-                  <ol className="mt-2 space-y-2">
-                    {history.map((entry) => (
-                      <li
-                        key={`${entry.action}|${entry.reviewedAt}|${entry.reviewedBy}`}
-                        className="text-xs text-muted-foreground"
-                      >
-                        <strong className="font-medium text-foreground">
-                          {entry.action.replace(/_/g, " ")}
-                        </strong>{" "}
-                        by {entry.reviewedBy} · {new Date(entry.reviewedAt).toLocaleString()} ·{" "}
-                        {count(entry.rowEntries, "row entry", "row entries")}
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-lg border bg-white p-4 shadow-sm">
-            <div className="text-xs font-bold uppercase text-muted-foreground">Discussion on this task</div>
-            <div className="mt-3">
-              <CommentThread
-                comments={taskComments}
-                reviewerName={reviewerName}
-                onAdd={(text) =>
-                  addComment({
-                    run_id: runId,
-                    paper_id: paperId,
-                    row_index: null,
-                    field: null,
-                    unit_id: detail.id,
-                    author: reviewerName?.trim() || "anonymous",
-                    text,
-                  })
-                }
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="w-full min-w-0 xl:w-1/2">
-          <div className="max-h-screen xl:sticky xl:top-4">
-            {pdfPath ? (
-              <EvidencePanel
-                runId={runId}
-                paperId={paperId}
-                pdfUrl={pdfUrl(runId, pdfPath)}
-                source={evidence}
-              />
-            ) : (
-              <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-                No source document for this task.
-              </div>
-            )}
-          </div>
-        </div>
+      <div className="h-[80vh] min-h-[32rem]">
+        <SplitView
+          start={work}
+          end={evidencePane}
+          startLabel="Review work"
+          endLabel="Source evidence"
+          storageKey="review-task-split"
+        />
       </div>
     </div>
   );
