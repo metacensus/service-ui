@@ -38,7 +38,7 @@ import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/pag
 import TopicReviewUnit from "@/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page";
 import TopicReviewSchema from "@/app/(authenticated)/topics/[topicId]/topic-review/schema/page";
 import TopicReviewData from "@/app/(authenticated)/topics/[topicId]/topic-review/data/page";
-import TopicAnalysis from "@/app/(authenticated)/topics/[topicId]/topic-analysis/page";
+import { Analysis } from "@/features/analysis";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
   parseDataMode,
@@ -315,7 +315,11 @@ const topicReviewDataRoute = createRoute({
 const topicAnalysisRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-analysis",
-  component: TopicAnalysis,
+  head: topicHead("Analysis"),
+  component: function TopicAnalysisRoute() {
+    const { topicId } = topicAnalysisRoute.useParams();
+    return <Analysis topicId={topicId} />;
+  },
 });
 
 // ---------------------------------------------------------------------------
