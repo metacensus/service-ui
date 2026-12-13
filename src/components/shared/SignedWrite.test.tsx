@@ -1,14 +1,16 @@
-import { ApiError } from "@metacensus/library-api";
+import { ApiError, Vote_Position, type VoteRecord } from "@metacensus/library-api";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import CreateConsensusStatement from "@/components/forms/CreateConsensusStatement/CreateConsensusStatement";
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
 import CreateTopic from "@/components/forms/CreateTopic";
+import { ProposeStatementDialog } from "@/features/consensus-statements/ProposeStatementDialog";
+import { VoteDialog } from "@/features/consensus-statements/VoteDialog";
 import { canSignQuery } from "@/hooks/useCanSign";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
+import type { Prop } from "../../../types/Prop";
 import { SignPrompt, signedWriteError } from "./SignedWrite";
 
 /** As the markup escapes it. */
@@ -44,8 +46,19 @@ describe("signed write controls", () => {
   const noop = () => {};
   it.each([
     ["create topic", <CreateTopic setOpen={noop} />],
-    ["propose a statement", <CreateConsensusStatement topicId="t" setDrawerOpen={noop} />],
+    ["propose a statement", <ProposeStatementDialog open onClose={noop} topicId="t" topicName="T" />],
     ["propose a question", <CreateMetaAnalysisQuestion topicId="t" setDrawerOpen={noop} />],
+    [
+      "cast a vote",
+      <VoteDialog
+        open
+        onClose={noop}
+        topicId="t"
+        statement={{ id: "p", description: "S" } as Prop}
+        userId="u"
+        mine={{ position: Vote_Position.For, explanation: "" } as VoteRecord}
+      />,
+    ],
   ])("%s is disabled only on a device that can't sign", (_, control) => {
     expect(submitDisabled(renderOn(false, control))).toBe(true);
     expect(submitDisabled(renderOn(true, control))).toBe(false);
