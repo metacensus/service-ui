@@ -26,6 +26,16 @@ const member: UserSigned = { id: "u1", recorded, content: { name: "Test User", e
 const protocol = { id: 1, title: "PICO", protocolSections: [] };
 const papers = [{ id: 1, title: "A trial of creatine", status: "Pending Review", paperApprovalsRejections: [] }];
 
+const cards = [
+  "Action items",
+  "Scientific question",
+  "Protocol",
+  "Papers",
+  "Paper extraction",
+  "Analysis and results",
+  "Consensus statements",
+];
+
 async function stubTopic(page: Page, origin: string) {
   const respond = (path: string, body: unknown) =>
     page.route(`${origin}${api}${path}`, (route) =>
@@ -45,9 +55,10 @@ test("the topic dashboard leads with action items and passes axe", async ({ page
   await stubTopic(page, new URL(baseURL!).origin);
   await page.goto("/topics/t1/topic-dashboard");
 
-  const headings = page.getByRole("heading", { level: 2 });
-  await expect(headings.first()).toHaveText("Action items");
   await expect(page.getByRole("link", { name: /A trial of creatine/ })).toBeVisible();
+  // The shell's header has an h2 of its own, so the order is read among the cards' titles.
+  const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
+  expect(titles.filter((title) => cards.includes(title))).toEqual(cards);
   await expect(page.getByText("Does creatine improve memory?")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit protocol" })).toBeVisible();
 
