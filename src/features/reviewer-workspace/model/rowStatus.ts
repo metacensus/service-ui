@@ -1,20 +1,17 @@
+import type { Tone } from "@metacensus/library-ui";
 import type { ReviewComment, StoredReviewAction } from "../types";
 
 export type RowReviewState = "approved" | "corrected" | "flagged" | "open";
 
-/** Shared chip styling for a value's review state. */
-export function stateChipClass(state: RowReviewState): string {
-  switch (state) {
-    case "approved":
-      return "bg-green-100 text-green-800";
-    case "corrected":
-      return "bg-blue-100 text-blue-800";
-    case "flagged":
-      return "bg-amber-100 text-amber-800";
-    default:
-      return "bg-secondary";
-  }
-}
+const TONES: Record<RowReviewState, Tone> = {
+  approved: "positive",
+  corrected: "progress",
+  flagged: "caution",
+  open: "neutral",
+};
+
+/** The tone a value's review state is said in. */
+export const stateTone = (state: RowReviewState): Tone => TONES[state];
 
 /** A static baseline of whole papers approved by a simulated reviewer
  *  (fetched from the demo by data/reviewSeed.ts). Model functions take it explicitly; none reads it. */
