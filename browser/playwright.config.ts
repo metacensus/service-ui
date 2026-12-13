@@ -12,16 +12,15 @@ export default defineConfig({
     // Chromium alone has the virtual authenticator `sign-up.pw.ts` drives.
     {
       name: "light",
-      testIgnore: "passkey.pw.ts",
       use: { ...devices["Desktop Chrome"], colorScheme: "light" },
     },
-    // Renders as light until the app has a dark theme.
+    // Renders as light until the app has a dark theme. The passkey spec runs once in Chromium, in light.
     {
       name: "dark",
       testIgnore: "passkey.pw.ts",
       use: { ...devices["Desktop Chrome"], colorScheme: "dark" },
     },
-    // The passkey spec runs in all three engines, with no authenticator of its own.
+    // The passkey spec also runs here, with no authenticator, as it does in light.
     { name: "firefox", testMatch: "passkey.pw.ts", use: devices["Desktop Firefox"] },
     { name: "webkit", testMatch: "passkey.pw.ts", use: devices["Desktop Safari"] },
   ],

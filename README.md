@@ -40,6 +40,10 @@ production:
 
 - `/metacensus/*` → the MetaCensus API, [service-api-standard](https://github.com/metacensus/service-api-standard) or [service-api-chain](https://github.com/metacensus/service-api-chain) (defaults to `http://localhost:3001`)
 
+## Browsers
+
+The app supports the browsers that have WebAuthn and `Uint8Array.prototype.toBase64`: Safari 18.2, Chrome and Edge 140, and Firefox 133 or later.
+
 ## Scripts
 
 | Command                  | Description                                         |
@@ -62,11 +66,7 @@ make check
 
 `make help` lists the targets; run `make browsers` once to install Chromium, Firefox and WebKit. The browser specs are in `browser/`, in a light and a dark Chromium project, and each page also passes an axe accessibility check. Set `BASE_URL` to run them against a server that is already up.
 
-The passkey spec also runs in Firefox and WebKit, where sign-up reaches the dashboard or states why the browser could not make a passkey, and log-in reaches the dashboard.
-
-## Browsers
-
-The app supports the browsers that have WebAuthn and `Uint8Array.prototype.toBase64`: Safari 18.2, Chrome and Edge 140, and Firefox 133 or later.
+The passkey spec runs in the light Chromium project, Firefox and WebKit, none with an authenticator, so sign-up reaches the dashboard or states why the browser could not make a passkey, and log-in reaches the dashboard.
 
 CI also builds the `metacensus/service-ui-app` image and smoke-tests that it serves `/` and SPA deep links; run that only if you changed the Dockerfile or Caddy config.
 

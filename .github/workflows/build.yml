@@ -69,7 +69,7 @@ jobs:
         run: make deps
 
       - name: Install the browser
-        run: make browsers
+        run: make browsers BROWSERS=chromium
 
       - name: Sign up, sign in and sign each write
         run: make e2e

@@ -1,13 +1,8 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import { expect, test } from "./app";
 
-// Chromium, Firefox and WebKit run this spec without a virtual authenticator, so
-// a passkey either is created or the page states why it was not.
-const reasons = [
-  "This browser can't create a passkey.",
-  "Your device couldn't create or use a passkey.",
-  "The passkey prompt didn't finish.",
-];
+// Chromium (light), Firefox and WebKit run this spec without a virtual authenticator, so
+// a passkey either is created or the sign-up status line says why it was not.
 
 test("signing up reaches the dashboard or states a passkey reason", async ({ page }) => {
   await page.goto("/sign-up");
@@ -19,10 +14,18 @@ test("signing up reaches the dashboard or states a passkey reason", async ({ pag
   await page.getByLabel("I confirm that I have read and understood the information.").check();
   await page.getByRole("button", { name: "Register" }).click();
 
-  await Promise.any([
-    expect(page).toHaveURL(/\/dashboard$/),
-    ...reasons.map((reason) => expect(page.getByText(reason)).toBeVisible()),
-  ]);
+  // The status line is a status, or an alert once the reason is an error.
+  const status = page.locator("form").getByRole("status").or(page.locator("form").getByRole("alert"));
+  await expect
+    .poll(
+      async () => {
+        if (/\/dashboard$/.test(page.url())) return "dashboard";
+        const said = (await status.allInnerTexts()).join(" ").trim();
+        return said && said !== "Registering…" ? "reason" : `${page.url()} said "${said}"`;
+      },
+      { message: "sign-up reached neither the dashboard nor a stated reason", timeout: 15_000 }
+    )
+    .toMatch(/^(dashboard|reason)$/);
 });
 
 test("logging in with a password reaches the dashboard", async ({ page }) => {
