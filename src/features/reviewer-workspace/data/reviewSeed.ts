@@ -13,6 +13,7 @@ function isReviewSeed(value: unknown, runId: string): value is ReviewSeed {
     typeof seed.reviewer === "string" &&
     seed.action === "approve" &&
     typeof seed.reviewedAt === "string" &&
+    !Number.isNaN(Date.parse(seed.reviewedAt)) &&
     Array.isArray(seed.paperIds) &&
     seed.paperIds.every((id) => typeof id === "string")
   );
