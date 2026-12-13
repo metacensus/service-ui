@@ -59,7 +59,7 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Preflight zeroes a dialog's margin, which is what centres it. */
+  /* Preflight's margin: 0 pins a native dialog top-left; auto centres it. */
   dialog {
     margin: auto;
   }
