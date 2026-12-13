@@ -1,0 +1,66 @@
+import {
+  apiPrefix as api,
+  Prop_Type,
+  type MemberList,
+  type PropList,
+  type TopicSigned,
+  type UserSigned,
+  type VoteList,
+} from "@metacensus/library-api";
+import type { Page } from "@playwright/test";
+import { axe, expect, test } from "./app";
+
+test.use({ signedIn: true });
+
+const recorded = "2026-01-01T00:00:00Z";
+const topic: TopicSigned = { id: "t1", recorded, content: { name: "Creatine and cognition", description: "" } };
+const props: PropList = {
+  items: [
+    { id: "q", recorded, content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "Does creatine improve memory?" } },
+    { id: "s1", recorded, content: { topicId: "t1", type: Prop_Type.Statement, description: "Dose matters." } },
+  ],
+};
+const votes: VoteList = { items: [] };
+const members: MemberList = { items: [{ id: "u1" }] };
+const member: UserSigned = { id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } };
+const protocol = { id: 1, title: "PICO", protocolSections: [] };
+const papers = [{ id: 1, title: "A trial of creatine", status: "Pending Review", paperApprovalsRejections: [] }];
+
+const cards = [
+  "Action items",
+  "Scientific question",
+  "Protocol",
+  "Papers",
+  "Paper extraction",
+  "Analysis and results",
+  "Consensus statements",
+];
+
+async function stubTopic(page: Page, origin: string) {
+  const respond = (path: string, body: unknown) =>
+    page.route(`${origin}${api}${path}`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) })
+    );
+  await respond("/topic/t1", topic);
+  await respond("/topic/t1/prop", props);
+  await respond("/topic/t1/prop/*/vote", votes);
+  await respond("/topic/t1/member", members);
+  await respond("/user/u1", member);
+  await respond("/topic/t1/protocol", protocol);
+  await respond("/topic/t1/my-votes", []);
+  await respond("/paper", papers);
+}
+
+test("the topic dashboard leads with action items and passes axe", async ({ page, baseURL }) => {
+  await stubTopic(page, new URL(baseURL!).origin);
+  await page.goto("/topics/t1/topic-dashboard");
+
+  await expect(page.getByRole("link", { name: /A trial of creatine/ })).toBeVisible();
+  // The shell's header has an h2 of its own, so the order is read among the cards' titles.
+  const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
+  expect(titles.filter((title) => cards.includes(title))).toEqual(cards);
+  await expect(page.getByText("Does creatine improve memory?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit protocol" })).toBeVisible();
+
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
