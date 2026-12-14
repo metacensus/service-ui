@@ -57,3 +57,38 @@ test("a finding's evidence opens its paper's PDF, read with the session's token"
   await expect(page.getByText("A synthetic page.").first()).toBeVisible();
   expect(authorization[0]).toMatch(/^Bearer .+/);
 });
+
+test("a unit page opens its paper's PDF, read with the session's token", async ({ page }) => {
+  const authorization = await stubRun(page);
+  const item = {
+    key: "i1",
+    kind: "value",
+    selected: true,
+    contentSha256: "",
+    mandatory: false,
+    tier: "",
+    seconds: 0,
+    summary: "Check the event count.",
+    evidenceKeys: ["e1"],
+    covers: [],
+    rowKey: "f1",
+    field: "n_events",
+  };
+  await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
+    route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),
+  );
+  await page.route(`**${api}/topic/t1/runs/r1/working-set`, (route) =>
+    route.fulfill(
+      json({
+        topic_id: "t1",
+        run_id: "r1",
+        revision: 1,
+        members: [{ paper_id: "p1", membership: "active", decision_origin: "default", reason: null, actor: null, changed_at: null }],
+        history: [],
+      }),
+    ),
+  );
+  await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
+  await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
+  expect(authorization[0]).toMatch(/^Bearer .+/);
+});

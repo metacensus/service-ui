@@ -2,7 +2,7 @@ import type { Evidence, Place, Source } from "@metacensus/library-ui";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useQueries, useQuery, type QueryObserverResult } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import type { PdfFile } from "../data/pdfFile";
+import { fetchPdfFile, type PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { fetchManifest } from "../data/api";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
@@ -105,16 +105,30 @@ const fileStates = (results: QueryObserverResult<PdfFile | null>[]): FileState[]
 export function useReviewEvidence(
   topicId: string,
   runId: string,
-  doc: ReviewTasksDocument,
+  task: ReviewTasksDocument,
   detail: ReviewTaskDetail,
   cite: string
 ): { evidence: Evidence; paper: "loading" | "missing" | "failed" | "ready" } {
+  const manifest = useQuery({
+    queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
+    queryFn: () => fetchManifest(topicId, runId),
+  });
+  const meta = manifest.data?.papers.find((p) => p.paper_id === task.paper_id);
+  const title = meta?.title ?? "";
+  // Every source a run's result cites is in the paper's file, the one the manifest routes.
+  const pdf = meta?.pdf || undefined;
+  const doc = useMemo(
+    () =>
+      pdf
+        ? { ...task, evidence: { ...task.evidence, sources: task.evidence.sources.map((s) => ({ ...s, pdf })) } }
+        : task,
+    [task, pdf]
+  );
   const paths = useMemo(() => taskPaths(doc, detail), [doc, detail]);
   const states = useQueries({
     queries: paths.map((path) => ({
       queryKey: [...reviewerWorkspaceQueryKeys.run(runId), "pdf-file", path],
-      // The API serves no task PDFs yet: each file reads as missing.
-      queryFn: async (): Promise<PdfFile | null> => null,
+      queryFn: () => fetchPdfFile(path),
       staleTime: Infinity,
     })),
     combine: fileStates,
@@ -157,17 +171,11 @@ export function useReviewEvidence(
     [measured, doc, files]
   );
 
-  const manifest = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
-    queryFn: () => fetchManifest(topicId, runId),
-  });
-  const title = manifest.data?.papers.find((p) => p.paper_id === doc.paper_id)?.title ?? "";
-
   const evidence = useMemo(
     () => reviewEvidence(doc, detail, { files, anchors, title, cite }),
     [doc, detail, files, anchors, title, cite]
   );
-  const paper = states.includes("loading")
+  const paper = manifest.isPending || states.includes("loading")
     ? "loading"
     : states.some((s) => typeof s !== "string")
       ? "ready"
