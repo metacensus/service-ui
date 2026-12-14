@@ -61,6 +61,7 @@ const TopicReview = ({ params }: Props) => {
   const [workingSetChosen, setWorkingSetChosen] = useReviewSessionFlag("useWorkingSet");
   const [includeNonAmbiguous, setIncludeNonAmbiguous] =
     useReviewSessionFlag("includeNonAmbiguous");
+  const [showCandidates, setShowCandidates] = useReviewSessionFlag("showCandidates");
   const [expansion, setExpansionValue] = useSessionValue(
     readReviewExpansion,
     writeReviewExpansion
@@ -117,10 +118,11 @@ const TopicReview = ({ params }: Props) => {
             actions,
             filters: shownFilters,
             includeNonAmbiguous,
+            showCandidates,
             seed: reviewSeed,
           })
         : null,
-    [tasks, scope, reviewSeedPending, actions, shownFilters, includeNonAmbiguous, reviewSeed]
+    [tasks, scope, reviewSeedPending, actions, shownFilters, includeNonAmbiguous, showCandidates, reviewSeed]
   );
 
   const loading =
@@ -146,6 +148,8 @@ const TopicReview = ({ params }: Props) => {
       onChange={setFilters}
       useWorkingSet={workingSet.unserved ? null : workingSetOn}
       onUseWorkingSet={setWorkingSetChosen}
+      showCandidates={showCandidates}
+      onShowCandidates={setShowCandidates}
     />
   );
 

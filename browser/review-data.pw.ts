@@ -73,6 +73,20 @@ test("a finding's evidence falls back to its publication's file when the run nam
   expect(authorization[0]).toMatch(/^Bearer .+/);
 });
 
+test.describe("when the paper's file route fails", () => {
+  test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, "/metacensus/demo/review-seed/r1.json", `${api}/publication/pub1/file/f1`] });
+
+  test("a finding's evidence says the PDF could not be loaded, not that it is missing", async ({ page }) => {
+    await stubRun(page);
+    await page.route(`**${api}/publication/pub1/file/f1`, (route) => route.fulfill({ status: 500, body: "boom" }));
+    await page.goto("/topics/t1/topic-review/data?mode=table");
+    await page.getByText("A synthetic paper").first().click();
+    await page.getByText("outcome-a").click();
+    await expect(page.getByText("The PDF could not be loaded.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("PDF is not available for this paper.")).toHaveCount(0);
+  });
+});
+
 for (const [name, served] of [["", run], [" from its publication's file when the run names none", unread]] as const)
   test(`a unit page opens its paper's PDF${name}, read with the session's token`, async ({ page }) => {
     const authorization = await stubRun(page, served);
@@ -106,5 +120,6 @@ for (const [name, served] of [["", run], [" from its publication's file when the
     );
     await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
     await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
+    await expect(page.getByText("A synthetic page.").first()).toBeVisible();
     expect(authorization[0]).toMatch(/^Bearer .+/);
   });

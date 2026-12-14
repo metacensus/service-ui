@@ -20,6 +20,9 @@ export type ReviewIndexTask = {
   kind: ReviewTaskKind;
   /** Absent where the engine gives none: the task shows neutral, and is queued. */
   certainty?: ReviewTaskLevel;
+  /** The API's review item, as the run's set marks it; absent reads as selected and not mandatory. */
+  selected?: boolean;
+  mandatory?: boolean;
   title: string;
   source_line: string;
   question_count: number;

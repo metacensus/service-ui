@@ -32,4 +32,16 @@ describe("fetchPdfFile", () => {
     await fetchPdfFile(`${apiPrefix}x/paper.pdf`);
     expect(authorizationSent()).toBeNull();
   });
+
+  it("is null for a 404 and for a body that is not a PDF", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    await expect(fetchPdfFile("/a.pdf")).resolves.toBeNull();
+    vi.stubGlobal("fetch", async () => new Response("<html>", { headers: { "content-type": "text/html" } }));
+    await expect(fetchPdfFile("/a.pdf")).resolves.toBeNull();
+  });
+
+  it.each([401, 403, 500])("throws on a %i", async (status) => {
+    vi.stubGlobal("fetch", async () => new Response("", { status }));
+    await expect(fetchPdfFile("/a.pdf")).rejects.toMatchObject({ status });
+  });
 });
