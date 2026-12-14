@@ -40,17 +40,21 @@ const EvidencePanel = ({
     pdfAvailable === false ? "missing" : "checking"
   );
   // The reader opens at the cited page at once; the anchor, measured on the
-  // file's own pages, follows and moves it to the passage.
-  const [anchor, setAnchor] = useState<PdfAnchor | "measuring" | undefined>(
-    "measuring"
-  );
-  const measured = anchor !== "measuring";
+  // file's own pages, follows and moves it to the passage. A measurement
+  // counts only for the source and file it was taken on.
+  const [measurement, setMeasurement] = useState<{
+    source: ProvSource | null;
+    file: PdfFile;
+    anchor: PdfAnchor | undefined;
+  } | null>(null);
+  const measured =
+    typeof pdf !== "string" &&
+    measurement?.source === source &&
+    measurement.file === pdf;
+  const anchor = measured ? measurement.anchor : undefined;
   const evidence = useMemo(
-    () =>
-      typeof pdf === "string"
-        ? null
-        : pdfEvidence(source, measured ? anchor : undefined),
-    [pdf, source, anchor, measured]
+    () => (typeof pdf === "string" ? null : pdfEvidence(source, anchor)),
+    [pdf, source, anchor]
   );
   const isPageOnly =
     source?.resolution === "page_only" ||
@@ -74,9 +78,10 @@ const EvidencePanel = ({
 
   useEffect(() => {
     let alive = true;
-    setAnchor("measuring");
     if (typeof pdf === "string") return;
-    void citedAnchor(source, pdf).then((a) => alive && setAnchor(a));
+    void citedAnchor(source, pdf).then(
+      (a) => alive && setMeasurement({ source, file: pdf, anchor: a })
+    );
     return () => {
       alive = false;
     };
