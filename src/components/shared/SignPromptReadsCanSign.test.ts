@@ -24,7 +24,7 @@ function buttons(text: string): string[] {
   return tags;
 }
 
-// A signed write's button is the one useCanSign disables; the signed writes
+// A signed write's button is the one useCanSign holds, through signsProps; the signed writes
 // themselves are passkeySigningRule.test.ts's to hold.
 const gated = (tag: string) => /\bcanSign\b/.test(tag);
 const marked = (tag: string) => /\ssigns(?=[\s=>])/.test(tag);
@@ -37,6 +37,15 @@ describe("signed write controls", () => {
         .map((tag) => `${file}: ${tag.replace(/\s+/g, " ")}`)
     );
     expect(wrong, "a Button disabled by canSign takes signs, and only such a Button does").toEqual([]);
+  });
+
+  it("give each signing button signsProps, so without the key it stays focusable and says why", () => {
+    const bare = sources.flatMap(({ file, text }) =>
+      buttons(text)
+        .filter((tag) => marked(tag) && !/\.\.\.signsProps\(/.test(tag))
+        .map((tag) => `${file}: ${tag.replace(/\s+/g, " ")}`)
+    );
+    expect(bare, "a Button with signs spreads {...signsProps(canSign)}").toEqual([]);
   });
 
   it("each mark a signing button wherever they render SignPrompt", () => {

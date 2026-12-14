@@ -1,4 +1,4 @@
-import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import type { UserRecord } from "@metacensus/library-api";
@@ -95,7 +95,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
       </StatusLine>
       <div className="flex flex-col gap-2">
         <div>
-          <Button signs type="submit" disabled={propose.isPending || !canSign}>
+          <Button signs type="submit" disabled={propose.isPending} {...signsProps(canSign)}>
             Propose
           </Button>
         </div>
