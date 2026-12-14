@@ -2,7 +2,7 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import { keyId } from "@metacensus/library-api/signing";
 import type { Page } from "@playwright/test";
 import { passkeyReasons } from "../src/lib/passkey";
-import { axe, expect, test } from "./app";
+import { axe, expect, registerPasskey, test } from "./app";
 
 test("log-in renders and passes axe", async ({ page }, testInfo) => {
   await page.goto("/log-in");
@@ -48,18 +48,7 @@ async function passkey() {
 }
 
 async function authenticator(page: Page, ...pkcs8s: string[]) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
+  const { cdp, authenticatorId } = await registerPasskey(page.context(), page);
   for (const [i, privateKey] of pkcs8s.entries())
     await cdp.send("WebAuthn.addCredential", {
       authenticatorId,
