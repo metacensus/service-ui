@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
+import { Button, EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
 import { useSelf } from "@/hooks/useGetUserId";
+import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
 import { isMember, memberName, useTopicMembers } from "@/features/members";
 import { questionOf } from "@/features/topic-dashboard";
@@ -49,6 +50,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
   const { members } = useTopicMembers(topicId);
   const self = useSelf();
   const member = !!members && !!self.data && isMember(members, self.data.id);
+  const workbench = useRouterLink()(`/topics/${topicId}/topic-workbench`);
   const people = (members ?? []).map((m) => ({ id: m.id, name: memberName(m) }));
   const retry = isRefusal(questions.error) ? undefined : () => void questions.refetch();
   const retryQueue =
@@ -60,7 +62,14 @@ const Analysis = ({ topicId }: { topicId: string }) => {
 
   return (
     <article className="mt-6 flex flex-col gap-6">
-      <PageHeader title="Analysis" />
+      <PageHeader
+        title="Analysis"
+        actions={
+          <Button variant="secondary" href={workbench.href} {...workbench.linkProps}>
+            Open the Workbench
+          </Button>
+        }
+      />
       <section aria-labelledby="analysis-question">
         <h2 id="analysis-question" className="text-lg font-bold">
           The question

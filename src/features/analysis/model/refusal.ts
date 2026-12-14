@@ -23,6 +23,7 @@ const FINAL = new Set([
   "guideline_invalid",
   "invalid_content",
   "unavailable",
+  "unimplemented",
 ]);
 
 /** A failure whose code answers the same however often it is asked; the
@@ -36,6 +37,7 @@ export function refusal(error: unknown, { unavailable, fallback, missing = [], n
   if (error instanceof ApiError && !failure && error.status === 404) return notFound ?? "This question no longer exists.";
   switch (failure?.code) {
     case "unavailable":
+    case "unimplemented":
       return unavailable;
     case "not_member":
       return notMember ?? "Only the topic's members can answer this question.";
