@@ -1,4 +1,5 @@
 // stand-in: library-ui#606
+import type { ReactNode } from "react";
 import { Axis, ChartFrame, ChartMark, IntervalMark, PointMark, ReferenceLine, scaleBand, scaleLinear, scaleLog } from "@metacensus/library-ui";
 
 /** One study: its estimate, 95% interval and weight; or a study left out, drawn as an empty row. */
@@ -24,6 +25,9 @@ export type ForestPlotProps = {
   order?: readonly string[];
   /** How the readout and the table write a value; as JavaScript prints it when unset. */
   format?: (value: number) => string;
+  /** Draws a row's value at the plot's end, its estimate with its interval or
+   *  its weight, the pooled row's key being "pooled"; as its words when unset. */
+  value?: (key: string, column: "estimate" | "weight", words: string) => ReactNode;
 };
 
 const drawn = (row: ForestRow): row is Extract<ForestRow, { estimate: number }> => !("leftOut" in row);
@@ -40,6 +44,8 @@ export function forestScale(rows: readonly ForestRow[], pooled: ForestEstimate |
 const ROW = 32;
 const POOLED = "pooled";
 const LEFT = 240;
+const RIGHT = 240;
+const WEIGHT = 56;
 
 /** A label short enough for the plot's left margin; the readout and the table carry it whole. */
 const short = (label: string, most = 32) => (label.length > most ? `${label.slice(0, most - 1)}…` : label);
@@ -47,7 +53,7 @@ const short = (label: string, most = 32) => (label.length > most ? `${label.slic
 
 
 /** A forest plot: a row per study with its estimate and interval, its marker sized by weight, the pooled estimate as a diamond, and a dashed line at no effect. */
-export function ForestPlot({ label, measure, rows, pooled, scale: shared, order, format = String }: ForestPlotProps) {
+export function ForestPlot({ label, measure, rows, pooled, scale: shared, order, format = String, value = (_, __, words) => words }: ForestPlotProps) {
   const words = (label: string, { estimate, lower, upper }: ForestEstimate) =>
     `${label}: ${format(estimate)} (95% CI ${format(lower)} to ${format(upper)})`;
   const byKey = new Map(rows.map((row) => [row.key, row]));
@@ -62,7 +68,7 @@ export function ForestPlot({ label, measure, rows, pooled, scale: shared, order,
     <ChartFrame
       label={label}
       height={keys.length * ROW + 72}
-      margin={{ left: LEFT }}
+      margin={{ left: LEFT, right: RIGHT }}
       marks={marks}
       table={
         <table>
@@ -91,11 +97,24 @@ export function ForestPlot({ label, measure, rows, pooled, scale: shared, order,
         const x = (shared.kind === "log" ? scaleLog : scaleLinear)(shared.domain, [0, plot.width]);
         const y = scaleBand(keys, [0, plot.height], { padding: 0.2 });
         const mid = (key: string) => y(key) + y.bandwidth / 2;
+        // Each row's printed values, at the plot's end, as a forest plot prints them.
+        const printed = (key: string, row: ForestEstimate & { weight?: number }) => (
+          <foreignObject key={`${key}-values`} x={plot.width + 16} y={y(key)} width={RIGHT - 16} height={y.bandwidth}>
+            <div className="flex h-full items-center gap-3 text-sm tabular-nums">
+              <span className="flex-1">{value(key, "estimate", `${format(row.estimate)} (${format(row.lower)} to ${format(row.upper)})`)}</span>
+              <span className="text-end" style={{ width: WEIGHT }}>
+                {row.weight !== undefined && value(key, "weight", format(row.weight))}
+              </span>
+            </div>
+          </foreignObject>
+        );
         return (
           <>
             <Axis scale={y} side="left" format={(key: string) => labels.get(key) ?? key} />
             <Axis scale={x} side="bottom" label={measure} plot={plot} />
             <ReferenceLine x={x(shared.none)} label="No effect" />
+            {marked.map((row) => printed(row.key, row))}
+            {pooled && printed(POOLED, pooled)}
             {marked.map((row, i) => (
               <ChartMark key={row.key} index={i} hit={{ x: x(row.lower), y: y(row.key), width: x(row.upper) - x(row.lower), height: y.bandwidth }}>
                 <IntervalMark x0={x(row.lower)} x1={x(row.upper)} y={mid(row.key)} />

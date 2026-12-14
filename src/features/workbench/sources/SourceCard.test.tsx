@@ -1,0 +1,58 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { ResultView } from "../result/Result";
+import { PASSAGE, sourcedFixture } from "./fixtures";
+import { sourceOf, type SourceContext } from "./model";
+import { SourceCard } from "./SourceCard";
+
+const fixture = sourcedFixture();
+const context: SourceContext = { analysis: fixture.analyses[0], run: fixture.runs[0], results: new Map(fixture.results.map((r) => [r.paperId, r])) };
+const name = (paperId: string) => `Paper ${paperId}`;
+const card = (reference: string) =>
+  renderToStaticMarkup(<SourceCard source={sourceOf(reference, context)!} name={name} onOpenPassage={vi.fn()} onExplain={vi.fn()} />);
+
+describe("the source popover", () => {
+  it("says a study's value, how it was obtained and where it was printed, then offers its passage and an explanation", () => {
+    const html = card("s1/estimate/p1-0");
+    expect(html).toContain("Odds ratio · Paper p1");
+    expect(html).toContain("1.80 (95% CI 1.10 to 2.90)");
+    expect(html).toContain("Rebuilt by step s1 from the row&#x27;s effect size");
+    expect(html).toContain(PASSAGE);
+    expect(html).toContain("Table 2, Row 1, odds ratio");
+    expect(html.indexOf("Open passage")).toBeLessThan(html.indexOf("Explain this"));
+  });
+
+  it("says a pooled value is printed nowhere, and offers only an explanation", () => {
+    const html = card("s1/estimate");
+    expect(html).toContain("No paper prints it: the runner computed it from the studies.");
+    expect(html).not.toContain("Open passage");
+    expect(html).toContain("Explain this");
+  });
+});
+
+describe("the result's sourced values", () => {
+  const sourced = renderToStaticMarkup(
+    <ResultView
+      analysis={fixture.analyses[0]}
+      number={1}
+      revision={fixture.specs[0]}
+      member="Ada"
+      name={name}
+      source={({ reference, children }) => <span data-ref={reference}>{children}</span>}
+    />,
+  );
+
+  it("draw the headline, the narrative and each study's printed values in the forest plot through the slot", () => {
+    expect(sourced).toContain('data-ref="s1/estimate"><span class="flex flex-col gap-1" aria-label="Odds ratio 1.80, 95% CI 1.30 to 2.40"');
+    expect(sourced).toContain('<span data-ref="s1/estimate/p1-0">1.80 (1.10 to 2.90)</span>');
+    expect(sourced).toContain('<span data-ref="s1/weight/p1-0">0.41</span>');
+    expect(sourced).toContain('<span data-ref="s1/estimate">1.80 (1.30 to 2.40)</span>');
+    expect(sourced).toContain('times those of non-carriers (95% CI <span data-ref="s1/ci95_lower">1.30</span>');
+  });
+
+  it("are drawn as their words without a slot", () => {
+    const plain = renderToStaticMarkup(<ResultView analysis={fixture.analyses[0]} number={1} revision={fixture.specs[0]} member="Ada" name={name} />);
+    expect(plain).not.toContain("data-ref");
+    expect(plain).toContain("1.80 (1.10 to 2.90)");
+  });
+});

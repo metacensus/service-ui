@@ -1,0 +1,120 @@
+import { ResultEvidence_Kind, type Analysis, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
+import type { Quote } from "../chat/seam";
+import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
+import { obtained, printedCell } from "../studies/model";
+
+/** A place a paper prints a value: the evidence a result's cell rests on. */
+export type Printed = { paperId: string; evidence: ResultEvidence };
+
+/** Where a sourced value comes from: what it is, whose it is, how it reads,
+ *  how it was obtained, and each place a paper prints what it rests on. */
+export type Source = {
+  /** What the value measures: "Odds ratio", "estimate". */
+  label: string;
+  /** The study it belongs to; none for a pooled value. */
+  paperId?: string;
+  value: string;
+  how: string;
+  /** Empty for a value no paper prints, one the runner computed from the studies. */
+  printed: Printed[];
+};
+
+/** What a reference resolves against: the analysis in view, and the run's frame and results by paper. */
+export type SourceContext = {
+  analysis?: Analysis;
+  run?: Run;
+  results: ReadonlyMap<string, Result>;
+};
+
+const interval = (values: ReturnType<typeof valuesOf>, estimate: string, lower: string, upper: string) =>
+  `${resolve(values, estimate)} (95% CI ${resolve(values, lower)} to ${resolve(values, upper)})`;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** A value of the analysis's receipt, by what the findings say of its reference. */
+function recorded(analysis: Analysis, reference: string, context: SourceContext): Source | undefined {
+  const values = valuesOf(analysis);
+  if (!values.has(reference)) return undefined;
+  const { pooled } = findingsOf(analysis.findings);
+  if (pooled) {
+    const measure = MEASURES[pooled.measure].name;
+    if ([pooled.estimate, pooled.ci95Lower, pooled.ci95Upper].includes(reference))
+      return {
+        label: `Pooled ${measure.toLowerCase()}`,
+        value: interval(values, pooled.estimate, pooled.ci95Lower, pooled.ci95Upper),
+        how: `Pooled by step ${pooled.step} from ${plural(pooled.rows.length, "study", "studies")}`,
+        printed: [],
+      };
+    const row = pooled.rows.find((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
+    if (row && reference === row.weight)
+      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${pooled.step}`, printed: [] };
+    if (row) {
+      const result = context.results.get(row.paperId);
+      const printed = row.from.flatMap((cell) => cellEvidence(result, cell.rowId, cell.field));
+      const fields = [...new Set(row.from.map((cell) => cell.field.replaceAll("_", " ")))];
+      return {
+        label: measure,
+        paperId: row.paperId,
+        value: interval(values, row.estimate, row.ci95Lower, row.ci95Upper),
+        how: `Rebuilt by step ${pooled.step}${fields.length ? ` from the row's ${fields.join(", ")}` : ""}`,
+        printed,
+      };
+    }
+  }
+  const [step = "", name = reference] = reference.split("/");
+  return { label: name.replaceAll("_", " "), value: resolve(values, reference), how: `Recorded by step ${step}`, printed: [] };
+}
+
+const rowOf = (result: Result | undefined, rowId: string) => result?.rows.find((r) => r.key === rowId);
+
+function cellEvidence(result: Result | undefined, rowId: string, field: string): Printed[] {
+  const cell = rowOf(result, rowId)?.cells.find((c) => c.field === field);
+  return (cell?.evidenceKeys ?? []).flatMap((key) => {
+    const evidence = result?.evidence.find((e) => e.key === key);
+    return evidence ? [{ paperId: result!.paperId, evidence }] : [];
+  });
+}
+
+/** A cell of a run's row, as `${rowId}/${field}` names it. */
+function cellSource(reference: string, { run, results }: SourceContext): Source | undefined {
+  const at = reference.lastIndexOf("/");
+  if (at < 0) return undefined;
+  const [rowId, field] = [reference.slice(0, at), reference.slice(at + 1)];
+  const result = [...results.values()].find((r) => rowOf(r, rowId));
+  const cell = rowOf(result, rowId)?.cells.find((c) => c.field === field);
+  if (!result || !cell) return undefined;
+  return {
+    label: field.replaceAll("_", " "),
+    paperId: result.paperId,
+    value: printedCell(cell),
+    how: obtained(run, field, result.schemaVersion) || "As the run recorded it",
+    printed: cellEvidence(result, rowId, field),
+  };
+}
+
+/** The source of the value `reference` names: a value of the analysis's
+ *  receipt, else a cell of the run's rows; none until what names it is read. */
+export const sourceOf = (reference: string, context: SourceContext): Source | undefined =>
+  (context.analysis && recorded(context.analysis, reference, context)) ?? cellSource(reference, context);
+
+const KINDS: Record<ResultEvidence_Kind, string> = {
+  [ResultEvidence_Kind.Unspecified]: "",
+  [ResultEvidence_Kind.Quote]: "",
+  [ResultEvidence_Kind.Table]: "Table",
+  [ResultEvidence_Kind.Figure]: "Figure",
+};
+
+/** Where in its paper a place is, as the paper numbers it: "Table 2, row 1", or a quote's section. */
+export function whereOf({ kind, ref, at }: ResultEvidence): string {
+  const numbered = [KINDS[kind], ref].filter(Boolean).join(" ");
+  return [numbered, at].filter(Boolean).join(", ") || "The paper's text";
+}
+
+/** The element Explain this sends: the value as the canvas names it, and as it reads there. */
+export const quoteOf = (source: Source, name: (paperId: string) => string): Quote => ({
+  element: source.paperId ? `${name(source.paperId)}, ${source.label}` : source.label,
+  text: source.value,
+});
+
+/** What focus mode searches its PDF for, best first: the passage's words, then the value as printed. */
+export const soughtOf = (source: Source, printed: Printed) => [printed.evidence.text, source.value.split(" ")[0] ?? ""].filter(Boolean);

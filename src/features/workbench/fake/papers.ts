@@ -1,0 +1,53 @@
+import { apiPrefix, type PaperSigned } from "@metacensus/library-api";
+import type { Page } from "@playwright/test";
+
+/** A paper the fake serves: its title, and the lines its one-page PDF prints. */
+export type FakePaper = { id: string; title: string; lines?: readonly string[] };
+
+/** The publication the fake names for a paper, and the file a run read of it. */
+export const publicationOf = (paperId: string) => `pub-${paperId}`;
+export const fileOf = (paperId: string) => `file-${paperId}`;
+
+const escaped = (line: string) => line.replace(/[\\()]/g, (c) => `\\${c}`);
+
+/** A one-page PDF printing each of `lines` in Helvetica, its xref offsets
+ *  counted. The lines are ASCII, so its text is its bytes. */
+export function pdfPrinting(lines: readonly string[]): string {
+  const stream = `BT /F1 11 Tf 40 760 Td 14 TL ${lines.map((line) => `(${escaped(line)}) '`).join(" ")} ET`;
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+    `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets = objects.map((object, i) => {
+    const offset = body.length;
+    body += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  body += offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
+  body += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return body;
+}
+
+const paperOf = ({ id, title }: FakePaper): PaperSigned => ({
+  id,
+  recorded: "2026-01-02T00:00:00Z",
+  content: { topicId: "t1", publicationId: publicationOf(id) },
+  publication: { id: publicationOf(id), recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] },
+});
+
+/** Serves topic `t1`'s papers to a browser page, and each one's file as its PDF. */
+export async function servePapers(page: Page, papers: readonly FakePaper[]): Promise<void> {
+  await page.route(`**${apiPrefix}/topic/t1/paper`, (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papers.map(paperOf) }) }),
+  );
+  for (const paper of papers)
+    await page.route(`**${apiPrefix}/publication/${publicationOf(paper.id)}/file/${fileOf(paper.id)}`, (route) =>
+      route.fulfill({ contentType: "application/pdf", body: pdfPrinting([paper.title, ...(paper.lines ?? [])]) }),
+    );
+}

@@ -1,11 +1,12 @@
+import { Fragment, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Analysis_Status, type Analysis, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
+import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
 import { DataTable, Notice, Prose, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
 import { apiClient } from "@/lib/apiClient";
 import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
 import { retryUnlessRefused } from "../entry/useDataSets";
-import { Section, type SectionProps } from "../shell/section";
+import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import type { ShelfState } from "../shelf/useShelf";
 import { ForestPlot, forestScale, type ForestEstimate, type ForestRow } from "./ForestPlot";
 import { Headline } from "./Headline";
@@ -34,7 +35,22 @@ export type ResultViewProps = {
   revision: AnalysisSpec | undefined;
   member: string;
   name: (paperId: string) => string;
+  /** Draws each sourced value so it opens its source, when given. */
+  source?: SourceSlot;
 };
+
+/** `children`, the value `reference` names, drawn through the source slot when there is one. */
+const through = (view: ResultViewProps, reference: string, children: ReactNode) =>
+  view.source ? view.source({ reference, children }) : children;
+
+/** The value `ref` names, as written, drawn through the source slot. */
+const shown = (values: Values, ref: string, view: ResultViewProps) => through(view, ref, resolve(values, ref));
+
+/** The narrative with each `{ref}` its value, each drawn through the source slot. */
+const narrated = (text: string, values: Values, view: ResultViewProps) =>
+  view.source
+    ? text.split(/\{([^{}]+)\}/g).map((part, i) => (i % 2 ? <Fragment key={i}>{shown(values, part, view)}</Fragment> : part))
+    : reading(text, values);
 
 const number = (values: Values, ref: string) => Number(values.get(ref));
 
@@ -48,7 +64,7 @@ const studyRows = (rows: readonly AnalysisStudyEstimate[], values: Values, name:
     weight: row.weight ? number(values, row.weight) : undefined,
   }));
 
-type DataRow = { key: string; study: string; estimate: string; lower: string; upper: string; weight: string };
+type DataRow = { key: string; study: string; refs: Record<"estimate" | "lower" | "upper" | "weight", string> };
 
 const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: ResultViewProps }) => {
   switch (tab.kind) {
@@ -61,6 +77,10 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
         upper: number(values, tab.pooled.ci95Upper),
       };
       const pooledPapers = new Set(tab.pooled.rows.map((r) => r.paperId));
+      const refs = new Map([
+        ["pooled", { estimate: tab.pooled.estimate, weight: "" }],
+        ...tab.pooled.rows.map((r) => [r.paperId, { estimate: r.estimate, weight: r.weight }] as const),
+      ]);
       const rows: ForestRow[] = [
         ...studyRows(tab.pooled.rows, values, view.name),
         ...(view.revision?.comparability?.exclusions ?? [])
@@ -75,6 +95,10 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
           pooled={pooled}
           scale={forestScale(rows, pooled, measure.log ? "log" : "linear", measure.none)}
           format={formatNumber}
+          value={(key, column, words) => {
+            const reference = refs.get(key)?.[column];
+            return reference ? through(view, reference, words) : words;
+          }}
         />
       );
     }
@@ -82,11 +106,11 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
       return (
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm tabular-nums">
           <dt className="font-medium">I²</dt>
-          <dd>{resolve(values, tab.heterogeneity.iSquared)}%</dd>
+          <dd>{shown(values, tab.heterogeneity.iSquared, view)}%</dd>
           <dt className="font-medium">τ²</dt>
-          <dd>{resolve(values, tab.heterogeneity.tauSquared)}</dd>
+          <dd>{shown(values, tab.heterogeneity.tauSquared, view)}</dd>
           <dt className="font-medium">Cochran's Q, p</dt>
-          <dd>{resolve(values, tab.heterogeneity.pValue)}</dd>
+          <dd>{shown(values, tab.heterogeneity.pValue, view)}</dd>
         </dl>
       );
     case "table": {
@@ -96,6 +120,10 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
         key: column.key,
         header: column.label,
         value: (row) => row.cells[c] ?? "",
+        render: (row) => {
+          const ref = column.role === AnalysisTable_Column_Role.Label ? "" : (table.rows[row.key]?.cells[c]?.value ?? "");
+          return ref ? shown(values, ref, view) : (row.cells[c] ?? "");
+        },
       }));
       return <DataTable label={table.title} rows={rows} columns={columns} rowKey={(row) => row.key} filterLabel="" />;
     }
@@ -103,17 +131,20 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
       const rows: DataRow[] = tab.pooled.rows.map((row) => ({
         key: row.paperId,
         study: view.name(row.paperId),
-        estimate: resolve(values, row.estimate),
-        lower: resolve(values, row.ci95Lower),
-        upper: resolve(values, row.ci95Upper),
-        weight: row.weight ? resolve(values, row.weight) : "—",
+        refs: { estimate: row.estimate, lower: row.ci95Lower, upper: row.ci95Upper, weight: row.weight },
       }));
+      const column = (key: keyof DataRow["refs"], header: string): DataTableColumn<DataRow> => ({
+        key,
+        header,
+        value: (row) => (row.refs[key] ? resolve(values, row.refs[key]) : "—"),
+        render: (row) => (row.refs[key] ? shown(values, row.refs[key], view) : "—"),
+      });
       const columns: DataTableColumn<DataRow>[] = [
         { key: "study", header: "Study" },
-        { key: "estimate", header: MEASURES[tab.pooled.measure].name },
-        { key: "lower", header: "Lower" },
-        { key: "upper", header: "Upper" },
-        { key: "weight", header: "Weight" },
+        column("estimate", MEASURES[tab.pooled.measure].name),
+        column("lower", "Lower"),
+        column("upper", "Upper"),
+        column("weight", "Weight"),
       ];
       return <DataTable label="Pooled studies" rows={rows} columns={columns} rowKey={(row) => row.key} filterLabel="" />;
     }
@@ -155,18 +186,22 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
         </div>
       ) : (
         pooled && (
-          <Headline
-            countKey={analysis.id}
-            measure={MEASURES[pooled.measure].name}
-            estimate={resolve(values, pooled.estimate)}
-            lower={resolve(values, pooled.ci95Lower)}
-            upper={resolve(values, pooled.ci95Upper)}
-          />
+          through(
+            view,
+            pooled.estimate,
+            <Headline
+              countKey={analysis.id}
+              measure={MEASURES[pooled.measure].name}
+              estimate={resolve(values, pooled.estimate)}
+              lower={resolve(values, pooled.ci95Lower)}
+              upper={resolve(values, pooled.ci95Upper)}
+            />,
+          )
         )
       )}
       {narrative && (
         <Prose size="compact">
-          <p>{reading(narrative, values)}</p>
+          <p>{narrated(narrative, values, view)}</p>
         </Prose>
       )}
       {warnings.length > 0 && (
@@ -211,7 +246,7 @@ export function ResultView(view: ResultViewProps) {
 }
 
 /** The analysis in view on the shelf, with the revision it ran from, the member who ran it and the papers' titles. */
-const Result = ({ topicId, shelf }: SectionProps & { shelf: ShelfState }) => {
+const Result = ({ topicId, shelf, source }: SectionProps & { shelf: ShelfState }) => {
   const analysis = shelf.selected;
   const revision = useQuery({
     queryKey: ["analysis-spec-revision", topicId, analysis?.analysisSpecId, analysis?.specRevision],
@@ -232,6 +267,7 @@ const Result = ({ topicId, shelf }: SectionProps & { shelf: ShelfState }) => {
       revision={revision.data}
       member={member ?? ""}
       name={(paperId) => titles.get(paperId) ?? paperId}
+      source={source}
     />
   );
 };

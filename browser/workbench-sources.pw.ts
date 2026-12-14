@@ -1,0 +1,118 @@
+import type { Page } from "@playwright/test";
+import type { AgentReply } from "../src/features/workbench/chat/seam";
+import { createFake } from "../src/features/workbench/fake/fake";
+import { servePapers } from "../src/features/workbench/fake/papers";
+import { serveFake } from "../src/features/workbench/fake/serve";
+import { PAPERS, PASSAGE, TABLE, sourcedFixture } from "../src/features/workbench/sources/fixtures";
+import { SPEC, TITLES } from "../src/features/workbench/studies/fixtures";
+import { axe, expect, test } from "./app";
+
+test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
+
+const STUDY = `${TITLES.p1}, Odds ratio`;
+const ESTIMATE = "1.80 (95% CI 1.10 to 2.90)";
+const WHERE = `Table ${TABLE.ref}, ${TABLE.at}`;
+
+/** Opens the run exploration, its agent answering each message with `script`'s next replies. */
+async function open(page: Page, script: AgentReply[][] = []) {
+  await page.addInitScript((replies) => {
+    (window as { workbenchScript?: unknown }).workbenchScript = replies;
+  }, script);
+  await servePapers(page, PAPERS);
+  await serveFake(page, createFake({ fixture: sourcedFixture() }));
+  await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
+  const canvas = page.getByRole("region", { name: "Canvas" });
+  const result = canvas.getByRole("region", { name: "Result", exact: true });
+  await expect(result.getByRole("group", { name: "Forest plot" })).toBeVisible();
+  return { canvas, result, chat: page.getByRole("complementary", { name: "Stats agent" }) };
+}
+
+const explained = (element: string, text: string): AgentReply[] => [
+  { kind: "explanation", quote: { element, text }, text: "The runner rebuilt it from the row the paper prints." },
+];
+
+test("the headline opens its source: pooled from the studies, printed nowhere, and explained on asking", async ({ page }) => {
+  const { result } = await open(page);
+
+  await result.getByRole("button", { name: "Odds ratio 1.80, 95% CI 1.30 to 2.40" }).click();
+  const popover = page.getByRole("dialog");
+  await expect(popover.getByText("Pooled by step s1 from 3 studies")).toBeVisible();
+  await expect(popover.getByText("No paper prints it: the runner computed it from the studies.")).toBeVisible();
+  await expect(popover.getByRole("button", { name: "Open passage" })).toHaveCount(0);
+  await expect(popover.getByRole("button", { name: "Explain this" })).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a forest plot row's estimate opens its source, and Open passage its PDF with the passage marked", async ({ page }) => {
+  const { result } = await open(page);
+
+  const estimate = result.getByRole("button", { name: "1.80 (1.10 to 2.90)" });
+  await estimate.click();
+  const popover = page.getByRole("dialog");
+  await expect(popover.getByText(`Odds ratio · ${TITLES.p1}`)).toBeVisible();
+  await expect(popover.getByText(ESTIMATE)).toBeVisible();
+  await expect(popover.getByText("Rebuilt by step s1 from the row's effect size")).toBeVisible();
+  await expect(popover.getByText(PASSAGE)).toBeVisible();
+  await expect(popover.getByText(WHERE)).toBeVisible();
+  const anchored = [(await estimate.boundingBox())!, (await popover.boundingBox())!];
+  const [at, panel] = anchored as [NonNullable<(typeof anchored)[0]>, NonNullable<(typeof anchored)[1]>];
+  expect(Math.min(Math.abs(panel.y - (at.y + at.height)), Math.abs(panel.y + panel.height - at.y))).toBeLessThan(24);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await popover.getByRole("button", { name: "Open passage" }).click();
+  const focus = page.getByRole("dialog", { name: `${TITLES.p1}, ${WHERE}` });
+  await expect(focus).toBeVisible();
+  await expect(page.getByText("Rebuilt by step s1")).toHaveCount(0);
+  const crumbs = focus.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(crumbs.getByRole("button", { name: TITLES.p1 })).toBeVisible();
+  await expect(crumbs.getByText(WHERE)).toBeVisible();
+  await expect(focus.getByRole("img", { name: `${WHERE}: ${PASSAGE}` })).toBeVisible();
+  const box = (await focus.boundingBox())!;
+  expect([box.width, box.height <= 640]).toEqual([960, true]);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.keyboard.press("Escape");
+  await expect(focus).toHaveCount(0);
+  await expect(estimate).toBeFocused();
+});
+
+test("a study row's quote opens its cell's source, and Explain this answers in the chat quoting it with one pulse", async ({ page }) => {
+  const { canvas, chat } = await open(page, [explained(`${TITLES.p1}, effect size`, "1.8")]);
+
+  await canvas.getByRole("button", { name: "Show studies" }).click();
+  await canvas.getByRole("button", { name: `Expand ${TITLES.p1}` }).click();
+  const quote = canvas.getByRole("region", { name: `Data drawn from ${TITLES.p1}` }).getByRole("button", { name: new RegExp(PASSAGE.slice(0, 20)) });
+  await quote.click();
+  const popover = page.getByRole("dialog");
+  await expect(popover.getByText("Printed in the paper")).toBeVisible();
+  await popover.getByRole("button", { name: "Explain this" }).click();
+
+  await expect(popover).toHaveCount(0);
+  await expect(chat.getByText("Explain this: “1.8”")).toBeVisible();
+  await expect(chat.getByRole("blockquote")).toContainText("1.8");
+  await expect(chat.getByText("The runner rebuilt it from the row the paper prints.")).toBeVisible();
+  const sourced = canvas.locator(`[data-wb-element="${TITLES.p1}, effect size"]`);
+  await expect(sourced).toHaveAttribute("data-wb-pulse", "");
+  expect(await sourced.evaluate((el) => el.getAnimations().length)).toBe(1);
+});
+
+test("? on a focused value sends it to the chat, which opens to answer, and holds still under reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { result, chat } = await open(page, [explained(STUDY, ESTIMATE)]);
+
+  await chat.getByRole("button", { name: "Fold Stats agent" }).click();
+  await chat.getByRole("textbox", { name: "Message the agent" }).waitFor({ state: "detached" });
+  await result.getByRole("button", { name: "1.80 (1.10 to 2.90)" }).focus();
+  await page.keyboard.press("?");
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(chat.getByText(`Explain this: “${ESTIMATE}”`)).toBeVisible();
+  await expect(chat.getByRole("blockquote")).toContainText(ESTIMATE);
+  const sourced = result.locator(`[data-wb-element="${STUDY}"]`).first();
+  await expect(sourced).toHaveAttribute("data-wb-pulse", "");
+  expect(await sourced.evaluate((el) => el.getAnimations().length)).toBe(0);
+
+  await chat.getByRole("textbox", { name: "Message the agent" }).fill("Why?");
+  await expect(chat.getByRole("textbox", { name: "Message the agent" })).toHaveValue("Why?");
+  await expect(chat.getByText("Explain this:", { exact: false })).toHaveCount(1);
+});
