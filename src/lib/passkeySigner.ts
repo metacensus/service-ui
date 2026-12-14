@@ -20,6 +20,13 @@ export const passkeySigner: Signer = async (content, contentType) => {
   return signWith(passkey)(content, contentType);
 };
 
+/**
+ * The signing rule (#63): one assertion per verified write, nothing batched.
+ * Every signed write, the Client's and the protocol's, calls its signer once
+ * for the one record it writes, and each call runs its own passkey ceremony
+ * over that record's digest, so no write is sent unsigned and no assertion
+ * covers two. `passkeySigningRule.test.ts` holds it for every signed write.
+ */
 export const signWith = (passkey: Passkey): Signer => async (content, contentType) => {
   const interp = interpretation(contentType);
   const kid = await passkeyKeyId(passkey);
