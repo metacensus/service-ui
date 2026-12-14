@@ -17,26 +17,33 @@ import {
 
 export function SchemaDiagram({
   groups,
+  initialGroup = null,
   model,
   runId,
 }: {
   groups: SchemaDiagramGroup[];
+  /** The group open at first, by name. */
+  initialGroup?: string | null;
   model: SchemaExplorerModel;
   runId: string | null;
 }) {
   if (!runId) return null;
-  return <SchemaDiagramBody groups={groups} key={runId} model={model} />;
+  return (
+    <SchemaDiagramBody groups={groups} initialGroup={initialGroup} key={runId} model={model} />
+  );
 }
 
 function SchemaDiagramBody({
   groups: runGroups,
+  initialGroup,
   model,
 }: {
   groups: SchemaDiagramGroup[];
+  initialGroup: string | null;
   model: SchemaExplorerModel;
 }) {
   const groups = withOtherFields(runGroups, model);
-  const [groupName, setGroupName] = useState<string | null>(null);
+  const [groupName, setGroupName] = useState<string | null>(initialGroup);
   const group = groups.find((entry) => entry.name === groupName) ?? null;
   const [nodeKey, setNodeKey] = useState<string | null>(null);
   const [top, setTop] = useState<number | null>(null);
@@ -45,9 +52,7 @@ function SchemaDiagramBody({
   const svgRef = useRef<SVGSVGElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
-  const { sections, labelsAvailable } = group
-    ? buildDiagramSections(model, group)
-    : { sections: [], labelsAvailable: true };
+  const sections = group ? buildDiagramSections(model, group) : [];
   const nodes = sections.flatMap((section) => section.nodes);
   const node = nodes.find((entry) => entry.key === nodeKey) ?? null;
   const labelNode = node?.kind === "label" ? node : null;
@@ -146,67 +151,67 @@ function SchemaDiagramBody({
         <div className="relative z-10 md:pt-1.5">
           {!group ? null : (
             <>
-              {!labelsAvailable && (
-                <>
-                  <h3 className="mt-0 text-[11px] font-semibold uppercase leading-[1.2] tracking-[0.06em] text-muted-foreground">
-                    Standardized labels
-                  </h3>
-                  <p
-                    className="mt-2 text-sm text-foreground"
-                    data-testid="schema-diagram-labels-unavailable"
-                  >
-                    Standardized labels are not available for this run.
-                  </p>
-                </>
-              )}
               {sections.map((section, sectionIndex) => (
               <div key={section.title}>
                 <h3
                   className={cn(
                     "text-[11px] font-semibold uppercase leading-[1.2] tracking-[0.06em] text-muted-foreground",
-                    sectionIndex === 0 && labelsAvailable ? "mt-0" : "mt-[15px] md:mt-5"
+                    sectionIndex === 0 ? "mt-0" : "mt-[15px] md:mt-5"
                   )}
                 >
                   {section.title}
                 </h3>
-                <div className="mt-[5px] grid grid-cols-2 gap-2 md:mt-2.5 md:gap-[13px]">
-                  {section.nodes.map((entry) =>
-                    entry.kind === "label" ? (
-                      <button
-                        aria-pressed={entry.key === nodeKey}
-                        className={cn(
-                          "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[13px] font-semibold leading-[1.5] shadow-sm transition-colors [overflow-wrap:anywhere] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
-                          entry.key === nodeKey
-                            ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
-                            : "border-border bg-white text-foreground hover:border-mc-blue-mid"
+                {(section.parts ?? [{ title: null, nodes: section.nodes }]).map(
+                  (part) => (
+                    <div key={part.title ?? section.title}>
+                      {part.title !== null && (
+                        <h4 className="relative mt-3 w-fit bg-white pr-2 text-xs font-semibold text-foreground md:mt-4">
+                          {part.title}
+                        </h4>
+                      )}
+                      {part.nodes.length > 0 && (
+                      <div className="mt-[5px] grid grid-cols-2 gap-2 md:mt-2.5 md:gap-[13px]">
+                        {part.nodes.map((entry) =>
+                          entry.kind === "label" ? (
+                            <button
+                              aria-pressed={entry.key === nodeKey}
+                              className={cn(
+                                "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[13px] font-semibold leading-[1.5] shadow-sm transition-colors [overflow-wrap:anywhere] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
+                                entry.key === nodeKey
+                                  ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
+                                  : "border-border bg-white text-foreground hover:border-mc-blue-mid"
+                              )}
+                              data-label={entry.key}
+                              key={entry.key}
+                              type="button"
+                              onClick={() => pickNode(entry)}
+                            >
+                              {entry.label}
+                            </button>
+                          ) : (
+                            <button
+                              aria-label={spaceSchemaFieldName(entry.view.name)}
+                              aria-pressed={entry.key === nodeKey}
+                              className={cn(
+                                "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[11px] font-medium leading-[1.35] shadow-sm transition-colors [overflow-wrap:normal] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
+                                entry.key === nodeKey
+                                  ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
+                                  : "border-border bg-white text-foreground hover:border-mc-blue-mid"
+                              )}
+                              data-field={entry.view.name}
+                              key={entry.key}
+                              type="button"
+                              onClick={() => pickNode(entry)}
+                            >
+                              {spaceSchemaFieldName(entry.view.name)}
+                            </button>
+                          )
                         )}
-                        data-label={entry.key}
-                        key={entry.key}
-                        type="button"
-                        onClick={() => pickNode(entry)}
-                      >
-                        {entry.label}
-                      </button>
-                    ) : (
-                      <button
-                        aria-label={spaceSchemaFieldName(entry.view.name)}
-                        aria-pressed={entry.key === nodeKey}
-                        className={cn(
-                          "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[11px] font-medium leading-[1.35] shadow-sm transition-colors [overflow-wrap:normal] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
-                          entry.key === nodeKey
-                            ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
-                            : "border-border bg-white text-foreground hover:border-mc-blue-mid"
-                        )}
-                        data-field={entry.view.name}
-                        key={entry.key}
-                        type="button"
-                        onClick={() => pickNode(entry)}
-                      >
-                        {spaceSchemaFieldName(entry.view.name)}
-                      </button>
-                    )
-                  )}
-                </div>
+                      </div>
+                      )}
+                    </div>
+                  )
+                )}
               </div>
               ))}
             </>
