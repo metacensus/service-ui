@@ -10,14 +10,16 @@ export type LabelledValueProps = {
   proposed?: { was: string };
   /** A proposal that waits to be previewed: an 8px dot marks the control. */
   pending?: boolean;
+  /** An Apply just wrote it: it flashes in the member's colour. */
+  applied?: boolean;
   /** The popover's content, which edits the value. */
   children: ReactNode;
 };
 
 // stand-in: library-ui#610
 /** A name above its value, with a caret that opens a popover. */
-export const LabelledValue = ({ label, value, proposed, pending, children }: LabelledValueProps) => (
-  <div className="flex min-w-0 flex-col gap-1" data-proposed={proposed ? "" : undefined}>
+export const LabelledValue = ({ label, value, proposed, pending, applied, children }: LabelledValueProps) => (
+  <div className="flex min-w-0 flex-col gap-1" data-proposed={proposed ? "" : undefined} data-applied={applied ? "" : undefined}>
     <Popover
       className="w-72"
       trigger={

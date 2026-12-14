@@ -9,6 +9,8 @@ import { RunButton } from "../run/RunButton";
 import Shelf from "../shelf/Shelf";
 import { useShelf } from "../shelf/useShelf";
 import Studies from "../studies/Studies";
+import type { Marks } from "../proposals/model";
+import { PREVIEW_CSS } from "../proposals/preview";
 import { changesOf } from "../spec/changes";
 import { contentOf } from "../spec/model";
 import { UnusableRun, type SpecHandle } from "../spec/useSpec";
@@ -32,9 +34,11 @@ const failure = (error: unknown) =>
 
 /** The member's canvas: the spec in view, each section mounted from its own
  *  folder. While a proposal is previewed, each section is told what it changes
- *  from the latest revision; a held exploration has none to compare with. With
- *  a finished result in view the plan folds to one line per half. */
-const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; chat: SectionChat }) => {
+ *  from the latest revision, a held exploration having none to compare with,
+ *  and the rest of the canvas dims. At rest, `marks` says what the live
+ *  proposal touches and what an Apply just wrote. With a finished result in
+ *  view the plan folds to one line per half. */
+const Canvas = ({ topicId, spec, chat, marks }: { topicId: string; spec: SpecHandle; chat: SectionChat; marks?: Marks }) => {
   const { view, latest } = spec;
   const proposed: Proposed | undefined = view?.proposed && latest ? changesOf(contentOf(latest), view.content) : undefined;
   const shelf = useShelf(topicId, latest?.id);
@@ -42,7 +46,13 @@ const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; ch
   const [planShownFor, setPlanShownFor] = useState<string>();
   const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
   return (
-    <section aria-label="Canvas" className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-8 py-6">
+    <section
+      aria-label="Canvas"
+      data-wb-canvas=""
+      data-previewing={proposed ? "" : undefined}
+      className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-8 py-6"
+    >
+      <style>{PREVIEW_CSS}</style>
       <h1 className="text-2xl font-semibold">{view?.content.question || "New exploration"}</h1>
       {spec.notice && <Notice tone="info">{spec.notice}</Notice>}
       {view ? (
@@ -52,7 +62,7 @@ const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; ch
             <PlanFold content={view.content} onShow={() => setPlanShownFor(shelf.selected?.id)} />
           ) : (
             <div className="grid grid-cols-2 gap-8">
-              <YourData topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} />
+              <YourData topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} marks={marks} />
               <ModelSteps topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} />
             </div>
           )}

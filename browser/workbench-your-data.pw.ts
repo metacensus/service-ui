@@ -7,6 +7,11 @@ import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
+// The canvas names the papers its studies come from.
+test.beforeEach(({ page }) =>
+  page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) })),
+);
+
 async function open(page: Page) {
   const fake = createFake({ fixture: yourDataFixture() });
   await serveFake(page, fake);
