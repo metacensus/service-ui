@@ -112,7 +112,7 @@ async function answerFiles(
   );
 }
 
-/** The topic's members, held by `members`; the caller, `u1`, is one unless it is `[]`. */
+/** The topic's members; the caller is `u1`. */
 async function answerMembers(page: Page, members: { id: string }[] = [{ id: "u1" }]) {
   const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
   await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: members })));

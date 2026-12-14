@@ -16,7 +16,7 @@ import {
   type VersionChoice,
 } from "./files";
 
-/** The version select's value before a version is picked, and for a version not yet named. */
+/** The version select's value before a version is picked. */
 const choose = "";
 const another = "another";
 
