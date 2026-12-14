@@ -17,10 +17,15 @@ const props: PropList = {
   ],
 };
 const votes: VoteList = { items: [] };
-const stubMembers = (page: Page, origin: string, items: { id: string }[]) =>
-  page.route(`${origin}${api}/topic/t1/member`, (route) =>
+const user = { id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } };
+const stubMembers = async (page: Page, origin: string, items: { id: string }[]) => {
+  await page.route(`${origin}${api}/topic/t1/member`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items }) })
   );
+  await page.route(`${origin}${api}/user/u1`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(user) })
+  );
+};
 
 /** Where `words` start within the element's text, in the viewport. */
 const startOf = (element: Locator, words: string) =>
@@ -79,7 +84,9 @@ test("only a member can propose a statement, and anyone can vote", async ({ page
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(votes) })
   );
   await stubMembers(page, origin, []);
+  const read = page.waitForResponse(`${origin}${api}/topic/t1/member`);
   await page.goto("/topics/t1/topic-consensus-statements");
+  await read;
   await expect(page.getByRole("button", { name: "Vote", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Propose a statement", exact: true })).toHaveCount(0);
 
@@ -87,4 +94,5 @@ test("only a member can propose a statement, and anyone can vote", async ({ page
   await stubMembers(page, origin, [{ id: "u1" }]);
   await page.reload();
   await expect(page.getByRole("button", { name: "Propose a statement", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vote", exact: true })).toBeVisible();
 });
