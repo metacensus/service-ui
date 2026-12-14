@@ -1,10 +1,11 @@
-// One paper's study tree (By variant / By outcome), shown inline under its row.
+// One paper's study tree (By variant / By outcome), shown inline under its row;
+// a selected value or finding opens beside it.
 
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
 import { fetchPaperRows } from "@/features/reviewer-workspace/data/snapshot";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import {
@@ -14,6 +15,7 @@ import {
 import {
   DATA_WORKSPACE_STATUS_FILTERS,
   buildDataWorkspaceFieldOptionGroups,
+  type DataWorkspaceFieldOption,
   type DataWorkspaceFieldOptionGroup,
   type DataWorkspaceStatusFilter,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
@@ -21,6 +23,7 @@ import type { TreeOrder } from "@/features/reviewer-workspace/model/drilldown/fi
 import {
   buildPaperTree,
   matchedRowIndexes,
+  treeLeaves,
   type TreeNode,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { orderByHighlight } from "@/features/reviewer-workspace/model/drilldown/highlightOrder";
@@ -41,7 +44,7 @@ import {
   type TableState,
 } from "@/features/reviewer-workspace/model/returnContext";
 import CleanEvidence from "./drilldown/CleanEvidence";
-import { CleanControls, CleanTree, PaperLine } from "./drilldown/CleanTree";
+import { CleanControls, CleanTree, PaperLine, findingKey } from "./drilldown/CleanTree";
 import RowDetail from "./drilldown/RowDetail";
 import { selectionKey, type Selection } from "./drilldown/selection";
 import useNarrow from "./drilldown/useNarrow";
@@ -80,8 +83,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const [statusFilter, setStatusFilter] =
     useState<DataWorkspaceStatusFilter>(seededStatus);
   const [treeOrder, setTreeOrder] = useState<TreeOrder>("variant_first");
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
+  const [expanded, setExpanded] = useState<string[]>([]);
   const [selection, setSelection] = useState<Selection | null>(() => {
     if (!focusedSeed) return null;
     const parsed = parseSelectionParam(focusedSeed.paper, focusedSeed.sel);
@@ -89,6 +91,14 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
       ? { kind: "row", paperId: parsed.paperId, rowIndex: parsed.rowIndex, field: parsed.field }
       : null;
   });
+  // The Tree's node or finding behind the selection; none for a value picked elsewhere.
+  const [selectedNode, setSelectedNode] = useState<string | null>(() =>
+    selection?.kind === "row" ? findingKey(selection.rowIndex) : null
+  );
+  const select = (next: Selection | null, node: string | null = null) => {
+    setSelection(next);
+    setSelectedNode(node);
+  };
   const [activeSource, setActiveSource] = useState<ProvSource | null>(null);
 
   const presentation = demoConfigQuery.data?.schema_presentation;
@@ -119,7 +129,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
     (!rowsByIndex.has(selection.rowIndex) || hiddenFieldsOf(selection.rowIndex).includes(selection.field));
   const shownSelection = selectionHidden ? null : selection;
   useEffect(() => {
-    if (selectionHidden) setSelection(null);
+    if (selectionHidden) select(null);
   }, [selectionHidden]);
 
   const fieldGroups = useMemo(
@@ -168,13 +178,10 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
     const from = `tree:${lastOrder.current}`;
     const to = `tree:${treeOrder}`;
     lastOrder.current = treeOrder;
-    setExpandedRows(new Set());
-    setSelection(null);
+    select(null);
     setActiveSource(null);
     if (filtersActive) return;
-    setExpandedGroups(
-      (current) => new Set([...current].map((key) => (key.startsWith(from) ? to + key.slice(from.length) : key)))
-    );
+    setExpanded((current) => current.map((key) => (key.startsWith(from) ? to + key.slice(from.length) : key)));
   }, [treeOrder, filtersActive]);
   useEffect(() => {
     if (lastAutoKey.current === autoKey) return;
@@ -202,7 +209,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         if (node) open.add(node.key);
       }
     }
-    setExpandedGroups(open);
+    setExpanded([...open]);
   }, [autoKey, filtersActive, matchedIndexes, tree, query]);
 
   useEffect(() => {
@@ -232,22 +239,14 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const selectedKeyText = selectionKey(shownSelection);
 
-  const toggleNode = (key: string) =>
-    setExpandedGroups((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  const toggleRow = (rowIndex: number) =>
-    setExpandedRows((current) => {
-      const next = new Set(current);
-      if (next.has(rowIndex)) next.delete(rowIndex);
-      else next.add(rowIndex);
-      return next;
-    });
+  // A selected finding shows all its fields above its evidence.
+  const finding =
+    shownSelection?.kind === "row" && selectedNode === findingKey(shownSelection.rowIndex)
+      ? rowsByIndex.get(shownSelection.rowIndex)
+      : undefined;
+  const findingGroup =
+    finding && tree ? treeLeaves(tree).find((leaf) => leaf.rows.some((row) => row.row_index === finding.row_index)) : undefined;
 
-  const narrow = useNarrow();
   // Below 1400px the evidence card covers the tree, which stays mounted.
   const takeover = useNarrow("(max-width: 1399px)");
   const overlay = takeover && Boolean(shownSelection);
@@ -258,7 +257,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
       if (event.key !== "Escape") return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-      setSelection(null);
+      select(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -271,12 +270,105 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
       document.body.style.overflow = previous;
     };
   }, [overlay]);
+  // Opening or closing the split remounts the findings: focus returns to the
+  // treeitem or value last focused among them, by its place.
+  const root = useRef<HTMLDivElement>(null);
+  const lastFocused = useRef(-1);
+  const focusables = () => [
+    ...(root.current?.querySelector("[data-findings]")?.querySelectorAll<HTMLElement>('[role="treeitem"], button') ?? []),
+  ];
+  useEffect(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    focusables()[lastFocused.current]?.focus();
+  }, [sideBySide]);
 
   const queryActive = query.trim().length > 0;
   const filterOnly = fieldFilter !== "all" || statusFilter !== "all";
 
+  const findings = (
+    <div data-findings className="min-w-0">
+      <PaperLine
+        paper={paper}
+        rows={rows}
+        labels={labels}
+        query={query}
+        selectedKey={selectedKeyText}
+        onSelect={(next) => select(next)}
+      />
+      {rowsQuery.isError && (
+        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+          Could not load rows for the selected paper.
+        </div>
+      )}
+      {tree && (
+        <CleanTree
+          paper={paper}
+          tree={tree}
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+          matched={matchedIndexes}
+          filtering={filtersActive}
+          query={query}
+          selected={selectedNode}
+          onSelect={select}
+          labels={labels}
+        />
+      )}
+      {filtersActive && rowsQuery.isSuccess && matchedIndexes.size === 0 && (
+        <p className="mt-6 text-sm text-muted-foreground">
+          {queryActive && filterOnly
+            ? `No findings match “${query.trim()}” under the current filters.`
+            : queryActive
+              ? `No findings match “${query.trim()}”.`
+              : filterOnly
+                ? `No findings match the current filters.`
+                : `No findings in this paper match the selection.`}
+        </p>
+      )}
+    </div>
+  );
+
+  const aside = shownSelection && runId && (
+    <div className="flex min-w-0 flex-col gap-4">
+      {finding && (
+        <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm">
+          <RowDetail
+            paper={paper}
+            row={finding}
+            query={query}
+            selectedKey={selectedKeyText}
+            onSelect={(next) => select(next, selectedNode)}
+            groupVaryingCount={findingGroup?.projection?.varyingCount ?? 0}
+            presentation={presentation}
+            labels={labels}
+            compact
+            hiddenFields={hiddenFieldsOf(finding.row_index)}
+          />
+        </div>
+      )}
+      <CleanEvidence
+        runId={runId}
+        paper={paper}
+        selection={shownSelection}
+        rowsByIndex={rowsByIndex}
+        presentation={presentation}
+        labels={labels}
+        activeSource={activeSource}
+        onSourceSelect={setActiveSource}
+        onClose={() => select(null)}
+      />
+    </div>
+  );
+
   return (
-    <div className="px-3 pb-4 md:px-4">
+    <div
+      ref={root}
+      className="px-3 pb-4 md:px-4"
+      onFocus={(event) => {
+        const at = focusables().indexOf(event.target as HTMLElement);
+        if (at >= 0) lastFocused.current = at;
+      }}
+    >
       <div className="pt-3">
         <CleanControls
           query={query}
@@ -285,7 +377,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
           onOrderChange={setTreeOrder}
         />
       </div>
-      {rowsQuery.isLoading && <Skeleton className="mt-6 h-64 w-full" />}
+      {rowsQuery.isLoading && <LoadingState label="Loading findings" className="mt-6" />}
       <PaperTreeMoreFilters
         fieldGroups={fieldGroups}
         fieldFilter={fieldFilter}
@@ -293,95 +385,27 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         onFieldFilterChange={setFieldFilter}
         onStatusFilterChange={setStatusFilter}
       />
-      <div
-        className={`grid items-start gap-6 ${
-          sideBySide
-            ? "grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"
-            : ""
-        }`}
-      >
-        <div className="min-w-0">
-          <PaperLine
-            paper={paper}
-            rows={rows}
-            presentation={presentation}
-            labels={labels}
-            query={query}
-            selectedKey={selectedKeyText}
-            onSelect={setSelection}
+      {sideBySide && aside ? (
+        <div className="mt-3 h-[calc(100vh-4rem)]">
+          <SplitView
+            start={findings}
+            end={aside}
+            startLabel="Findings"
+            endLabel="Evidence"
+            storageKey="reviewer-data-findings-split"
+            defaultShare={0.45}
           />
-          {rowsQuery.isError && (
-            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-              Could not load rows for the selected paper.
-            </div>
-          )}
-          {tree && (
-            <CleanTree
-              paper={paper}
-              tree={tree}
-              order={treeOrder}
-              expanded={expandedGroups}
-              onToggle={toggleNode}
-              matched={matchedIndexes}
-              filtering={filtersActive}
-              query={query}
-              selectedKey={selectedKeyText}
-              onSelect={setSelection}
-              expandedRows={expandedRows}
-              onToggleRow={toggleRow}
-              presentation={presentation}
-              labels={labels}
-              narrow={narrow || sideBySide}
-              renderDetail={(row: Row, node: TreeNode) => (
-                <RowDetail
-                  paper={paper}
-                  row={row}
-                  query={query}
-                  selectedKey={selectedKeyText}
-                  onSelect={setSelection}
-                  groupVaryingCount={node.projection?.varyingCount ?? 0}
-                  presentation={presentation}
-                  labels={labels}
-                  compact={narrow || sideBySide}
-                  hiddenFields={hiddenFieldsOf(row.row_index)}
-                />
-              )}
-            />
-          )}
-          {filtersActive && rowsQuery.isSuccess && matchedIndexes.size === 0 && (
-            <p className="mt-6 text-sm text-muted-foreground">
-              {queryActive && filterOnly
-                ? `No findings match “${query.trim()}” under the current filters.`
-                : queryActive
-                  ? `No findings match “${query.trim()}”.`
-                  : filterOnly
-                    ? `No findings match the current filters.`
-                    : `No findings in this paper match the selection.`}
-            </p>
-          )}
         </div>
-        {shownSelection && runId && (
-          <aside
-            className={
-              overlay
-                ? "fixed inset-0 z-40 overflow-y-auto bg-background px-4 pb-10 pt-2 md:px-6"
-                : "sticky top-4 mt-3 min-w-0"
-            }
-          >
-            <CleanEvidence
-              runId={runId}
-              paper={paper}
-              selection={shownSelection}
-              rowsByIndex={rowsByIndex}
-              presentation={presentation}
-              labels={labels}
-              activeSource={activeSource}
-              onSourceSelect={setActiveSource}
-              onClose={() => setSelection(null)}
-            />
-          </aside>
-        )}
-      </div>
+      ) : (
+        <>
+          {findings}
+          {aside && (
+            <aside aria-label="Evidence" className="fixed inset-0 z-40 overflow-y-auto bg-background px-4 pb-10 pt-2 md:px-6">
+              {aside}
+            </aside>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -410,47 +434,31 @@ function PaperTreeMoreFilters({
         )}
       </summary>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-bold uppercase text-muted-foreground">
-            Field
-          </span>
-          <select
-            className="h-10 rounded-md border border-mc-line-input bg-white px-3 text-sm"
-            value={fieldFilter}
-            onChange={(event) => onFieldFilterChange(event.target.value)}
-          >
-            <option value="all">All populated fields</option>
-            {fieldGroups.map((group) => (
-              <optgroup key={group.id} label={group.label}>
-                {group.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-bold uppercase text-muted-foreground">
-            Review status
-          </span>
-          <select
-            className="h-10 rounded-md border border-mc-line-input bg-white px-3 text-sm"
+        <Field>
+          <Label>Field</Label>
+          <Combobox<DataWorkspaceFieldOption>
+            sections={fieldGroups.map((group) => ({ title: group.label, items: group.options }))}
+            itemKey={(option) => option.value}
+            itemLabel={(option) => option.label}
+            value={fieldFilter === "all" ? null : fieldFilter}
+            onChange={(value) => onFieldFilterChange(value ?? "all")}
+            placeholder="All populated fields"
+            openOn="focus"
+          />
+        </Field>
+        <Field>
+          <Label>Review status</Label>
+          <Select
             value={statusFilter}
-            onChange={(event) =>
-              onStatusFilterChange(event.target.value as DataWorkspaceStatusFilter)
-            }
+            onChange={(event) => onStatusFilterChange(event.target.value as DataWorkspaceStatusFilter)}
           >
             {DATA_WORKSPACE_STATUS_FILTERS.map((status) => (
               <option key={status} value={status}>
-                {status === "all"
-                  ? "All statuses"
-                  : `${status.charAt(0).toUpperCase()}${status.slice(1)}`}
+                {status === "all" ? "All statuses" : `${status.charAt(0).toUpperCase()}${status.slice(1)}`}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       </div>
     </details>
   );

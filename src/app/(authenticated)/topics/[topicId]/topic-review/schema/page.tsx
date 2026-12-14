@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { SchemaDiagram } from "@/features/reviewer-workspace/components/schema/SchemaDiagram";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
@@ -34,7 +34,7 @@ const TopicReviewSchema = ({ params }: Props) => {
       <ReviewSubNav topicId={topicId} />
       {!runId && <NoExtraction topicId={topicId} />}
 
-      {isLoading && <Skeleton className="mt-6 h-64 w-full" />}
+      {isLoading && <LoadingState label="Loading the schema" className="mt-6" />}
 
       {hasError && (
         <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
