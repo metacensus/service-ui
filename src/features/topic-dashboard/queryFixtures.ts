@@ -1,0 +1,16 @@
+import type { UseQueryResult } from "@tanstack/react-query";
+import { vi } from "vitest";
+
+// Fabricated query results for the cards' tests, one per state a card draws.
+
+const result = <T,>(state: Partial<UseQueryResult<T, Error>>) =>
+  ({ isPending: false, isError: false, failureCount: 0, refetch: vi.fn(), ...state }) as UseQueryResult<T, Error>;
+
+export const pending = <T,>() => result<T>({ isPending: true });
+export const failed = <T,>() => result<T>({ isError: true, failureCount: 3 });
+export const loaded = <T,>(data: T) => result<T>({ data });
+
+/** `useRouterLink` without a router: the path as the href. */
+export const routerLinkStub = () => ({
+  useRouterLink: () => (to: string) => ({ href: to, linkProps: {} }),
+});
