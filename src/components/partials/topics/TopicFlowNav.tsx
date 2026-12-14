@@ -35,7 +35,7 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
   const onDashboard = pathname === dashboardHref;
   const nav = useRef<HTMLElement>(null);
 
-  // On a narrow screen the bar scrolls sideways, and only the bar scrolls to show the current step.
+  // Only the bar scrolls, never the page.
   useEffect(() => {
     const bar = nav.current;
     const current = bar?.querySelector<HTMLElement>('[aria-current="page"]');
