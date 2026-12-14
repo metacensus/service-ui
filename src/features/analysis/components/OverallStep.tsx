@@ -104,7 +104,7 @@ export function OverallStep({
             <h4 className="font-semibold">
               <Link
                 to="/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId"
-                params={{ topicId, questionId: question.questionId, paperId }}
+                params={{ topicId, questionId: question.id, paperId }}
               >
                 {titleOf(paperId)}
               </Link>
@@ -125,8 +125,8 @@ export function OverallStep({
       <StickyBar side="bottom">
         <p>
           {missing.length === 0
-            ? "Every answer is given."
-            : `Required, with no answer: ${missing.join(", ")}.`}
+            ? "Ready to submit."
+            : `Still to give: ${missing.join(", ")}.`}
         </p>
       </StickyBar>
     </article>

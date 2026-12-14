@@ -1,14 +1,24 @@
 import { DataTable, type DataTableColumn } from "@metacensus/library-ui";
 import { categoryHues } from "../model/colour";
 import { categoriesOf, stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
-import { CategoryMark, holderNames, StateChip, type Person } from "./shared";
+import { CategoryMark, holderNames, QuestionLink, StateChip, type Person } from "./shared";
 
-type Props = { questions: readonly EvidenceQuestion[]; people: readonly Person[] };
+type Props = {
+  topicId: string;
+  questions: readonly EvidenceQuestion[];
+  people: readonly Person[];
+};
 
-const QuestionsByCategory = ({ questions, people }: Props) => {
+const QuestionsByCategory = ({ topicId, questions, people }: Props) => {
   const hues = categoryHues(questions);
   const columns: DataTableColumn<EvidenceQuestion>[] = [
-    { key: "text", header: "Question", sortable: true, value: (q) => q.text },
+    {
+      key: "text",
+      header: "Question",
+      sortable: true,
+      value: (q) => q.text,
+      render: (q) => <QuestionLink topicId={topicId} question={q} />,
+    },
     { key: "papers", header: "References", sortable: true, value: (q) => q.paperIds.length },
     { key: "state", header: "Status", value: (q) => stateOf(q), render: (q) => <StateChip state={stateOf(q)} /> },
     { key: "holders", header: "Held by", value: (q) => holderNames(q, people) },

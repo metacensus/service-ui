@@ -41,6 +41,7 @@ import {
   Analysis,
   OverallStepPage,
   PaperStepPage,
+  OpenWalkPage,
   QuestionReview,
 } from "@/features/analysis";
 import { TopicDetailsPage, TopicsPage } from "@/features/topics";
@@ -344,6 +345,12 @@ const topicAnalysisQuestionRoute = createRoute({
   },
 });
 
+const topicAnalysisOpenRoute = createRoute({
+  getParentRoute: () => topicAnalysisQuestionRoute,
+  path: "/",
+  component: OpenWalkPage,
+});
+
 const topicAnalysisPaperRoute = createRoute({
   getParentRoute: () => topicAnalysisQuestionRoute,
   path: "papers/$paperId",
@@ -382,6 +389,7 @@ const routeTree = rootRoute.addChildren([
       topicReviewDataRoute,
       topicAnalysisRoute,
       topicAnalysisQuestionRoute.addChildren([
+        topicAnalysisOpenRoute,
         topicAnalysisPaperRoute,
         topicAnalysisAnswerRoute,
       ]),

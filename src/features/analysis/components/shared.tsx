@@ -1,7 +1,14 @@
 import { CheckIcon, PlusIcon, ProgressIcon, StatusChip } from "@metacensus/library-ui";
+import { Link } from "@tanstack/react-router";
 import { stateLabel, type EvidenceQuestion, type QuestionState } from "../model/evidenceQuestion";
 
 export type Person = { id: string; name: string };
+
+export const QuestionLink = ({ topicId, question }: { topicId: string; question: EvidenceQuestion }) => (
+  <Link to="/topics/$topicId/topic-analysis/questions/$questionId" params={{ topicId, questionId: question.id }}>
+    {question.text}
+  </Link>
+);
 
 export const referenceCount = (n: number) => `${n} ${n === 1 ? "reference" : "references"}`;
 

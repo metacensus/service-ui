@@ -2,6 +2,7 @@ import type { Author } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { queryOptions } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
+import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
 import type {
   CriterionAnswer,
   EvidenceGrade,
@@ -21,14 +22,14 @@ const key = (topicId: string, ...rest: string[]) => ["evidence-review", topicId,
 
 export const reviewQuestionQuery = (topicId: string, questionId: string) =>
   queryOptions({
-    queryKey: key(topicId, "question", questionId),
-    queryFn: async (): Promise<ReviewQuestion | null> => null,
+    ...evidenceQuestionsQuery(topicId),
+    select: (questions): ReviewQuestion | null => questions.find((q) => q.id === questionId) ?? null,
   });
 
 export const criteriaQuery = (topicId: string, questionId: string) =>
   queryOptions({
     queryKey: key(topicId, "criteria", questionId),
-    queryFn: async (): Promise<QuestionCriteria | null> => null,
+    queryFn: async (): Promise<QuestionCriteria | null> => null, // library-api#275
     select: (criteria) => criteria && criteriaInOrder(criteria),
   });
 
@@ -36,32 +37,32 @@ export const criteriaQuery = (topicId: string, questionId: string) =>
 export const answersQuery = (topicId: string, questionId: string) =>
   queryOptions({
     queryKey: key(topicId, "answers", questionId),
-    queryFn: async (): Promise<CriterionAnswer[]> => [],
+    queryFn: async (): Promise<CriterionAnswer[]> => [], // library-api#276
   });
 
 /** The caller's own overall answer to a question. */
 export const overallAnswerQuery = (topicId: string, questionId: string) =>
   queryOptions({
     queryKey: key(topicId, "overall", questionId),
-    queryFn: async (): Promise<OverallAnswer | null> => null,
+    queryFn: async (): Promise<OverallAnswer | null> => null, // library-api#277
   });
 
 export const gradesQuery = (topicId: string) =>
   queryOptions({
     queryKey: key(topicId, "grades"),
-    queryFn: async (): Promise<EvidenceGrade[]> => [],
+    queryFn: async (): Promise<EvidenceGrade[]> => [], // library-api#268
   });
 
 export const questionDataQuery = (topicId: string, questionId: string, paperId: string) =>
   queryOptions({
     queryKey: key(topicId, "data", questionId, paperId),
-    queryFn: async (): Promise<QuestionData | null> => null,
+    queryFn: async (): Promise<QuestionData | null> => null, // library-api#198
   });
 
 export const pdfSourceQuery = (topicId: string, paperId: string) =>
   queryOptions({
     queryKey: key(topicId, "pdf", paperId),
-    queryFn: async (): Promise<PdfSource | null> => null,
+    queryFn: async (): Promise<PdfSource | null> => null, // library-api#197
   });
 
 const name = ({ literal, given, family }: Author) =>

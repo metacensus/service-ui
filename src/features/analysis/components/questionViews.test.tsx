@@ -1,5 +1,13 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, params, children }: { to: string; params: Record<string, string>; children: ReactNode }) => (
+    <a href={to.replace(/\$(\w+)/g, (_, key: string) => params[key]!)}>{children}</a>
+  ),
+}));
+
 import { CATEGORY_HUES, categoryHues } from "../model/colour";
 import { QUESTION_STATES, stateLabel, stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
 import AllQuestions from "./AllQuestions";
@@ -52,7 +60,7 @@ describe("state and colour", () => {
 
 describe("QuestionsByCategory", () => {
   it("groups by category with a claim per section and a tick per row", () => {
-    const markup = renderToStaticMarkup(<QuestionsByCategory questions={questions} people={people} />);
+    const markup = renderToStaticMarkup(<QuestionsByCategory topicId="t1" questions={questions} people={people} />);
     expect(markup).toContain("Methods questions");
     expect(markup).toContain("Outcomes questions");
     expect(markup).toContain("Is blinding stated?");
@@ -61,7 +69,7 @@ describe("QuestionsByCategory", () => {
 
 describe("QuestionsByStatus", () => {
   it("lists a question in the band of its state", () => {
-    const markup = renderToStaticMarkup(<QuestionsByStatus questions={questions} people={people} />);
+    const markup = renderToStaticMarkup(<QuestionsByStatus topicId="t1" questions={questions} people={people} />);
     for (const band of ["Unclaimed", "Held", "Answered"]) expect(markup).toContain(`aria-label="${band}"`);
     expect(markup).toContain("Is dose tracked?");
     expect(markup).toContain("Ada, Bo");
@@ -70,7 +78,7 @@ describe("QuestionsByStatus", () => {
 
 describe("QuestionsByPerson", () => {
   it("gives each member a column, open and answered apart, and keeps every holder's tile", () => {
-    const markup = renderToStaticMarkup(<QuestionsByPerson questions={questions} people={people} />);
+    const markup = renderToStaticMarkup(<QuestionsByPerson topicId="t1" questions={questions} people={people} />);
     expect(markup).toContain('aria-label="Ada, open"');
     expect(markup).toContain('aria-label="Ada, answered"');
     expect(markup).toContain('aria-label="Bo, answered"');
@@ -82,26 +90,42 @@ describe("QuestionsByPerson", () => {
 
 describe("AllQuestions", () => {
   it("opens on by category and offers the three views", () => {
-    const markup = renderToStaticMarkup(<AllQuestions questions={questions} people={people} />);
+    const markup = renderToStaticMarkup(<AllQuestions topicId="t1" questions={questions} people={people} />);
     for (const label of ["By category", "By status", "By person"]) expect(markup).toContain(label);
     expect(markup).toContain("Methods questions");
   });
 
   it("says there are none when the list is empty", () => {
-    const markup = renderToStaticMarkup(<AllQuestions questions={[]} people={people} />);
+    const markup = renderToStaticMarkup(<AllQuestions topicId="t1" questions={[]} people={people} />);
     expect(markup).toContain("No evidence questions are stored for this topic yet.");
   });
 });
 
 describe("MyQueue", () => {
   it("lists the member's questions, open first", () => {
-    const markup = renderToStaticMarkup(<MyQueue questions={questions} userId="u1" />);
+    const markup = renderToStaticMarkup(<MyQueue topicId="t1" questions={questions} userId="u1" />);
     expect(markup).not.toContain("Is dose tracked?");
     expect(markup.indexOf("Is blinding stated?")).toBeLessThan(markup.indexOf("Is the effect large?"));
   });
 
   it("says the queue is empty when the member holds none", () => {
-    const markup = renderToStaticMarkup(<MyQueue questions={questions} userId="nobody" />);
+    const markup = renderToStaticMarkup(<MyQueue topicId="t1" questions={questions} userId="nobody" />);
     expect(markup).toContain("No evidence questions are in your queue.");
+  });
+});
+
+describe("a question's link", () => {
+  it("leads from the queue and every view to the question's root", () => {
+    const root = (id: string) => `href="/topics/t1/topic-analysis/questions/${id}"`;
+    const queue = renderToStaticMarkup(<MyQueue topicId="t1" questions={questions} userId="u1" />);
+    expect(queue).toContain(root("q2"));
+    expect(queue).toContain(root("q3"));
+    for (const initialView of ["category", "status", "person"] as const) {
+      const markup = renderToStaticMarkup(
+        <AllQuestions topicId="t1" questions={questions} people={people} initialView={initialView} />,
+      );
+      expect(markup).toContain(root("q2"));
+      expect(markup).toContain(root("q3"));
+    }
   });
 });
