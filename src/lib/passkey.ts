@@ -8,13 +8,14 @@ export interface Passkey {
   publicKey: string;
 }
 
-/** What each way a passkey can fail tells the person, at sign-up and at a signed write alike. */
+/** What each way a passkey can fail tells the person, at sign-up, at log-in and at a signed write alike. */
 export const passkeyReasons = {
   cancelled: "The passkey prompt didn't finish. Try again.",
   failed: "Your device couldn't create or use a passkey.",
   unsupported:
     "This browser can't use a passkey. Update it to Safari 18.2 or Chrome 140 or later, or use another browser.",
   unset: "Signing isn't set up on this device.",
+  notAccount: "That passkey isn't this account's. Choose the one you signed up with.",
 } as const;
 
 export class PasskeyError extends Error {

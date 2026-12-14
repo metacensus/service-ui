@@ -9,6 +9,7 @@ import {
 import { Footer, FooterColumn } from "@/components/Footer";
 import Navbar, { APP_LINKS } from "@/components/Navbar";
 import { Toaster } from "@/components/ui/toaster";
+import { SigningUnsetNotice } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
 import Providers from "@/app/providers";
 import { DocumentHead } from "@/components/DocumentHead";
@@ -84,6 +85,7 @@ const authenticatedLayoutRoute = createRoute({
     <>
       <Navbar />
       <div className="min-h-screen bg-background font-sans antialiased mx-6 xl:mx-24 my-8">
+        <SigningUnsetNotice />
         <Outlet />
       </div>
       <Footer>

@@ -13,7 +13,7 @@ import { canSignQuery } from "@/hooks/useCanSign";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
-import { SignPrompt, signedWriteError } from "./SignedWrite";
+import { SignPrompt, SigningUnsetNotice, signedWriteError } from "./SignedWrite";
 
 /** As the markup escapes it. */
 const READ_ONLY = "Signing isn&#x27;t set up on this device.";
@@ -70,6 +70,21 @@ describe("signed write controls", () => {
     expect(submitDisabled(renderOn(false, control))).toBe(true);
     expect(submitDisabled(renderOn(true, control))).toBe(false);
     expect(submitDisabled(renderOn(undefined, control))).toBe(false);
+  });
+});
+
+describe("SigningUnsetNotice", () => {
+  it("says signing isn't set up, and the way out, when the device can't sign", () => {
+    const html = renderOn(false, <SigningUnsetNotice />);
+    expect(html).toContain(READ_ONLY);
+    expect(html).toContain("Use a passkey");
+  });
+
+  it.each([
+    ["can sign", true],
+    ["is still being read", undefined],
+  ])("renders nothing when the device %s", (_, canSign) => {
+    expect(renderOn(canSign, <SigningUnsetNotice />)).toBe("");
   });
 });
 
