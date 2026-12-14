@@ -8,10 +8,12 @@ import runWideJson from "./testdata/ReviewSet-run-wide.json";
 import runJson from "./testdata/Run.json";
 
 const { useQuery } = vi.hoisted(() => ({ useQuery: vi.fn() }));
-vi.mock("@tanstack/react-query", () => ({ useQuery }));
+vi.mock("@tanstack/react-query", () => ({ useQuery, queryOptions: (o: unknown) => o }));
+vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/features/papers", () => ({ papersQuery: () => ({}) }));
 
 import { RunResults, RunResultsView } from "./RunResults";
-import { latestResultsPaper, readRunResults, runEvidence, valueText, type RunReader } from "./runModel";
+import { readRunResults, resultsIndex, resultsPapers, runEvidence, selectRun, valueText, type RunReader } from "./runModel";
 
 // library-api's golden examples at v0.34.0, `go/contract/testdata/run/`.
 const run: Run = runJson as Run;
@@ -20,10 +22,9 @@ const summaries = resultListJson.items as ResultSummary[];
 const paperId = result.paperId;
 const sets = [reviewSetJson, runWideJson] as ReviewSet[];
 
-const fakeReader = (runs: Run[] = [run]): RunReader => ({
-  listResults: async (req) => summaries.filter((s) => !req.paperId || s.paperId === req.paperId),
+const fakeReader = (list: ResultSummary[] = summaries): RunReader => ({
+  listResults: async (req) => list.filter((s) => !req.paperId || s.paperId === req.paperId),
   unsigned: {
-    listRuns: async () => runs,
     getResult: async (req) => {
       if (req.resultId !== summaries[0].id) throw new Error(`unknown result ${req.resultId}`);
       return result;
@@ -32,13 +33,11 @@ const fakeReader = (runs: Run[] = [run]): RunReader => ({
   },
 });
 
-const ready = async (id = paperId) => (await readRunResults(fakeReader(), "t1", id))!;
+const ready = (id = paperId) => readRunResults(fakeReader(), "t1", run, id);
 
 describe("readRunResults", () => {
-  it("reads the latest run, the paper's result, and the chosen items of the paper's set and of the run-wide set", async () => {
-    const older = { ...run, id: "run-0", recorded: "2026-11-01T00:00:00Z" };
-    const data = (await readRunResults(fakeReader([older, run]), "t1", paperId))!;
-    expect(data.run.id).toBe(run.id);
+  it("reads the paper's result, and the chosen items of the paper's set and of the run-wide set", async () => {
+    const data = await ready();
     expect(data.result?.id).toBe(result.id);
     const selectedKeys = (set: ReviewSet) => set.reviewItems.filter((i) => i.selected).map((i) => i.key);
     expect(data.paperItems.map((i) => i.key)).toEqual(selectedKeys(reviewSetJson as ReviewSet));
@@ -48,19 +47,36 @@ describe("readRunResults", () => {
   it("holds no result for a paper the run did not read", async () => {
     expect((await ready("other")).result).toBeUndefined();
   });
+});
 
-  it("is undefined for a topic with no run", async () => {
-    expect(await readRunResults(fakeReader([]), "t1", paperId)).toBeUndefined();
+describe("selectRun", () => {
+  const older = { ...run, id: "run-0", recorded: "2026-11-01T00:00:00Z" };
+
+  it("is the latest run without an id, and the run an id names with one", () => {
+    expect(selectRun([older, run])?.id).toBe(run.id);
+    expect(selectRun([older, run], older.id)?.id).toBe(older.id);
+  });
+
+  it("is null for a topic with no run, or an id the topic has no run by", () => {
+    expect(selectRun([])).toBeNull();
+    expect(selectRun([run], "elsewhere")).toBeNull();
   });
 });
 
-describe("latestResultsPaper", () => {
-  it("is the first paper the latest run holds a result for", async () => {
-    expect(await latestResultsPaper(fakeReader(), "t1")).toBe(summaries[0].paperId);
+describe("resultsPapers", () => {
+  it("lists each paper the run holds results for once, in the run's order", async () => {
+    const second = { ...summaries[0], id: "result-2", paperId: "p2" };
+    const again = { ...summaries[0], id: "result-3" };
+    expect(await resultsPapers(fakeReader([summaries[0], second, again]), "t1", run.id)).toEqual([paperId, "p2"]);
   });
+});
 
-  it("is undefined for a topic with no run", async () => {
-    expect(await latestResultsPaper(fakeReader([]), "t1")).toBeUndefined();
+describe("resultsIndex", () => {
+  it("titles each paper by its publication, and keeps the id of a paper the topic no longer lists", () => {
+    expect(resultsIndex(["p1", "p2"], [{ id: "p1", publication: { title: "A trial" } }])).toEqual([
+      { paperId: "p1", title: "A trial" },
+      { paperId: "p2", title: "p2" },
+    ]);
   });
 });
 
