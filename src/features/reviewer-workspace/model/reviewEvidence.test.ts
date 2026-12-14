@@ -24,6 +24,7 @@ const doc = {
       source("no page", { highlight: [] }),
       source("uncited"),
       source("supplement", { pdf: "pdfs/p9-supplement.pdf" }),
+      source("no file", { pdf: undefined }),
     ],
     reasoning: [],
     derivation: [],
@@ -40,7 +41,7 @@ const detail = {
         { field: "n_events", value: 12, sources: [0, 4], rows: [1] },
       ],
     },
-    { field: "design", value_text: "cohort", values: [{ field: "design", value: "cohort", sources: [2], rows: [0] }] },
+    { field: "design", value_text: "cohort", values: [{ field: "design", value: "cohort", sources: [2, 5], rows: [0] }] },
     { field: "arm", value_text: "none", values: [{ field: "arm", value: null, sources: [], rows: [0] }] },
   ],
 } as unknown as ReviewTaskDetail;
@@ -54,7 +55,7 @@ const anchor: PdfAnchor = {
 const labels = { title: "A trial of 5-FU", cite: "Lecomte 2004" };
 
 describe("reviewEvidence", () => {
-  it("a Source per cited PDF, keyed by its path until its file arrives, then by the file's sha256", () => {
+  it("a Source per cited PDF, keyed by its path until its file arrives, then by the file's sha256; none for a source with no PDF", () => {
     const before = reviewEvidence(doc, detail, { files: {}, anchors: {}, ...labels });
     expect(before.sources).toEqual([
       { sha256: "pdfs/p9.pdf", title: "A trial of 5-FU", cite: "Lecomte 2004" },
@@ -72,7 +73,7 @@ describe("reviewEvidence", () => {
       anchors: { 0: anchor },
       ...labels,
     });
-    expect(places.map((p) => p.id)).toEqual(["src-1", "src-0", "src-4", "src-2"]);
+    expect(places.map((p) => p.id)).toEqual(["src-1", "src-0", "src-4", "src-2", "src-5"]);
     expect(places.find((p) => p.id === "src-0")).toEqual({
       id: "src-0",
       source: "sha-main",
@@ -100,6 +101,7 @@ describe("reviewEvidence", () => {
       { subject: "q-0", place: "src-0" },
       { subject: "q-0", place: "src-4" },
       { subject: "q-1", place: "src-2" },
+      { subject: "q-1", place: "src-5" },
     ]);
   });
 

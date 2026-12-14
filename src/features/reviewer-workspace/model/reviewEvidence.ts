@@ -61,7 +61,7 @@ export function reviewEvidence(
 ): Evidence {
   const cited = taskSources(detail);
   const keyOf = (path: string) => files[path]?.sha256 ?? path;
-  const paths = [...new Set(cited.map((i) => doc.evidence.sources[i].pdf ?? ""))];
+  const paths = [...new Set(cited.flatMap((i) => doc.evidence.sources[i].pdf ?? []))];
   const sources = paths.map(
     (path): Source => ({
       sha256: keyOf(path),
@@ -98,22 +98,22 @@ export function reviewEvidence(
   };
 }
 
-type FileState = PdfFile | "loading" | "missing";
+type FileState = PdfFile | "loading" | "missing" | "failed";
 
 const fileStates = (results: QueryObserverResult<PdfFile | null>[]): FileState[] =>
-  results.map((r) => (r.isPending ? "loading" : (r.data ?? "missing")));
+  results.map((r) => (r.isPending ? "loading" : r.isError ? "failed" : (r.data ?? "missing")));
 
 /**
  * The task's evidence, built as its PDF files arrive and each cited source's
  * anchor is measured on its file. `paper` says whether the files are still
- * loading or known missing.
+ * loading, known missing, or failed to load.
  */
 export function useReviewEvidence(
   runId: string,
   doc: ReviewTasksDocument,
   detail: ReviewTaskDetail,
   cite: string
-): { evidence: Evidence; paper: "loading" | "missing" | "ready" } {
+): { evidence: Evidence; paper: "loading" | "missing" | "failed" | "ready" } {
   const paths = useMemo(
     () => [
       ...new Set(taskSources(detail).flatMap((i) => doc.evidence.sources[i].pdf ?? [])),
@@ -180,6 +180,8 @@ export function useReviewEvidence(
     ? "loading"
     : states.some((s) => typeof s !== "string")
       ? "ready"
-      : "missing";
+      : states.includes("failed")
+        ? "failed"
+        : "missing";
   return { evidence, paper };
 }

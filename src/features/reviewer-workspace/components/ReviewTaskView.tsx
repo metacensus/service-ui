@@ -296,9 +296,10 @@ const ReviewTaskView = ({
             }
             selection={selection}
             onApprove={() => decide({ action: "approve" })}
-            onCorrect={(corrected: CorrectedPayload) =>
-              decide({ action: "correct", corrected })
-            }
+            onCorrect={async (corrected: CorrectedPayload) => {
+              await decide({ action: "correct", corrected });
+              setSelection(null);
+            }}
             onFlag={(reason) => decide({ action: "flag", reason })}
           />
         </div>
@@ -434,7 +435,9 @@ const ReviewTaskView = ({
         noPaperLabel={
           paper === "loading"
             ? "Loading the paper"
-            : "This snapshot holds no PDF for this paper"
+            : paper === "failed"
+              ? "The paper could not be loaded"
+              : "This snapshot holds no PDF for this paper"
         }
         asideLabel="Source text"
         aside={(landing) => (

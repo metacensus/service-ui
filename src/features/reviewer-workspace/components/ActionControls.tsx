@@ -33,6 +33,28 @@ type ActionControlsProps = {
 
 type Choice = "approve" | "correct" | "flag";
 
+/** A correction, citing the passage selected in the paper as `producer`'s. */
+export function correctionPayload(
+  value: unknown,
+  note: string,
+  selection: PdfAnchor | null,
+  producer: string | undefined,
+  time: string,
+): CorrectedPayload {
+  return {
+    value,
+    ...(note.trim() ? { note: note.trim() } : {}),
+    ...(selection && producer
+      ? {
+          evidence: {
+            ...selection,
+            body: { producer, method: "select" as const, time },
+          },
+        }
+      : {}),
+  };
+}
+
 // Approve / correct / flag for one value, or for the checked questions when
 // `selectedCount` is given (Correct then needs exactly one). The form stays
 // disabled with a visible reason until reviewer identity exists; the latest
@@ -98,24 +120,16 @@ const ActionControls = ({
         setError(parsed.error);
         return;
       }
-      const producer = reviewerName?.trim();
       void run(() =>
-        onCorrect({
-          value: parsed.value,
-          ...(correctedNote.trim() ? { note: correctedNote.trim() } : {}),
-          ...(selection && producer
-            ? {
-                evidence: {
-                  ...selection,
-                  body: {
-                    producer,
-                    method: "select" as const,
-                    time: new Date().toISOString(),
-                  },
-                },
-              }
-            : {}),
-        }),
+        onCorrect(
+          correctionPayload(
+            parsed.value,
+            correctedNote,
+            selection,
+            reviewerName?.trim(),
+            new Date().toISOString(),
+          ),
+        ),
       );
     }
   };
