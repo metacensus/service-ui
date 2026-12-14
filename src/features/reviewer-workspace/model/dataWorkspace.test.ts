@@ -69,6 +69,7 @@ describe("data workspace schema presentation", () => {
       fields: { hwe_p_value: null, effect_size: null, n_events: 0 },
       provenance: {
         hwe_p_value: {
+          type: "paper",
           extraction_certainty: "abstained",
           reasoning: "The supplement was unavailable.",
           sources: [],

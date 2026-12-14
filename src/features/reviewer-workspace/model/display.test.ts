@@ -3,6 +3,7 @@ import type { ProvenanceEntry, Row, SchemaPresentation } from "../types";
 import { displayValue, rawLabelFor } from "./display";
 
 const abstained: ProvenanceEntry = {
+  type: "paper",
   extraction_certainty: "abstained",
   reasoning: "The required supplement was unavailable.",
   sources: [],
@@ -50,5 +51,7 @@ describe("reviewer value display", () => {
 
     expect(rawLabelFor(row, "outcome_category", presentation)).toBe("5FU-AEs");
     expect(rawLabelFor(row, "unmapped_id", presentation)).toBeNull();
+    expect(rawLabelFor(row, "unmapped_id", {})).toBeNull();
+    expect(rawLabelFor(row, "unmapped_id")).toBeNull();
   });
 });

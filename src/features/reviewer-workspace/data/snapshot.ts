@@ -163,7 +163,7 @@ function evidenceRef(
   return (entries as unknown[])[ref as number];
 }
 
-/** Expand v002 integer evidence references into the v001 row shape. */
+/** Expand v002 integer evidence references into the row shape. */
 export function expandRows(
   rows: Row[],
   evidence: EvidenceStore,
@@ -203,9 +203,11 @@ export function expandRows(
   return rows;
 }
 
-const formatVersions = new Map<string, Promise<string | undefined>>();
+const SNAPSHOT_FORMAT_VERSION = "v002";
 
-function snapshotFormatVersion(runId: string): Promise<string | undefined> {
+const formatVersions = new Map<string, Promise<string>>();
+
+function snapshotFormatVersion(runId: string): Promise<string> {
   let version = formatVersions.get(runId);
   if (!version) {
     version = fetchManifest(runId).then((m) => m.snapshot_format_version);
@@ -220,19 +222,18 @@ export async function fetchPaperRows(
   paperId: string
 ): Promise<Row[]> {
   const version = await snapshotFormatVersion(runId);
-  if (version !== undefined && version !== "v001" && version !== "v002") {
-    throw new Error(`unsupported snapshot_format_version: ${version}`);
-  }
-  const rows = await jsonFetch<Row[]>(
-    `${fixtureBasePath(runId)}/rows/${pathPart(paperId)}.json`
-  );
-  if (version === "v002") {
-    const evidence = await jsonFetch<EvidenceStore>(
-      `${fixtureBasePath(runId)}/evidence/${pathPart(paperId)}.json`
+  if (version !== SNAPSHOT_FORMAT_VERSION) {
+    throw new Error(
+      `unsupported snapshot_format_version: ${version} (expected ${SNAPSHOT_FORMAT_VERSION})`
     );
-    return validatePaperRows(expandRows(rows, evidence, paperId), paperId);
   }
-  return validatePaperRows(rows, paperId);
+  const [rows, evidence] = await Promise.all([
+    jsonFetch<Row[]>(`${fixtureBasePath(runId)}/rows/${pathPart(paperId)}.json`),
+    jsonFetch<EvidenceStore>(
+      `${fixtureBasePath(runId)}/evidence/${pathPart(paperId)}.json`
+    ),
+  ]);
+  return validatePaperRows(expandRows(rows, evidence, paperId), paperId);
 }
 
 export function fetchBundleFile(

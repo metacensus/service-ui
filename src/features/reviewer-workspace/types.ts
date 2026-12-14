@@ -108,7 +108,7 @@ export interface IdentityDimension {
 export interface Manifest {
   run_id: string;
   domain: string;
-  snapshot_format_version?: string;
+  snapshot_format_version: string;
   exported_at: string;
   blind: boolean;
   schema_version: string;
@@ -157,8 +157,7 @@ export interface SourceComponent {
 }
 
 export interface ProvenanceEntry {
-  /** Legacy abstentions in the frozen run omit type. */
-  type?: "paper" | "derived";
+  type: "paper" | "derived";
   derivation?: string;
   derivation_kind?: "verbatim" | "derived" | "inferred";
   extraction_certainty?: "clean" | "ambiguous" | "abstained";
@@ -321,7 +320,7 @@ export type NewReviewComment = Omit<ReviewComment, "id" | "created_at">;
 export type DemoReviewState = {
   version: 1;
   actions: StoredReviewAction[];
-  actionHistory?: StoredReviewAction[];
+  actionHistory: StoredReviewAction[];
   comments: ReviewComment[];
 };
 
