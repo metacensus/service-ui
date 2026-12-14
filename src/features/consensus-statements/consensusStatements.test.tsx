@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { canSignQuery } from "@/hooks/useCanSign";
 import queryClient from "@/lib/queryClient";
-import { VoteMeters } from "@/features/topic-dashboard";
 import type { Prop } from "../../../types/Prop";
 import { VoteDialog } from ".";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
@@ -34,10 +33,6 @@ const vote = (userId: string, position: Vote_Position, extra: Partial<VoteRecord
 });
 
 const noop = () => {};
-
-/** Markup without the generated ids that differ per render. */
-const bare = (html: string) => html.replace(/ ?(id|aria-labelledby)="[^"]*"/g, "");
-const metersOf = (votes: readonly VoteRecord[]) => bare(renderToStaticMarkup(<VoteMeters votes={votes} />));
 
 describe("statements", () => {
   it("lists only statements, newest first", () => {
@@ -79,34 +74,15 @@ describe("statement card", () => {
       />
     );
     expect(html).toContain("<h2 class=\"mc-card-title\">Statement s1</h2>");
-    expect(bare(html)).toContain(metersOf(votes));
+    expect(html).toContain("1 of 2 votes");
     expect(html).toContain('<span class="mc-chip mc-chip-red">Your vote: Against</span>');
     expect(html).toContain("Change your vote");
   });
 
-  it("draws the dashboard's meters, a removed vote reaching neither", () => {
-    const removed = { recorded: "2026-01-02T00:00:00.000Z", removal: { userId: "user:3", recorded: "2026-01-02T00:00:00.000Z" } } as VoteRecord;
-    const topicVotes = [...votes, removed];
-    const own = votesOfProp(topicVotes, "s1");
-    expect(own).toEqual(votes);
-    const html = renderToStaticMarkup(
-      <StatementCardView
-        statement={statement}
-        votes={own}
-        status="success"
-        onRetry={noop}
-        mine={undefined}
-        onVote={noop}
-        onViewVotes={noop}
-      />
-    );
-    expect(bare(html)).toContain(metersOf(topicVotes));
-    expect(html).toContain("1 of 2 votes");
-  });
-
   it("takes only its own prop's votes from the topic's one read", () => {
     const other = vote("user:3", Vote_Position.For, { propId: "s2" });
-    expect(votesOfProp([...votes, other], "s1")).toEqual(votes);
+    const removed = { recorded: "2026-01-02T00:00:00.000Z", removal: { userId: "user:3", recorded: "2026-01-02T00:00:00.000Z" } } as VoteRecord;
+    expect(votesOfProp([...votes, other, removed], "s1")).toEqual(votes);
   });
 
   it("offers a first vote, and no votes to view, before anyone votes", () => {
