@@ -1,50 +1,60 @@
 import type { Evidence, Place } from "@metacensus/library-ui";
-import { ApiError } from "@metacensus/library-api";
-import type { RunReader } from "./runApi/client";
 import {
+  ApiError,
   ResultEvidence_Kind,
   Value_Kind,
+  type Client,
   type Result,
   type ResultCell,
   type ReviewItem,
   type Run,
+  type UnsignedClient,
   type Value,
-} from "./runApi/run";
+} from "@metacensus/library-api";
 
-/** One run's results for one paper, and the review items that bear on it. */
-export type RunResultsData = {
-  run: Run;
-  /** Absent when the run holds no result for the paper. */
-  result: Result | undefined;
-  items: ReviewItem[];
+/** The run routes' reads, as the generated client serves them. */
+export type RunReader = Pick<Client, "listResults"> & {
+  unsigned: Pick<UnsignedClient, "listRuns" | "getResult" | "listReviewSets">;
 };
 
-/** The topic's latest run, read for one paper; `undefined` when the topic has no run. */
+/** The review items a person judges: those a paper's certificate chose. */
+export type RunResultsData = {
+  run: Run;
+  result: Result | undefined;
+  paperItems: ReviewItem[];
+  runWideItems: ReviewItem[];
+};
+
+/** The topic's latest run, read for one paper. */
 export async function readRunResults(
   reader: RunReader,
   topicId: string,
   paperId: string,
 ): Promise<RunResultsData | undefined> {
-  const runs = await reader.listRuns({ topicId });
+  const runs = await reader.unsigned.listRuns({ topicId });
   const run = runs.reduce<Run | undefined>(
     (latest, r) => (latest === undefined || Date.parse(r.recorded ?? "") > Date.parse(latest.recorded ?? "") ? r : latest),
     undefined,
   );
   if (!run) return undefined;
-  const [results, sets] = await Promise.all([
+  const [summaries, sets] = await Promise.all([
     reader.listResults({ topicId, runId: run.id, paperId }),
-    reader.listReviewSets({ topicId, runId: run.id }),
+    reader.unsigned.listReviewSets({ topicId, runId: run.id }),
   ]);
+  const chosen = (setPaper: string) =>
+    sets.filter((s) => s.paperId === setPaper).flatMap((s) => s.reviewItems.filter((i) => i.selected));
+  const [summary] = summaries;
   return {
     run,
-    result: results[0],
-    items: sets.flatMap((s) => s.reviewItems).filter((i) => i.paperId === paperId || i.paperId === ""),
+    result: summary && (await reader.unsigned.getResult({ topicId, runId: run.id, resultId: summary.id })),
+    paperItems: chosen(paperId),
+    runWideItems: chosen(""),
   };
 }
 
-/** The run routes answer 501 `unimplemented` until a backend serves them, 503 `unavailable` when its store is out. */
+/** The run routes answer `unimplemented` until a backend serves them, `unavailable` when its store is out. */
 export const runResultsUnavailable = (error: unknown) =>
-  error instanceof ApiError && (error.status === 501 || error.status === 503);
+  error instanceof ApiError && ["unimplemented", "unavailable"].includes(error.failure?.code ?? "");
 
 export function valueText(v: Value): string {
   switch (v.kind) {
@@ -94,6 +104,6 @@ export function runEvidence(
   for (const row of data.result?.rows ?? [])
     for (const cell of row.cells)
       add(cellSubject(row.key, cell.field), cellText(cell), cell.field, cell.evidenceKeys);
-  for (const item of data.items) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
+  for (const item of [...data.paperItems, ...data.runWideItems]) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
   return evidence;
 }

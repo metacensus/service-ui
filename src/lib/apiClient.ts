@@ -76,7 +76,7 @@ const send: typeof globalThis.fetch = (input, init) =>
  * the new token. A refresh the server rejects, or a second 401, ends the
  * session; any other failed refresh fails the request.
  */
-export const apiTransport: typeof globalThis.fetch = async (input, init) => {
+const apiTransport: typeof globalThis.fetch = async (input, init) => {
   const response = await send(input, init);
   // The generated Client reads only the status and body, so the header travels in the error.
   if (response.status === 429)

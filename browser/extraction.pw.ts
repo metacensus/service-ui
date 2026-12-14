@@ -96,22 +96,23 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
       }),
     ),
   );
-  await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
+  await page.route(`**${api}/topic/t1/run/r1/result?*`, (route) =>
+    route.fulfill(
+      json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 1 }] }),
+    ),
+  );
+  await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) =>
     route.fulfill(
       json({
-        items: [
+        id: "res1",
+        paperId: "p1",
+        evidence: [{ key: "a1", kind: "Quote", ref: "", at: "Methods", text: "We enrolled 120 adults." }],
+        rows: [
           {
-            id: "res1",
-            paperId: "p1",
-            evidence: [{ key: "a1", kind: "Quote", ref: "", at: "Methods", text: "We enrolled 120 adults." }],
-            rows: [
-              {
-                entity: "Study",
-                key: "s1",
-                parentKey: "",
-                cells: [{ field: "Sample size", values: [{ kind: "Number", number: "120" }], evidenceKeys: ["a1"] }],
-              },
-            ],
+            entity: "Study",
+            key: "s1",
+            parentKey: "",
+            cells: [{ field: "Sample size", values: [{ kind: "Number", number: "120" }], evidenceKeys: ["a1"] }],
           },
         ],
       }),
@@ -123,8 +124,9 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
         items: [
           {
             id: "rs1",
+            paperId: "p1",
             reviewItems: [
-              { key: "k1", kind: "value", paperId: "p1", mandatory: true, seconds: 0, summary: "Sample size is 120", evidenceKeys: [], covers: [] },
+              { key: "k1", kind: "value", selected: true, mandatory: true, seconds: 0, summary: "Sample size is 120", evidenceKeys: [], covers: [] },
             ],
           },
         ],
@@ -133,7 +135,8 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
   );
   await page.goto("/topics/t1/topic-extraction/p1");
   await expect(page.getByRole("heading", { name: "Study" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Review set" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review set", exact: true })).toBeVisible();
   await expect(page.getByText("Sample size is 120")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Run-wide review set" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

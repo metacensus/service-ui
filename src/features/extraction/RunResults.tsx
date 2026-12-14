@@ -9,8 +9,8 @@ import {
   type Evidence,
 } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
-import { runClient } from "./runApi/client";
-import type { ResultRow, ReviewItem } from "./runApi/run";
+import { apiClient } from "@/lib/apiClient";
+import type { ResultRow, ReviewItem } from "@metacensus/library-api";
 import {
   cellSubject,
   itemSubject,
@@ -66,6 +66,21 @@ function ReviewItemCard({ item, evidence }: { item: ReviewItem; evidence: Eviden
   );
 }
 
+function ReviewList({ id, title, items, evidence, children }: { id: string; title: string; items: ReviewItem[]; evidence: Evidence; children: string }) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h2 id={id} className="text-lg font-semibold">
+        {title}
+      </h2>
+      {items.length === 0 ? (
+        <EmptyState title="Nothing to review">{children}</EmptyState>
+      ) : (
+        items.map((item) => <ReviewItemCard key={item.key} item={item} evidence={evidence} />)
+      )}
+    </section>
+  );
+}
+
 export function RunResultsView({ data, paperId, paperTitle }: { data: RunResultsData } & Pick<RunResultsProps, "paperId" | "paperTitle">) {
   const evidence = runEvidence(data, { id: paperId, title: paperTitle });
   const rows = data.result?.rows ?? [];
@@ -82,16 +97,12 @@ export function RunResultsView({ data, paperId, paperTitle }: { data: RunResults
           rows.map((row) => <Row key={row.key} row={row} evidence={evidence} />)
         )}
       </section>
-      <section aria-labelledby="run-review-set" className="flex flex-col gap-3">
-        <h2 id="run-review-set" className="text-lg font-semibold">
-          Review set
-        </h2>
-        {data.items.length === 0 ? (
-          <EmptyState title="Nothing to review">The run's review set holds nothing for this paper.</EmptyState>
-        ) : (
-          data.items.map((item) => <ReviewItemCard key={item.key} item={item} evidence={evidence} />)
-        )}
-      </section>
+      <ReviewList id="run-review-set" title="Review set" items={data.paperItems} evidence={evidence}>
+        The run's review set holds nothing for this paper.
+      </ReviewList>
+      <ReviewList id="run-wide-review-set" title="Run-wide review set" items={data.runWideItems} evidence={evidence}>
+        The run's rules and vocabularies need no review.
+      </ReviewList>
     </div>
   );
 }
@@ -100,7 +111,7 @@ export function RunResultsView({ data, paperId, paperTitle }: { data: RunResults
 export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ["run-results", topicId, paperId],
-    queryFn: () => readRunResults(runClient, topicId, paperId),
+    queryFn: () => readRunResults(apiClient, topicId, paperId),
     retry: (count, e) => !runResultsUnavailable(e) && count < 2,
   });
   if (isPending) return <LoadingState label="Loading the run's results" />;
