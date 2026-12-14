@@ -19,7 +19,7 @@ import { Link, useLoaderData } from "@tanstack/react-router";
 import { useRouter } from "@/lib/next-navigation-compat";
 import owasp from "owasp-password-strength-test";
 import { useId, useRef, useState } from "react";
-import { SubmitHandler, useForm } from "react-hook-form";
+import { Resolver, SubmitHandler, useForm } from "react-hook-form";
 import { z } from "zod";
 import { countryOptions, isCountryCode } from "@/lib/countries";
 import { AuthShell, authLink, fieldError } from "../AuthShell";
@@ -42,7 +42,7 @@ export const SignUpFormSchema = z
       .min(10, { error: "Password is too short" })
       .max(72, { error: "Password is too long" }),
     passwordConfirmation: z.string(required("Password confirmation is required")),
-    verify: z.boolean(required("You must verify the information")),
+    verify: z.literal(true, { error: "Tick the box to verify the information" }),
   })
   .refine((data) => data.passwordConfirmation === data.password, {
     error: "Passwords do not match",
@@ -60,6 +60,8 @@ export const SignUpFormSchema = z
   });
 
 type SignUpFormInputs = z.infer<typeof SignUpFormSchema>;
+/** The box starts unticked, so the form holds a boolean until the schema narrows it. */
+type SignUpFormValues = Omit<SignUpFormInputs, "verify"> & { verify: boolean };
 
 // Built once at module load: the list is 250 entries and does not vary.
 const countryList = countryOptions();
@@ -101,8 +103,9 @@ export default function SignUp() {
   const warning = useId();
   const [notice, setNotice] = useState<ReturnType<typeof signUpNotice>>();
 
-  const form = useForm<SignUpFormInputs>({
-    resolver: zodResolver(SignUpFormSchema),
+  const form = useForm<SignUpFormValues, unknown, SignUpFormInputs>({
+    // The schema types the box as `true`, which the unticked default is not.
+    resolver: zodResolver(SignUpFormSchema) as Resolver<SignUpFormValues, unknown, SignUpFormInputs>,
     defaultValues: {
       name: "",
       email: "",

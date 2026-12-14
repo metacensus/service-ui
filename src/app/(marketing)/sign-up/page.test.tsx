@@ -26,7 +26,7 @@ const input = {
   country: "GB",
   password: "a long password",
   passwordConfirmation: "a long password",
-  verify: true,
+  verify: true as const,
 };
 const cancelled = new PasskeyError("cancelled");
 const registered: Passkey = { credentialId: new ArrayBuffer(1), publicKey: "registered" };
@@ -46,6 +46,14 @@ describe("SignUpFormSchema", () => {
     expect(result.error?.issues.map(({ message }) => message)).toEqual(
       expect.arrayContaining(["Name is too short", "Passwords do not match"])
     );
+  });
+
+  it("rejects an unticked verify box, naming it, and accepts a ticked one", () => {
+    const valid = { ...input, password: "A-long-passw0rd!", passwordConfirmation: "A-long-passw0rd!" };
+    const unticked = SignUpFormSchema.safeParse({ ...valid, verify: false });
+
+    expect(unticked.error?.issues.map(({ message }) => message)).toEqual(["Tick the box to verify the information"]);
+    expect(SignUpFormSchema.safeParse(valid).success).toBe(true);
   });
 });
 
