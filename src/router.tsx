@@ -9,7 +9,7 @@ import {
 import { Footer, FooterColumn } from "@/components/Footer";
 import Navbar, { APP_LINKS } from "@/components/Navbar";
 import { Toaster } from "@/components/ui/toaster";
-import { KeyStatus } from "@/components/shared/SignedWrite";
+import { KEY_STRIP, KeyStatus } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
 import Providers from "@/app/providers";
 import { DocumentHead } from "@/components/DocumentHead";
@@ -81,14 +81,16 @@ const authenticatedLayoutRoute = createRoute({
   component: () => (
     <>
       <Navbar />
-      {/* pb-16 keeps the fixed key control off the last focused control. */}
-      <div className="min-h-screen bg-background font-sans antialiased mx-6 xl:mx-24 my-8 pb-16">
+      <div className="min-h-screen bg-background font-sans antialiased mx-6 xl:mx-24 my-8">
         <Outlet />
       </div>
       <KeyStatus />
-      <Footer>
-        <FooterColumn title="App" links={APP_LINKS} />
-      </Footer>
+      {/* The key strip is fixed over the bottom of the viewport: the footer ends above it. */}
+      <div style={{ paddingBottom: KEY_STRIP }}>
+        <Footer>
+          <FooterColumn title="App" links={APP_LINKS} />
+        </Footer>
+      </div>
     </>
   ),
 });
