@@ -3,7 +3,7 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiClient } from "@/lib/apiClient";
+import { RateLimitedError, apiClient } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, getPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { router } from "@/router";
@@ -122,6 +122,14 @@ describe("signUpNotice", () => {
       text: "An account with this email already exists.",
       isError: true,
       logIn: true,
+    });
+  });
+
+  it("names the rate limit and when to try again on a 429", () => {
+    const error = new RateLimitedError("POST", "/signup", "rate_limited", 120);
+    expect(signUpNotice(error)).toEqual({
+      text: expect.stringMatching(/rate limit.*2 minutes/),
+      isError: true,
     });
   });
 
