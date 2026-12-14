@@ -1,24 +1,35 @@
-import type { Author } from "@metacensus/library-api";
+import {
+  ApiError,
+  type Answer,
+  type AnswerSetRequest,
+  type Author,
+  type Failure,
+  type Grade,
+  type GradeSetRequest,
+} from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
 import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
-import type {
-  CriterionAnswer,
-  EvidenceGrade,
-  OverallAnswer,
-  QuestionCriteria,
-  QuestionData,
-  ReviewQuestion,
-} from "../model/review";
-import { criteriaInOrder } from "../model/review";
+import type { QuestionData, ReviewQuestion } from "../model/review";
 
-// One query per record. The API serves no evidence question, criteria,
-// answers, grades or paper file yet, and stores no answer, so each of those
-// reads is the absence it would return, and the walk holds what the member
-// gives: a route replaces its queryFn and nothing else.
+// One query per record. The API serves no paper file or question data yet, so
+// those reads are the absence they would return: a route replaces its queryFn
+// and nothing else.
 
 const key = (topicId: string, ...rest: string[]) => ["evidence-review", topicId, ...rest];
+
+const status = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
+
+/** A refusal's `Failure.code`, which tells refusals of one status apart. */
+const code = (error: unknown) => {
+  if (!(error instanceof ApiError)) return undefined;
+  try {
+    return (JSON.parse(error.body) as Partial<Failure>).code;
+  } catch {
+    return undefined;
+  }
+};
 
 export const reviewQuestionQuery = (topicId: string, questionId: string) =>
   queryOptions({
@@ -26,32 +37,66 @@ export const reviewQuestionQuery = (topicId: string, questionId: string) =>
     select: (questions): ReviewQuestion | null => questions.find((q) => q.id === questionId) ?? null,
   });
 
-export const criteriaQuery = (topicId: string, questionId: string) =>
+/** The question a walk reviews. */
+export const walkQuestionQuery = (topicId: string, questionId: string) =>
   queryOptions({
-    queryKey: key(topicId, "criteria", questionId),
-    queryFn: async (): Promise<QuestionCriteria | null> => null, // library-api#275
-    select: (criteria) => criteria && criteriaInOrder(criteria),
+    queryKey: key(topicId, "question", questionId),
+    queryFn: () => apiClient.unsigned.getQuestion({ topicId, questionId }),
   });
 
-/** The caller's own answers to a question's criteria, on every paper. */
-export const answersQuery = (topicId: string, questionId: string) =>
+/** A methodology version; a version is never edited. */
+export const methodologyQuery = (methodologyId: string) =>
   queryOptions({
-    queryKey: key(topicId, "answers", questionId),
-    queryFn: async (): Promise<CriterionAnswer[]> => [], // library-api#276
+    queryKey: ["methodology", methodologyId],
+    queryFn: () => apiClient.unsigned.getMethodology({ methodologyId }),
+    staleTime: Infinity,
   });
 
-/** The caller's own overall answer to a question. */
-export const overallAnswerQuery = (topicId: string, questionId: string) =>
+/** A walk's question and the methodology its criteria come from. */
+export function useWalk(topicId: string, questionId: string) {
+  const question = useQuery(walkQuestionQuery(topicId, questionId));
+  const methodologyId = question.data?.methodologyId;
+  const methodology = useQuery({
+    ...methodologyQuery(methodologyId ?? ""),
+    enabled: methodologyId !== undefined,
+  });
+  return { question, methodology };
+}
+
+/** The caller's answers to a question's criteria, on every paper and across them. */
+export const answersQuery = (topicId: string, questionId: string, userId: string) =>
   queryOptions({
-    queryKey: key(topicId, "overall", questionId),
-    queryFn: async (): Promise<OverallAnswer | null> => null, // library-api#277
+    queryKey: key(topicId, "answers", questionId, userId),
+    queryFn: (): Promise<Answer[]> => apiClient.unsigned.listAnswers({ topicId, questionId, userId }),
   });
 
-export const gradesQuery = (topicId: string) =>
+/** The caller's grades of a question: none, or their one. */
+export const gradesQuery = (topicId: string, questionId: string, userId: string) =>
   queryOptions({
-    queryKey: key(topicId, "grades"),
-    queryFn: async (): Promise<EvidenceGrade[]> => [], // library-api#268
+    queryKey: key(topicId, "grades", questionId, userId),
+    queryFn: (): Promise<Grade[]> => apiClient.unsigned.listGrades({ topicId, questionId, userId }),
   });
+
+/** One save of the walk: an answer, or the grade, which with `submit` submits the review. */
+export type Save =
+  | { answer: Omit<AnswerSetRequest, "topicId" | "questionId"> }
+  | { grade: Omit<GradeSetRequest, "topicId" | "questionId"> };
+
+/** Saves the caller's answers and grade, refreshing the reads each changes. */
+export function useSave(topicId: string, questionId: string, userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (save: Save): Promise<unknown> =>
+      "answer" in save
+        ? apiClient.unsigned.setAnswer({ topicId, questionId, ...save.answer })
+        : apiClient.unsigned.setGrade({ topicId, questionId, ...save.grade }),
+    onSettled: (_, error, save) =>
+      client.invalidateQueries({
+        // A refused `submitted` means the review is in: the grade says so.
+        queryKey: key(topicId, "answer" in save && code(error) !== "submitted" ? "answers" : "grades", questionId, userId),
+      }),
+  });
+}
 
 export const questionDataQuery = (topicId: string, questionId: string, paperId: string) =>
   queryOptions({
@@ -85,3 +130,34 @@ export const paperHeadingQuery = (topicId: string, paperId: string) =>
       };
     },
   });
+
+// protocol's `unavailable()` could take 501 too, and this would be it.
+/** Every review route answers 501 until its store lands. */
+export const notServed = (error: unknown) => status(error) === 501;
+
+/** Why a save failed, in words; `missing` names what a submission lacks. */
+export function saveError(error: unknown, missing: readonly string[] = []): string {
+  switch (code(error)) {
+    case "not_holder":
+      return "Hold this question to answer it.";
+    case "not_member":
+      return "Only the topic's members answer its questions.";
+    case "submitted":
+      return "You have submitted your review of this question, so it no longer changes.";
+    case "incomplete":
+      return missing.length > 0
+        ? `It can't be submitted yet. Still to give: ${missing.join(", ")}.`
+        : "It can't be submitted yet: it lacks the grade, a required answer or a required reason.";
+    case "reason_omitted":
+      return "This answer takes no reason. Clear it and save again.";
+    case "invalid_content":
+      return "The question's methodology doesn't hold that answer. Reload and try again.";
+  }
+  switch (status(error)) {
+    case 501:
+      return "Saving reviews is not available yet.";
+    case 404:
+      return "This question no longer exists.";
+  }
+  return "We couldn't save your answer. Try again.";
+}

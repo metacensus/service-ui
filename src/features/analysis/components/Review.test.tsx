@@ -1,3 +1,4 @@
+import { ApiError, type Answer, type Grade } from "@metacensus/library-api";
 import type { PdfMark, PdfTarget } from "@metacensus/library-ui/pdf";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
@@ -7,13 +8,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type ButtonProps = ComponentProps<"button">;
 type MenuProps = { trigger: ReactNode; onAction?: (id: string) => void };
 
-const { getPaper, navigate, seen } = vi.hoisted(() => ({
-  getPaper: vi.fn(),
+const { api, navigate, seen } = vi.hoisted(() => ({
+  api: {
+    getPaper: vi.fn(),
+    unsigned: {
+      getQuestion: vi.fn(),
+      getMethodology: vi.fn(),
+      listAnswers: vi.fn(),
+      listGrades: vi.fn(),
+      setAnswer: vi.fn(),
+      setGrade: vi.fn(),
+    },
+  },
   navigate: vi.fn(),
   // A server render runs no handler: the elements' props are kept to call.
   seen: { buttons: [] as ButtonProps[], menus: [] as MenuProps[] },
 }));
-vi.mock("@/lib/apiClient", () => ({ apiClient: { getPaper } }));
+vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
@@ -49,21 +60,17 @@ vi.mock("@/features/pdf-reader", () => ({}));
 
 import {
   answersQuery,
-  criteriaQuery,
   gradesQuery,
-  overallAnswerQuery,
-  paperHeadingQuery,
-  pdfSourceQuery,
-  questionDataQuery,
-  reviewQuestionQuery,
+  methodologyQuery,
+  saveError,
+  walkQuestionQuery,
 } from "../data/review";
-import { choose, type Choices, type CriterionAnswer, type QuestionCriteria } from "../model/review";
-import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
-import { criteria, data, grades, ordered, question } from "../model/fixtures";
+import { ACROSS, choose, type Choices } from "../model/review";
+import { data, methodology, ordered, question } from "../model/fixtures";
 import { OpenWalkPage } from "./OpenWalk";
 import { OverallStep, OverallStepPage } from "./OverallStep";
 import { PaperStep, PaperStepPage } from "./PaperStep";
-import { Held, QuestionReview } from "./QuestionReview";
+import { Held, QuestionReview, useReview } from "./QuestionReview";
 
 const heading = { title: "Clopidogrel and CYP2C19", authors: "Ada Smith", year: "2021" };
 
@@ -74,6 +81,9 @@ const button = (label: string) => {
 };
 const click = (label: string) =>
   button(label).onClick?.({ preventDefault: () => {} } as Parameters<NonNullable<ButtonProps["onClick"]>>[0]);
+
+const refusal = (status: number, code: string) =>
+  new ApiError("POST", "/api/topic/topc:1/question/evq:1/grade", status, JSON.stringify({ error: code, code }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -105,10 +115,25 @@ const step = (
     />,
   );
 
+/** Wraps a page in the walk's state, as `QuestionReview` would. */
+const held = (page: ReactNode, choices: Choices = {}, submitted?: string) => (
+  <Held
+    topicId="topc:1"
+    questionId="evq:1"
+    userId="u1"
+    initialChoices={choices}
+    initialGrade={{ grade: "", reason: "" }}
+    submitted={submitted}
+  >
+    {page}
+  </Held>
+);
+
 const answered = (paperIds: readonly string[]): Choices => {
   let choices: Choices = {};
   for (const paperId of paperIds)
-    for (const c of ordered) choices = choose(choices, paperId, c.criterionId, c.options[0].value);
+    for (const { criterion, options } of ordered)
+      choices = choose(choices, paperId, criterion.criterionId, { value: options[0]!.value, reason: "As read." });
   return choices;
 };
 
@@ -134,7 +159,7 @@ describe("PaperStep", () => {
 
   it("steps where Next leads", () => {
     const onStep = vi.fn();
-    step(choose({}, "papr:1", "crit:bias", "low"), 0, "papr:1", { onStep });
+    step(choose({}, "papr:1", "crit:bias", { value: "low" }), 0, "papr:1", { onStep });
     click("Next");
     expect(onStep).toHaveBeenCalledWith({ to: "criterion", index: 1 });
   });
@@ -155,29 +180,41 @@ describe("PaperStep", () => {
     expect(html).toContain("<li>Patients genotyped</li>");
   });
 
-  it("asks the priors first, one at a time, and lets an optional one stay blank", () => {
+  it("asks the methodology's criteria one at a time, under their group and subgroup, its guidance on demand", () => {
     const html = step({}, 0);
-    expect(html).toContain("Question 1 of 3");
-    expect(html).toContain("Risk of selection bias");
+    expect(html).toContain("Criterion 1 of 3");
+    expect(html).toContain("Risk of bias · Selection");
+    expect(html).toContain("Risk of selection bias (optional)");
+    expect(html).toContain("Judge how the patients were chosen.");
     expect(html).not.toContain("Does the paper report a changed response?");
+  });
+
+  it("offers a not-applicable option as a choice", () => {
+    expect(step(choose({}, "papr:1", "crit:bias", { value: "na" }), 0)).toMatch(
+      /<input[^>]*checked=""[^>]*value="na"/,
+    );
+  });
+
+  it("lets an optional criterion stay blank, and asks no reason the methodology omits", () => {
+    const html = step({}, 0);
     expect(disabledSubmit(html)).toBe(false);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
+    expect(html).not.toContain("Its reason");
   });
 
-  it("holds Next on a required criterion until it is answered", () => {
+  it("holds Next on a required criterion until it is answered and its required reason given", () => {
     const blank = step({}, 2);
     expect(disabledSubmit(blank)).toBe(true);
-    expect(blank).toContain("Answer this question to go on.");
-    expect(disabledSubmit(step(choose({}, "papr:1", "crit:own", "yes"), 2))).toBe(false);
+    expect(blank).toContain("Answer this criterion to go on.");
+    expect(blank).toMatch(/<textarea[^>]*required=""/);
+    const chosen = choose({}, "papr:1", "crit:own", { value: "yes" });
+    expect(disabledSubmit(step(chosen, 2))).toBe(true);
+    expect(disabledSubmit(step(choose(chosen, "papr:1", "crit:own", { reason: "Table 2." }), 2))).toBe(false);
   });
 
-  it("shows the answer a member gave", () => {
-    expect(step(choose({}, "papr:1", "crit:bias", "low"), 0)).toMatch(/<input[^>]*checked=""[^>]*value="low"/);
-  });
-
-  it("asks the question's own sub-question last, then leads to the next paper", () => {
+  it("asks the paper's last criterion last, then leads to the next paper", () => {
     const html = step(answered(["papr:1"]), 2);
-    expect(html).toContain("Question 3 of 3");
+    expect(html).toContain("Criterion 3 of 3");
     expect(html).toContain("Does the paper report a changed response?");
     expect(html).toContain("Next paper");
   });
@@ -188,174 +225,154 @@ describe("PaperStep", () => {
 
   it("names the criteria jump menu by the current one and its count only", () => {
     const html = step({}, 1);
-    expect(html).toMatch(/<button[^>]*>Question 2 of 3/);
+    expect(html).toMatch(/<button[^>]*>Criterion 2 of 3/);
     expect(html).not.toContain("Paper 2 of 2");
   });
 
-  it("says when the question's criteria or the PDF are not served", () => {
-    const html = step({}, 0, "papr:1", { question: null, criteria: null, data: null, source: null });
-    expect(html).toContain("criteria are not set yet.");
+  it("shows the answers and no longer changes them once submitted", () => {
+    const html = step(choose({}, "papr:1", "crit:bias", { value: "low" }), 0, "papr:1", { submitted: "2026-12-01T00:00:00Z" });
+    expect(html).toMatch(/<fieldset[^>]*disabled=""/);
+  });
+
+  it("says when the PDF is not served", () => {
+    const html = step({}, 0, "papr:1", { data: null, source: null });
     expect(html).toContain("PDF is not served yet.");
-    expect(html).not.toContain("data-testid=\"reader\"");
+    expect(html).not.toContain('data-testid="reader"');
   });
 });
 
-const overall = (choices: Choices, draft = { gradeId: null as string | null, reason: "" }) =>
+const overall = (
+  choices: Choices,
+  grade = { grade: "", reason: "" },
+  more: Partial<ComponentProps<typeof OverallStep>> = {},
+) =>
   renderToStaticMarkup(
     <OverallStep
       topicId="topc:1"
       question={question}
-      criteria={ordered}
-      grades={grades}
+      methodology={methodology}
       headings={{ "papr:1": heading }}
       choices={choices}
       onChoose={() => {}}
-      overall={draft}
-      onOverall={() => {}}
+      grade={grade}
+      onGrade={() => {}}
+      onSubmit={() => {}}
+      {...more}
     />,
   );
 
+const complete = choose(answered(question.paperIds), ACROSS, "crit:consistent", { value: "yes" });
+
 describe("OverallStep", () => {
-  it("asks for an evidence level and its reason", () => {
+  it("asks the question's own criteria, under their group and subgroup", () => {
     const html = overall({});
-    expect(html).toContain("Evidence level");
+    expect(html).toContain("Across the papers");
+    expect(html).toContain("Agreement");
+    expect(html).toContain("Do the papers agree?");
+  });
+
+  it("asks for the methodology's grade and its reason", () => {
+    const html = overall({});
+    expect(html).toContain("The evidence level");
     expect(html).toContain("Consistent results from well-designed studies.");
-    expect(html).toContain("Its reason");
+    expect(html).toMatch(/<textarea[^>]*id="grade-reason"[^>]*required=""/);
   });
 
   it("lists the member's answers on every paper, each open to revision", () => {
-    const html = overall(choose({}, "papr:1", "crit:own", "yes"));
+    const html = overall(choose({}, "papr:1", "crit:own", { value: "yes" }));
     expect(html).toContain("Clopidogrel and CYP2C19");
     expect(html).toContain("papr:2");
     expect(html).toMatch(/<input[^>]*name="papr:1:crit:own" checked="" value="yes"/);
     expect(html).toMatch(/<input[^>]*name="papr:2:crit:own"/);
   });
 
-  it("names what is still to give", () => {
-    expect(overall({})).toContain("Still to give: answers on 2 papers, an evidence level, its reason.");
-  });
-
-  it("leaves a paper's optional criteria out of what is to give", () => {
-    const required = choose({}, "papr:1", "crit:own", "yes");
-    expect(overall(choose(required, "papr:2", "crit:own", "yes"))).toContain("Still to give: an evidence level, its reason.");
-  });
-
-  it("says when it is ready to submit", () => {
-    expect(overall(answered(question.paperIds), { gradeId: "grade:strong", reason: "Three trials agree." })).toContain(
-      "Ready to submit.",
+  it("names what is still to give, and holds Submit until nothing is", () => {
+    const html = overall({});
+    expect(html).toContain(
+      "Still to give: answers on 2 papers, Consistency, Evidence level, the reason for Evidence level.",
     );
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Submit your review/);
+  });
+
+  it("submits once ready", () => {
+    const onSubmit = vi.fn();
+    const html = overall(complete, { grade: "strong", reason: "Three trials agree." }, { onSubmit });
+    expect(html).toContain("Ready to submit.");
+    click("Submit your review");
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  it("offers no Submit once submitted", () => {
+    const html = overall(complete, { grade: "strong", reason: "Three trials agree." }, { submitted: "2026-12-01T00:00:00Z" });
+    expect(html).not.toContain("Submit your review");
+    expect(html).toMatch(/<fieldset[^>]*disabled=""/);
   });
 });
 
-describe("the review's pages, while no route serves the review", () => {
-  // Each query runs its own queryFn, as the page would.
-  const filled = async () => {
-    getPaper.mockResolvedValue({
-      topicId: "topc:1",
-      publicationId: "pub:1",
-      publication: { title: "Clopidogrel and CYP2C19", authors: [], published: "2021" },
-    });
-    const client = new QueryClient();
-    client.setQueryData(["user-self"], { id: "u1" });
-    await Promise.all([
-      client.fetchQuery(reviewQuestionQuery("topc:1", "evq:1")),
-      client.fetchQuery(criteriaQuery("topc:1", "evq:1")),
-      client.fetchQuery(answersQuery("topc:1", "evq:1")),
-      client.fetchQuery(overallAnswerQuery("topc:1", "evq:1")),
-      client.fetchQuery(gradesQuery("topc:1")),
-      client.fetchQuery(questionDataQuery("topc:1", "evq:1", "papr:1")),
-      client.fetchQuery(pdfSourceQuery("topc:1", "papr:1")),
-      client.fetchQuery(paperHeadingQuery("topc:1", "papr:1")),
-    ]);
-    return (page: ReactNode) =>
-      renderToStaticMarkup(
-        <QueryClientProvider client={client}>
-          <QuestionReview topicId="topc:1" questionId="evq:1">
-            {page}
-          </QuestionReview>
-        </QueryClientProvider>,
-      );
-  };
+/** A query client holding the walk's question and methodology. */
+const served = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
+  client.setQueryData(["user-self"], { id: "u1" });
+  client.setQueryData(walkQuestionQuery("topc:1", "evq:1").queryKey, { ...question, topicId: "topc:1", category: "", holders: [] });
+  client.setQueryData(methodologyQuery("mthd:1").queryKey, methodology);
+  return client;
+};
+const render = (client: QueryClient, page: ReactNode) =>
+  renderToStaticMarkup(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
 
-  it("shows the paper from the Client and the criteria's empty state", async () => {
-    const html = (await filled())(<PaperStepPage paperId="papr:1" />);
-    expect(html).toContain("Clopidogrel and CYP2C19");
-    expect(html).toContain("criteria are not set yet.");
-    expect(html).toContain("PDF is not served yet.");
-    expect(html).not.toContain("Question 1 of");
-  });
-
-  it("shows the overall step's empty state", async () => {
-    const html = (await filled())(<OverallStepPage />);
-    expect(html).toContain("criteria are not set yet.");
-    expect(html).not.toContain("Evidence level");
-  });
-
-  it("walks a question with the answers it holds", () => {
-    const client = new QueryClient();
-    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
-    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
-    client.setQueryData(gradesQuery("topc:1").queryKey, grades);
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={client}>
-        <Held
-          topicId="topc:1"
-          questionId="evq:1"
-          initialChoices={choose({}, "papr:1", "crit:bias", "low")}
-          initialOverall={{ gradeId: null, reason: "" }}
-        >
-          <PaperStepPage paperId="papr:1" />
-        </Held>
-      </QueryClientProvider>,
-    );
-    // The walk opens at the paper's first unanswered criterion.
-    expect(html).toContain("Question 2 of 3");
+describe("the walk's pages", () => {
+  it("opens a paper at its first open criterion", () => {
+    const html = render(served(), held(<PaperStepPage paperId="papr:1" />, choose({}, "papr:1", "crit:bias", { value: "low" })));
+    expect(html).toContain("Criterion 2 of 3");
     expect(html).toContain("Sample size adequate");
   });
 
   it("goes to the next paper, then the overall answer, once a paper is answered", () => {
-    const client = new QueryClient();
-    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
-    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
-    const choices = answered(question.paperIds);
-    const walk = (paperId: string) =>
-      renderToStaticMarkup(
-        <QueryClientProvider client={client}>
-          <Held topicId="topc:1" questionId="evq:1" initialChoices={choices} initialOverall={{ gradeId: null, reason: "" }}>
-            <PaperStepPage paperId={paperId} />
-          </Held>
-        </QueryClientProvider>,
-      );
-
-    walk("papr:1");
+    const client = served();
+    render(client, held(<PaperStepPage paperId="papr:1" />, answered(question.paperIds)));
     click("Next paper");
     expect(navigate).toHaveBeenCalledWith({
       to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
       params: { topicId: "topc:1", questionId: "evq:1", paperId: "papr:2" },
     });
 
-    walk("papr:2");
+    render(client, held(<PaperStepPage paperId="papr:2" />, answered(question.paperIds)));
     click("Answer the question overall");
     expect(navigate).toHaveBeenLastCalledWith({
       to: "/topics/$topicId/topic-analysis/questions/$questionId/answer",
       params: { topicId: "topc:1", questionId: "evq:1" },
     });
   });
+
+  it("reads the question, then its methodology, through the Client", async () => {
+    api.unsigned.getQuestion.mockResolvedValue({ ...question, topicId: "topc:1", category: "", holders: [] });
+    api.unsigned.getMethodology.mockResolvedValue(methodology);
+    const client = new QueryClient();
+    const { methodologyId } = await client.fetchQuery(walkQuestionQuery("topc:1", "evq:1"));
+    await client.fetchQuery(methodologyQuery(methodologyId));
+    expect(api.unsigned.getQuestion).toHaveBeenCalledWith({ topicId: "topc:1", questionId: "evq:1" });
+    expect(api.unsigned.getMethodology).toHaveBeenCalledWith({ methodologyId: "mthd:1" });
+  });
+
+  it("says reviews are not available yet while the methodology's route answers 501", async () => {
+    api.unsigned.getMethodology.mockRejectedValue(refusal(501, "unimplemented"));
+    const client = served();
+    client.removeQueries({ queryKey: methodologyQuery("mthd:1").queryKey });
+    await client.prefetchQuery(methodologyQuery("mthd:1"));
+    const html = render(client, held(<PaperStepPage paperId="papr:1" />));
+    expect(html).toContain("Reviews are not available yet.");
+    expect(html).not.toContain("Criterion 1 of");
+  });
+
+  it("shows the overall step from the methodology", () => {
+    const html = render(served(), held(<OverallStepPage />));
+    expect(html).toContain("Across the papers");
+    expect(html).toContain("The evidence level");
+  });
 });
 
 describe("OpenWalkPage", () => {
-  const opens = (choices: Choices, served: QuestionCriteria | null = criteria) => {
-    const client = new QueryClient();
-    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
-    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, served);
-    return renderToStaticMarkup(
-      <QueryClientProvider client={client}>
-        <Held topicId="topc:1" questionId="evq:1" initialChoices={choices} initialOverall={{ gradeId: null, reason: "" }}>
-          <OpenWalkPage />
-        </Held>
-      </QueryClientProvider>,
-    );
-  };
+  const opens = (choices: Choices) => render(served(), held(<OpenWalkPage />, choices));
   const walk = "/topics/topc:1/topic-analysis/questions/evq:1";
 
   it("opens at the first paper with a criterion open", () => {
@@ -366,44 +383,141 @@ describe("OpenWalkPage", () => {
   it("opens at the overall answer once every paper is done", () => {
     expect(opens(answered(question.paperIds))).toContain(`data-navigate="${walk}/answer"`);
   });
-
-  it("says the criteria are not set while none are served", () => {
-    const html = opens({}, null);
-    expect(html).toContain("criteria are not set yet.");
-    expect(html).not.toContain("data-navigate");
-  });
 });
 
 describe("QuestionReview", () => {
-  const walk = (answers: CriterionAnswer[]) => {
-    const client = new QueryClient();
-    client.setQueryData(["user-self"], { id: "u1" });
-    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
-    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
-    client.setQueryData(answersQuery("topc:1", "evq:1").queryKey, answers);
-    client.setQueryData(overallAnswerQuery("topc:1", "evq:1").queryKey, null);
-    return renderToStaticMarkup(
-      <QueryClientProvider client={client}>
-        <QuestionReview topicId="topc:1" questionId="evq:1">
-          <PaperStepPage paperId="papr:1" />
-        </QuestionReview>
-      </QueryClientProvider>,
-    );
-  };
-  const answer = (userId: string, value: string): CriterionAnswer => ({
+  const answer = (userId: string, value: string): Answer => ({
+    topicId: "topc:1",
     questionId: "evq:1",
     paperId: "papr:1",
     criterionId: "crit:bias",
     userId,
     value,
-    evidence: [],
+    reason: "",
+    anchors: [],
+  });
+  const grade = (userId: string, submitted?: string): Grade => ({
+    topicId: "topc:1",
+    questionId: "evq:1",
+    userId,
+    grade: "strong",
+    reason: "Three trials agree.",
+    submitted,
+  });
+  const walk = (answers: Answer[], grades: Grade[] = [], page: ReactNode = <PaperStepPage paperId="papr:1" />) => {
+    const client = served();
+    client.setQueryData(answersQuery("topc:1", "evq:1", "u1").queryKey, answers);
+    client.setQueryData(gradesQuery("topc:1", "evq:1", "u1").queryKey, grades);
+    return render(
+      client,
+      <QuestionReview topicId="topc:1" questionId="evq:1">
+        {page}
+      </QuestionReview>,
+    );
+  };
+
+  it("reads the caller's own answers and grade through the Client", async () => {
+    api.unsigned.listAnswers.mockResolvedValue([]);
+    api.unsigned.listGrades.mockResolvedValue([]);
+    const client = new QueryClient();
+    await client.fetchQuery(answersQuery("topc:1", "evq:1", "u1"));
+    await client.fetchQuery(gradesQuery("topc:1", "evq:1", "u1"));
+    expect(api.unsigned.listAnswers).toHaveBeenCalledWith({ topicId: "topc:1", questionId: "evq:1", userId: "u1" });
+    expect(api.unsigned.listGrades).toHaveBeenCalledWith({ topicId: "topc:1", questionId: "evq:1", userId: "u1" });
   });
 
   it("holds the member's own answer", () => {
-    expect(walk([answer("u1", "low")])).toContain("Question 2 of 3");
+    expect(walk([answer("u1", "low")])).toContain("Criterion 2 of 3");
   });
 
-  it("never lets another member's answer reach the walk", () => {
-    expect(walk([answer("u2", "high")])).toContain("Question 1 of 3");
+  it("never lets another member's answer or grade reach the walk", () => {
+    expect(walk([answer("u2", "high")])).toContain("Criterion 1 of 3");
+    const html = walk([], [grade("u2", "2026-12-01T00:00:00Z")], <OverallStepPage />);
+    expect(html).not.toContain("You submitted");
+    expect(html).not.toMatch(/<input[^>]*checked=""[^>]*value="strong"/);
+  });
+
+  it("says a submitted review is submitted, and holds it as it is", () => {
+    const html = walk([], [grade("u1", "2026-12-01T00:00:00Z")], <OverallStepPage />);
+    expect(html).toContain("You submitted your review of this question");
+    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="strong"/);
+    expect(html).not.toContain("Submit your review");
+  });
+
+  it("says reviews are not available yet while the answers' route answers 501", async () => {
+    api.unsigned.listAnswers.mockRejectedValue(refusal(501, "unimplemented"));
+    api.unsigned.listGrades.mockResolvedValue([]);
+    const client = served();
+    await client.prefetchQuery(answersQuery("topc:1", "evq:1", "u1"));
+    await client.prefetchQuery(gradesQuery("topc:1", "evq:1", "u1"));
+    const html = render(
+      client,
+      <QuestionReview topicId="topc:1" questionId="evq:1">
+        <PaperStepPage paperId="papr:1" />
+      </QuestionReview>,
+    );
+    expect(html).toContain("Reviews are not available yet.");
+  });
+});
+
+describe("saving", () => {
+  /** Renders the walk's state and hands it out, to act on outside the render. */
+  const grab = (submitted?: string) => {
+    let review: ReturnType<typeof useReview> | undefined;
+    const Probe = () => {
+      review = useReview();
+      return null;
+    };
+    render(served(), held(<Probe />, {}, submitted));
+    return review!;
+  };
+
+  it("saves a choice through setAnswer at once", async () => {
+    api.unsigned.setAnswer.mockResolvedValue({});
+    grab().setChoice("papr:1", "crit:bias", { value: "na" }, true);
+    await vi.waitFor(() =>
+      expect(api.unsigned.setAnswer).toHaveBeenCalledWith({
+        topicId: "topc:1",
+        questionId: "evq:1",
+        paperId: "papr:1",
+        criterionId: "crit:bias",
+        value: "na",
+        reason: "",
+        anchors: [],
+      }),
+    );
+  });
+
+  it("submits the grade through setGrade with submit set", async () => {
+    api.unsigned.setGrade.mockResolvedValue({});
+    const review = grab();
+    review.submit();
+    await vi.waitFor(() =>
+      expect(api.unsigned.setGrade).toHaveBeenCalledWith({
+        topicId: "topc:1",
+        questionId: "evq:1",
+        grade: "",
+        reason: "",
+        submit: true,
+      }),
+    );
+  });
+
+  it("saves nothing once submitted", () => {
+    const review = grab("2026-12-01T00:00:00Z");
+    review.setChoice("papr:1", "crit:bias", { value: "low" }, true);
+    review.submit();
+    expect(api.unsigned.setAnswer).not.toHaveBeenCalled();
+    expect(api.unsigned.setGrade).not.toHaveBeenCalled();
+  });
+
+  it("says why a save was refused, in plain words", () => {
+    expect(saveError(refusal(403, "not_holder"))).toBe("Hold this question to answer it.");
+    expect(saveError(refusal(409, "submitted"))).toContain("no longer changes");
+    expect(saveError(refusal(400, "incomplete"), ["Consistency"])).toBe(
+      "It can't be submitted yet. Still to give: Consistency.",
+    );
+    expect(saveError(refusal(400, "reason_omitted"))).toContain("takes no reason");
+    expect(saveError(refusal(501, "unimplemented"))).toBe("Saving reviews is not available yet.");
   });
 });

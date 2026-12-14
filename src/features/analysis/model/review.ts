@@ -1,14 +1,25 @@
-import type { PdfAnchor } from "@metacensus/library-ui/pdf";
+import {
+  MethodologyCriterion_Reason,
+  MethodologyGroup_Scope,
+  type Answer,
+  type Grade,
+  type Methodology,
+  type MethodologyCriterion,
+  type MethodologyGroup,
+  type MethodologyOption,
+  type ProtocolElement,
+  type Question,
+} from "@metacensus/library-api";
 import type { EvidenceQuestion } from "./evidenceQuestion";
-import type { ProtocolElement } from "@metacensus/library-api";
 import type { ExtractionValue } from "@/features/extraction";
-
-// The evidence review's records, as
-// https://github.com/metacensus/service-ui-app/issues/111#issuecomment-7686443215 shapes them.
 
 /** The part of a topic's evidence question the review walks: its text and the
  *  papers it rests on, in order. */
 export type ReviewQuestion = Pick<EvidenceQuestion, "id" | "text" | "paperIds">;
+
+/** The question as its walk reads it: its text, its papers in order, and the
+ *  methodology its criteria come from. */
+export type WalkQuestion = Pick<Question, "id" | "text" | "paperIds" | "methodologyId">;
 
 /** The protocol's elements a question reads, and one paper's values for
  *  them with the passages each was read from. */
@@ -17,117 +28,150 @@ export type QuestionData = {
   values: ExtractionValue[];
 };
 
-export type CriterionOption = {
-  value: string;
-  label: string;
-  description?: string;
+/** One criterion as the walk asks it: under its group, on its scale's options. */
+export type Asked = {
+  group: MethodologyGroup;
+  criterion: MethodologyCriterion;
+  options: MethodologyOption[];
 };
 
-/** One thing asked of each paper; the methodology decides whether its answer is required. */
-export type Criterion = {
-  criterionId: string;
-  text: string;
-  required: boolean;
-  options: CriterionOption[];
-};
+const optionsOf = (methodology: Methodology, scaleId: string) =>
+  methodology.scales.find((scale) => scale.scaleId === scaleId)?.options ?? [];
 
-/** A question's criteria: its priors, the methodology's study-quality
- *  criteria, then its own sub-question. */
-export type QuestionCriteria = {
-  questionId: string;
-  priors: Criterion[];
-  subQuestion: Criterion;
-};
+/** A scope's criteria, in the methodology's order of groups and criteria. */
+const askedIn = (methodology: Methodology, scope: MethodologyGroup_Scope): Asked[] =>
+  methodology.groups
+    .filter((group) => group.scope === scope)
+    .flatMap((group) =>
+      group.criteria.map((criterion) => ({ group, criterion, options: optionsOf(methodology, criterion.scaleId) })),
+    );
 
-/** A member's answer to one criterion on one paper, and the passages it
- *  rests on. */
-export type CriterionAnswer = {
-  questionId: string;
-  paperId: string;
-  criterionId: string;
-  userId: string;
-  value: string;
-  evidence: PdfAnchor[];
-};
+/** The criteria a member answers for each paper. */
+export const paperCriteria = (methodology: Methodology) => askedIn(methodology, MethodologyGroup_Scope.Paper);
 
-export type EvidenceGrade = {
-  gradeId: string;
-  label: string;
-  description: string;
-};
+/** The criteria a member answers once for the question, across its papers. */
+export const questionCriteria = (methodology: Methodology) => askedIn(methodology, MethodologyGroup_Scope.Question);
 
-/** A member's answer to a question from all its papers. */
-export type OverallAnswer = {
-  questionId: string;
-  userId: string;
-  gradeId: string;
-  reason: string;
-};
+/** The grades an overall answer takes: the options of the methodology's grade scale. */
+export const gradeOptions = (methodology: Methodology) =>
+  methodology.grade ? optionsOf(methodology, methodology.grade.scaleId) : [];
 
-/** The criteria in the order a paper is worked: priors first, the question's
- *  own last. */
-export const criteriaInOrder = (criteria: QuestionCriteria): Criterion[] => [
-  ...criteria.priors,
-  criteria.subQuestion,
-];
+/** The paper id of an answer to a `Question` group's criterion. */
+export const ACROSS = "";
 
-/** The member's choices while walking: per paper, per criterion, the chosen
- *  option's value. */
-export type Choices = Record<string, Record<string, string>>;
+/** The caller's answer to one criterion, as the walk holds it. */
+export type Draft = Pick<Answer, "value" | "reason" | "anchors">;
 
-/** Only the caller's answers reach the walk: peers' stay hidden until every holder has submitted. */
-export const choicesOf = (answers: readonly CriterionAnswer[], userId: string): Choices => {
+const blank: Draft = { value: "", reason: "", anchors: [] };
+
+/** The member's answers while walking: per paper (`ACROSS` for the question's
+ *  own criteria), per criterion. */
+export type Choices = Record<string, Record<string, Draft>>;
+
+/** Only the caller's answers reach the walk: peers' stay hidden while they hold the question unsubmitted. */
+export const choicesOf = (answers: readonly Answer[], userId: string): Choices => {
   const choices: Choices = {};
-  for (const { paperId, criterionId, value, userId: answerer } of answers)
-    if (answerer === userId) (choices[paperId] ??= {})[criterionId] = value;
+  for (const { paperId, criterionId, value, reason, anchors, userId: answerer } of answers)
+    if (answerer === userId) (choices[paperId] ??= {})[criterionId] = { value, reason, anchors };
   return choices;
 };
+
+/** The caller's own grade, whatever else the route returns. */
+export const gradeFor = (grades: readonly Grade[], userId: string): Grade | null =>
+  grades.find((grade) => grade.userId === userId) ?? null;
+
+export const draftOf = (choices: Choices, paperId: string, criterionId: string): Draft =>
+  choices[paperId]?.[criterionId] ?? blank;
 
 export const choose = (
   choices: Choices,
   paperId: string,
   criterionId: string,
-  value: string,
-): Choices => ({ ...choices, [paperId]: { ...choices[paperId], [criterionId]: value } });
+  change: Partial<Draft>,
+): Choices => ({
+  ...choices,
+  [paperId]: { ...choices[paperId], [criterionId]: { ...draftOf(choices, paperId, criterionId), ...change } },
+});
 
-export const choiceOf = (choices: Choices, paperId: string, criterionId: string) =>
-  choices[paperId]?.[criterionId];
+/** Whether the criterion asks for a reason at all. */
+export const asksReason = (criterion: MethodologyCriterion) =>
+  criterion.reason === MethodologyCriterion_Reason.Optional ||
+  criterion.reason === MethodologyCriterion_Reason.Required;
 
-/** Where a paper's walk opens: its first unanswered criterion, else its last. */
-export const firstOpen = (criteria: readonly Criterion[], choices: Choices, paperId: string) => {
-  const open = criteria.findIndex((c) => !choiceOf(choices, paperId, c.criterionId));
-  return open === -1 ? Math.max(criteria.length - 1, 0) : open;
+/** What a submission refuses: a required criterion left blank, or an empty
+ *  reason the criterion requires where it has a value or is required. */
+export const lacking = (criterion: MethodologyCriterion, { value, reason }: Pick<Draft, "value" | "reason">) =>
+  (criterion.required && value === "") ||
+  (criterion.reason === MethodologyCriterion_Reason.Required &&
+    (criterion.required || value !== "") &&
+    reason.trim() === "");
+
+const lacks = ({ criterion }: Asked, choices: Choices, paperId: string) =>
+  lacking(criterion, draftOf(choices, paperId, criterion.criterionId));
+
+/** Still to be worked: blank, or lacking what a submission needs. */
+const open = (asked: Asked, choices: Choices, paperId: string) =>
+  draftOf(choices, paperId, asked.criterion.criterionId).value === "" || lacks(asked, choices, paperId);
+
+/** Where a paper's walk opens: its first criterion still open, else its last. */
+export const firstOpen = (criteria: readonly Asked[], choices: Choices, paperId: string) => {
+  const at = criteria.findIndex((asked) => open(asked, choices, paperId));
+  return at === -1 ? Math.max(criteria.length - 1, 0) : at;
 };
 
-const unanswered = (c: Criterion, choices: Choices, paperId: string) => !choiceOf(choices, paperId, c.criterionId);
+/** Nothing on the paper lacks what a submission needs. */
+export const paperDone = (criteria: readonly Asked[], choices: Choices, paperId: string) =>
+  !criteria.some((asked) => lacks(asked, choices, paperId));
 
-/** Every required criterion on the paper is answered. */
-export const paperDone = (criteria: readonly Criterion[], choices: Choices, paperId: string) =>
-  !criteria.some((c) => c.required && unanswered(c, choices, paperId));
-
-export const firstOpenPaper = (criteria: readonly Criterion[], choices: Choices, paperIds: readonly string[]) =>
-  paperIds.find((paperId) => criteria.some((c) => unanswered(c, choices, paperId)));
+export const firstOpenPaper = (criteria: readonly Asked[], choices: Choices, paperIds: readonly string[]) =>
+  paperIds.find((paperId) => criteria.some((asked) => open(asked, choices, paperId)));
 
 /** Where Next leads from criterion `index` of `paperId`: the paper's next
- *  criterion, else its first required one still open, else the question's next
- *  paper, else the overall answer; none while a required criterion is unanswered. */
+ *  criterion, else its first one lacking, else the question's next paper, else
+ *  the overall answer; none while the criterion under way lacks its answer or
+ *  reason. */
 export type Step =
   | { to: "criterion"; index: number }
   | { to: "paper"; paperId: string }
   | { to: "overall" };
 
 export const next = (
-  criteria: readonly Criterion[],
+  criteria: readonly Asked[],
   choices: Choices,
   paperIds: readonly string[],
   paperId: string,
   index: number,
 ): Step | undefined => {
-  const criterion = criteria[index];
-  if (!criterion || (criterion.required && unanswered(criterion, choices, paperId))) return undefined;
+  const asked = criteria[index];
+  if (!asked || lacks(asked, choices, paperId)) return undefined;
   if (index < criteria.length - 1) return { to: "criterion", index: index + 1 };
   if (!paperDone(criteria, choices, paperId))
-    return { to: "criterion", index: criteria.findIndex((c) => c.required && unanswered(c, choices, paperId)) };
+    return { to: "criterion", index: criteria.findIndex((c) => lacks(c, choices, paperId)) };
   const after = paperIds[paperIds.indexOf(paperId) + 1];
   return after ? { to: "paper", paperId: after } : { to: "overall" };
+};
+
+/** The caller's grade as the overall step holds it. */
+export type GradeDraft = Pick<Grade, "grade" | "reason">;
+
+/** What a submission still lacks, in words: the papers with answers to give,
+ *  each of the question's own criteria lacking, then the grade and its reason. */
+export const toGive = (
+  methodology: Methodology,
+  paperIds: readonly string[],
+  choices: Choices,
+  { grade, reason }: GradeDraft,
+): string[] => {
+  const perPaper = paperCriteria(methodology);
+  const papers = paperIds.filter((paperId) => !paperDone(perPaper, choices, paperId)).length;
+  const across = questionCriteria(methodology).filter((asked) => lacks(asked, choices, ACROSS));
+  const overall = methodology.grade;
+  return [
+    ...(papers > 0 ? [`answers on ${papers} ${papers === 1 ? "paper" : "papers"}`] : []),
+    ...across.map(({ criterion }) => criterion.label),
+    ...(overall && grade === "" ? [overall.label] : []),
+    ...(overall?.reason === MethodologyCriterion_Reason.Required && reason.trim() === ""
+      ? [`the reason for ${overall.label}`]
+      : []),
+  ];
 };
