@@ -79,7 +79,7 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
           {...register("statement", { required: "This field is required" })}
         />
       </Field>
-      <Button type="submit" variant="primary" disabled={isSubmitting || !canSign}>
+      <Button signs type="submit" variant="primary" disabled={isSubmitting || !canSign}>
         {isSubmitting ? "Submitting..." : "Submit"}
       </Button>
       <SignPrompt signing={isSubmitting ? "the question" : undefined} />
