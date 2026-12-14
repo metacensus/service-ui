@@ -2,16 +2,9 @@ import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import type { Result, Run } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { papersQuery } from "@/features/papers/data/papers";
-import { retryUnlessRefused, runsQuery } from "../entry/useDataSets";
+import { resultsQuery, retryUnlessRefused, runsQuery } from "../entry/useDataSets";
 
-const summariesQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["run-results", topicId, runId],
-    queryFn: () => apiClient.listResults({ topicId, runId }),
-    retry: retryUnlessRefused,
-  });
-
-const resultQuery = (topicId: string, runId: string, resultId: string) =>
+export const resultQuery = (topicId: string, runId: string, resultId: string) =>
   queryOptions({
     queryKey: ["run-result", topicId, runId, resultId],
     queryFn: () => apiClient.unsigned.getResult({ topicId, runId, resultId }),
@@ -31,7 +24,7 @@ export function useStudyData(topicId: string, runId: string | undefined, paperId
   const named = paperIds.length > 0;
   const papers = useQuery({ ...papersQuery(topicId), enabled: named });
   const runs = useQuery({ ...runsQuery(topicId), enabled: named && runId !== undefined });
-  const summaries = useQuery({ ...summariesQuery(topicId, runId ?? ""), enabled: named && runId !== undefined });
+  const summaries = useQuery({ ...resultsQuery(topicId, runId ?? ""), enabled: named && runId !== undefined });
   const wanted = (summaries.data ?? []).filter(
     (summary) => paperIds.includes(summary.paperId) && summary.schemaVersion === schemaVersion,
   );

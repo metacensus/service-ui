@@ -12,7 +12,7 @@ export const runsQuery = (topicId: string) =>
     retry: retryUnlessRefused,
   });
 
-const resultsQuery = (topicId: string, runId: string) =>
+export const resultsQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["run-results", topicId, runId],
     queryFn: () => apiClient.listResults({ topicId, runId }),

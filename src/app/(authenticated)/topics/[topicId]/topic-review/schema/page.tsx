@@ -5,6 +5,7 @@ import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction"
 import { LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { SchemaDiagram } from "@/features/reviewer-workspace/components/schema/SchemaDiagram";
+import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import { buildSchemaExplorerModel } from "@/features/reviewer-workspace/model/schemaView";
 
@@ -14,11 +15,11 @@ interface Props {
 
 const TopicReviewSchema = ({ params }: Props) => {
   const { topicId } = params;
-  const { runId, manifestQuery, schemaSummaryQuery, demoConfigQuery } =
-    useRunSnapshot(topicId);
+  const { runId, manifestQuery, demoConfigQuery } = useRunSnapshot(topicId);
+  const schema = useApiSchemaSummary(topicId, runId);
 
   const manifest = manifestQuery.data;
-  const summary = schemaSummaryQuery.data;
+  const summary = schema.summary;
   const schemaPresentation = demoConfigQuery.data?.schema_presentation;
 
   const model = useMemo(() => {
@@ -26,8 +27,10 @@ const TopicReviewSchema = ({ params }: Props) => {
     return buildSchemaExplorerModel(summary, manifest, schemaPresentation);
   }, [manifest, schemaPresentation, summary]);
 
-  const isLoading = manifestQuery.isLoading || schemaSummaryQuery.isLoading;
-  const hasError = manifestQuery.isError || schemaSummaryQuery.isError;
+  const isLoading = manifestQuery.isLoading || schema.isLoading;
+  const hasError = manifestQuery.isError || schema.isError;
+  const counting =
+    schema.total !== undefined && schema.read + schema.failed < schema.total;
 
   return (
     <div>
@@ -40,6 +43,14 @@ const TopicReviewSchema = ({ params }: Props) => {
         <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           No extraction schema is available for this topic yet.
         </div>
+      )}
+
+      {model && (counting || schema.failed > 0) && (
+        <p className="mt-6 text-sm text-muted-foreground" role="status">
+          {counting ? "Counting values: " : "Values counted over "}
+          {schema.read} of {schema.total} papers read
+          {schema.failed > 0 && `; ${schema.failed} could not be read`}.
+        </p>
       )}
 
       {manifest && model && (
