@@ -22,7 +22,7 @@ const POSITIONS = [
   },
 ] as const;
 
-export const positionLabel = (position: Vote_Position) =>
+export const positionLabel = (position: Vote_Position | undefined) =>
   POSITIONS.find((choice) => choice.value === position)?.label;
 
 type AdmissionVoteDialogProps = {
@@ -30,9 +30,8 @@ type AdmissionVoteDialogProps = {
   onClose: () => void;
   topicId: string;
   admission: Admission;
-  /** Whom it admits. */
   name: string;
-  userId: string;
+  self: string;
   mine: VoteRecord | undefined;
 };
 
@@ -53,7 +52,7 @@ type VoteFormProps = Omit<AdmissionVoteDialogProps, "open" | "onClose" | "name">
   onBusy: (busy: boolean) => void;
 };
 
-function VoteForm({ topicId, admission, userId, mine, onDone, onBusy }: VoteFormProps) {
+function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const canSign = useCanSign();
@@ -67,7 +66,7 @@ function VoteForm({ topicId, admission, userId, mine, onDone, onBusy }: VoteForm
       apiClient.setVote({
         topicId,
         propId: admission.id,
-        content: { topicId, propId: admission.id, userId, position: chosen, explanation, citations: [] },
+        content: { topicId, propId: admission.id, userId: self, position: chosen, explanation, citations: [] },
       }),
     onMutate: () => onBusy(true),
     onSettled: () => onBusy(false),

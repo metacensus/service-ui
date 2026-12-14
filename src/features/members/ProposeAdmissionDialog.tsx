@@ -61,7 +61,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
       onSubmit={handleSubmit((admission) =>
         propose.mutate(admission, {
           onSuccess: () => {
-            toast({ title: "Admission proposed", description: "Members vote on it now." });
+            toast({ title: "Admission proposed" });
             onDone();
           },
         })

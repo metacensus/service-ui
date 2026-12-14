@@ -90,10 +90,10 @@ function Admissions({ topicId }: { topicId: string }) {
           {
             key: "vote",
             header: "Your vote",
-            value: (a: Admission) => positionLabel(mineOf(a)?.position ?? Vote_Position.Unspecified) ?? "",
+            value: (a: Admission) => positionLabel(mineOf(a)?.position) ?? "",
             render: (a: Admission) => (
               <Button variant="text" onClick={() => setVoting(a)}>
-                {positionLabel(mineOf(a)?.position ?? Vote_Position.Unspecified) ?? "Vote"}
+                {positionLabel(mineOf(a)?.position) ?? "Vote"}
               </Button>
             ),
           },
@@ -142,7 +142,7 @@ function Admissions({ topicId }: { topicId: string }) {
           topicId={topicId}
           admission={voting}
           name={nameOf(voting.target.userId)}
-          userId={self}
+          self={self}
           mine={mineOf(voting)}
         />
       )}
