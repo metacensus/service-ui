@@ -46,7 +46,10 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
             options={dataSets.map((dataSet) => ({
               value: dataSet.runId,
               label: dataSet.name,
-              description: dataSetCounts(dataSet) || undefined,
+              // A run with no schema yet has no fields, and nothing to explore.
+              disabled: dataSet.fields === undefined,
+              description:
+                dataSet.fields === undefined ? "No schema yet, so it can't be explored." : dataSetCounts(dataSet) || undefined,
             }))}
           />
           <SegmentedControl

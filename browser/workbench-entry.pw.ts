@@ -52,7 +52,7 @@ test("Start opens a new exploration with the chosen run and sandbox in the addre
   await page.getByRole("radio", { name: "R", exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-workbench\/new\?run=run-2&sandbox=r$/);
-  await expect(page.getByRole("heading", { name: "Workbench", level: 1 })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Stats agent" }).getByText("R · fixed")).toBeVisible();
 });
 
 test("Everyone's adds the other members' explorations, named by their owner", async ({ page }) => {
@@ -73,7 +73,7 @@ test("a past exploration opens the Workbench at its address", async ({ page }) =
 
   await page.getByRole("link", { name: "One study only" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-workbench\/as3$/);
-  await expect(page.getByRole("heading", { name: "Workbench", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "One study only", level: 1 })).toBeVisible();
 });
 
 test.describe("when the Analysis and Run routes answer 501", () => {

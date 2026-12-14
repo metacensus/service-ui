@@ -45,6 +45,13 @@ describe("the Workbench entry", () => {
     expect(markup).toContain("Fixed for this exploration.");
   });
 
+  it("offers a run with no schema yet, disabled, saying why", () => {
+    useDataSets.mockReturnValue({ ...oneRun, dataSets: [{ runId: "run-3", name: "Unread run", papers: 0 }] });
+    const markup = renderToStaticMarkup(<WorkbenchEntry topicId="t1" />);
+    expect(markup).toContain("No schema yet, so it can&#x27;t be explored.");
+    expect(markup).toMatch(/<input[^>]*type="radio"[^>]*disabled|<input[^>]*disabled[^>]*type="radio"/);
+  });
+
   it("disables Start until a data set is chosen", () => {
     const markup = renderToStaticMarkup(<WorkbenchEntry topicId="t1" />);
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>Start<\/button>/);

@@ -1,0 +1,46 @@
+import { AnalysisMeasure_Kind, UnsignedClient } from "@metacensus/library-api";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { createFake } from "../fake/fake";
+import { TOPIC } from "../fake/fixtures";
+import { fakeFetch } from "../fake/serve";
+import { SpecStore } from "../spec/store";
+import type { SpecHandle } from "../spec/useSpec";
+import Canvas from "./Canvas";
+
+describe("the canvas", () => {
+  it("renders a previewed proposal as the spec in view", async () => {
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake()) });
+    const store = new SpecStore(api, TOPIC);
+    const latest = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
+    store.read({ spec: latest });
+    store.preview({ question: "Risk by dose, adults", selection: { measure: AnalysisMeasure_Kind.RiskRatio } });
+    const spec: SpecHandle = {
+      view: store.view(),
+      latest,
+      write: store.write,
+      preview: store.preview,
+      saving: false,
+      notice: undefined,
+      isPending: false,
+      error: null,
+      refetch: () => {},
+    };
+    const markup = renderToStaticMarkup(<Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />);
+    expect(markup).toMatch(/<h1[^>]*>Risk by dose, adults<\/h1>/);
+    expect(markup).toContain("Risk ratio");
+    expect(markup).not.toContain("Odds ratio");
+    expect(markup).toMatch(/data-proposed="Changed"><dt[^>]*>Measure<\/dt>/);
+    expect(markup).not.toMatch(/data-proposed="[A-Za-z]+"><dt[^>]*>Outcome<\/dt>/);
+  });
+
+  it("marks nothing while no proposal is previewed", async () => {
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake()) });
+    const latest = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
+    const store = new SpecStore(api, TOPIC);
+    store.read({ spec: latest });
+    const spec = { view: store.view(), latest, isPending: false, error: null } as unknown as SpecHandle;
+    const markup = renderToStaticMarkup(<Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />);
+    expect(markup).not.toContain("data-proposed");
+  });
+});
