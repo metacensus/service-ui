@@ -1,4 +1,5 @@
 import "@/features/pdf-reader";
+import { fileSource, filesQuery } from "@/features/paper";
 import {
   Button,
   EmptyState,
@@ -14,7 +15,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, type MouseEvent } from "react";
 import {
   paperHeadingQuery,
-  pdfSourceQuery,
   questionDataQuery,
   type PaperHeading,
 } from "../data/review";
@@ -226,13 +226,24 @@ export function PaperStep({
   );
 }
 
+/** The paper's PDF: the first file its publication lists that is not removed;
+ *  none while the list is read, or when it lists none. */
+function usePaperSource(publicationId: string | undefined): PdfSource | null {
+  const files = useQuery({ ...filesQuery(publicationId ?? ""), enabled: !!publicationId });
+  const file = files.data?.find((f) => !f.removal);
+  return useMemo(
+    () => (publicationId && file ? fileSource(publicationId, file.id, file.sha256) : null),
+    [publicationId, file],
+  );
+}
+
 export function PaperStepPage({ paperId }: { paperId: string }) {
   const { topicId, questionId, choices, setChoice, submitted, saving } = useReview();
   const navigate = useNavigate();
   const heading = useQuery(paperHeadingQuery(topicId, paperId));
   const walk = useWalk(topicId, questionId);
   const data = useQuery(questionDataQuery(topicId, questionId, paperId));
-  const source = useQuery(pdfSourceQuery(topicId, paperId));
+  const source = usePaperSource(heading.data?.publicationId);
   const [index, setIndex] = useState<number>();
   const [shown, setShown] = useState<{ mark: string; jump: number }>();
 
@@ -268,7 +279,7 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
         });
       }}
       data={data.data ?? null}
-      source={source.data ?? null}
+      source={source}
       shown={shown}
       onShow={(mark) => setShown((last) => ({ mark, jump: (last?.jump ?? 0) + 1 }))}
     />

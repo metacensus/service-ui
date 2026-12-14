@@ -5,14 +5,12 @@ import {
   type Grade,
   type GradeSetRequest,
 } from "@metacensus/library-api";
-import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
 import type { QuestionData } from "../model/review";
 
-// One query per record. The API serves no paper file or question data yet, so
-// those reads are the absence they would return: a route replaces its queryFn
-// and nothing else.
+// One query per record. The API serves no question data yet, so that read is
+// the absence it would return: a route replaces its queryFn and nothing else.
 
 const key = (topicId: string, ...rest: string[]) => ["evidence-review", topicId, ...rest];
 
@@ -102,17 +100,12 @@ export const questionDataQuery = (topicId: string, questionId: string, paperId: 
     queryFn: async (): Promise<QuestionData | null> => null, // library-api#198
   });
 
-export const pdfSourceQuery = (topicId: string, paperId: string) =>
-  queryOptions({
-    queryKey: key(topicId, "pdf", paperId),
-    queryFn: async (): Promise<PdfSource | null> => null, // library-api#197
-  });
-
 const name = ({ literal, given, family }: Author) =>
   literal || [given, family].filter(Boolean).join(" ");
 
-/** What the walk names a paper by: its title, authors and year. */
-export type PaperHeading = { title: string; authors: string; year: string };
+/** What the walk names a paper by: its title, authors and year; and its
+ *  publication, whose files hold the paper's PDF. */
+export type PaperHeading = { title: string; authors: string; year: string; publicationId: string };
 
 export const paperHeadingQuery = (topicId: string, paperId: string) =>
   queryOptions({
@@ -120,8 +113,9 @@ export const paperHeadingQuery = (topicId: string, paperId: string) =>
     queryFn: async (): Promise<PaperHeading> => {
       const { publication } = await apiClient.getPaper({ topicId, paperId });
       if (!publication) throw new Error("The paper has no publication.");
-      const { title, authors, published } = publication;
+      const { id, title, authors, published } = publication;
       return {
+        publicationId: id,
         title,
         authors: authors.map(name).filter(Boolean).join(", "),
         year: published.slice(0, 4),
