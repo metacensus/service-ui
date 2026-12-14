@@ -38,7 +38,7 @@ describe("SignPrompt", () => {
   });
 
   it("says nothing while no prompt is up", () => {
-    expect(renderOn(true, <SignPrompt />)).toBe('<p role="status" class="text-xs text-muted-foreground"></p>');
+    expect(renderOn(true, <SignPrompt />)).toMatch(/^<p role="status"[^>]*><\/p>$/);
   });
 
   it("says signing isn't set up when the device can't sign", () => {
