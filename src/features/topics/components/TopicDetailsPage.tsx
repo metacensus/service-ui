@@ -1,3 +1,4 @@
+import { AskToJoin } from "@/features/members";
 import { groupMembers } from "@/components/partials/topics/TopicGroupMembers";
 import { useProps } from "@/hooks/useProps";
 import { useMembers, useTopic, type NamedMember } from "@/hooks/useTopics";
@@ -16,6 +17,7 @@ export function TopicDetailsPage({ topicId }: { topicId: string }) {
 
   return (
     <div className="mt-6 flex flex-col gap-8">
+      <AskToJoin topicId={topicId} />
       <TopicDetails
         topic={topic.data}
         question={props.data && topicQuestion(props.data)}
