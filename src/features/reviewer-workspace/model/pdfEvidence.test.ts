@@ -93,6 +93,10 @@ describe("pdfEvidence", () => {
     });
   });
 
+  it("marks a source with no resolution as approximate", () => {
+    expect(pdfEvidence(source({}), file).resolution).toBe("approximate");
+  });
+
   it("names a region with no quote by what it is", () => {
     const [mark] = pdfEvidence(source({ quote: " " }), file).marks;
 

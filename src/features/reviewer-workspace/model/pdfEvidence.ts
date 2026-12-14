@@ -46,7 +46,7 @@ export function pdfEvidence(
       : { resolution: "page", marks: [], target: { page } };
   const resolution = source?.resolution
     ? RESOLUTION[source.resolution]
-    : "exact";
+    : "approximate";
   if (resolution === "page") return pageOnly;
 
   const quads = highlight.flatMap(({ page, rects }) => {

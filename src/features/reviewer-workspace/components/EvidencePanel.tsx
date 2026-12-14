@@ -100,9 +100,14 @@ const EvidencePanel = ({
         </span>
       </div>
 
+      {/*
+        PdfReader scrolls only its own frame, so the frame holds 80vh where
+        the host gives the panel no height, and grows or shrinks to fill one
+        that does.
+      */}
       {tab === "pdf" && (
-        <div className="flex min-h-0 flex-1 flex-col">
-          {evidence && isPageOnly && (
+        <div className="flex h-[80vh] min-h-0 grow flex-col">
+          {evidence?.resolution === "page" && (
             <div className="border-b bg-secondary px-3 py-2 text-xs text-foreground">
               {source?.resolution === "not_resolved_for_demo"
                 ? "This paper was not pre-highlighted for the demo. Showing the cited page; the quote remains available in Source text."
