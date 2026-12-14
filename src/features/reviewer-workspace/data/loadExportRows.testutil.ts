@@ -2,7 +2,7 @@
 // (default http://localhost:5173), over the same paths the app requests. They
 // skip when the demo is unreachable and fail when a reachable demo lacks a file.
 
-import type { Manifest, Row } from "../types";
+import type { Row } from "../types";
 import { fixtureBasePath } from "./runResolver";
 import { expandRows } from "./snapshot";
 
@@ -39,13 +39,9 @@ export async function demoJson<T>(path: string): Promise<T> {
 /** A file of the run's export, such as `manifest.json` or `rows/<paper>.json`. */
 export const exportJson = <T>(file: string) => demoJson<T>(`${fixtureBasePath(EXPORT_RUN)}/${file}`);
 
-let manifest: Promise<Manifest> | undefined;
-
-/** One paper's rows, read the way fetchPaperRows reads them: v002 evidence refs expanded. */
+/** One paper's rows, read the way fetchPaperRows reads them: evidence refs expanded. */
 export async function loadExportRows(paperId: string): Promise<Row[]> {
-  manifest ??= exportJson<Manifest>("manifest.json");
   const rows = await exportJson<Row[]>(`rows/${paperId}.json`);
-  if ((await manifest).snapshot_format_version !== "v002") return rows;
   const evidence = await exportJson<Parameters<typeof expandRows>[1]>(`evidence/${paperId}.json`);
   return expandRows(rows, evidence, paperId);
 }
