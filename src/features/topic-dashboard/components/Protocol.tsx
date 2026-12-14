@@ -1,6 +1,7 @@
 import AsyncSection from "@/components/shared/AsyncSection";
 import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
-import { NotAvailable, unavailable, useProtocol } from "@/features/protocol";
+import { NotAvailable, useProtocol } from "@/features/protocol";
+import { isUnserved } from "@/lib/apiClient";
 
 type ProtocolProps = {
   protocolQuery: ReturnType<typeof useProtocol>;
@@ -40,7 +41,7 @@ const Protocol = ({ protocolQuery, onCreate, onView, onEdit, member }: ProtocolP
       }
       loading={<LoadingState label="Loading the protocol" />}
       error={
-        unavailable(protocolQuery.error) ? (
+        isUnserved(protocolQuery.error) ? (
           <NotAvailable onRetry={() => void protocolQuery.refetch()} />
         ) : (
           <ErrorState onRetry={() => void protocolQuery.refetch()}>Could not load the protocol.</ErrorState>

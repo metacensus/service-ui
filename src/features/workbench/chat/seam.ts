@@ -1,5 +1,4 @@
 import {
-  ApiError,
   AnalysisMessage_Role,
   type AnalysisMessage,
   type AnalysisMessage_About,

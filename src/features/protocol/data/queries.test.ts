@@ -1,17 +1,13 @@
 import { codedFailure } from "@/test/codedFailure";
 import { describe, expect, it } from "vitest";
 
-import { saveError, unavailable } from "./queries";
+import { saveError } from "./queries";
 
 const answered = (status: number, code = "") =>
   codedFailure("POST", "/topic/t1/protocol", status, code);
 
 describe("a protocol route's answer", () => {
-  it("of 501, or 503 coded unavailable, reads as not available yet", () => {
-    expect(unavailable(answered(503, "unavailable"))).toBe(true);
-    expect(unavailable(answered(503))).toBe(false);
-    expect(unavailable(answered(501))).toBe(true);
-    expect(unavailable(answered(500))).toBe(false);
+  it("of 501, or 503 coded unavailable, says saving is not available yet", () => {
     expect(saveError(answered(501))).toBe("Saving protocols is not available yet.");
     expect(saveError(answered(503, "unavailable"))).toBe("Saving protocols is not available yet.");
   });

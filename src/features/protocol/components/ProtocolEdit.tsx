@@ -1,6 +1,7 @@
 import { EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 
-import { unavailable, useProtocol } from "../data/queries";
+import { isUnserved } from "@/lib/apiClient";
+import { useProtocol } from "../data/queries";
 import { NotAvailable } from "./NotAvailable";
 import { ProtocolEditor } from "./ProtocolEditor";
 
@@ -8,7 +9,7 @@ import { ProtocolEditor } from "./ProtocolEditor";
 export function ProtocolEdit({ topicId, onDone }: { topicId: string; onDone: () => void }) {
   const { data, isPending, isError, error, refetch } = useProtocol(topicId);
   if (isPending) return <LoadingState label="Loading the protocol" />;
-  if (unavailable(error)) return <NotAvailable onRetry={() => void refetch()} />;
+  if (isUnserved(error)) return <NotAvailable onRetry={() => void refetch()} />;
   if (isError)
     return (
       <ErrorState onRetry={() => void refetch()}>The protocol could not be loaded.</ErrorState>

@@ -52,6 +52,7 @@ test("Data's chat says the data agent is not connected, and takes no more questi
 
   await expect(page.getByText("The data agent is not connected yet, so it can't answer here.")).toBeVisible();
   await expect(page.getByText("Which papers report sample sizes?")).toBeVisible();
+  await expect(question).toBeVisible();
   await expect(question).toBeDisabled();
   await expect(page.locator("body")).not.toContainText(/Request failed|Working set|Selection unavailable/);
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -74,7 +75,18 @@ test("a 503 from the data agent says it is not connected and leaves the box usab
   await page.getByRole("button", { name: "Search the evidence" }).click();
 
   await expect(page.getByText("The data agent is not connected yet, so it can't answer here.")).toBeVisible();
+  await expect(question).toBeVisible();
   await expect(question).toBeEnabled();
+});
+
+test("a 429 with no code shows the body's message", async ({ page }) => {
+  await serveRunWithoutAgent(page);
+  await page.route(`**${api}/explore/query`, (route) => route.fulfill(json({ message: "Slow down" }, 429)));
+  await page.goto("/topics/t1/topic-review/data?mode=chat");
+  await page.getByLabel("Ask the reviewed evidence").fill("Which papers report sample sizes?");
+  await page.getByRole("button", { name: "Search the evidence" }).click();
+
+  await expect(page.getByText("Slow down")).toBeVisible();
 });
 
 test("a 500 from the data agent shows the error box, not the not-connected line", async ({ page }) => {
@@ -94,6 +106,7 @@ test("a new chat after an unanswered question clears it and enables the box", as
   const question = page.getByLabel("Ask the reviewed evidence");
   await question.fill("Which papers report sample sizes?");
   await page.getByRole("button", { name: "Search the evidence" }).click();
+  await expect(question).toBeVisible();
   await expect(question).toBeDisabled();
   await page.getByRole("button", { name: "Clear chat" }).click();
   await expect(question).toBeEnabled();

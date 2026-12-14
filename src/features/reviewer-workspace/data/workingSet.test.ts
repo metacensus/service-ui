@@ -14,7 +14,7 @@ import {
   saveWorkingSetMemberships,
   validateWorkingSet,
   withSavedMembership,
-    WorkingSetSaveError,
+  WorkingSetSaveError,
   type WorkingSet,
   type WorkingSetMember,
 } from "./workingSet";

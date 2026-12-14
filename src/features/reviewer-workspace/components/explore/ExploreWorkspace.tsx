@@ -55,6 +55,18 @@ export const PROGRESS_STAGES = [
 ];
 export const PROGRESS_STAGE_MS = 6000;
 
+/** What the API said went wrong: the failure's text, else the body's `error` or `message`. */
+function refusalText(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  if (error.failure) return error.failure.error;
+  try {
+    const body = JSON.parse(error.body);
+    return body.error || body.message || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const NOT_CONNECTED = "The data agent is not connected yet, so it can't answer here.";
 
 function ProgressStages() {
@@ -458,7 +470,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
         setQuestion("");
         return;
       }
-      setError((cause instanceof ApiError && cause.failure?.error) || "Explore could not complete this query.");
+      setError(refusalText(cause) ?? "Explore could not complete this query.");
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
