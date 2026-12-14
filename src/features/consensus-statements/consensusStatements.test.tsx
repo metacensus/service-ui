@@ -7,11 +7,11 @@ import { canSignQuery } from "@/hooks/useCanSign";
 import { passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
+import { VoteDialog } from ".";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { POSITIONS, positionOf, statementsOf, votesOfProp } from "./positions";
 import { StatementCardView } from "./StatementCard";
 import { StatementHeatmap } from "./StatementHeatmap";
-import { VoteDialog } from "./VoteDialog";
 import { VoteList } from "./VotesDrawer";
 
 const prop = (id: string, type: Prop_Type, recorded: string): Prop => ({
@@ -197,6 +197,45 @@ describe("vote dialog", () => {
       expect(html).toContain("Citing “Statement”");
     }
   );
+});
+
+describe("vote dialog subject", () => {
+  const render = (statement: Prop) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <VoteDialog
+          open
+          onClose={noop}
+          topicId="topic:1"
+          statement={statement}
+          userId="user:1"
+          mine={undefined}
+        />
+      </QueryClientProvider>
+    );
+
+  it("words a statement as a statement", () => {
+    const html = render(prop("s1", Prop_Type.Statement, "2026-01-01"));
+    expect(html).toContain("Vote on the statement");
+    expect(html).toContain("in the statement above");
+    expect(html).toContain("The evidence supports the statement.");
+  });
+
+  it.each([
+    [Prop_Type.PaperScreen, "Vote on the screening", "in the screening above", "The paper does not pass the screening."],
+    [
+      Prop_Type.PaperEligible,
+      "Vote on the eligibility assessment",
+      "in the eligibility assessment above",
+      "The paper does not pass the eligibility assessment.",
+    ],
+  ])("words a %s prop as itself, with no statement", (type, title, help, against) => {
+    const html = render(prop("p1", type, "2026-01-01"));
+    expect(html).toContain(title);
+    expect(html).toContain(help);
+    expect(html).toContain(against);
+    expect(html).not.toMatch(/the statement/i);
+  });
 });
 
 describe("signed dialogs", () => {

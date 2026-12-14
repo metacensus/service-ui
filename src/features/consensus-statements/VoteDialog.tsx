@@ -16,7 +16,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { Prop } from "../../../types/Prop";
-import { POSITIONS, positionOf, type Position } from "./positions";
+import { positionOf, positionsFor, voteSubject, type Position } from "./positions";
 import { excerptForCitation, selectionOffsetsWithin } from "./statementCitations";
 
 type VoteDialogProps = {
@@ -37,7 +37,7 @@ export function VoteDialog({ open, onClose, ...form }: VoteDialogProps) {
     <Dialog
       open={open}
       onClose={onClose}
-      title="Vote on the statement"
+      title={`Vote on ${voteSubject(form.statement.type).noun}`}
       busy={busy}
       className="m-auto w-[40rem]"
     >
@@ -131,7 +131,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
 
       <ChoiceCards
         label="Your position"
-        options={POSITIONS}
+        options={positionsFor(statement.type)}
         value={position}
         onChange={setPosition}
         disabled={cast.isPending}
@@ -146,7 +146,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
             </Button>
           </>
         ) : (
-          <span>Select the words your explanation refers to in the statement above to cite them.</span>
+          <span>Select the words your explanation refers to in {voteSubject(statement.type).noun} above to cite them.</span>
         )}
       </div>
 
