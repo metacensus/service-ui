@@ -24,6 +24,8 @@ function buttons(text: string): string[] {
   return tags;
 }
 
+// A signed write's button is the one useCanSign disables; the signed writes
+// themselves are passkeySigningRule.test.ts's to hold.
 const gated = (tag: string) => /\bcanSign\b/.test(tag);
 const marked = (tag: string) => /\ssigns(?=[\s=>])/.test(tag);
 

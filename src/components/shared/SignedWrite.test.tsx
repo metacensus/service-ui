@@ -61,11 +61,12 @@ describe("KeyStatus", () => {
     expect(renderOn(false, <KeyStatus />)).toContain('data-state="unset"');
   });
 
-  it.each([
-    ["can sign", true],
-    ["is still being read", undefined],
-  ])("says the key is set up when the device %s", (_, canSign) => {
-    expect(renderOn(canSign, <KeyStatus />)).toContain('data-state="ready"');
+  it("says the key is set up when the device can sign", () => {
+    expect(renderOn(true, <KeyStatus />)).toContain('data-state="ready"');
+  });
+
+  it("claims nothing while the device's signing is still being read", () => {
+    expect(renderOn(undefined, <KeyStatus />)).toBe("");
   });
 });
 

@@ -1,4 +1,6 @@
-import { useCanSign } from "@/hooks/useCanSign";
+import { canSignQuery } from "@/hooks/useCanSign";
+import queryClient from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
 import { KeyControl } from "@metacensus/library-ui";
@@ -18,8 +20,11 @@ export const SignPrompt = ({ signing }: { signing?: string }) => (
  * Where this device's signing stands, mounted once in the authenticated
  * layout. Unset, it names the way out: recovering a synced passkey at log-in.
  */
-export const KeyStatus = () =>
-  useCanSign() ? (
+export function KeyStatus() {
+  // Not useCanSign, whose optimistic true would claim a key before the read lands.
+  const { data: canSign } = useQuery(canSignQuery, queryClient);
+  if (canSign === undefined) return null;
+  return canSign ? (
     <KeyControl state="ready" />
   ) : (
     <KeyControl state="unset">
@@ -30,6 +35,7 @@ export const KeyStatus = () =>
       </p>
     </KeyControl>
   );
+}
 
 export function signedWriteError(error: unknown): string {
   if (error instanceof PasskeyError) return passkeyReasons[error.reason];

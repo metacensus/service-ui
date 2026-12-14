@@ -325,7 +325,8 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
 
           <div className="grid gap-2">
             <div>
-              <Button signs
+              <Button
+                signs
                 onClick={() => void addSelected()}
                 disabled={selected.length === 0 || importing || !canSign}
               >

@@ -81,7 +81,8 @@ const authenticatedLayoutRoute = createRoute({
   component: () => (
     <>
       <Navbar />
-      <div className="min-h-screen bg-background font-sans antialiased mx-6 xl:mx-24 my-8">
+      {/* pb-16 keeps the fixed key control off the last focused control. */}
+      <div className="min-h-screen bg-background font-sans antialiased mx-6 xl:mx-24 my-8 pb-16">
         <Outlet />
       </div>
       <KeyStatus />
