@@ -1,4 +1,4 @@
-import { SignPrompt } from "@/components/shared/SignedWrite";
+import { SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
 import { useCanSign } from "@/hooks/useCanSign";
 import { formatDate } from "@/lib/date";
@@ -139,7 +139,7 @@ function ProposeScreening({ topicId, paper }: { topicId: string; paper: PaperRow
       </StatusLine>
       <div className="flex flex-col gap-2">
         <div>
-          <Button signs type="submit" disabled={propose.isPending || !canSign || !description.trim()}>
+          <Button signs type="submit" disabled={propose.isPending || !description.trim()} {...signsProps(canSign)}>
             Propose
           </Button>
         </div>

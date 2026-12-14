@@ -146,7 +146,7 @@ describe("add paper", () => {
     ["can't sign", false, true],
     ["can sign", true, false],
     ["is still being read", undefined, false],
-  ])("disables Add to topic only on a device that can't sign: %s", (_, canSign, disabled) => {
+  ])("holds Add to topic back only on a device that can't sign: %s", (_, canSign, disabled) => {
     looked.publication = publication("b2", "Looked-up work");
     appQueryClient.clear();
     if (canSign !== undefined) appQueryClient.setQueryData(canSignQuery.queryKey, canSign);
@@ -154,7 +154,7 @@ describe("add paper", () => {
     const markup = render(new QueryClient(), <AddPaperForm topicId="t1" onDone={() => {}} />);
     const button = markup.split("<button").find((tag) => tag.split("</button>")[0].includes("Add to topic"));
 
-    expect(button?.slice(0, button.indexOf(">")).includes('disabled=""')).toBe(disabled);
+    expect(button?.slice(0, button.indexOf(">")).includes('aria-disabled="true"')).toBe(disabled);
   });
 });
 
