@@ -15,8 +15,6 @@ export const reviewerWorkspaceQueryKeys = {
     ["reviewer-workspace", runId, "demo-config"] as const,
   runLabels: (runId: string) =>
     ["reviewer-workspace", runId, "labels"] as const,
-  paperRows: (runId: string, paperId: string) =>
-    ["reviewer-workspace", runId, "rows", paperId] as const,
   reviewState: (runId: string, topicId: string) =>
     ["reviewer-workspace", runId, "review-state", topicId] as const,
   actions: (runId: string, topicId: string) =>
