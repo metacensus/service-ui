@@ -49,7 +49,9 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   } = useRunSnapshot(topicId);
   const runLabels = runLabelsQuery.data ?? NO_LABELS;
   const queryClient = useQueryClient();
-  const schema = useSchemaGroups(topicId, runId);
+  const groupsRead = useSchemaGroups(topicId, runId);
+  // Groups without their labels would list no category, so a failed vocabulary read is an error here.
+  const schema = { ...groupsRead, isError: groupsRead.isError || groupsRead.vocabulariesFailed };
   const catalog = useMemo(() => catalogOf(schema.groups ?? []), [schema.groups]);
 
   const indexQuery = useQuery({

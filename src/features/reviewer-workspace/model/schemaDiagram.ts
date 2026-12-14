@@ -5,6 +5,9 @@ import {
   type SchemaFieldView,
 } from "./schemaView";
 
+/** A label node's key, and the key its reported forms are held under. */
+export const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
+
 type SchemaDiagramLabelNode = SchemaGroupLabel & { kind: "label"; key: string };
 
 type SchemaDiagramFieldNode = {
@@ -44,7 +47,7 @@ export function buildDiagramSections(
   const labelNodes = group.labels.map((label) => ({
     ...label,
     kind: "label" as const,
-    key: `${label.vocabulary}:${label.id}`,
+    key: labelKey(label.vocabulary, label.id),
   }));
   const sections: SchemaDiagramSection[] = [
     {

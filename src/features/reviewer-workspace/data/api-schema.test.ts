@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/apiClient", () => ({ apiClient: {}, is4xx: () => false }));
 
-import { openReads, RESULT_READS, schemaGroupsOf, schemaSummaryOf, TOP_N } from "./api-schema";
+import { openReads, reportedFormsOf, RESULT_READS, schemaGroupsOf, schemaSummaryOf, TOP_N } from "./api-schema";
 
 const field = (name: string, over: Partial<RunFrame_Field> = {}): RunFrame_Field => ({
   name,
@@ -267,6 +267,70 @@ describe("schemaGroupsOf", () => {
     });
     expect(schemaGroupsOf(held, vocabularies)[0].labels).toEqual([
       { vocabulary: "arm.colour", id: "c1", label: "Red", fields: ["colour", "tint"] },
+    ]);
+  });
+});
+
+describe("reportedFormsOf", () => {
+  const colours: Vocabulary[] = [
+    {
+      ...vocabularies[0],
+      retired: [
+        { oldId: "c0", reason: "duplicate", version: "v001", replacedBy: "c1", consider: [], targetField: "", migrationRule: "" },
+        { oldId: "c9", reason: "erroneous", version: "v001", replacedBy: "", consider: [], targetField: "", migrationRule: "" },
+      ],
+    },
+  ];
+  const armOf = (paperId: string, ...values: Value[]) =>
+    result(paperId, [{ entity: "arm", key: `a-${paperId}`, parentKey: "", cells: [cell("colour", ...values)] }]);
+  const formsOf = (...rs: Result[]) => reportedFormsOf(rs, colours).get("arm.colour:c1");
+
+  it("groups a label's Term values by printed form, most cells first, then by spelling", () => {
+    expect(
+      formsOf(
+        armOf("p2", term("c1", "crimson"), term("c1", "red")),
+        armOf("p1", term("c1", "red"), term("c1", "Crimson")),
+        armOf("p3", term("c1", "red"))
+      )
+    ).toEqual([
+      { printed: "red", cells: 3, paperIds: ["p1", "p2", "p3"] },
+      { printed: "crimson", cells: 1, paperIds: ["p2"] },
+      { printed: "Crimson", cells: 1, paperIds: ["p1"] },
+    ]);
+  });
+
+  it("counts a list field's values one by one", () => {
+    expect(formsOf(armOf("p1", term("c1", "red"), term("c1", "red")))).toEqual([
+      { printed: "red", cells: 2, paperIds: ["p1"] },
+    ]);
+  });
+
+  it("puts values with no printed label on one form with an empty printed, last", () => {
+    expect(formsOf(armOf("p1", term("c1"), term("c1", "red")), armOf("p2", term("c1"), term("c1")))).toEqual([
+      { printed: "red", cells: 1, paperIds: ["p1"] },
+      { printed: "", cells: 3, paperIds: ["p1", "p2"] },
+    ]);
+  });
+
+  it("folds a retired id onto its replacement, and keeps one with none under its own id", () => {
+    const forms = reportedFormsOf([armOf("p1", term("c0", "scarlet"), term("c1", "red"), term("c9", "rose"))], colours);
+    expect(forms.get("arm.colour:c1")).toEqual([
+      { printed: "red", cells: 1, paperIds: ["p1"] },
+      { printed: "scarlet", cells: 1, paperIds: ["p1"] },
+    ]);
+    expect(forms.get("arm.colour:c9")).toEqual([{ printed: "rose", cells: 1, paperIds: ["p1"] }]);
+    expect(forms.has("arm.colour:c0")).toBe(false);
+  });
+
+  it("leaves out missing values, other kinds and a pending request, which has no id", () => {
+    const forms = reportedFormsOf([armOf("p1", missing, text("red"), term("", "Blue"))], colours);
+    expect(forms.size).toBe(0);
+  });
+
+  it("is empty before any result is read, and with no vocabularies still groups by the ids", () => {
+    expect(reportedFormsOf([], colours).size).toBe(0);
+    expect(reportedFormsOf([armOf("p1", term("c0", "scarlet"))], []).get("arm.colour:c0")).toEqual([
+      { printed: "scarlet", cells: 1, paperIds: ["p1"] },
     ]);
   });
 });
