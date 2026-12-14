@@ -22,6 +22,7 @@ vi.mock("@/hooks/useProps", () => ({
   useProps,
   propsQuery: (topicId: string) => ({ queryKey: ["props", topicId] }),
 }));
+vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 
 import { createQuestion } from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
@@ -58,6 +59,12 @@ describe("Analysis", () => {
     expect(markup).not.toContain("Other prop");
     expect(markup).not.toContain("<form");
     expect(markup).toContain("Results across the papers appear here once their analyses are run.");
+  });
+
+  it("links to the Workbench", () => {
+    useProps.mockReturnValue(loaded([]));
+    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    expect(markup).toMatch(/<a [^>]*href="\/topics\/t1\/topic-workbench"[^>]*>Open the Workbench<\/a>/);
   });
 
   it("says there are no evidence questions in All questions and My queue", () => {

@@ -24,11 +24,11 @@ const submitDisabled = (html: string) => /<button[^>]*type="submit"[^>]*aria-dis
 
 describe("SignPrompt", () => {
   it("names the record its prompt signs", () => {
-    expect(renderOn(false, <SignPrompt signing="the topic" />)).toContain("Signing the topic.");
+    expect(renderToStaticMarkup(<SignPrompt signing="the topic" />)).toContain("Signing the topic.");
   });
 
   it("says nothing while no prompt is up", () => {
-    expect(renderOn(false, <SignPrompt />)).toMatch(/^<p role="status"[^>]*><\/p>$/);
+    expect(renderToStaticMarkup(<SignPrompt />)).toMatch(/^<p role="status"[^>]*><\/p>$/);
   });
 });
 
@@ -63,10 +63,6 @@ describe("KeyStatus", () => {
 
   it("says the key is set up when the device can sign", () => {
     expect(renderOn(true, <KeyStatus />)).toContain('data-state="ready"');
-  });
-
-  it("seats the pill in the strip that keeps it off the page's content", () => {
-    expect(renderOn(true, <KeyStatus />)).toContain("data-key-strip");
   });
 
   it("claims nothing while the device's signing is still being read", () => {

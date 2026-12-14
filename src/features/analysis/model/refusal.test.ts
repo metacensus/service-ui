@@ -12,6 +12,7 @@ const refused = (status: number, code: string, error = "") =>
 describe("refusal", () => {
   it.each([
     [refused(503, "unavailable"), "Not available yet."],
+    [refused(501, "unimplemented"), "Not available yet."],
     [refused(403, "not_member"), "Only the topic's members can answer this question."],
     [refused(403, "not_holder"), "Hold this question to answer it."],
     [refused(409, "submitted"), "You have submitted your review of this question, so it no longer changes."],

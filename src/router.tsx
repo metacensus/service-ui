@@ -43,6 +43,7 @@ import {
   OpenWalkPage,
   QuestionReview,
 } from "@/features/analysis";
+import { WorkbenchEntry, WorkbenchOpening, sandboxOf } from "@/features/workbench";
 import { TopicDetailsPage, TopicsPage } from "@/features/topics";
 import { MembersPage } from "@/features/members";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
@@ -355,6 +356,35 @@ const topicAnalysisAnswerRoute = createRoute({
   component: OverallStepPage,
 });
 
+const topicWorkbenchRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-workbench",
+  head: topicHead("Workbench"),
+  component: function TopicWorkbenchRoute() {
+    const { topicId } = topicWorkbenchRoute.useParams();
+    return <WorkbenchEntry topicId={topicId} />;
+  },
+});
+
+// A new exploration: the run and the sandbox ride in the address until its first run.
+const topicWorkbenchNewRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-workbench/new",
+  head: topicHead("Workbench"),
+  validateSearch: (search: Record<string, unknown>) => ({
+    run: typeof search.run === "string" ? search.run : undefined,
+    sandbox: sandboxOf(search.sandbox),
+  }),
+  component: WorkbenchOpening,
+});
+
+const topicWorkbenchSpecRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-workbench/$analysisSpecId",
+  head: topicHead("Workbench"),
+  component: WorkbenchOpening,
+});
+
 // ---------------------------------------------------------------------------
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -382,6 +412,9 @@ const routeTree = rootRoute.addChildren([
         topicAnalysisPaperRoute,
         topicAnalysisAnswerRoute,
       ]),
+      topicWorkbenchRoute,
+      topicWorkbenchNewRoute,
+      topicWorkbenchSpecRoute,
     ]),
   ]),
 ]);

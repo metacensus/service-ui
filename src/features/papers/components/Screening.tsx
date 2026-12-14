@@ -51,27 +51,30 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
         </EmptyState>
       ) : (
         <div className="grid gap-3">
-          {screenings.map(({ prop, screening }) => (
-            <Card
-              key={prop.id}
-              level={3}
-              title={screening.label}
-              meta={[
-                prop.recorded && `Proposed ${formatDate(prop.recorded)}`,
-                votes.data && tallyLine(votes.data, prop.id),
-                mine(prop.id) && `Your vote: ${mine(prop.id)?.position}`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              actions={
-                <Button variant="secondary" onClick={() => setVoting(prop)} disabled={!userId}>
-                  {mine(prop.id) ? "Change your vote" : "Vote"}
-                </Button>
-              }
-            >
-              <p>{prop.description}</p>
-            </Card>
-          ))}
+          {screenings.map(({ prop, screening }) => {
+            const vote = mine(prop.id);
+            return (
+              <Card
+                key={prop.id}
+                level={3}
+                title={screening.label}
+                meta={[
+                  prop.recorded && `Proposed ${formatDate(prop.recorded)}`,
+                  votes.data && tallyLine(votes.data, prop.id),
+                  vote && `Your vote: ${vote.position}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                actions={
+                  <Button variant="secondary" onClick={() => setVoting(prop)} disabled={!userId}>
+                    {vote ? "Change your vote" : "Vote"}
+                  </Button>
+                }
+              >
+                <p>{prop.description}</p>
+              </Card>
+            );
+          })}
         </div>
       )}
       {voting && (

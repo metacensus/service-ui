@@ -23,13 +23,12 @@ export const is4xx = (error: unknown): boolean =>
 
 /** The API's refusal for rate: a 429, with `Retry-After` when it says when to try again. */
 export class RateLimitedError extends ApiError {
-  /** Seconds until the limit lifts, when the server says. */
-  readonly retryAfter?: number;
+  readonly retryAfterSeconds?: number;
 
-  constructor(method: string, url: string, body: string, retryAfter?: number) {
+  constructor(method: string, url: string, body: string, seconds?: number) {
     super(method, url, 429, body);
     this.name = "RateLimitedError";
-    this.retryAfter = retryAfter;
+    this.retryAfterSeconds = seconds;
   }
 }
 
@@ -40,7 +39,6 @@ const retryAfterSeconds = (value: string | null): number | undefined => {
   return Number.isFinite(seconds) ? Math.max(1, Math.ceil(seconds)) : undefined;
 };
 
-/** When to try again, in words. */
 const afterWords = (seconds: number): string =>
   seconds < 90
     ? `${seconds} second${seconds === 1 ? "" : "s"}`
@@ -51,9 +49,9 @@ const afterWords = (seconds: number): string =>
  * when to try again if the server said when; undefined for any other error.
  */
 export const rateLimitMessage = (error: unknown, action: string): string | undefined => {
-  if (!(error instanceof ApiError) || error.status !== 429) return undefined;
-  const when = error instanceof RateLimitedError && error.retryAfter !== undefined
-    ? `Try again in ${afterWords(error.retryAfter)}.`
+  if (!(error instanceof RateLimitedError)) return undefined;
+  const when = error.retryAfterSeconds !== undefined
+    ? `Try again in ${afterWords(error.retryAfterSeconds)}.`
     : "Try again in a few minutes.";
   return `Too many attempts to ${action}: the rate limit is reached. ${when}`;
 };
@@ -71,14 +69,9 @@ const timeoutFor = (body: BodyInit | null | undefined): number =>
 const send: typeof globalThis.fetch = (input, init) =>
   fetch(input, { ...init, signal: AbortSignal.timeout(timeoutFor(init?.body)) });
 
-/**
- * The seam under the generated Client. A 401 refreshes once and retries with
- * the new token. A refresh the server rejects, or a second 401, ends the
- * session; any other failed refresh fails the request.
- */
-const apiTransport: typeof globalThis.fetch = async (input, init) => {
+/** `send`, with a 429 thrown as a RateLimitedError: the generated Client reads only the status and body, so the header travels in the error. */
+const sendLimited: typeof globalThis.fetch = async (input, init) => {
   const response = await send(input, init);
-  // The generated Client reads only the status and body, so the header travels in the error.
   if (response.status === 429)
     throw new RateLimitedError(
       init?.method ?? "GET",
@@ -86,12 +79,22 @@ const apiTransport: typeof globalThis.fetch = async (input, init) => {
       await response.text(),
       retryAfterSeconds(response.headers.get("Retry-After"))
     );
+  return response;
+};
+
+/**
+ * The seam under the generated Client. A 401 refreshes once and retries with
+ * the new token. A refresh the server rejects, or a second 401, ends the
+ * session; any other failed refresh fails the request.
+ */
+const apiTransport: typeof globalThis.fetch = async (input, init) => {
+  const response = await sendLimited(input, init);
   if (response.status !== 401 || exempt.has(String(input))) return response;
   const retried = await apiClient.refresh().then(
     () => {
       const headers = new Headers(init?.headers);
       headers.set("Authorization", `Bearer ${apiClient.token}`);
-      return send(input, { ...init, headers });
+      return sendLimited(input, { ...init, headers });
     },
     (error) => {
       if (is4xx(error)) return response;
