@@ -1,3 +1,4 @@
+import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import type { AgentReply } from "../src/features/workbench/chat/seam";
 import { NOT_CONNECTED } from "../src/features/workbench/chat/seam";
@@ -12,6 +13,8 @@ const width = async (page: Page, name: string, role: "complementary" | "region")
 
 async function open(page: Page, path: string, script?: AgentReply[][]) {
   if (script) await page.addInitScript((s) => ((window as { workbenchScript?: AgentReply[][] }).workbenchScript = s), script);
+  // as2's result names its studies' papers.
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
   await serveFake(page, createFake());
   await page.goto(path);
 }
