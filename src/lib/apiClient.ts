@@ -178,3 +178,14 @@ export const apiClient = new SessionClient({
   signer: (content, contentType) =>
     (enrolling ? signWith(enrolling) : passkeySigner)(content, contentType),
 });
+
+/**
+ * The session's token as headers for a fetch of an API url outside the Client,
+ * refreshed first if it has expired. A session that can't be resumed goes to
+ * log in, as the transport's does.
+ */
+export async function sessionHeaders(): Promise<HeadersInit> {
+  if (await apiClient.resume()) return { Authorization: `Bearer ${apiClient.token}` };
+  window.location.assign(LOGIN_PATH);
+  return {};
+}

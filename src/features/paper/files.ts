@@ -1,6 +1,5 @@
 import { signedWriteError } from "@/components/shared/SignedWrite";
-import { apiClient, is4xx } from "@/lib/apiClient";
-import { LOGIN_PATH } from "@/lib/session";
+import { apiClient, is4xx, sessionHeaders } from "@/lib/apiClient";
 import {
   ApiError,
   PublicationVersion_Stage as Stage,
@@ -45,20 +44,12 @@ export const stageLabel = (stage: Stage): string =>
 export const versionLabel = ({ stage, published }: PublicationVersion): string =>
   [stageLabel(stage), published].filter(Boolean).join(" · ");
 
-/**
- * The reader's source for a file, fetched with the session's token, refreshed
- * first if it has expired. A session that can't be resumed goes to log in, as
- * the API transport's does.
- */
+/** The reader's source for a file, fetched with the session's token. */
 export const fileSource = (publicationId: string, publicationFileId: string, sha256: string) =>
   ({
     url: apiClient.getPublicationFile({ publicationId, publicationFileId }),
     sha256,
-    headers: async (): Promise<HeadersInit> => {
-      if (await apiClient.resume()) return { Authorization: `Bearer ${apiClient.token}` };
-      window.location.assign(LOGIN_PATH);
-      return {};
-    },
+    headers: sessionHeaders,
   }) satisfies PdfSource;
 
 /** The contract's cap on a file's bytes. */

@@ -332,6 +332,30 @@ describe("apiClient.resume", () => {
   });
 });
 
+describe("sessionHeaders", () => {
+  const freshHeaders = async () => {
+    await loggedInClient();
+    const { sessionHeaders } = await import("./apiClient");
+    return sessionHeaders;
+  };
+
+  it("bears the session's token", async () => {
+    const sessionHeaders = await freshHeaders();
+
+    await expect(sessionHeaders()).resolves.toEqual({ Authorization: "Bearer logged-in" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends a session that can't be resumed to log in", async () => {
+    vi.resetModules();
+    const { sessionHeaders } = await import("./apiClient");
+    fetchMock.mockResolvedValue(new Response("", { status: 401 }));
+
+    await expect(sessionHeaders()).resolves.toEqual({});
+    expect(assign).toHaveBeenCalledWith("/log-in");
+  });
+});
+
 describe("apiClient session state", () => {
   it("lets the next call send again after a shared refresh fails", async () => {
     const apiClient = await freshClient();
