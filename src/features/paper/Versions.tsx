@@ -1,4 +1,5 @@
 import "@/features/pdf-reader";
+import { identifiersLine } from "@/features/papers";
 import {
   Button,
   Card,
@@ -15,7 +16,6 @@ import {
   type FileRecord,
   fileSource,
   filesQuery,
-  identifierLabel,
   isUnserved,
   stageLabel,
   versionsQuery,
@@ -67,7 +67,7 @@ export function Versions({ publicationId }: { publicationId: string }) {
                   version.identifiers.length > 0 &&
                   version.identifiers.map((identifier) => (
                     <Chip key={`${identifier.scheme}:${identifier.value}`} family="grey">
-                      {identifierLabel(identifier)}
+                      {identifiersLine([identifier])}
                     </Chip>
                   ))
                 }
