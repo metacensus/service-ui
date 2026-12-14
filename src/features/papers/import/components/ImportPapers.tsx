@@ -1,4 +1,4 @@
-import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
 import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
 import {
   Button,
@@ -327,8 +327,8 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             <div>
               <Button
                 signs
-                onClick={() => void addSelected()}
-                disabled={selected.length === 0 || importing || !canSign}
+                {...signsProps(canSign, () => void addSelected())}
+                disabled={selected.length === 0 || importing}
               >
                 {selected.length > 0
                   ? `Add ${selected.length} selected`

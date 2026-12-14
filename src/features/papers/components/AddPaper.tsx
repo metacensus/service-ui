@@ -1,4 +1,4 @@
-import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -223,16 +223,16 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
               {add.isSuccess ? (
                 <Button
                   signs
-                  onClick={() => pdf && upload.mutate({ publication, file: pdf })}
-                  disabled={busy || !pdf || !canSign}
+                  {...signsProps(canSign, () => pdf && upload.mutate({ publication, file: pdf }))}
+                  disabled={busy || !pdf}
                 >
                   Upload the PDF
                 </Button>
               ) : (
                 <Button
                   signs
-                  onClick={() => add.mutate(publication)}
-                  disabled={busy || !!fileError || !canSign}
+                  {...signsProps(canSign, () => add.mutate(publication))}
+                  disabled={busy || !!fileError}
                 >
                   Add to topic
                 </Button>
