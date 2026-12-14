@@ -36,9 +36,10 @@ const failure = (error: unknown) =>
 /** The member's canvas: the spec in view, each section mounted from its own
  *  folder. While a proposal is previewed, each section is told what it changes
  *  from the latest revision, a held exploration having none to compare with,
- *  and the rest of the canvas dims. At rest, `marks` says what the live
- *  proposal touches and what an Apply just wrote. With a finished result in
- *  view the plan folds to one line per half. While results are compared, the
+ *  and the rest of the canvas dims. At rest, `marks` tells Your data, the
+ *  Agent's model and the studies what the live proposal touches and what an
+ *  Apply just wrote. With a finished result in view the plan folds to one
+ *  line per half. While results are compared, the
  *  comparison takes the result's place: two at once, or three while the chat
  *  is folded. */
 const Canvas = ({
@@ -78,7 +79,7 @@ const Canvas = ({
           ) : (
             <div className="grid grid-cols-2 gap-8">
               <YourData topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} marks={marks} />
-              <ModelSteps topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} />
+              <ModelSteps topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} marks={marks} />
             </div>
           )}
           <Studies
@@ -87,6 +88,7 @@ const Canvas = ({
             spec={spec}
             chat={chat}
             proposed={proposed}
+            marks={marks}
             footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} onStarted={shelf.add} />}
           />
           {shelf.comparing ? (

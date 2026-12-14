@@ -7,7 +7,6 @@ import {
   ApiError,
 } from "@metacensus/library-api";
 import { Checkbox, Notice, RadioGroup } from "@metacensus/library-ui";
-import type { Marks } from "../proposals/model";
 import { changeOf, Section, type SectionProps } from "../shell/section";
 import AddFilter, { FilterDialog } from "./AddFilter";
 import { LabelledValue } from "./LabelledValue";
@@ -74,7 +73,7 @@ const writeFailure = (error: unknown) =>
  *  yet set opens a field step first. A control a proposal changes shows the
  *  proposed state, and what it was; at rest, `marks` dots what the live
  *  proposal touches and flashes what an Apply wrote. */
-const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps & { marks?: Marks }) => {
+const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   const selection = view.content.selection;
   const was = spec.latest && spec.latest.selection;
   const { data, error } = useRunData(topicId, selection);
