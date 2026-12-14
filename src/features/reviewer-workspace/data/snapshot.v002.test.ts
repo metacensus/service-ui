@@ -7,7 +7,6 @@ import type { Row } from "../types";
 
 const PAPER = "Paper_A";
 const RUN = "v002-fixture";
-const V001_RUN = "v001-fixture";
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value));
@@ -53,20 +52,6 @@ describe("v002 snapshot reader", () => {
     expect(urls.some((u) => u.includes(`/evidence/${PAPER}.json`))).toBe(true);
   });
 
-  it("fetches no evidence URL for a v001 run", async () => {
-    const v1Rows = [
-      { row_index: 0, identity: {}, fields: {}, provenance: {} },
-    ];
-    const urls = stubFetch((url) => {
-      if (url.endsWith("/manifest.json")) return { run_id: V001_RUN };
-      if (url.includes("/rows/")) return v1Rows;
-      throw new Error(`unexpected fetch: ${url}`);
-    });
-    const rows = await fetchPaperRows(V001_RUN, PAPER);
-    expect(rows).toEqual(v1Rows);
-    expect(urls.some((u) => u.includes("/evidence/"))).toBe(false);
-  });
-
   it("raises SnapshotNotFoundError for a missing v002 evidence file", async () => {
     stubFetch((url) => {
       if (url.endsWith("/manifest.json")) return manifest;
@@ -86,9 +71,10 @@ describe("v002 snapshot reader", () => {
       if (url.endsWith("/manifest.json")) {
         calls += 1;
         if (calls === 1) throw new Error("boom");
-        return { run_id: retryRun };
+        return { ...manifest, run_id: retryRun };
       }
       if (url.includes("/rows/")) return [{ row_index: 0, identity: {}, fields: {}, provenance: {} }];
+      if (url.includes("/evidence/")) return { sources: [], reasoning: [], derivation: [] };
       throw new Error(`unexpected fetch: ${url}`);
     });
     await expect(fetchPaperRows(retryRun, PAPER)).rejects.toThrow("boom");
@@ -98,16 +84,18 @@ describe("v002 snapshot reader", () => {
     expect(urls.filter((u) => u.endsWith("/manifest.json"))).toHaveLength(2);
   });
 
-  it("throws on an unknown snapshot version", async () => {
-    // A fresh run id: fetchPaperRows memoizes the manifest version per runId,
-    // so reusing RUN would serve the v002 manifest cached by the first test.
-    const unknownRun = "v003-fixture";
+  it.each([
+    ["v001", { snapshot_format_version: "v001" }],
+    ["unversioned", {}],
+    ["unknown", { snapshot_format_version: "v003" }],
+  ])("refuses a %s export", async (name, version) => {
+    // A fresh run id per case: fetchPaperRows memoizes the manifest version per runId.
+    const run = `${name}-fixture`;
     stubFetch((url) => {
-      if (url.endsWith("/manifest.json"))
-        return { run_id: unknownRun, snapshot_format_version: "v003" };
+      if (url.endsWith("/manifest.json")) return { run_id: run, ...version };
       throw new Error(`unexpected fetch: ${url}`);
     });
-    await expect(fetchPaperRows(unknownRun, PAPER)).rejects.toThrow(
+    await expect(fetchPaperRows(run, PAPER)).rejects.toThrow(
       "unsupported snapshot_format_version"
     );
   });
