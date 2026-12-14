@@ -21,7 +21,7 @@ test: ## — the Vitest tests
 build: ## — compile to dist
 	npm run -s build
 
-test-browser: build ## — the browser specs, against the build, in the light and dark Chromium, Firefox and WebKit projects
+test-browser: build ## — the browser specs, against the build, in the light and dark Chromium projects, and Firefox and WebKit for the passkey spec
 	npm run -s test:browser
 
 e2e: ## — Chromium against the standard API and Postgres (requires Docker)
