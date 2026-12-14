@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PasskeyError, type Passkey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
-import { canSignQuery, recheckSigning } from "./useCanSign";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { canSignQuery, recheckSigning, useCanSign } from "./useCanSign";
 
 const { getPasskey } = vi.hoisted(() => ({
   getPasskey: vi.fn<() => Promise<Passkey | undefined>>(),
@@ -63,6 +65,22 @@ describe("canSignQuery", () => {
 
     await expect(canSign()).resolves.toBe(true);
     expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/self$/);
+  });
+});
+
+describe("useCanSign", () => {
+  it("stays true when /self fails, as it does signed out", async () => {
+    getPasskey.mockResolvedValue(undefined);
+    fetchMock.mockImplementation(async () => new Response("", { status: 401 }));
+    // A 401 the refresh can't mend sends the page to log in.
+    vi.stubGlobal("window", { location: { assign: vi.fn() } });
+    queryClient.clear();
+
+    await queryClient.prefetchQuery(canSignQuery);
+    const html = renderToStaticMarkup(createElement(() => String(useCanSign())));
+
+    expect(queryClient.getQueryState(canSignQuery.queryKey)?.status).toBe("error");
+    expect(html).toBe("true");
   });
 });
 
