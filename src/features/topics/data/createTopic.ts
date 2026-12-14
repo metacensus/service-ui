@@ -14,7 +14,7 @@ export type NewTopic = Pick<TopicRecord, "name" | "description"> & {
 export const createTopicMutation = (
   queryClient: QueryClient,
   onTopicCreated: (topicId: string) => void,
-  onCreated: () => void
+  onCreated: (topicId: string) => void
 ) =>
   mutationOptions({
     mutationFn: async ({ question, topicId: created, ...content }: NewTopic) => {
@@ -29,6 +29,7 @@ export const createTopicMutation = (
         content: { topicId, type: Prop_Type.TopicQuestion, description: question },
       });
       await queryClient.invalidateQueries({ queryKey: propsQuery(topicId).queryKey });
+      return topicId;
     },
     onSuccess: onCreated,
   });
