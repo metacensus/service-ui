@@ -6,14 +6,10 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, isUnserved } from "@/lib/apiClient";
 import { toSections } from "../model/protocol";
 
 const status = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
-
-/** A route with no store answers 503 coded `unavailable`; one not served at all, 501. */
-export const unavailable = (error: unknown) =>
-  error instanceof ApiError && (error.status === 501 || error.failure?.code === "unavailable");
 
 /** A topic's protocol, or `null` when it has none. */
 export const protocolQuery = (topicId: string) =>
@@ -51,7 +47,7 @@ export function useSaveProtocol(topicId: string) {
 
 /** Why a save failed, in words. */
 export function saveError(error: unknown): string {
-  if (unavailable(error)) return "Saving protocols is not available yet.";
+  if (isUnserved(error)) return "Saving protocols is not available yet.";
   switch (status(error)) {
     case 409:
       return "This topic has a protocol already. Close this and edit that one.";
