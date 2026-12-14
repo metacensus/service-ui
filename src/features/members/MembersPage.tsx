@@ -43,6 +43,7 @@ export function MembersPage({ topicId }: { topicId: string }) {
           rows={contributors ?? []}
           columns={contributorColumns}
           rowKey={(person) => person.id}
+          // "Member" sorts before "Not a member", so members come first.
           defaultSort={{ column: "member", direction: "ascending" }}
           loading={isPending}
           empty="No one has proposed or voted on this topic yet."

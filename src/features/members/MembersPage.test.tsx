@@ -61,7 +61,10 @@ describe("MembersPage", () => {
 
   it("lists each contributor's name, whether a member, and when a member joined, naming one whose user failed by its id, and never an email", () => {
     const markup = render();
-    for (const text of ["Ada", formatDate("2026-03-04T00:00:00Z"), "u2", "Dee", "Member", "Not a member"]) expect(markup).toContain(text);
+    for (const text of ["Ada", formatDate("2026-03-04T00:00:00Z"), "u2", "Dee"]) expect(markup).toContain(text);
+    const row = (name: string) => markup.split("<tr").find((tr) => tr.includes(`>${name}<`)) ?? "";
+    expect(row("Ada")).toMatch(/>Member</);
+    expect(row("Dee")).toContain(">Not a member<");
     expect(markup).not.toMatch(/@example\.org|Email/);
   });
 

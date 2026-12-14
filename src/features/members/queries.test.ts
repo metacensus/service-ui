@@ -51,6 +51,11 @@ describe("contributors", () => {
     ]);
   });
 
+  it("leaves out a withdrawn prop or vote", () => {
+    const withdrawn = { userId: "u9", recorded: "2026-03-05T00:00:00Z" };
+    expect(contributors([], [{ ...prop("u2"), removal: withdrawn }], [{ ...vote("u3"), removal: withdrawn }])).toEqual([]);
+  });
+
   it("keeps a member who has neither proposed nor voted", () => {
     expect(contributors([{ id: "u1" }], [], [])).toEqual([{ id: "u1", member: true }]);
   });

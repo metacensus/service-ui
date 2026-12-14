@@ -33,7 +33,7 @@ export type TopicMember = Member & { user?: UserRecord; userPending?: boolean };
 /** Someone who joined, proposed or voted on a topic. */
 export type Contributor = Member & { member: boolean };
 
-/** The topic's members, then each other author of its props and votes, once each. */
+/** The topic's members, then each other author of its standing props and votes, once each. */
 export const contributors = (
   members: readonly Member[],
   props: readonly PropRecord[],
@@ -41,7 +41,10 @@ export const contributors = (
 ): Contributor[] => {
   const joined = new Set(members.map((member) => member.id));
   const others = new Set(
-    [...props.map((prop) => prop.authorId), ...votes.map((vote) => vote.userId)].filter((id) => id && !joined.has(id))
+    [
+      ...props.filter((prop) => !prop.removal).map((prop) => prop.authorId),
+      ...votes.filter((vote) => !vote.removal).map((vote) => vote.userId),
+    ].filter((id) => id && !joined.has(id))
   );
   return [
     ...members.map((member) => ({ ...member, member: true })),
