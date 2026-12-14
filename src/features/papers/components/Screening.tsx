@@ -30,6 +30,7 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
   const votes = useQuery(topicVotesQuery(topicId));
   const { userId } = useGetUserId();
   const [voting, setVoting] = useState<PropRecord>();
+  const [proposing, setProposing] = useState(false);
   const mine = (propId: string) => votes.data?.find((vote) => vote.propId === propId && vote.userId === userId);
   const screenings = (props.data ?? []).flatMap((prop) => {
     const screening = screeningOf(prop.type);
@@ -58,6 +59,7 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
               meta={[
                 prop.recorded && `Proposed ${formatDate(prop.recorded)}`,
                 votes.data && tallyLine(votes.data, prop.id),
+                mine(prop.id) && `Your vote: ${mine(prop.id)?.position}`,
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -82,12 +84,29 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
           mine={mine(voting.id)}
         />
       )}
-      <ProposeScreening topicId={topicId} paper={paper} />
+      {props.isSuccess &&
+        (screenings.length === 0 || proposing ? (
+          <ProposeScreening topicId={topicId} paper={paper} onProposed={() => setProposing(false)} />
+        ) : (
+          <div>
+            <Button variant="secondary" onClick={() => setProposing(true)}>
+              Propose another screening
+            </Button>
+          </div>
+        ))}
     </div>
   );
 }
 
-function ProposeScreening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
+function ProposeScreening({
+  topicId,
+  paper,
+  onProposed,
+}: {
+  topicId: string;
+  paper: PaperRow;
+  onProposed: () => void;
+}) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const canSign = useCanSign();
@@ -99,6 +118,7 @@ function ProposeScreening({ topicId, paper }: { topicId: string; paper: PaperRow
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: screeningKey(topicId) });
       toast.show({ title: "Screening proposed", body: "It is open for votes.", tone: "done" });
+      onProposed();
     },
   });
 

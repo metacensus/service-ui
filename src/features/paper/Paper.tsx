@@ -41,7 +41,7 @@ export default function Paper({ topicId, paperId }: { topicId: string; paperId: 
       />
       {items.length > 0 && <DescriptionList items={items} />}
       {abstract && <p>{abstract}</p>}
-      <Versions publicationId={publication.id} />
+      <Versions topicId={topicId} publicationId={publication.id} />
     </div>
   );
 }

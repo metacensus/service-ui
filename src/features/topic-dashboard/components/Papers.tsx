@@ -9,6 +9,7 @@ type PapersProps = {
   screeningQuery: UseQueryResult<PropRecord[], Error>;
   onBulkImport: () => void;
   onSubmit: () => void;
+  member: boolean;
 };
 
 const countByProposal = (papers: readonly PaperRow[], screening: readonly PropRecord[]) => {
@@ -18,7 +19,7 @@ const countByProposal = (papers: readonly PaperRow[], screening: readonly PropRe
 };
 
 /** How many of the topic's papers have each screening proposal as their latest. */
-const Papers = ({ papersQuery, screeningQuery, onBulkImport, onSubmit }: PapersProps) => {
+const Papers = ({ papersQuery, screeningQuery, onBulkImport, onSubmit, member }: PapersProps) => {
   const failed = (query: { refetch: () => unknown }) => (
     <ErrorState onRetry={() => void query.refetch()}>Could not load the papers.</ErrorState>
   );
@@ -29,20 +30,26 @@ const Papers = ({ papersQuery, screeningQuery, onBulkImport, onSubmit }: PapersP
       title="Papers"
       level={2}
       actions={
-        <>
-          <Button variant="secondary" onClick={onBulkImport}>
-            Import from PubMed
-          </Button>
-          <Button variant="secondary" onClick={onSubmit}>
-            Add paper
-          </Button>
-        </>
+        member && (
+          <>
+            <Button variant="secondary" onClick={onBulkImport}>
+              Import from PubMed
+            </Button>
+            <Button variant="secondary" onClick={onSubmit}>
+              Add paper
+            </Button>
+          </>
+        )
       }
     >
       <AsyncSection
         query={papersQuery}
         isEmpty={(papers) => papers.length === 0}
-        empty={<EmptyState>No papers have been submitted to this topic yet.</EmptyState>}
+        empty={
+          <EmptyState>
+            {member ? "No papers have been submitted to this topic yet." : "The topic's members add its papers."}
+          </EmptyState>
+        }
         loading={loading}
         error={failed(papersQuery)}
       >
