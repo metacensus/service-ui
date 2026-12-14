@@ -59,7 +59,8 @@ test("signing up reaches the dashboard or states a passkey reason", async ({ pag
     .toBe("ok");
 });
 
-test("logging in with a password reaches the dashboard", async ({ page }) => {
+// With no passkey stored here, log-in asks first, and Continue read-only goes on.
+test("logging in with a password reaches the dashboard read-only", async ({ page }) => {
   await page.route(`**${api}/login`, (route) =>
     route.fulfill({
       status: 200,
@@ -71,6 +72,7 @@ test("logging in with a password reaches the dashboard", async ({ page }) => {
   await page.getByLabel("Email").fill("test@example.com");
   await page.getByLabel("Password").fill("Correct-horse-9-battery");
   await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Continue read-only" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("button", { name: "Test User" })).toBeVisible();
 });

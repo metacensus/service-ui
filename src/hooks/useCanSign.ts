@@ -1,5 +1,5 @@
-import { apiClient } from "@/lib/apiClient";
 import { getPasskey, passkeyKeyId } from "@/lib/passkey";
+import { accountKeyId } from "@/lib/passkeyRecovery";
 import queryClient from "@/lib/queryClient";
 import { ApiError } from "@metacensus/library-api";
 import { queryOptions, useQuery } from "@tanstack/react-query";
@@ -12,8 +12,8 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 export const canSignQuery = queryOptions({
   queryKey: ["can-sign"],
   queryFn: async (): Promise<boolean> => {
-    const [passkey, self] = await Promise.all([getPasskey(), apiClient.getSelfSigned({})]);
-    return passkey !== undefined && (await passkeyKeyId(passkey)) === self.userSignature?.keyId;
+    const [passkey, account] = await Promise.all([getPasskey(), accountKeyId()]);
+    return passkey !== undefined && (await passkeyKeyId(passkey)) === account;
   },
   staleTime: Infinity,
   refetchOnWindowFocus: "always",
