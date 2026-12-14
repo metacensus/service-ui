@@ -31,7 +31,7 @@ describe("Question", () => {
     const html = render(loaded([question]), loaded([{ position: "For" } as VoteRecord]));
     expect(html).toContain("Does it work?");
     expect(html).toContain('role="meter"');
-    expect(html).toContain("1 of 1 votes");
+    expect(html).toContain("1 of 1 vote");
     expect(html).not.toMatch(/passed|failed|locked/i);
   });
 });

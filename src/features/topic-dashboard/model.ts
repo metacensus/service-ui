@@ -26,7 +26,7 @@ export function voteMeters(votes: readonly VoteRecord[]) {
           label,
           value,
           max: standing.length,
-          valueText: `${value} of ${standing.length} votes`,
+          valueText: `${value} of ${standing.length} ${standing.length === 1 ? "vote" : "votes"}`,
           tone,
         } satisfies ComponentProps<typeof Meter>;
       });
