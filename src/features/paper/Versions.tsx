@@ -1,5 +1,6 @@
 import "@/features/pdf-reader";
 import { identifiersLine } from "@/features/papers";
+import type { PublicationFileRecord } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -13,7 +14,6 @@ import { PdfReader } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import {
-  type FileRecord,
   fileSource,
   filesQuery,
   isUnserved,
@@ -23,7 +23,7 @@ import {
 import { Upload } from "./Upload";
 
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-const uploaded = (file: FileRecord) =>
+const uploaded = (file: PublicationFileRecord) =>
   file.recorded ? `uploaded ${date.format(new Date(file.recorded))}` : "uploaded";
 
 /** A publication's versions, the files of each, a reader for the one opened, and the upload of another. */
@@ -31,7 +31,7 @@ export function Versions({ publicationId }: { publicationId: string }) {
   const heading = useId();
   const versions = useQuery(versionsQuery(publicationId));
   const files = useQuery(filesQuery(publicationId));
-  const [opened, setOpened] = useState<FileRecord>();
+  const [opened, setOpened] = useState<PublicationFileRecord>();
   const source = useMemo(
     () => opened && fileSource(publicationId, opened.id, opened.sha256),
     [publicationId, opened]

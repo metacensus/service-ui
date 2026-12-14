@@ -15,9 +15,6 @@ export const versionsQuery = (publicationId: string) =>
     queryFn: () => apiClient.unsigned.listPublicationVersions({ publicationId }),
   });
 
-/** As the client answers a file; library-api's entry does not export its name, `PublicationFileRecord`. */
-export type FileRecord = Awaited<ReturnType<typeof apiClient.listPublicationFiles>>[number];
-
 export const filesQuery = (publicationId: string) =>
   queryOptions({
     queryKey: ["publication-files", publicationId],
