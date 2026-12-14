@@ -1,6 +1,8 @@
-/* stand-in: library-ui#613. A sourced value's Popover trigger reads as the
-   value it wraps, in the section's own type, underlined as SourceRef marks a
-   value whose evidence opens, rather than as a text button. */
+/* stand-in: library-ui#613. SourceRef takes an Evidence and opens its own
+   hover preview, and library-ui's Popover opens only from its own trigger, so
+   a sourced value's trigger is the Popover's, read as the value it wraps, in
+   the section's own type, underlined as SourceRef marks a value whose
+   evidence opens, rather than as a text button. */
 
 [data-wb-source] > .mc-button {
   padding: 0;

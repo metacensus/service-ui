@@ -60,10 +60,10 @@ test("a forest plot row's estimate opens its source, and Open passage its PDF wi
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await popover.getByRole("button", { name: "Open passage" }).click();
-  const focus = page.getByRole("dialog", { name: `${TITLES.p1}, ${WHERE}` });
+  const focus = page.getByRole("dialog", { name: `${TITLES.p1} › ${WHERE}` });
   await expect(focus).toBeVisible();
   await expect(page.getByText("Rebuilt by step s1")).toHaveCount(0);
-  const crumbs = focus.getByRole("navigation", { name: "Breadcrumb" });
+  const crumbs = focus.getByRole("heading", { name: `${TITLES.p1} › ${WHERE}` });
   await expect(crumbs.getByRole("button", { name: TITLES.p1 })).toBeVisible();
   await expect(crumbs.getByText(WHERE)).toBeVisible();
   await expect(focus.getByRole("img", { name: `${WHERE}: ${PASSAGE}` })).toBeVisible();
@@ -80,6 +80,9 @@ test("a study row's quote opens its cell's source, and Explain this answers in t
   const { canvas, chat } = await open(page, [explained(`${TITLES.p1}, effect size`, "1.8")]);
 
   await canvas.getByRole("button", { name: "Show studies" }).click();
+  await canvas.getByRole("button", { name: "1.8 (95% CI 1.1–2.9)" }).click();
+  await expect(page.getByRole("dialog").getByText(`effect size · ${TITLES.p1}`)).toBeVisible();
+  await page.keyboard.press("Escape");
   await canvas.getByRole("button", { name: `Expand ${TITLES.p1}` }).click();
   const quote = canvas.getByRole("region", { name: `Data drawn from ${TITLES.p1}` }).getByRole("button", { name: new RegExp(PASSAGE.slice(0, 20)) });
   await quote.click();
@@ -91,8 +94,8 @@ test("a study row's quote opens its cell's source, and Explain this answers in t
   await expect(chat.getByText("Explain this: “1.8”")).toBeVisible();
   await expect(chat.getByRole("blockquote")).toContainText("1.8");
   await expect(chat.getByText("The runner rebuilt it from the row the paper prints.")).toBeVisible();
-  const sourced = canvas.locator(`[data-wb-element="${TITLES.p1}, effect size"]`);
-  await expect(sourced).toHaveAttribute("data-wb-pulse", "");
+  const sourced = canvas.locator(`[data-wb-element="${TITLES.p1}, effect size"][data-wb-pulse]`);
+  await expect(sourced).toHaveCount(1);
   expect(await sourced.evaluate((el) => el.getAnimations().length)).toBe(1);
 });
 
@@ -112,7 +115,17 @@ test("? on a focused value sends it to the chat, which opens to answer, and hold
   await expect(sourced).toHaveAttribute("data-wb-pulse", "");
   expect(await sourced.evaluate((el) => el.getAnimations().length)).toBe(0);
 
-  await chat.getByRole("textbox", { name: "Message the agent" }).fill("Why?");
+  await chat.getByRole("textbox", { name: "Message the agent" }).pressSequentially("Why?");
   await expect(chat.getByRole("textbox", { name: "Message the agent" })).toHaveValue("Why?");
   await expect(chat.getByText("Explain this:", { exact: false })).toHaveCount(1);
+});
+
+test("? typed in a field inside the canvas stays in the field", async ({ page }) => {
+  const { canvas, chat } = await open(page);
+
+  await canvas.getByRole("button", { name: "Show studies" }).click();
+  const filter = canvas.getByRole("searchbox", { name: "Filter rows" });
+  await filter.pressSequentially("?");
+  await expect(filter).toHaveValue("?");
+  await expect(chat.getByText("Explain this:", { exact: false })).toHaveCount(0);
 });

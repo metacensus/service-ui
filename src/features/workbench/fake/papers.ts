@@ -1,4 +1,4 @@
-import { apiPrefix, type PaperSigned } from "@metacensus/library-api";
+import { apiPrefix, type PaperSigned, type PublicationFileSigned } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 
 /** A paper the fake serves: its title, and the lines its one-page PDF prints. */
@@ -34,6 +34,9 @@ export function pdfPrinting(lines: readonly string[]): string {
   return body;
 }
 
+const digest = async (text: string) =>
+  Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, "0")).join("");
+
 const paperOf = ({ id, title }: FakePaper): PaperSigned => ({
   id,
   recorded: "2026-01-02T00:00:00Z",
@@ -46,8 +49,19 @@ export async function servePapers(page: Page, papers: readonly FakePaper[]): Pro
   await page.route(`**${apiPrefix}/topic/t1/paper`, (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papers.map(paperOf) }) }),
   );
-  for (const paper of papers)
-    await page.route(`**${apiPrefix}/publication/${publicationOf(paper.id)}/file/${fileOf(paper.id)}`, (route) =>
-      route.fulfill({ contentType: "application/pdf", body: pdfPrinting([paper.title, ...(paper.lines ?? [])]) }),
+  for (const paper of papers) {
+    const pdf = pdfPrinting([paper.title, ...(paper.lines ?? [])]);
+    const file: PublicationFileSigned = {
+      id: fileOf(paper.id),
+      recorded: "2026-01-02T00:00:00Z",
+      authorId: "u1",
+      content: { publicationVersionId: `version-${paper.id}`, sha256: await digest(pdf) },
+    };
+    await page.route(`**${apiPrefix}/publication/${publicationOf(paper.id)}/file`, (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [file] }) }),
     );
+    await page.route(`**${apiPrefix}/publication/${publicationOf(paper.id)}/file/${file.id}`, (route) =>
+      route.fulfill({ contentType: "application/pdf", body: pdf }),
+    );
+  }
 }

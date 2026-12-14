@@ -62,7 +62,7 @@ const Canvas = ({
   // The result the plan was opened beside; another result in view folds it again.
   const [planShownFor, setPlanShownFor] = useState<string>();
   const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
-  const source = useSources(topicId, view?.content.selection?.runId, latest?.selection?.schemaVersion, shelf.selected, chat);
+  const source = useSources({ topicId, runId: view?.content.selection?.runId, schemaVersion: latest?.selection?.schemaVersion }, chat);
   return (
     <section
       aria-label="Canvas"
@@ -95,7 +95,7 @@ const Canvas = ({
           {shelf.comparing ? (
             <Compare topicId={topicId} shelf={shelf} />
           ) : (
-            <Result topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} source={source} shelf={shelf} />
+            <Result topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} />
           )}
         </>
       ) : spec.error ? (

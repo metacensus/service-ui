@@ -85,6 +85,17 @@ describe("the studies list", () => {
     expect(markup({ defaultExpanded: ["p1"] })).not.toContain("data-source");
   });
 
+  it("draws each study's estimate and n through the slot, as the cells of its standing row", () => {
+    const source = vi.fn(({ children }) => <span data-source>{children}</span>);
+    const html = markup({ source });
+    const references = source.mock.calls.map(([slot]) => slot.reference);
+    expect(references).toEqual(expect.arrayContaining(["p1-0/effect_size", "p1-0/n_total"]));
+    expect(html).toContain('<span data-source="true">1.8 (95% CI 1.1–2.9)</span>');
+    expect(html).toContain('<span data-source="true">120</span>');
+    // A study with no estimate draws its dash plain.
+    expect(references).not.toContain("p4-0/effect_size");
+  });
+
   it("shows a previewed proposal's state on its study", () => {
     const rows = studyRows(spec.comparability, known, results, [
       { part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed },

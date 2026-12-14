@@ -19,9 +19,10 @@ const PrintedAt = ({ printed, name }: { printed: Printed; name: SourceCardProps[
       anchor: {
         "@context": "http://www.w3.org/ns/anno.jsonld",
         type: "Annotation",
-        target: { source: { sha256: "" }, selector: [{ type: "TextQuoteSelector", exact: printed.evidence.text }] },
+        target: { source: { sha256: printed.paperId }, selector: [{ type: "TextQuoteSelector", exact: printed.evidence.text }] },
       },
     }}
+    resolution="approximate"
     source={{ sha256: printed.paperId, title: name(printed.paperId), cite: name(printed.paperId) }}
     noPageLabel={whereOf(printed.evidence)}
   />

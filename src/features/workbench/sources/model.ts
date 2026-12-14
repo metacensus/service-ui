@@ -1,4 +1,4 @@
-import { ResultEvidence_Kind, type Analysis, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
+import { ResultEvidence_Kind, type Analysis, type AnalysisSpec, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
 import type { Quote } from "../chat/seam";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
 import { obtained, printedCell } from "../studies/model";
@@ -17,6 +17,8 @@ export type Source = {
   how: string;
   /** Empty for a value no paper prints, one the runner computed from the studies. */
   printed: Printed[];
+  /** The values its passage prints, as the paper prints them, which focus mode searches for after the passage's words. */
+  sought: string[];
 };
 
 /** What a reference resolves against: the analysis in view, and the run's frame and results by paper. */
@@ -25,6 +27,27 @@ export type SourceContext = {
   run?: Run;
   results: ReadonlyMap<string, Result>;
 };
+
+/** What a section's sourced values are read against. */
+export type SourceReads = {
+  topicId: string;
+  /** The run the values were read from, and the schema version its rows are of. */
+  runId: string | undefined;
+  schemaVersion: string | undefined;
+  analysis?: Analysis;
+  /** The papers whose results the values rest on; every paper of the run when unset. */
+  paperIds?: readonly string[];
+};
+
+/** A result's reads: the run and schema version of the revision it ran from,
+ *  which may not be the spec in view's, and the papers of its pooled studies. */
+export const sourceReads = (topicId: string, analysis: Analysis | undefined, revision: AnalysisSpec | undefined): SourceReads => ({
+  topicId,
+  runId: revision?.selection?.runId,
+  schemaVersion: revision?.selection?.schemaVersion,
+  analysis,
+  paperIds: (analysis && findingsOf(analysis.findings).pooled?.rows.map((row) => row.paperId)) ?? [],
+});
 
 const interval = (values: ReturnType<typeof valuesOf>, estimate: string, lower: string, upper: string) =>
   `${resolve(values, estimate)} (95% CI ${resolve(values, lower)} to ${resolve(values, upper)})`;
@@ -44,12 +67,15 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
         value: interval(values, pooled.estimate, pooled.ci95Lower, pooled.ci95Upper),
         how: `Pooled by step ${pooled.step} from ${plural(pooled.rows.length, "study", "studies")}`,
         printed: [],
+        sought: [],
       };
     const row = pooled.rows.find((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
     if (row && reference === row.weight)
-      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${pooled.step}`, printed: [] };
+      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${pooled.step}`, printed: [], sought: [] };
     if (row) {
       const result = context.results.get(row.paperId);
+      // Until the paper's result is read, where its cells are printed is not known.
+      if (row.from.length > 0 && !result) return undefined;
       const printed = row.from.flatMap((cell) => cellEvidence(result, cell.rowId, cell.field));
       const fields = [...new Set(row.from.map((cell) => cell.field.replaceAll("_", " ")))];
       return {
@@ -58,18 +84,20 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
         value: interval(values, row.estimate, row.ci95Lower, row.ci95Upper),
         how: `Rebuilt by step ${pooled.step}${fields.length ? ` from the row's ${fields.join(", ")}` : ""}`,
         printed,
+        sought: row.from.map((cell) => printedCell(cellOf(result, cell.rowId, cell.field))).filter(Boolean),
       };
     }
   }
   const [step = "", name = reference] = reference.split("/");
-  return { label: name.replaceAll("_", " "), value: resolve(values, reference), how: `Recorded by step ${step}`, printed: [] };
+  return { label: name.replaceAll("_", " "), value: resolve(values, reference), how: `Recorded by step ${step}`, printed: [], sought: [] };
 }
 
 const rowOf = (result: Result | undefined, rowId: string) => result?.rows.find((r) => r.key === rowId);
 
+const cellOf = (result: Result | undefined, rowId: string, field: string) => rowOf(result, rowId)?.cells.find((c) => c.field === field);
+
 function cellEvidence(result: Result | undefined, rowId: string, field: string): Printed[] {
-  const cell = rowOf(result, rowId)?.cells.find((c) => c.field === field);
-  return (cell?.evidenceKeys ?? []).flatMap((key) => {
+  return (cellOf(result, rowId, field)?.evidenceKeys ?? []).flatMap((key) => {
     const evidence = result?.evidence.find((e) => e.key === key);
     return evidence ? [{ paperId: result!.paperId, evidence }] : [];
   });
@@ -81,14 +109,16 @@ function cellSource(reference: string, { run, results }: SourceContext): Source 
   if (at < 0) return undefined;
   const [rowId, field] = [reference.slice(0, at), reference.slice(at + 1)];
   const result = [...results.values()].find((r) => rowOf(r, rowId));
-  const cell = rowOf(result, rowId)?.cells.find((c) => c.field === field);
+  const cell = cellOf(result, rowId, field);
   if (!result || !cell) return undefined;
+  const value = printedCell(cell);
   return {
     label: field.replaceAll("_", " "),
     paperId: result.paperId,
-    value: printedCell(cell),
+    value,
     how: obtained(run, field, result.schemaVersion) || "As the run recorded it",
     printed: cellEvidence(result, rowId, field),
+    sought: [value],
   };
 }
 
@@ -116,5 +146,5 @@ export const quoteOf = (source: Source, name: (paperId: string) => string): Quot
   text: source.value,
 });
 
-/** What focus mode searches its PDF for, best first: the passage's words, then the value as printed. */
-export const soughtOf = (source: Source, printed: Printed) => [printed.evidence.text, source.value.split(" ")[0] ?? ""].filter(Boolean);
+/** What focus mode searches its PDF for, best first: the passage's words, then each value as the paper prints it. */
+export const soughtOf = (source: Source, printed: Printed) => [printed.evidence.text, ...source.sought].filter(Boolean);

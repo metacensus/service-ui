@@ -50,6 +50,17 @@ describe("the result's sourced values", () => {
     expect(sourced).toContain('times those of non-carriers (95% CI <span data-ref="s1/ci95_lower">1.30</span>');
   });
 
+  it("draw a value the receipt lacks as a dash, outside the slot", () => {
+    const analysis = fixture.analyses[0]!;
+    const lacking = { ...analysis, receipt: { ...analysis.receipt!, values: analysis.receipt!.values.filter((v) => v.ref !== "s1/i_squared") } };
+    const html = renderToStaticMarkup(
+      <ResultView analysis={lacking} number={1} revision={fixture.specs[0]} member="Ada" name={name} source={({ reference, children }) => <span data-ref={reference}>{children}</span>} />,
+    );
+    expect(sourced).toContain('data-ref="s1/i_squared"');
+    expect(html).not.toContain('data-ref="s1/i_squared"');
+    expect(html).toContain('data-ref="s1/tau_squared"');
+  });
+
   it("are drawn as their words without a slot", () => {
     const plain = renderToStaticMarkup(<ResultView analysis={fixture.analyses[0]} number={1} revision={fixture.specs[0]} member="Ada" name={name} />);
     expect(plain).not.toContain("data-ref");

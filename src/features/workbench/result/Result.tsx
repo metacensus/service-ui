@@ -7,6 +7,8 @@ import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
 import { retryUnlessRefused } from "../entry/useDataSets";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
+import { sourceReads } from "../sources/model";
+import { useSources } from "../sources/Sourced";
 import type { ShelfState } from "../shelf/useShelf";
 import { ForestPlot, forestScale, type ForestEstimate, type ForestRow } from "./ForestPlot";
 import { Headline } from "./Headline";
@@ -43,8 +45,9 @@ export type ResultViewProps = {
 const through = (view: ResultViewProps, reference: string, children: ReactNode) =>
   view.source ? view.source({ reference, children }) : children;
 
-/** The value `ref` names, as written, drawn through the source slot. */
-const shown = (values: Values, ref: string, view: ResultViewProps) => through(view, ref, resolve(values, ref));
+/** The value `ref` names, as written, drawn through the source slot; a dash, plain, for one the receipt lacks. */
+const shown = (values: Values, ref: string, view: ResultViewProps) =>
+  values.has(ref) ? through(view, ref, resolve(values, ref)) : resolve(values, ref);
 
 /** The narrative with each `{ref}` its value, each drawn through the source slot. */
 const narrated = (text: string, values: Values, view: ResultViewProps) =>
@@ -246,7 +249,8 @@ export function ResultView(view: ResultViewProps) {
 }
 
 /** The analysis in view on the shelf, with the revision it ran from, the member who ran it and the papers' titles. */
-const Result = ({ topicId, shelf, source }: SectionProps & { shelf: ShelfState }) => {
+/** The result's values open their sources in the run its revision read, not the run of the spec in view. */
+const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) => {
   const analysis = shelf.selected;
   const revision = useQuery({
     queryKey: ["analysis-spec-revision", topicId, analysis?.analysisSpecId, analysis?.specRevision],
@@ -258,6 +262,7 @@ const Result = ({ topicId, shelf, source }: SectionProps & { shelf: ShelfState }
   const pooled = analysis !== undefined && findingsOf(analysis.findings).pooled !== undefined;
   const papers = useQuery({ ...papersQuery(topicId), enabled: pooled });
   const users = useUsers();
+  const source = useSources(sourceReads(topicId, analysis, revision.data), chat);
   const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
   const member = analysis && (users.data?.find((user) => user.id === analysis.userId)?.name || analysis.userId);
   return (

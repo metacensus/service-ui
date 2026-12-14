@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { Analysis } from "@metacensus/library-api";
 import { Popover } from "@metacensus/library-ui";
 import { pulse } from "../chat/focused";
 import type { SectionChat, SourceSlot } from "../shell/section";
 import { useSourceData, type SourceData } from "./data";
 import { FocusMode } from "./FocusMode";
-import { quoteOf, soughtOf, sourceOf, type Printed, type Source } from "./model";
+import { quoteOf, soughtOf, sourceOf, type Printed, type Source, type SourceReads } from "./model";
 import { SourceCard } from "./SourceCard";
 import "./sources.css";
 
-// stand-in: library-ui#613
+// stand-in: library-ui#613. SourceRef, which the Design names, previews a
+// value's places on hover and hands a click to `onOpen`, but no Popover opens
+// from there: library-ui's Popover opens only from its own trigger, so the
+// trigger is the Popover's, styled as SourceRef in sources.css.
 /** Popover's content as its React Aria dialog calls a function child, with
  *  the close the overlay review is to give it, so an action inside can close it. */
 const closing = (content: (close: () => void) => ReactNode) => (({ close }: { close: () => void }) => content(close)) as unknown as ReactNode;
@@ -87,15 +89,21 @@ function Sourced({ source, data, chat, onReach, children }: SourcedProps) {
   );
 }
 
-/** The canvas's source slot: each value a section draws through it opens its
+/** A section's source slot: each value it draws through the slot opens its
  *  source. What sources resolve against is read once the member first
- *  reaches one, so a canvas never opened to its sources reads nothing more. */
-export function useSources(topicId: string, runId: string | undefined, schemaVersion: string | undefined, analysis: Analysis | undefined, chat: SectionChat): SourceSlot {
+ *  reaches one, so a section never opened to its sources reads nothing more;
+ *  once the reads settle, a value whose source is still unknown is drawn plain. */
+export function useSources(reads: SourceReads, chat: SectionChat): SourceSlot {
   const [wanted, setWanted] = useState(false);
-  const data = useSourceData(topicId, runId, schemaVersion, analysis, wanted);
-  return ({ reference, children }) => (
-    <Sourced source={sourceOf(reference, data)} data={data} chat={chat} onReach={() => setWanted(true)}>
-      {children}
-    </Sourced>
-  );
+  const data = useSourceData(reads, wanted);
+  return ({ reference, children }) => {
+    const source = sourceOf(reference, data);
+    return !source && data.settled ? (
+      children
+    ) : (
+      <Sourced source={source} data={data} chat={chat} onReach={() => setWanted(true)}>
+        {children}
+      </Sourced>
+    );
+  };
 }

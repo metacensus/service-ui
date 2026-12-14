@@ -10,7 +10,7 @@ const words = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, 
  *  focused element as it reads, named by its section's heading. None outside
  *  the canvas, in a field the member types in, or for an element with no words. */
 export function askedOf(target: Element): Asked | undefined {
-  if (!target.closest("[data-wb-canvas]") || target.closest("input, textarea, select, [contenteditable='true']")) return undefined;
+  if (!target.closest("[data-wb-canvas]") || target.closest("input, textarea, select") || (target as HTMLElement).isContentEditable) return undefined;
   const marked = target.closest("[data-wb-element]");
   if (marked)
     return {
