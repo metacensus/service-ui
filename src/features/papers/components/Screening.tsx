@@ -3,6 +3,7 @@ import { VoteDialog } from "@/features/consensus-statements";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { topicVotesQuery } from "@/hooks/useProps";
+import type { PropRecord } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -16,7 +17,6 @@ import {
   Textarea,
   useToast,
 } from "@metacensus/library-ui";
-import type { PropRecord } from "@metacensus/library-api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { type FormEvent, useState } from "react";

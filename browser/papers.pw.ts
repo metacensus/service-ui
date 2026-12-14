@@ -197,10 +197,8 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
     route.fulfill(json({ items: new URL(route.request().url()).searchParams.has("paperId") ? [screen, stray] : [screen] }))
   );
   await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: votes })));
-  const cast: unknown[] = [];
   await page.route(`**${api}/topic/t1/prop/s1/vote`, (route) => {
     const body = route.request().postDataJSON();
-    cast.push(body);
     const vote: VoteSigned = { recorded: "2026-01-04T00:00:00Z", content: body.content };
     votes.push(vote);
     return route.fulfill(json(vote));
@@ -212,7 +210,7 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
   await expect(drawer.getByText("It fits the topic's criteria.")).toBeVisible();
   await expect(drawer.getByText("About another paper.")).toHaveCount(0);
-  await expect(drawer.getByText("For 0 · Against 0 · Abstain 0", { exact: false })).toBeVisible();
+  await expect(drawer.getByText("For 0 · Against 0 · Abstain 0")).toBeVisible();
 
   await drawer.getByRole("button", { name: "Vote", exact: true }).click();
   const vote = page.getByRole("dialog", { name: "Vote on the screening" });
@@ -220,8 +218,8 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   await vote.getByRole("button", { name: "Cast vote" }).click();
 
   await expect(vote).toHaveCount(0);
-  await expect(drawer.getByText("For 1 · Against 0 · Abstain 0", { exact: false })).toBeVisible();
+  await expect(drawer.getByText("For 1 · Against 0 · Abstain 0")).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Change your vote" })).toBeVisible();
-  expect(cast).toHaveLength(1);
-  expect((cast[0] as { content: unknown }).content).toMatchObject({ propId: "s1", position: "For" });
+  expect(votes).toHaveLength(1);
+  expect(votes[0].content).toMatchObject({ propId: "s1", position: "For" });
 });
