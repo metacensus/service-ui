@@ -30,7 +30,12 @@ const publication: Publication = {
   id: "pub1",
   recorded: "2026-01-01T00:00:00Z",
   doi: "10.1000/xyz",
-  identifiers: [],
+  identifiers: [
+    { scheme: Identifier_Scheme.Doi, value: "10.1000/xyz" },
+    { scheme: Identifier_Scheme.Pmid, value: "12345" },
+    { scheme: Identifier_Scheme.Pmcid, value: "PMC987654" },
+    { scheme: Identifier_Scheme.Unspecified, value: "unlabelled-value" },
+  ],
   pmid: "12345",
   title: "Sleep and memory",
   journal: "Journal of Sleep",
@@ -128,8 +133,8 @@ test("the paper page shows its publication", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sleep and memory" })).toBeVisible();
   await expect(page.getByText("Journal of Sleep · 2021 Mar 4")).toBeVisible();
   await expect(page.getByText("Jane Smith, Sleep Study Group")).toBeVisible();
-  await expect(page.getByText("10.1000/xyz")).toBeVisible();
-  await expect(page.getByText("12345")).toBeVisible();
+  await expect(page.getByText("DOI 10.1000/xyz · PMID 12345 · PMCID PMC987654")).toBeVisible();
+  await expect(page.getByText("unlabelled-value")).toHaveCount(0);
   await expect(page.getByText("Sleep helps memory.")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

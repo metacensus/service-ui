@@ -7,6 +7,7 @@ import {
   PageHeader,
 } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
+import { identifiersLine } from "./identifiers";
 import { paperQuery } from "./queries";
 import { Versions } from "./Versions";
 
@@ -24,11 +25,10 @@ export default function Paper({ topicId, paperId }: { topicId: string; paperId: 
       <ErrorState onRetry={() => void refetch()}>The paper could not be loaded.</ErrorState>
     );
 
-  const { title, journal, published, doi, pmid, abstract, authors } = data.publication;
+  const { title, journal, published, identifiers, abstract, authors } = data.publication;
   const items = [
     { label: "Authors", value: authors.map(name).filter(Boolean).join(", ") },
-    { label: "DOI", value: doi },
-    { label: "PMID", value: pmid },
+    { label: "Identifiers", value: identifiersLine(identifiers) },
     { label: "Published", value: published },
   ].filter((item) => item.value);
 
