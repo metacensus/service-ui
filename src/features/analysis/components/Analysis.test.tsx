@@ -66,11 +66,11 @@ describe("Analysis", () => {
     expect(markup).toContain("No evidence questions are waiting for you.");
   });
 
-  it("says evidence questions are not available yet when the review routes answer 501", () => {
+  it("says evidence questions are not available yet, with no Try again, when the review routes answer unavailable", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue({
       data: undefined,
-      error: new ApiError("GET", "/topic/t1/question", 501, ""),
+      error: new ApiError("GET", "/topic/t1/question", 503, JSON.stringify({ error: "", code: "unavailable" })),
       isPending: false,
       isError: true,
       refetch: vi.fn(),
@@ -78,6 +78,7 @@ describe("Analysis", () => {
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
     expect(markup).toContain("Evidence questions are not available yet.");
     expect(markup).not.toContain("could not be loaded");
+    expect(markup).not.toContain("Try again");
   });
 
   it("says only members see the questions, with no Try again, when the read answers 403 not_member", () => {
@@ -99,7 +100,7 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue({
       data: undefined,
-      error: new ApiError("GET", "/topic/t1/question", 503, JSON.stringify({ error: "", code: "unavailable" })),
+      error: new ApiError("GET", "/topic/t1/question", 500, JSON.stringify({ error: "", code: "internal" })),
       isPending: false,
       isError: true,
       refetch: vi.fn(),
