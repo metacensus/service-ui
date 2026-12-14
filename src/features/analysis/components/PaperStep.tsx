@@ -14,13 +14,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, type MouseEvent } from "react";
 import {
-  notServed,
   paperHeadingQuery,
   pdfSourceQuery,
   questionDataQuery,
   useWalk,
   type PaperHeading,
 } from "../data/review";
+import { notServed } from "../hooks/useEvidenceQuestions";
 import {
   draftOf,
   firstOpen,

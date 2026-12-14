@@ -10,12 +10,7 @@ import {
   type ProtocolElement,
   type Question,
 } from "@metacensus/library-api";
-import type { EvidenceQuestion } from "./evidenceQuestion";
 import type { ExtractionValue } from "@/features/extraction";
-
-/** The part of a topic's evidence question the review walks: its text and the
- *  papers it rests on, in order. */
-export type ReviewQuestion = Pick<EvidenceQuestion, "id" | "text" | "paperIds">;
 
 /** The question as its walk reads it: its text, its papers in order, and the
  *  methodology its criteria come from. */

@@ -1,6 +1,7 @@
 import { ErrorState, LoadingState } from "@metacensus/library-ui";
 import { Navigate } from "@tanstack/react-router";
-import { notServed, useWalk } from "../data/review";
+import { useWalk } from "../data/review";
+import { notServed } from "../hooks/useEvidenceQuestions";
 import { firstOpenPaper, paperCriteria } from "../model/review";
 import { ReviewNotAvailable, useReview } from "./QuestionReview";
 

@@ -9,6 +9,10 @@ const render = (props = loaded([question]), votes = loaded<VoteRecord[]>([])) =>
   renderToStaticMarkup(<Question propsQuery={props} votesQuery={votes} onPropose={() => {}} />);
 
 describe("Question", () => {
+  it("says when no votes are cast", () => {
+    expect(render()).toContain("No votes cast yet.");
+  });
+
   it("is loading while the props are pending", () => {
     expect(render(pending())).toContain("Loading the question");
   });
@@ -26,7 +30,8 @@ describe("Question", () => {
   it("shows the question and its tally, and no outcome", () => {
     const html = render(loaded([question]), loaded([{ position: "For" } as VoteRecord]));
     expect(html).toContain("Does it work?");
-    expect(html).toContain("1 for");
+    expect(html).toContain('role="meter"');
+    expect(html).toContain("1 of 1 vote");
     expect(html).not.toMatch(/passed|failed|locked/i);
   });
 });

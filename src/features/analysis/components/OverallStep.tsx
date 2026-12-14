@@ -11,7 +11,8 @@ import type { Methodology } from "@metacensus/library-api";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ComponentProps } from "react";
-import { notServed, paperHeadingQuery, useWalk, type PaperHeading } from "../data/review";
+import { paperHeadingQuery, useWalk, type PaperHeading } from "../data/review";
+import { notServed } from "../hooks/useEvidenceQuestions";
 import {
   ACROSS,
   draftOf,

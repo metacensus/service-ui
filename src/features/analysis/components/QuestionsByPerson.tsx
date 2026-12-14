@@ -1,14 +1,15 @@
-import { heldBy, type EvidenceQuestion } from "../model/evidenceQuestion";
+import type { Question } from "@metacensus/library-api";
+import { heldBy } from "../model/evidenceQuestion";
 import { categoryHues } from "../model/colour";
 import { CategoryMark, QuestionLink, referenceCount, type Person } from "./shared";
 
 type Props = {
   topicId: string;
-  questions: readonly EvidenceQuestion[];
+  questions: readonly Question[];
   people: readonly Person[];
 };
 
-const Tile = ({ topicId, q, hue }: { topicId: string; q: EvidenceQuestion; hue: string }) => (
+const Tile = ({ topicId, q, hue }: { topicId: string; q: Question; hue: string }) => (
   <li className="flex h-28 flex-col justify-between overflow-hidden rounded-md border p-2 text-sm" style={{ borderLeft: `4px solid ${hue}` }}>
     <p className="line-clamp-3">
       <QuestionLink topicId={topicId} question={q} />
@@ -26,7 +27,7 @@ const QuestionsByPerson = ({ topicId, questions, people }: Props) => {
     <div className="flex gap-4 overflow-x-auto">
       {people.map((person) => {
         const { open, answered } = heldBy(questions, person.id);
-        const lane = (label: string, list: EvidenceQuestion[]) => (
+        const lane = (label: string, list: Question[]) => (
           <ul aria-label={`${person.name}, ${label}`} className="flex min-h-40 flex-1 flex-col-reverse justify-start gap-2">
             {list.map((q) => (
               <Tile key={q.id} topicId={topicId} q={q} hue={hues.get(q.category)!} />

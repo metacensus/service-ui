@@ -10,8 +10,7 @@ import {
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
-import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
-import type { QuestionData, ReviewQuestion } from "../model/review";
+import type { QuestionData } from "../model/review";
 
 // One query per record. The API serves no paper file or question data yet, so
 // those reads are the absence they would return: a route replaces its queryFn
@@ -30,12 +29,6 @@ const code = (error: unknown) => {
     return undefined;
   }
 };
-
-export const reviewQuestionQuery = (topicId: string, questionId: string) =>
-  queryOptions({
-    ...evidenceQuestionsQuery(topicId),
-    select: (questions): ReviewQuestion | null => questions.find((q) => q.id === questionId) ?? null,
-  });
 
 /** The question a walk reviews. */
 export const walkQuestionQuery = (topicId: string, questionId: string) =>
@@ -154,10 +147,6 @@ export const paperHeadingQuery = (topicId: string, paperId: string) =>
       };
     },
   });
-
-// protocol's `unavailable()` could take 501 too, and this would be it.
-/** Every review route answers 501 until its store lands. */
-export const notServed = (error: unknown) => status(error) === 501;
 
 /** Why a save failed, in words; `missing` names what a submission lacks. */
 export function saveError(error: unknown, missing: readonly string[] = []): string {

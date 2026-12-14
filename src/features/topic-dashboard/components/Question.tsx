@@ -1,10 +1,9 @@
-import VoteBar from "@/components/partials/VoteBar";
-import { tallyVotes } from "@/components/partials/voteTally";
 import AsyncSection from "@/components/shared/AsyncSection";
 import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { PropRecord, VoteRecord } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { questionOf } from "../model";
+import VoteMeters from "./VoteMeters";
 
 type QuestionProps = {
   propsQuery: UseQueryResult<PropRecord[], Error>;
@@ -37,7 +36,7 @@ const Question = ({ propsQuery, votesQuery, onPropose }: QuestionProps) => (
             error={<ErrorState onRetry={() => void votesQuery.refetch()}>Could not load the votes on this question.</ErrorState>}
             className="max-w-xl"
           >
-            {(votes) => <VoteBar tally={tallyVotes(votes)} />}
+            {(votes) => <VoteMeters votes={votes} />}
           </AsyncSection>
         </div>
       )}
