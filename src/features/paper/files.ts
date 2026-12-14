@@ -44,7 +44,6 @@ export const stageLabel = (stage: Stage): string =>
 export const versionLabel = ({ stage, published }: PublicationVersion): string =>
   [stageLabel(stage), published].filter(Boolean).join(" · ");
 
-/** The reader's source for a file, fetched with the session's token. */
 export const fileSource = (publicationId: string, publicationFileId: string, sha256: string) =>
   ({
     url: apiClient.getPublicationFile({ publicationId, publicationFileId }),

@@ -42,13 +42,6 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
   const title = new Map(papers.map((p) => [p.id, p.publication?.title || p.id]));
   const publication = new Map(papers.map((p) => [p.id, p.publicationId]));
   const file = new Map(run.papers.map((p) => [p.paperId, p.publicationFileId]));
-  const pdfOf = (paperId: string): string => {
-    const publicationId = publication.get(paperId);
-    const publicationFileId = file.get(paperId);
-    return publicationId && publicationFileId
-      ? apiClient.getPublicationFile({ publicationId, publicationFileId })
-      : "";
-  };
   return {
     run_id: run.id,
     domain: "",
@@ -58,7 +51,12 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
     schema_version: results[0]?.schemaVersion ?? "",
     has_eval: false,
     papers: results.map((r): PaperMeta => {
-      const pdf = pdfOf(r.paperId);
+      const publicationId = publication.get(r.paperId);
+      const publicationFileId = file.get(r.paperId);
+      const pdf =
+        publicationId && publicationFileId
+          ? apiClient.getPublicationFile({ publicationId, publicationFileId })
+          : "";
       return {
         paper_id: r.paperId,
         document_id: r.paperId,
