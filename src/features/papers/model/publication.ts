@@ -26,7 +26,7 @@ const SCHEME_LABELS: Record<Identifier_Scheme, string> = {
   [Identifier_Scheme.Handle]: "Handle",
 };
 
-/** A work's identifiers on one line: "PMID 31452104 · DOI 10.1000/xyz123". */
+/** A work's identifiers on one line: "DOI 10.1000/xyz123 · PMID 31452104". */
 export const identifiersLine = (identifiers: Identifier[]): string =>
   identifiers.map(({ scheme, value }) => `${SCHEME_LABELS[scheme]} ${value}`.trim()).join(" · ");
 
