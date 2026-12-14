@@ -36,7 +36,7 @@ const columns = (stage: (row: PaperRow) => string, screen: (row: PaperRow) => vo
   },
   {
     key: "screen",
-    header: "Screening",
+    header: "Screen",
     value: () => "",
     render: (row) => (
       <Button variant="text" onClick={() => screen(row)} aria-label={`Screen ${row.publication.title}`}>

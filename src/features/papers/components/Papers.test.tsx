@@ -94,10 +94,13 @@ describe("the papers list", () => {
       { id: "s1", topicId: "t1", type: Prop_Type.PaperScreen, description: "", authorId: "u1", subject: { paperId: "p1" } },
     ]);
 
-    const markup = render(queryClient, <Papers topicId="t1" />);
+    const rows = render(queryClient, <Papers topicId="t1" />)
+      .split("<tbody")[1]
+      .split("<tr")
+      .slice(1);
 
-    expect(markup).toContain("Screening");
-    expect(markup).toContain("Abstracts Gathered");
+    expect(rows.find((row) => row.includes(">Screened<"))).toContain(">Screening<");
+    expect(rows.find((row) => row.includes(">Not screened<"))).toContain(">Abstracts Gathered<");
   });
 
   it("says when the topic has no papers", () => {
