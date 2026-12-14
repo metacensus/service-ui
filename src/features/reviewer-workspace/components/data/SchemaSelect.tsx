@@ -1,8 +1,8 @@
 // Data → Table selection: scope, group, category and item pickers over papers as rows; each row opens its study tree.
 
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Info, Search, X } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Check, ChevronRight, Info, Search } from "lucide-react";
+import { Chip, Combobox } from "@metacensus/library-ui";
 import { MembershipEditor, type MembershipEditorOutcome } from "@/features/reviewer-workspace/components/MembershipEditor";
 import type { WorkingSetControls } from "@/features/reviewer-workspace/hooks/useWorkingSet";
 import { demoLabel, orderFeatured } from "@/features/reviewer-workspace/model/drilldown/demoLabels";
@@ -161,7 +161,7 @@ function StepLabel({ n, children }: { n: number; children: ReactNode }) {
 }
 
 /** A selectable pill. Colored when it is itself a term (bubble color); dark outline when chosen but split into items. */
-function Chip({
+function TermToggle({
   label,
   count,
   chosen,
@@ -406,7 +406,7 @@ export default function SchemaSelect({
                 const selected = Boolean(chosen[category.key]);
                 const papers = papersWith(category);
                 return (
-                  <Chip
+                  <TermToggle
                     key={category.key}
                     label={category.label}
                     count={papers}
@@ -480,29 +480,15 @@ export default function SchemaSelect({
       <div className="mt-6 flex flex-col gap-3">
         {terms.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            {terms.map((term) => {
-              const color = colorOf(term);
-              return (
-                <span
-                  key={term.key}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pl-2.5 pr-1 text-sm font-medium"
-                  style={{ backgroundColor: color.soft, borderColor: color.ring, color: color.text }}
-                >
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color.dot }} />
-                  <span className="min-w-0 truncate">
-                    {term.item !== undefined ? term.label : `Any ${/^.[a-z]/.test(term.label) ? term.label.replace(/^./, (c) => c.toLowerCase()) : term.label}`}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${term.label}`}
-                    onClick={() => removeTerm(term)}
-                    className="grid h-5 w-5 shrink-0 place-items-center rounded-full hover:bg-black/5"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                </span>
-              );
-            })}
+            {terms.map((term) => (
+              <TermChip
+                key={term.key}
+                color={colorOf(term)}
+                onRemove={() => removeTerm(term)}
+              >
+                {term.item !== undefined ? term.label : `Any ${/^.[a-z]/.test(term.label) ? term.label.replace(/^./, (c) => c.toLowerCase()) : term.label}`}
+              </TermChip>
+            ))}
             <button
               type="button"
               onClick={() => setState((current) => ({ ...current, selection: {} }))}
@@ -861,7 +847,7 @@ function ItemPanel({
       </div>
       <div className="flex flex-wrap gap-2">
         {[...pickedOutsidePreview, ...shown].map((item) => (
-          <Chip
+          <TermToggle
             key={item.id}
             label={item.label}
             count={item.papers}
@@ -876,7 +862,7 @@ function ItemPanel({
       {tagOffer && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-sm text-foreground">
           <span>Often typed by its {tagOffer.name} instead:</span>
-          <Chip
+          <TermToggle
             label={`${tagOffer.included ? "" : "+ "}${tagOffer.label}`}
             count={tagOffer.papers}
             chosen={tagOffer.included}
@@ -914,80 +900,52 @@ function PaperPicker({
   onToggle: (paperId: string) => void;
   badgeOf: (paperId: string) => string | undefined;
 }) {
-  const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-  const shown = papers.filter(
-    (paper) =>
-      !needle ||
-      [paper.title, paper.journal, paper.author, paper.year].some((part) => String(part ?? "").toLowerCase().includes(needle))
-  );
   return (
     <div className="flex flex-col gap-2">
-      <Popover>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className="inline-flex h-10 w-full items-center justify-between gap-2 rounded-md border border-mc-line-input bg-white px-3 text-sm font-medium text-foreground shadow-sm hover:bg-secondary/50 focus:outline-hidden focus:ring-2 focus:ring-ring/20 md:w-96"
-          >
-            <span className={picked.length ? "" : "text-muted-foreground"}>
-              {picked.length === 0 ? "Select papers" : `${picked.length} ${picked.length === 1 ? "paper" : "papers"} selected`}
-            </span>
-            <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-[min(24rem,calc(100vw-2rem))] p-0">
-          <div className="border-b p-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
-              <input
-                aria-label="Find papers"
-                autoFocus
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Author, year or journal"
-                className="h-9 w-full rounded-md border border-mc-line-input bg-white pl-8 pr-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-ring/20"
-              />
-            </div>
-          </div>
-          <div role="listbox" aria-multiselectable className="max-h-80 overflow-y-auto py-1">
-            {shown.map((paper) => {
-              const on = picked.includes(paper.paper_id);
-              const badge = badgeOf(paper.paper_id);
-              const color = colorFor(paper.paper_id);
-              return (
-                <button
-                  key={paper.paper_id}
-                  type="button"
-                  role="option"
-                  aria-selected={on}
-                  onClick={() => onToggle(paper.paper_id)}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-secondary/50"
-                >
-                  <span
-                    className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${on ? "border-transparent text-white" : "border-mc-line-input"}`}
-                    style={on ? { backgroundColor: color?.dot ?? "var(--mc-ink)" } : undefined}
-                  >
-                    {on && <Check className="h-3 w-3" aria-hidden />}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-foreground">{paperName(paper)}</span>
-                  {badge && <span className="shrink-0 text-[11px] font-semibold text-mc-ink-accent">{badge}</span>}
-                </button>
-              );
-            })}
-            {shown.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">No papers match.</p>}
-          </div>
-        </PopoverContent>
-      </Popover>
+      <Combobox<PaperIndex>
+        aria-label="Add a paper"
+        items={papers.filter((paper) => !picked.includes(paper.paper_id))}
+        itemKey={(paper) => paper.paper_id}
+        itemLabel={paperName}
+        renderItem={(paper) => (
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="min-w-0 flex-1 truncate">{paperName(paper)}</span>
+            {badgeOf(paper.paper_id) && (
+              <span className="shrink-0 text-[11px] font-semibold text-mc-ink-accent">{badgeOf(paper.paper_id)}</span>
+            )}
+          </span>
+        )}
+        value={null}
+        onChange={(id) => id && onToggle(id)}
+        placeholder="Add a paper"
+        openOn="focus"
+        emptyLabel="No papers match"
+        className="md:w-96"
+      />
       {picked.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {picked.map((id) => {
             const paper = papers.find((entry) => entry.paper_id === id);
             return (
-              <Chip key={id} label={paper ? paperName(paper) : id} chosen color={colorFor(id)} onClick={() => onToggle(id)} title="Click to remove" />
+              <TermChip key={id} color={colorFor(id)} onRemove={() => onToggle(id)}>
+                {paper ? paperName(paper) : id}
+              </TermChip>
             );
           })}
         </div>
       )}
     </div>
+  );
+}
+
+/** A picked search term: a grey Chip with a dot of the term's colour. */
+function TermChip({ color, onRemove, children }: { color?: TermColor; onRemove: () => void; children: string }) {
+  return (
+    <Chip family="grey" onRemove={onRemove} className="inline-flex max-w-full items-center">
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        {color && <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color.dot }} />}
+        <span className="min-w-0 truncate">{children}</span>
+      </span>
+    </Chip>
   );
 }
