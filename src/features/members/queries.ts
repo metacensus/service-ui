@@ -42,4 +42,4 @@ export const joinMembers = (
   }));
 
 export const memberName = (member: TopicMember): string =>
-  member.user?.name ?? (member.userPending ? "Loading…" : member.id);
+  member.user?.name || (member.userPending ? "Loading…" : member.id);
