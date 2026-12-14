@@ -7,7 +7,8 @@ import {
   type AnalysisSpecCreateRequest,
   type AnalysisSpecUpdateRequest,
 } from "@metacensus/library-api";
-import { latestSpecs, sampleFixture, TOPIC, type Fixture } from "./fixtures";
+import { latestSpecs, outcome, sampleFixture, TOPIC, type AnalysisOptions, type AnalysisState, type Fixture } from "./fixtures";
+import { previewOf, studiesOf } from "./preview";
 
 export type FakeResponse = { status: number; body: unknown };
 
@@ -16,6 +17,10 @@ export type Fake = {
    *  no route for. The URL's path carries the API prefix. */
   handle(method: string, url: string, body?: unknown): FakeResponse | undefined;
   state(): Fixture;
+  /** Ends an analysis still `Running` in `state`, as its worker would post it:
+   *  the one `id` names, else the latest. A `Complete` one pools the studies
+   *  its revision's preview counts, unless `options` names them. */
+  finish(state: Exclude<AnalysisState, "Running">, options?: AnalysisOptions & { id?: string }): Analysis;
 };
 
 export type FakeOptions = {
@@ -60,7 +65,7 @@ export function createFake({ fixture = sampleFixture(), unavailable = false }: F
       comparability: content.comparability,
       plan: content.plan,
       changes: [],
-      preview: latest(id)?.preview,
+      preview: previewOf(content, fixture.runs, fixture.results),
     };
     specs.push(spec);
     return spec;
@@ -156,5 +161,19 @@ export function createFake({ fixture = sampleFixture(), unavailable = false }: F
     return analysis ? ok(analysis) : fail(404, "not_found");
   };
 
-  return { handle, state: () => ({ ...fixture, specs: [...specs], analyses: [...analyses] }) };
+  const finish: Fake["finish"] = (state, { id, ...options } = {}) => {
+    const running = analyses.filter((a) => a.status === Analysis_Status.Running && (!id || a.id === id)).at(-1);
+    if (!running) throw new Error(`no analysis${id ? ` ${id}` : ""} is running`);
+    const spec = revisions(running.analysisSpecId).find((s) => s.revision === running.specRevision);
+    const studies = options.studies ?? (spec && studiesOf(spec, fixture.runs, fixture.results));
+    const finished: Analysis = {
+      ...running,
+      recorded: new Date().toISOString(),
+      ...outcome(state, { ...options, studies, specRevision: running.specRevision }),
+    };
+    analyses[analyses.indexOf(running)] = finished;
+    return finished;
+  };
+
+  return { handle, finish, state: () => ({ ...fixture, specs: [...specs], analyses: [...analyses] }) };
 }

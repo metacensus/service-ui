@@ -1,0 +1,67 @@
+import { ApiError } from "@metacensus/library-api";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { FixtureBuilder } from "../fake/fixtures";
+import { inView } from "../shelf/useShelf";
+import { shelfTabs, ShelfView } from "../shelf/Shelf";
+import { RunBlockView } from "./RunBlock";
+import { runFailure, RunButtonView } from "./RunButton";
+
+const [complete, failed, running] = new FixtureBuilder()
+  .spec("s", { revision: 2 })
+  .analysis("a1", "s", "Complete")
+  .analysis("a2", "s", "Failed", { error: "The fit did not converge." })
+  .analysis("a3", "s", "Running")
+  .build().analyses;
+
+const block = (analysis: typeof complete, folded: boolean) =>
+  renderToStaticMarkup(<RunBlockView analysis={analysis!} folded={folded} onFoldedChange={vi.fn()} />);
+
+describe("the run block", () => {
+  it("shows a running run open, with its progress, however it is folded", () => {
+    const html = block(running, true);
+    expect(html).toContain("Running · rev 2 · Python");
+    expect(html).toContain('role="progressbar"');
+  });
+
+  it("folds an ended run to one line that reopens it, a failure's error in that line", () => {
+    expect(block(complete, true)).toContain("Run complete · rev 2 · Python");
+    expect(block(complete, true)).toContain("Show run");
+    expect(block(failed, true)).toContain("Run failed · rev 2 · Python: The fit did not converge.");
+    expect(block(complete, false)).toContain("Fitted revision 2");
+  });
+});
+
+describe("Run", () => {
+  it("waits for a sandbox before it can run", () => {
+    const html = renderToStaticMarkup(<RunButtonView sandbox={undefined} starting={false} error={undefined} onRun={vi.fn()} />);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Run<\/button>/);
+    expect(html).toContain("Choose a sandbox");
+  });
+
+  it("asks for the studies to be confirmed again when the revision is no longer confirmed", () => {
+    const unconfirmed = new ApiError("POST", "/api/topic/t1/analysis", 409, JSON.stringify({ error: "No member has confirmed this revision.", code: "unconfirmed" }));
+    expect(runFailure(unconfirmed)).toBe("This revision is no longer confirmed. Confirm the studies again to run them.");
+    expect(runFailure(new ApiError("POST", "/api/topic/t1/analysis", 500, "{}"))).toBe("The run could not start. Try again.");
+  });
+});
+
+describe("the shelf", () => {
+  it("holds a tab per analysis, numbered oldest first, a running one with a progress line", () => {
+    const tabs = shelfTabs([complete!, failed!, running!]);
+    expect(tabs.map((t) => [t.title, t.value])).toEqual([
+      ["Result 1", "OR 1.80 (1.30–2.40)"],
+      ["Result 2", "Failed"],
+      ["Result 3", "Running"],
+    ]);
+    const html = renderToStaticMarkup(<ShelfView tabs={tabs} selected="a1" onSelect={vi.fn()} />);
+    expect(html.match(/role="progressbar"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Result 3 progress"');
+  });
+
+  it("shows the analysis chosen, else the latest that has ended, else the latest", () => {
+    expect(inView([complete!, failed!, running!], "a1")?.id).toBe("a1");
+    expect(inView([complete!, failed!, running!], undefined)?.id).toBe("a2");
+    expect(inView([running!], undefined)?.id).toBe("a3");
+  });
+});

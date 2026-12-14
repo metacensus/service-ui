@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { draftFor } from "../spec/model";
@@ -21,7 +22,11 @@ describe("the canvas's sections", () => {
     const view = { content: draftFor("run-1", "s001") };
     const spec = { view, latest: undefined, isPending: false, error: null } as unknown as SpecHandle;
     const chat = { fill: vi.fn(), explain: vi.fn() };
-    renderToStaticMarkup(<Canvas topicId="t1" spec={spec} chat={chat} />);
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <Canvas topicId="t1" spec={spec} chat={chat} />
+      </QueryClientProvider>,
+    );
     expect([...seen.keys()].sort()).toEqual(["model-steps", "result", "shelf", "studies", "your-data"]);
     for (const props of seen.values()) expect(props).toMatchObject({ topicId: "t1", view, spec, chat });
   });

@@ -1,13 +1,16 @@
 import {
   Analysis_Status,
+  AnalysisDrop_Reason,
   AnalysisSandbox_Kind,
   ApiError,
   Client,
   UnsignedClient,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
+import { SPEC, studiesFixture } from "../studies/fixtures";
 import { createFake, type FakeOptions } from "./fake";
 import { FixtureBuilder, TOPIC } from "./fixtures";
+import { previewOf } from "./preview";
 import { fakeFetch } from "./serve";
 
 const client = (options?: FakeOptions) =>
@@ -42,7 +45,7 @@ describe("the Analysis fake", () => {
   it("serves every state of an analysis", async () => {
     const analyses = await client().listAnalyses({ topicId: TOPIC });
     expect(analyses.map((a) => [a.id, a.status, a.findings.map((f) => f.kind)])).toEqual([
-      ["an1", Analysis_Status.Complete, ["PooledEstimate"]],
+      ["an1", Analysis_Status.Complete, ["PooledEstimate", "Heterogeneity", "Table", "Narrative"]],
       ["an2", Analysis_Status.Failed, []],
       ["an3", Analysis_Status.Running, []],
       ["an4", Analysis_Status.Complete, ["NotPoolable"]],
@@ -71,6 +74,35 @@ describe("the Analysis fake", () => {
     const started = await start(1);
     expect([started.status, started.sandbox]).toEqual([Analysis_Status.Running, AnalysisSandbox_Kind.StatsR]);
     expect((await api.listAnalyses({ topicId: TOPIC })).map((a) => a.id)).toContain(started.id);
+  });
+
+  it("previews a written revision from its own content", async () => {
+    const fake = createFake({ fixture: studiesFixture() });
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(fake) });
+    const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: SPEC });
+    expect(previewOf(spec, fake.state().runs, fake.state().results)).toEqual(spec.preview);
+    const left = { paperId: "p5", why: "", acts: [] };
+    const written = await api.updateAnalysisSpec({
+      ...spec,
+      topicId: TOPIC,
+      analysisSpecId: SPEC,
+      expectedRevision: 1,
+      comparability: { ...spec.comparability!, exclusions: [...spec.comparability!.exclusions, left] },
+    });
+    expect(written.preview?.inclusion?.studies).toBe(2);
+    expect(written.preview?.inclusion?.dropped).toContainEqual({ paperId: "p5", rowId: "p5-0", reason: AnalysisDrop_Reason.Excluded });
+  });
+
+  it("finishes the latest running analysis in the state asked, pooling its revision's studies", async () => {
+    const fake = createFake({ fixture: studiesFixture() });
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(fake) });
+    await api.setAnalysisConfirmation({ topicId: TOPIC, analysisSpecId: SPEC, revision: 1 });
+    const started = await api.createAnalysis({ topicId: TOPIC, analysisSpecId: SPEC, specRevision: 1, sandbox: AnalysisSandbox_Kind.StatsPython });
+    expect(() => fake.finish("Complete", { id: "nope" })).toThrow();
+    fake.finish("Complete");
+    const read = await api.getAnalysis({ topicId: TOPIC, analysisId: started.id });
+    expect(read.status).toBe(Analysis_Status.Complete);
+    expect(read.findings[0]?.pooledEstimate?.rows.map((r) => r.paperId)).toEqual(["p1", "p2", "p5"]);
   });
 
   it("answers every route 501 when unavailable", async () => {

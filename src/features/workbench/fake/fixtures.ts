@@ -5,6 +5,7 @@ import {
   AnalysisMeasure_Kind,
   AnalysisNotPoolable_Reason,
   AnalysisSandbox_Kind,
+  AnalysisTable_Column_Role,
   Analysis_Status,
   RunPaper_Outcome,
   VocabularyEntry_Status,
@@ -39,6 +40,8 @@ export type AnalysisOptions = {
   specRevision?: number;
   recorded?: string;
   error?: string;
+  /** The studies a `Complete` analysis pools, each a paper and its row; `POOLED_PAPERS`' first rows by default. */
+  studies?: readonly { paperId: string; rowId: string }[];
 };
 
 export const RECORDED = "2026-01-01T12:00:00Z";
@@ -87,17 +90,110 @@ const specAt = (id: string, revision: number, options: SpecOptions, confirmed: R
     : undefined,
 });
 
-const pooled: AnalysisFinding = {
-  kind: AnalysisFinding_Kind.PooledEstimate,
-  cautions: [AnalysisCaution_Kind.FewerThanFiveStudies],
-  pooledEstimate: {
-    step: "s1",
-    measure: AnalysisMeasure_Kind.OddsRatio,
-    estimate: "s1/estimate",
-    ci95Lower: "s1/ci95_lower",
-    ci95Upper: "s1/ci95_upper",
-    rows: [],
-  },
+/** The papers a `Complete` analysis pools unless its options name others. */
+export const POOLED_PAPERS = ["paper-1", "paper-2", "paper-3"];
+
+/** Each study's estimate, interval and weight, in the order the papers are named; a fourth and later study repeats them. */
+const STUDY_VALUES = [
+  ["1.8", "1.1", "2.9", "0.41"],
+  ["2.1", "1.2", "3.7", "0.33"],
+  ["1.5", "1.1", "2.0", "0.26"],
+] as const;
+
+const value = (ref: string, value: string) => ({ ref, value });
+
+const receipt = (specRevision: number, values: { ref: string; value: string }[]) => ({
+  manifest: "sha256:00",
+  library: "stats-0.1.0",
+  fits: [{ specRevision, time: RECORDED, afterResultSeen: false }],
+  values,
+});
+
+/** A `Complete` analysis's receipt and findings over `studies`: the pooled
+ *  estimate with a row per study, the heterogeneity, a leave-one-out table and
+ *  the narrative, each caution as the server's rules would set it. */
+const complete = (studies: NonNullable<AnalysisOptions["studies"]>, specRevision: number): Pick<Analysis, "receipt" | "findings"> => {
+  const rows = studies.map(({ paperId, rowId }, i) => {
+    const [estimate, lower, upper, weight] = STUDY_VALUES[i % STUDY_VALUES.length]!;
+    return { paperId, rowId, estimate, lower, upper, weight };
+  });
+  const values = [
+    value("s1/estimate", "1.8"),
+    value("s1/ci95_lower", "1.3"),
+    value("s1/ci95_upper", "2.4"),
+    value("s1/i_squared", "12.5"),
+    value("s1/tau_squared", "0.01"),
+    value("s1/p_value", "0.32"),
+    ...rows.flatMap((row) => [
+      value(`s1/estimate/${row.rowId}`, row.estimate),
+      value(`s1/ci95_lower/${row.rowId}`, row.lower),
+      value(`s1/ci95_upper/${row.rowId}`, row.upper),
+      value(`s1/weight/${row.rowId}`, row.weight),
+      value(`s1/loo_estimate/${row.rowId}`, "1.7"),
+      value(`s1/loo_ci95_lower/${row.rowId}`, "1.1"),
+      value(`s1/loo_ci95_upper/${row.rowId}`, "2.6"),
+    ]),
+  ];
+  const cautions = studies.length < 5 ? [AnalysisCaution_Kind.FewerThanFiveStudies] : [];
+  return {
+    receipt: receipt(specRevision, values),
+    findings: [
+      {
+        kind: AnalysisFinding_Kind.PooledEstimate,
+        cautions,
+        pooledEstimate: {
+          step: "s1",
+          measure: AnalysisMeasure_Kind.OddsRatio,
+          estimate: "s1/estimate",
+          ci95Lower: "s1/ci95_lower",
+          ci95Upper: "s1/ci95_upper",
+          rows: rows.map(({ paperId, rowId }) => ({
+            paperId,
+            rowId,
+            estimate: `s1/estimate/${rowId}`,
+            ci95Lower: `s1/ci95_lower/${rowId}`,
+            ci95Upper: `s1/ci95_upper/${rowId}`,
+            weight: `s1/weight/${rowId}`,
+            from: [],
+          })),
+        },
+      },
+      {
+        kind: AnalysisFinding_Kind.Heterogeneity,
+        cautions: [AnalysisCaution_Kind.HeterogeneityUnreliable],
+        heterogeneity: { step: "s1", iSquared: "s1/i_squared", tauSquared: "s1/tau_squared", pValue: "s1/p_value" },
+      },
+      {
+        kind: AnalysisFinding_Kind.Table,
+        cautions: [],
+        table: {
+          step: "s1",
+          title: "Leave one out",
+          columns: [
+            { key: "left_out", label: "Left out", role: AnalysisTable_Column_Role.Label },
+            { key: "estimate", label: "Estimate", role: AnalysisTable_Column_Role.Estimate },
+            { key: "lower", label: "Lower", role: AnalysisTable_Column_Role.Lower },
+            { key: "upper", label: "Upper", role: AnalysisTable_Column_Role.Upper },
+          ],
+          rows: rows.map(({ paperId, rowId }) => ({
+            cells: [
+              { text: `Without ${paperId}`, value: "" },
+              { text: "", value: `s1/loo_estimate/${rowId}` },
+              { text: "", value: `s1/loo_ci95_lower/${rowId}` },
+              { text: "", value: `s1/loo_ci95_upper/${rowId}` },
+            ],
+          })),
+        },
+      },
+      {
+        kind: AnalysisFinding_Kind.Narrative,
+        cautions: [],
+        narrative: {
+          text: "Carriers had higher odds of toxicity, {s1/estimate} times those of non-carriers (95% CI {s1/ci95_lower} to {s1/ci95_upper}). The studies disagree little (I² {s1/i_squared}%).",
+        },
+      },
+    ],
+  };
 };
 
 const notPoolable: AnalysisFinding = {
@@ -110,29 +206,20 @@ const notPoolable: AnalysisFinding = {
   },
 };
 
-const outcome = (state: AnalysisState, options: AnalysisOptions): Pick<Analysis, "status" | "error" | "receipt" | "findings"> => {
+/** What an analysis reads as in `state`: its status, error, receipt and findings. */
+export const outcome = (state: AnalysisState, options: AnalysisOptions): Pick<Analysis, "status" | "error" | "receipt" | "findings"> => {
+  const specRevision = options.specRevision ?? 1;
   switch (state) {
     case "Running":
       return { status: Analysis_Status.Running, error: "", findings: [] };
     case "Failed":
       return { status: Analysis_Status.Failed, error: options.error ?? "The fit did not converge.", findings: [] };
     case "NotPoolable":
-      return { status: Analysis_Status.Complete, error: "", receipt: receipt(options), findings: [notPoolable] };
+      return { status: Analysis_Status.Complete, error: "", receipt: receipt(specRevision, []), findings: [notPoolable] };
     case "Complete":
-      return { status: Analysis_Status.Complete, error: "", receipt: receipt(options), findings: [pooled] };
+      return { status: Analysis_Status.Complete, error: "", ...complete(options.studies ?? POOLED_PAPERS.map((paperId) => ({ paperId, rowId: `${paperId}-0` })), specRevision) };
   }
 };
-
-const receipt = (options: AnalysisOptions) => ({
-  manifest: "sha256:00",
-  library: "stats-0.1.0",
-  fits: [{ specRevision: options.specRevision ?? 1, afterResultSeen: false }],
-  values: [
-    { ref: "s1/estimate", value: "1.8" },
-    { ref: "s1/ci95_lower", value: "1.1" },
-    { ref: "s1/ci95_upper", value: "2.9" },
-  ],
-});
 
 /** What a fake starts from. */
 export type Fixture = {
