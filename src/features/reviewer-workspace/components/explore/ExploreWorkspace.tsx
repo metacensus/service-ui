@@ -6,7 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, ChevronRight, FileSearch, Loader2, Quote, Sparkles } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { FetchError, fetchData } from "@/hooks/useFetchData";
+import { fetchData } from "@/hooks/useFetchData";
+import { isUnserved } from "@/lib/apiClient";
+import { ApiError } from "@metacensus/library-api";
 import { routes } from "@/lib/routes";
 import EvidencePanel from "../EvidencePanel";
 import { fetchManifest } from "../../data/api";
@@ -54,9 +56,6 @@ export const PROGRESS_STAGES = [
 export const PROGRESS_STAGE_MS = 6000;
 
 const NOT_CONNECTED = "The data agent is not connected yet, so it can't answer here.";
-
-/** A 404, 501 or 503 from the explore route: no agent is there to answer. */
-const isNotConnected = (error: unknown) => error instanceof FetchError && [404, 501, 503].includes(error.status);
 
 function ProgressStages() {
   const [stage, setStage] = useState(0);
@@ -380,8 +379,8 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
   const [active, setActive] = useState<Evidence | null>(() => restored?.active ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The question no agent was there to answer; once set, the chat takes no more.
-  const [unanswered, setUnanswered] = useState<string | null>(null);
+  // The question no agent was there to answer. A 501 means none is connected, so the box stays disabled until a new chat; a 503 may pass, so the box stays usable.
+  const [unanswered, setUnanswered] = useState<{ question: string; locked: boolean } | null>(null);
 
   // Abandon an in-flight question when the view goes away, so the response
   // never lands on an unmounted tree.
@@ -434,6 +433,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
     abortRef.current = controller;
     setLoading(true);
     setError(null);
+    setUnanswered(null);
     // The last "Done" describes an earlier save; the answer may change the set.
     setMembershipStatus(null);
     try {
@@ -453,12 +453,12 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
       if (hasMembershipUpdate(result.steps)) void workingSet.refresh();
     } catch (cause) {
       if (controller.signal.aborted) return;
-      if (isNotConnected(cause)) {
-        setUnanswered(nextQuestion);
+      if (isUnserved(cause, true)) {
+        setUnanswered({ question: nextQuestion, locked: (cause as ApiError).status !== 503 });
         setQuestion("");
         return;
       }
-      setError(cause instanceof Error ? cause.message : "Explore could not complete this query.");
+      setError((cause instanceof ApiError && cause.failure?.error) || "Explore could not complete this query.");
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -475,6 +475,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
     setActive(fresh.active);
     setLoading(false);
     setError(null);
+    setUnanswered(null);
     setMembershipStatus(null);
   }
 
@@ -520,7 +521,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
               <button
                 type="button"
                 onClick={startNewChat}
-                disabled={turns.length === 0 && !loading}
+                disabled={turns.length === 0 && !loading && unanswered === null}
                 className="rounded-md border bg-white px-2.5 py-1 text-xs font-semibold text-foreground transition hover:border-mc-line-accent hover:bg-secondary hover:text-mc-ink-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:bg-white disabled:hover:text-foreground"
               >
                 Clear chat
@@ -618,7 +619,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
               {unanswered !== null && (
                 <article className={turns.length > 0 ? "mt-10 border-t pt-8" : ""}>
                   <div className="mb-5 flex justify-end">
-                    <div className="max-w-[88%] rounded-lg rounded-br-sm bg-secondary px-4 py-3 text-sm leading-6 text-foreground">{unanswered}</div>
+                    <div className="max-w-[88%] rounded-lg rounded-br-sm bg-secondary px-4 py-3 text-sm leading-6 text-foreground">{unanswered.question}</div>
                   </div>
                   <p className="text-sm leading-6 text-muted-foreground">{NOT_CONNECTED}</p>
                 </article>
@@ -626,11 +627,11 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
               {error && <div className="rounded-md border border-mc-alert-border bg-mc-alert-fill p-4 text-sm text-mc-alert-ink">{error}</div>}
               <div ref={transcriptEndRef} />
             </div>
-            <form onSubmit={submit} hidden={unanswered !== null} className="border-t bg-secondary/50 p-4">
+            <form onSubmit={submit} className="border-t bg-secondary/50 p-4">
               <label htmlFor="explore-question" className="sr-only">Ask the reviewed evidence</label>
               <div className="flex items-end gap-2 rounded-md border border-mc-line-input bg-white p-2 shadow-sm focus-within:border-mc-line-accent">
-                <textarea id="explore-question" rows={2} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submit(); } }} placeholder="Ask about variants, outcomes, effect estimates, or extraction quality…" className="min-h-12 flex-1 resize-none px-2 py-2 text-sm focus:outline-hidden" />
-                <button disabled={!question.trim() || loading} className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Search the evidence"><ArrowRight className="h-4 w-4" /></button>
+                <textarea id="explore-question" rows={2} disabled={unanswered?.locked} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submit(); } }} placeholder="Ask about variants, outcomes, effect estimates, or extraction quality…" className="min-h-12 flex-1 resize-none px-2 py-2 text-sm focus:outline-hidden" />
+                <button disabled={!question.trim() || loading || unanswered?.locked} className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Search the evidence"><ArrowRight className="h-4 w-4" /></button>
               </div>
             </form>
           </section>

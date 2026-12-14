@@ -30,9 +30,6 @@ export type Messages = {
 
 export const NOT_CONNECTED = "The agent is not connected yet, so it can't answer here. Your plan and data stay yours to edit on the canvas.";
 
-/** A 501 `unimplemented` or 503 `unavailable`: no agent is there to answer. */
-export const isNotConnected = (error: unknown) => error instanceof ApiError && (error.status === 501 || error.status === 503);
-
 export const isAgent = (message: AnalysisMessage) => message.role === AnalysisMessage_Role.Agent;
 
 /** A `Quote` names no cell or receipt ref, so it travels as display text alone. */

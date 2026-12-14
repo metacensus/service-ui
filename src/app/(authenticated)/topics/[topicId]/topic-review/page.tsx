@@ -58,7 +58,7 @@ const TopicReview = ({ params }: Props) => {
   const searchParams = useSearchParams();
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
   const [filters, setFilters] = useState(REVIEW_TASK_DEFAULT_FILTERS);
-  const [workingSetChosen, setWorkingSetOn] = useReviewSessionFlag("useWorkingSet");
+  const [workingSetChosen, setWorkingSetChosen] = useReviewSessionFlag("useWorkingSet");
   const [includeNonAmbiguous, setIncludeNonAmbiguous] =
     useReviewSessionFlag("includeNonAmbiguous");
   const [expansion, setExpansionValue] = useSessionValue(
@@ -145,7 +145,7 @@ const TopicReview = ({ params }: Props) => {
       totalCount={landing?.rows.length ?? 0}
       onChange={setFilters}
       useWorkingSet={workingSet.unserved ? null : workingSetOn}
-      onUseWorkingSet={setWorkingSetOn}
+      onUseWorkingSet={setWorkingSetChosen}
     />
   );
 
