@@ -62,10 +62,11 @@ export async function passkeyCeremony(
 
 const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 
+/** A new passkey, held unstored: storing it replaces the device's, so that waits for an account to accept it. */
 export async function registerPasskey(user: {
   name: string;
   email: string;
-}): Promise<void> {
+}): Promise<Passkey> {
   const credential = await passkeyCeremony(() =>
     navigator.credentials.create({
       publicKey: {
@@ -99,10 +100,14 @@ export async function registerPasskey(user: {
     true,
     ["verify"]
   );
-  await set<Passkey>(STORE_KEY, {
+  return {
     credentialId: credential.rawId,
     publicKey: await encodePublicKey(publicKey),
-  });
+  };
+}
+
+export async function storePasskey(passkey: Passkey): Promise<void> {
+  await set<Passkey>(STORE_KEY, passkey);
 }
 
 export function getPasskey(): Promise<Passkey | undefined> {

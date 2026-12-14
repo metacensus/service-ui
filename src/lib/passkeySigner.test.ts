@@ -189,6 +189,28 @@ describe("apiClient writes", () => {
     });
   });
 
+  it("signUp given a pending passkey signs with it, not the stored one, and clears it after", async () => {
+    const pending = {
+      credentialId: new Uint8Array([4]).buffer,
+      publicKey: await encodePublicKey((await generateKeyPair()).publicKey),
+    };
+    fetchMock.mockImplementation(
+      async () => new Response(JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }))
+    );
+
+    await apiClient.signUp(
+      { content: { name: "Ada", email: "ada@example.com", country: "GB" }, password: "pw" },
+      pending
+    );
+    await apiClient.createTopic({ content: topic });
+
+    expect(get.mock.calls.map(([options]) => options!.publicKey!.allowCredentials![0].id)).toEqual([
+      pending.credentialId,
+      credentialId,
+    ]);
+    expect(bodySent()).toMatchObject({ publicKey: pending.publicKey });
+  });
+
   it("sends nothing when the prompt is cancelled", async () => {
     get.mockRejectedValue(new DOMException("no", "NotAllowedError"));
 

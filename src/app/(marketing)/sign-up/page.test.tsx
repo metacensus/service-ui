@@ -4,17 +4,18 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
-import { PasskeyError, getPasskey, passkeyReasons, registerPasskey } from "@/lib/passkey";
-import { passkeySigner } from "@/lib/passkeySigner";
+import { type Passkey, PasskeyError, getPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
+import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { router } from "@/router";
 import { SignUpFormSchema, signUpNotice, submitSignUp } from "./page";
 
 vi.mock("@/lib/passkey", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/passkey")>()),
   registerPasskey: vi.fn(),
+  storePasskey: vi.fn(),
   getPasskey: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/passkeySigner", () => ({ passkeySigner: vi.fn(async () => ({})) }));
+vi.mock("@/lib/passkeySigner", () => ({ passkeySigner: vi.fn(), signWith: vi.fn() }));
 
 const fetchMock = vi.fn<typeof fetch>(
   async () => new Response(JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }))
@@ -30,9 +31,13 @@ const input = {
   verify: true,
 };
 const cancelled = new PasskeyError("cancelled");
+const registered: Passkey = { credentialId: new ArrayBuffer(1), publicKey: "registered" };
+const signer = vi.fn(async () => ({}) as Awaited<ReturnType<typeof passkeySigner>>);
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(registerPasskey).mockResolvedValue(registered);
+  vi.mocked(signWith).mockReturnValue(signer);
 });
 
 describe("SignUpFormSchema", () => {
@@ -47,9 +52,12 @@ describe("SignUpFormSchema", () => {
 
 describe("submitSignUp", () => {
   it("registers a passkey, then signs up with the password outside content, into a session the guard passes", async () => {
-    await submitSignUp({ current: false }, input);
+    await submitSignUp({}, input);
 
     expect(registerPasskey).toHaveBeenCalledWith({ name: "Ada", email: "ada@example.com" });
+    expect(signWith).toHaveBeenCalledWith(registered);
+    expect(passkeySigner).not.toHaveBeenCalled();
+    expect(storePasskey).toHaveBeenCalledWith(registered);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/metacensus/api/v1/signup");
     const body = JSON.parse(String(init?.body));
@@ -60,23 +68,36 @@ describe("submitSignUp", () => {
   });
 
   it("only signs on a resubmit after the signature is rejected", async () => {
-    vi.mocked(passkeySigner).mockRejectedValueOnce(cancelled);
-    const registered = { current: false };
+    signer.mockRejectedValueOnce(cancelled);
+    const pending = {};
 
-    await expect(submitSignUp(registered, input)).rejects.toBe(cancelled);
-    await submitSignUp(registered, input);
+    await expect(submitSignUp(pending, input)).rejects.toBe(cancelled);
+    await submitSignUp(pending, input);
 
     expect(registerPasskey).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("keeps the stored passkey when the API rejects the sign-up, and signs the resubmit with the pending one", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 409 }));
+    const pending = {};
+
+    await expect(submitSignUp(pending, input)).rejects.toMatchObject({ status: 409 });
+    expect(storePasskey).not.toHaveBeenCalled();
+    await submitSignUp(pending, input);
+
+    expect(registerPasskey).toHaveBeenCalledOnce();
+    expect(signWith).toHaveBeenLastCalledWith(registered);
+    expect(storePasskey).toHaveBeenCalledOnce();
+  });
+
   it("sends nothing when registering is cancelled, and registers on the resubmit", async () => {
     vi.mocked(registerPasskey).mockRejectedValueOnce(cancelled);
-    const registered = { current: false };
+    const pending = {};
 
-    await expect(submitSignUp(registered, input)).rejects.toBe(cancelled);
+    await expect(submitSignUp(pending, input)).rejects.toBe(cancelled);
     expect(fetchMock).not.toHaveBeenCalled();
-    await submitSignUp(registered, input);
+    await submitSignUp(pending, input);
 
     expect(registerPasskey).toHaveBeenCalledTimes(2);
   });
@@ -92,8 +113,17 @@ describe("signUpNotice", () => {
   });
 
   it("does not show a rejected sign-up's body", () => {
-    const error = new ApiError("POST", "/signup", 409, "pq: duplicate key");
+    const error = new ApiError("POST", "/signup", 400, "pq: bad value");
     expect(signUpNotice(error)).toEqual({ text: expect.not.stringContaining("pq:"), isError: true });
+  });
+
+  it("says an account with the email exists on a 409, and offers log-in", () => {
+    const error = new ApiError("POST", "/signup", 409, "pq: duplicate key");
+    expect(signUpNotice(error)).toEqual({
+      text: "An account with this email already exists.",
+      isError: true,
+      logIn: true,
+    });
   });
 
   it("says the browser can't use a passkey when it is below the passkey floor", async () => {

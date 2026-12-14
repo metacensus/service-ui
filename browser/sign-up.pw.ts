@@ -45,7 +45,9 @@ test("signing up needs the tick, shows one warning, and reaches the dashboard", 
 test.describe("rejected", () => {
   test.use({ tolerated: [`${api}/signup`] });
 
-  test("a rejected sign-up says so and keeps what was typed", async ({ page }) => {
+  test("a sign-up with a taken email says so, offers log-in, keeps what was typed and the device's passkey", async ({
+    page,
+  }) => {
     await page.route(`**${api}/signup`, (route) =>
       route.fulfill({ status: 409, contentType: "application/json", body: "{}" })
     );
@@ -53,9 +55,15 @@ test.describe("rejected", () => {
     await page.getByLabel("I confirm that I have read and understood the information.").check();
     await page.getByRole("button", { name: "Register" }).click();
 
-    await expect(page.getByRole("alert").filter({ hasText: "We couldn't create your account" })).toBeVisible();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "An account with this email already exists." })
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Log in" })).toHaveAttribute("href", /\/log-in$/);
     await expect(page.getByLabel("Name")).toHaveValue("Ada Lovelace");
     await expect(page.getByLabel("Email")).toHaveValue("ada@example.com");
     expect((await axe(page).analyze()).violations).toEqual([]);
+
+    await page.goto("/sign-up");
+    await expect(page.getByText("This device already has a passkey")).toHaveCount(0);
   });
 });

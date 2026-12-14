@@ -9,7 +9,8 @@ import {
   type Session,
 } from "@metacensus/library-api";
 
-import { passkeySigner } from "@/lib/passkeySigner";
+import type { Passkey } from "@/lib/passkey";
+import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { LOGIN_PATH } from "@/lib/session";
 
 /** A 401 from these is the caller's: a wrong password, or no session left. */
@@ -46,6 +47,9 @@ const apiTransport: typeof globalThis.fetch = async (input, init) => {
   return retried;
 };
 
+/** The passkey the sign-up in flight signs with, before it is stored. */
+let enrolling: Passkey | undefined;
+
 /**
  * The Client, plus how long its session lives: the token is opaque, so
  * `expiresIn` is the only expiry signal.
@@ -63,8 +67,14 @@ class SessionClient extends Client {
     return super.login(req).then(this.#record);
   }
 
-  signUp(req: Parameters<Client["signUp"]>[0]): Promise<Session> {
-    return super.signUp(req).then(this.#record);
+  /** Signs with `passkey`, not the stored one: sign-up stores it only once this resolves. */
+  async signUp(req: Parameters<Client["signUp"]>[0], passkey?: Passkey): Promise<Session> {
+    enrolling = passkey;
+    try {
+      return this.#record(await super.signUp(req));
+    } finally {
+      enrolling = undefined;
+    }
   }
 
   /** `mc_refresh` rotates on use, so concurrent callers share one call. */
@@ -107,5 +117,6 @@ class SessionClient extends Client {
 export const apiClient = new SessionClient({
   baseUrl: "",
   fetch: apiTransport,
-  signer: passkeySigner,
+  signer: (content, contentType) =>
+    (enrolling ? signWith(enrolling) : passkeySigner)(content, contentType),
 });
