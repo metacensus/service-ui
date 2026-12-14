@@ -1,5 +1,5 @@
 import { Checkbox, Field, Input, Label, RadioGroup, Textarea } from "@metacensus/library-ui";
-import type { ProtocolElement } from "./model";
+import { ProtocolElement_Type, type ProtocolElement } from "@metacensus/library-api";
 
 type Props = {
   element: ProtocolElement;
@@ -11,21 +11,20 @@ type Props = {
 export function ElementInput({ element, values, onChange }: Props) {
   const { type, name, placeholder, required, options } = element;
   const label = required ? `${element.label} (required)` : element.label;
-  const choices = options.map((option) => ({ value: option.value, label: option.name }));
   const one = values[0] ?? "";
   const set = (value: string) => onChange(value === "" ? [] : [value]);
 
-  if (type === "Radio")
+  if (type === ProtocolElement_Type.Radio)
     return (
-      <RadioGroup label={label} name={name} options={choices} value={one || null} onChange={set} />
+      <RadioGroup label={label} name={name} options={options} value={one || null} onChange={set} />
     );
   // library-ui's one checkbox group is ChoiceCards, whose options each need a
   // description, so its Checkboxes sit in RadioGroup's frame.
-  if (type === "Checkbox")
+  if (type === ProtocolElement_Type.Checkbox)
     return (
       <fieldset className="mc-radio-group">
         <legend className="mc-label">{label}</legend>
-        {choices.map((choice) => (
+        {options.map((choice) => (
           <Checkbox
             key={choice.value}
             name={name}
@@ -34,7 +33,7 @@ export function ElementInput({ element, values, onChange }: Props) {
             checked={values.includes(choice.value)}
             onChange={(event) =>
               onChange(
-                choices
+                options
                   .map((c) => c.value)
                   .filter((v) =>
                     v === choice.value ? event.target.checked : values.includes(v),
@@ -56,13 +55,13 @@ export function ElementInput({ element, values, onChange }: Props) {
   return (
     <Field>
       <Label>{label}</Label>
-      {type === "Textarea" ? (
+      {type === ProtocolElement_Type.Textarea ? (
         <Textarea {...control} />
       ) : (
         <Input
           {...control}
-          type={type === "Number" ? "number" : type === "Date" ? "date" : "text"}
-          step={type === "Number" ? "any" : undefined}
+          type={type === ProtocolElement_Type.Number ? "number" : type === ProtocolElement_Type.Date ? "date" : "text"}
+          step={type === ProtocolElement_Type.Number ? "any" : undefined}
         />
       )}
     </Field>

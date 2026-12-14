@@ -1,4 +1,5 @@
 import "@/features/pdf-reader";
+import type { Protocol } from "@metacensus/library-api";
 import { Button, Excerpt, SplitView, StickyBar } from "@metacensus/library-ui";
 import { PdfReader, type PdfAnchor, type PdfMark, type PdfSource } from "@metacensus/library-ui/pdf";
 import { useMemo, useState } from "react";
@@ -12,7 +13,6 @@ import {
   uncite,
   valueOf,
   type ExtractionValue,
-  type Protocol,
 } from "./model";
 
 type Props = {
