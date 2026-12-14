@@ -1,35 +1,30 @@
 import { Button, Notice, StatusLine } from "@metacensus/library-ui";
 import { useState } from "react";
 
-import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
-import { useCanSign } from "@/hooks/useCanSign";
-import { useSaveProtocol } from "../data/queries";
+import { saveError, useSaveProtocol } from "../data/queries";
 import { problems, type Protocol } from "../model/protocol";
 import { ProtocolBuilder } from "./ProtocolBuilder";
 
-/** The builder over a draft of `initial`, saved whole as one signed write. */
+/** The builder over a draft of `initial`, saved whole. */
 export function ProtocolEditor({
   topicId,
   initial,
-  exists,
   onDone,
 }: {
   topicId: string;
   initial: Protocol;
-  /** Whether the topic has a protocol already, so a save updates it. */
-  exists: boolean;
   onDone: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const [tried, setTried] = useState(false);
-  const save = useSaveProtocol(topicId, exists);
-  const canSign = useCanSign();
+  const save = useSaveProtocol(topicId);
+  const exists = initial.id !== "";
   const blocking = tried ? problems(draft) : [];
 
   const status = save.isPending
     ? (["busy", "Saving the protocol"] as const)
     : save.isError
-      ? (["failed", `Not saved. ${signedWriteError(save.error)}`] as const)
+      ? (["failed", `Not saved. ${saveError(save.error)}`] as const)
       : (["idle", "Not saved yet"] as const);
 
   return (
@@ -40,7 +35,7 @@ export function ProtocolEditor({
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (problems(draft).length > 0 || save.isPending || !canSign) return;
+        if (problems(draft).length > 0 || save.isPending) return;
         save.mutate(draft, { onSuccess: onDone });
       }}
     >
@@ -55,13 +50,12 @@ export function ProtocolEditor({
         </Notice>
       )}
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={!canSign}>{exists ? "Save protocol" : "Create protocol"}</Button>
+        <Button type="submit">{exists ? "Save protocol" : "Create protocol"}</Button>
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
         <StatusLine state={status[0]}>{status[1]}</StatusLine>
       </div>
-      <SignPrompt signing={save.isPending ? "the protocol" : undefined} />
     </form>
   );
 }

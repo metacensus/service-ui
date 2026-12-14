@@ -1,9 +1,9 @@
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
-import type { Protocol } from "./model";
+import { ProtocolElement_Type, type Protocol, type ProtocolElement } from "@metacensus/library-api";
 
-const element = (elementId: string, rest: Partial<Protocol["sections"][number]["elements"][number]>) => ({
+const element = (elementId: string, rest: Partial<ProtocolElement>) => ({
   elementId,
-  type: "Text" as const,
+  type: ProtocolElement_Type.Text,
   name: elementId,
   label: elementId,
   placeholder: "",
@@ -14,7 +14,7 @@ const element = (elementId: string, rest: Partial<Protocol["sections"][number]["
 
 /** A protocol holding each element type once. */
 export const protocol: Protocol = {
-  protocolId: "prtc:1",
+  id: "prtc:1",
   topicId: "topc:1",
   sections: [
     {
@@ -23,31 +23,31 @@ export const protocol: Protocol = {
       elements: [
         element("pelm:author", { name: "first_author", label: "First author", placeholder: "Surname", required: true }),
         element("pelm:design", {
-          type: "Radio",
+          type: ProtocolElement_Type.Radio,
           name: "design",
           label: "Study design",
           required: true,
           options: [
-            { name: "Randomized controlled trial", value: "rct" },
-            { name: "Cohort", value: "cohort" },
+            { value: "rct", label: "Randomized controlled trial" },
+            { value: "cohort", label: "Cohort" },
           ],
         }),
-        element("pelm:notes", { type: "Textarea", name: "notes", label: "Notes" }),
+        element("pelm:notes", { type: ProtocolElement_Type.Textarea, name: "notes", label: "Notes" }),
       ],
     },
     {
       sectionId: "psec:2",
       title: "Outcomes",
       elements: [
-        element("pelm:genotyped", { type: "Number", name: "patients_genotyped", label: "Patients genotyped", required: true }),
-        element("pelm:ended", { type: "Date", name: "enrolment_ended", label: "Enrolment ended" }),
+        element("pelm:genotyped", { type: ProtocolElement_Type.Number, name: "patients_genotyped", label: "Patients genotyped", required: true }),
+        element("pelm:ended", { type: ProtocolElement_Type.Date, name: "enrolment_ended", label: "Enrolment ended" }),
         element("pelm:outcomes", {
-          type: "Checkbox",
+          type: ProtocolElement_Type.Checkbox,
           name: "outcomes",
           label: "Outcomes reported",
           options: [
-            { name: "Response", value: "response" },
-            { name: "Toxicity", value: "toxicity" },
+            { value: "response", label: "Response" },
+            { value: "toxicity", label: "Toxicity" },
           ],
         }),
       ],

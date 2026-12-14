@@ -6,7 +6,7 @@ import Protocol from "./Protocol";
 
 const noop = () => {};
 type Query = ReturnType<typeof useProtocol>;
-const saved = { protocolId: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] };
+const saved = { id: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] };
 const render = (query: Query = loaded(saved) as Query) =>
   renderToStaticMarkup(<Protocol protocolQuery={query} onCreate={noop} onView={noop} onEdit={noop} />);
 
