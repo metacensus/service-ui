@@ -1,5 +1,6 @@
 import { BulkImportPapers } from "@/components/forms/CreateProtocol/BulkImportPapers";
 import { useTopic } from "@/hooks/useTopics";
+import { formatDate } from "@/lib/date";
 import {
   Button,
   DataTable,
@@ -11,7 +12,6 @@ import {
 } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { format } from "date-fns";
 import { useState } from "react";
 import { type PaperRow, papersQuery } from "../data/papers";
 import { screeningQuery } from "../data/screening";
@@ -31,7 +31,7 @@ const columns = (stage: (row: PaperRow) => string, screen: (row: PaperRow) => vo
     key: "added",
     header: "Added",
     value: (row) => row.recorded ?? "",
-    render: (row) => (row.recorded ? format(new Date(row.recorded), "d MMM yyyy") : ""),
+    render: (row) => (row.recorded ? formatDate(row.recorded) : ""),
     sortable: true,
   },
   {

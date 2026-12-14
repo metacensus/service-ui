@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/date";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -39,7 +40,7 @@ describe("TopicList", () => {
 
     expect(html).toContain('<a href="/topics/topic:1/topic-dashboard">Statins</a>');
     expect(html).toContain("Do statins help?");
-    expect(html).toContain(new Date("2026-03-04T12:00:00Z").toLocaleDateString());
+    expect(html).toContain(formatDate("2026-03-04T12:00:00Z"));
     expect(html).toContain(">3<");
     expect(html).toContain('<a href="/topics/topic:2/topic-dashboard">Aspirin</a>');
     expect(html).toContain("Ask to join topic:1");

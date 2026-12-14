@@ -1,6 +1,6 @@
-import { type PropRecord, Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { ApiError, type PropRecord, Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { byPaper, stageOf, tallyLine } from "./screening";
+import { byPaper, proposeError, stageOf, tallyLine } from "./screening";
 
 const prop = (id: string, type: Prop_Type, paperId?: string): PropRecord => ({
   id,
@@ -54,5 +54,12 @@ describe("tallyLine", () => {
     ];
 
     expect(tallyLine(votes, "a")).toBe("For 2 · Against 0 · Abstain 1");
+  });
+});
+
+describe("proposeError", () => {
+  it("says a 422 means the paper is not the topic's, and any other failure as itself", () => {
+    expect(proposeError(new ApiError("POST", "/topic/t1/prop", 422, ""))).toBe("This paper isn't part of this topic.");
+    expect(proposeError(new Error("offline"))).toBe("The screening was not proposed: offline");
   });
 });

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
+import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
 import { useSelf } from "@/hooks/useGetUserId";
 import { useProps } from "@/hooks/useProps";
@@ -39,6 +39,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
 
   return (
     <article className="mt-6 flex flex-col gap-6">
+      <PageHeader title="Analysis" />
       <section aria-labelledby="analysis-question">
         <h2 id="analysis-question" className="text-lg font-bold">
           The question

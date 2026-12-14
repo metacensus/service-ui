@@ -155,6 +155,7 @@ describe("screening", () => {
 
     expect(markup).toContain("Title and abstract");
     expect(markup).toContain("It fits.");
+    expect(markup).toContain(">Vote<");
     expect(markup).toContain("&quot;Cannabis and sleep&quot; meets the topic&#x27;s criteria on its title and abstract.");
     expect(markup).toContain("Propose");
   });
