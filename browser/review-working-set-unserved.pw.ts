@@ -2,7 +2,7 @@ import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensu
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
-// No API serves the working set, and the demo's review seed is absent: each answers 404 here on purpose.
+// No API serves the working set, and the demo's review seed is absent: each answers 501 or 404 here on purpose.
 test.use({
   signedIn: true,
   tolerated: [`${api}/topic/t1/runs/r1/working-set`, "/metacensus/demo/review-seed/r1.json"],
@@ -69,7 +69,7 @@ async function serveRunWithoutWorkingSet(page: Page) {
       }),
     ),
   );
-  await page.route(`**${api}/topic/t1/runs/r1/working-set**`, (route) => route.fulfill(json({ error: "not found" }, 404)));
+  await page.route(`**${api}/topic/t1/runs/r1/working-set**`, (route) => route.fulfill(json({ error: "not implemented", code: "unimplemented" }, 501)));
 }
 
 test("Review lists the run's tasks over every paper when the working set is not served", async ({ page }) => {
@@ -89,4 +89,11 @@ test("a review task opens when the working set is not served", async ({ page }) 
   await expect(page.getByText("Sample size is 120").first()).toBeVisible();
   await expect(page.getByTestId("task-page-message")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(/working set could not be loaded/i);
+});
+
+test("a 500 from the working set shows the could-not-be-loaded box", async ({ page }) => {
+  await serveRunWithoutWorkingSet(page);
+  await page.route(`**${api}/topic/t1/runs/r1/working-set**`, (route) => route.fulfill(json({ error: "boom", code: "internal" }, 500)));
+  await page.goto("/topics/t1/topic-review");
+  await expect(page.getByText(/working set could not be loaded/i)).toBeVisible();
 });
