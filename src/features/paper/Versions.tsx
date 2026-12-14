@@ -1,5 +1,6 @@
 import "@/features/pdf-reader";
 import { identifiersLine } from "@/features/papers";
+import { formatDateTime } from "@/lib/date";
 import type { PublicationFileRecord } from "@metacensus/library-api";
 import {
   Button,
@@ -22,9 +23,8 @@ import {
 } from "./files";
 import { Upload } from "./Upload";
 
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const uploaded = (file: PublicationFileRecord) =>
-  file.recorded ? `uploaded ${date.format(new Date(file.recorded))}` : "uploaded";
+  file.recorded ? `uploaded ${formatDateTime(file.recorded)}` : "uploaded";
 
 /** A publication's versions, the files of each, a reader for the one opened, and the upload of another. */
 export function Versions({ publicationId }: { publicationId: string }) {
