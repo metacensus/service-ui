@@ -62,13 +62,14 @@ export function withOtherFields(
 }
 
 /**
- * A group's sections, each with at least one node. `labelsAvailable` is false
- * when its fields name vocabularies the run serves no entry of.
+ * A group's sections: Schema fields when it has any, and, when its fields name
+ * a vocabulary, Standardized labels with a part for each one, even a part with
+ * no entries.
  */
 export function buildDiagramSections(
   model: SchemaExplorerModel,
   group: SchemaDiagramGroup
-): { sections: SchemaDiagramSection[]; labelsAvailable: boolean } {
+): SchemaDiagramSection[] {
   const present = new Map(model.fields.map((field) => [field.name, field]));
   const labelNodes = group.labels.map((label) => ({
     ...label,
@@ -92,10 +93,7 @@ export function buildDiagramSections(
       }),
     },
   ];
-  return {
-    sections: sections.filter((section) => section.nodes.length > 0),
-    labelsAvailable: group.vocabularies.length === 0 || group.labels.length > 0,
-  };
+  return sections.filter((section) => section.nodes.length > 0 || section.parts?.length);
 }
 
 function formatCount(value: number): string {

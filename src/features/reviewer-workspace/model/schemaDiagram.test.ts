@@ -47,11 +47,7 @@ const batch: SchemaDiagramGroup = {
 
 describe("diagram sections", () => {
   it("holds one label node per entry of the group's vocabularies, before its fields", () => {
-    const { sections, labelsAvailable } = buildDiagramSections(
-      modelWith(["material", "family"]),
-      batch
-    );
-    expect(labelsAvailable).toBe(true);
+    const sections = buildDiagramSections(modelWith(["material", "family"]), batch);
     expect(sections.map((s) => s.title)).toEqual(["Standardized labels", "Schema fields"]);
     expect(sections[0].nodes).toEqual([
       { kind: "label", key: "batch.material:clay", vocabulary: "batch.material", id: "clay", label: "Clay" },
@@ -69,7 +65,7 @@ describe("diagram sections", () => {
         { vocabulary: "batch.grade", id: "low", label: "Low" },
       ],
     };
-    const { sections } = buildDiagramSections(modelWith([]), group);
+    const sections = buildDiagramSections(modelWith([]), group);
     expect(sections[0].parts?.map((p) => [p.title, p.nodes.map((n) => n.key)])).toEqual([
       ["batch.material · 2 entries", ["batch.material:clay", "batch.material:glass"]],
       ["batch.grade · 1 entry", ["batch.grade:low"]],
@@ -79,27 +75,31 @@ describe("diagram sections", () => {
   });
 
   it("skips fields absent from the summary", () => {
-    const { sections } = buildDiagramSections(modelWith(["family"]), batch);
+    const sections = buildDiagramSections(modelWith(["family"]), batch);
     expect(fieldNames(sections[1].nodes)).toEqual(["family"]);
   });
 
-  it("is not available when the group's fields name vocabularies the run serves none of", () => {
-    const { sections, labelsAvailable } = buildDiagramSections(
-      modelWith(["material"]),
-      { ...batch, labels: [] }
-    );
-    expect(labelsAvailable).toBe(false);
-    expect(sections.map((s) => s.title)).toEqual(["Schema fields"]);
+  it("names every vocabulary the group's fields hold, each with no entries when the run serves none", () => {
+    const sections = buildDiagramSections(modelWith(["material"]), {
+      ...batch,
+      vocabularies: ["batch.material", "batch.grade"],
+      labels: [],
+    });
+    expect(sections.map((s) => s.title)).toEqual(["Standardized labels", "Schema fields"]);
+    expect(sections[0].parts?.map((p) => p.title)).toEqual([
+      "batch.material · no entries",
+      "batch.grade · no entries",
+    ]);
   });
 
   it("claims nothing for a group whose fields name no vocabulary", () => {
     const group = { name: "trial", fields: ["phase"], vocabularies: [], labels: [] };
-    expect(buildDiagramSections(modelWith(["phase"]), group).labelsAvailable).toBe(true);
+    expect(buildDiagramSections(modelWith(["phase"]), group).map((s) => s.title)).toEqual(["Schema fields"]);
   });
 
   it("leaves out a section with no nodes", () => {
-    const { sections } = buildDiagramSections(modelWith([]), { ...batch, labels: [] });
-    expect(sections).toEqual([]);
+    const group = { name: "trial", fields: ["phase"], vocabularies: [], labels: [] };
+    expect(buildDiagramSections(modelWith([]), group)).toEqual([]);
   });
 });
 
