@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import type { AnalysisSpec_Change, AnalysisSpec_Part } from "@metacensus/library-api";
 import type { Quote } from "../chat/seam";
+import type { Marks } from "../proposals/model";
 import type { SpecView } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 
@@ -29,7 +30,7 @@ export type SectionChat = {
 
 /** Every section's props. A section renders `view`, the spec in view, and
  *  writes only through `spec`. The canvas passes `proposed` while a proposal
- *  is previewed. The source layer passes `source` once sources open; a
+ *  is previewed, and `marks` at rest. The source layer passes `source` once sources open; a
  *  section draws its sourced values through it when it is given. */
 export type SectionProps = {
   topicId: string;
@@ -37,6 +38,7 @@ export type SectionProps = {
   spec: SpecHandle;
   chat: SectionChat;
   proposed?: Proposed;
+  marks?: Marks;
   source?: SourceSlot;
 };
 

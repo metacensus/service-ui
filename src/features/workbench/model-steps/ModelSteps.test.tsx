@@ -1,3 +1,4 @@
+import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { SpecContent } from "../spec/model";
@@ -7,10 +8,12 @@ import { changedStep, stepsFixture } from "./fixtures";
 import ModelSteps, { CAPTION, NO_PLAN } from "./ModelSteps";
 import { askToChange, callOf, codeOf, quoteOf } from "./steps";
 
-const plan = stepsFixture().specs[0]!.plan;
-const render = (content: SpecContent, proposed?: Parameters<typeof ModelSteps>[0]["proposed"]) =>
+const saved = stepsFixture().specs[0]!;
+const plan = saved.plan;
+type Props = Parameters<typeof ModelSteps>[0];
+const render = (content: SpecContent, over: Partial<Props> = {}) =>
   renderToStaticMarkup(
-    <ModelSteps topicId="t1" view={{ content }} spec={{} as SpecHandle} chat={{ fill: vi.fn(), explain: vi.fn() }} proposed={proposed} />,
+    <ModelSteps topicId="t1" view={{ content }} spec={{} as SpecHandle} chat={{ fill: vi.fn(), explain: vi.fn() }} {...over} />,
   );
 
 describe("the steps as written", () => {
@@ -41,10 +44,39 @@ describe("Agent's model", () => {
     expect(html.match(/<li/g)).toHaveLength(2);
   });
 
-  it("marks the step a proposal changes", () => {
-    const html = render(content, changedStep);
-    expect(html).toMatch(/<li data-proposed="Changed">/);
+  it("marks the step a proposal changes, with what it was beneath", () => {
+    const proposedPlan = [plan[0]!, { ...plan[1]!, call: "influence" }];
+    const html = render({ ...content, plan: proposedPlan }, { proposed: changedStep, spec: { latest: saved as AnalysisSpec } as SpecHandle });
+    expect(html).toMatch(/<li data-proposed="Changed">.*influence\(\).*was leave_one_out\(\)/);
     expect(html.match(/data-proposed/g)).toHaveLength(1);
+    expect(html.match(/>was /g)).toHaveLength(1);
+  });
+
+  it("draws no was line for a step whose why alone changes", () => {
+    const proposedPlan = [plan[0]!, { ...plan[1]!, why: "Another reason." }];
+    const html = render({ ...content, plan: proposedPlan }, { proposed: changedStep, spec: { latest: saved as AnalysisSpec } as SpecHandle });
+    expect(html).toMatch(/<li data-proposed="Changed">/);
+    expect(html).not.toContain(">was ");
+  });
+
+  it("keeps a step the proposal removes after the rest, as only what it was", () => {
+    const removed = [{ part: AnalysisSpec_Part.Step, key: "s2", kind: AnalysisSpec_Change_Kind.Removed }];
+    const html = render({ ...content, plan: [plan[0]!] }, { proposed: removed, spec: { latest: saved as AnalysisSpec } as SpecHandle });
+    expect(html.match(/<li/g)).toHaveLength(2);
+    expect(html).toMatch(/<li data-proposed="Removed" class="list-none"><span class="block text-xs">was leave_one_out\(\)<\/span><\/li>/);
+    expect(html.indexOf("pool(model=random_effects)")).toBeLessThan(html.indexOf("was leave_one_out()"));
+  });
+
+  it("dots a step the live proposal touches at rest, and not while it shows the proposed state", () => {
+    expect(render(content, { marks: { pending: changedStep } }).match(/A proposal is pending/g)).toHaveLength(1);
+    expect(render(content)).not.toContain("A proposal is pending");
+    expect(render(content, { proposed: changedStep, marks: { pending: changedStep } })).not.toContain("A proposal is pending");
+  });
+
+  it("flashes the step an Apply wrote", () => {
+    const html = render(content, { marks: { applied: changedStep } });
+    expect(html.match(/data-applied/g)).toHaveLength(1);
+    expect(html).toMatch(/<li data-applied="">.*leave_one_out/);
   });
 
   it("says the agent sets the steps when there is no plan", () => {
