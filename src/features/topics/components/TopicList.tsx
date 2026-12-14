@@ -1,3 +1,4 @@
+import { AskToJoin } from "@/features/members";
 import { DataTable, EmptyState, type DataTableColumn } from "@metacensus/library-ui";
 import type { TopicRecord } from "@metacensus/library-api";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -43,6 +44,7 @@ export function TopicList({ topics, memberCounts, loading, filter, onFilterChang
       sortable: true,
       render: (topic) => memberCounts[topic.id] ?? "—",
     },
+    { key: "join", header: "Joining", value: () => "", render: (topic) => <AskToJoin topicId={topic.id} /> },
   ];
 
   return (

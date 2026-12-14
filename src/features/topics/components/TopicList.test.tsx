@@ -9,6 +9,10 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
+vi.mock("@/features/members", () => ({
+  AskToJoin: ({ topicId }: { topicId: string }) => <span>Ask to join {topicId}</span>,
+}));
+
 import { TopicList } from "./TopicList";
 
 const list = (props: Partial<Parameters<typeof TopicList>[0]>) =>
