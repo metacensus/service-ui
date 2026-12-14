@@ -141,7 +141,7 @@ describe("AllQuestions", () => {
 
   it("says there are none when the list is empty", () => {
     const markup = markupOf(<AllQuestions topicId="t1" questions={[]} people={people} userId="u1" />);
-    expect(markup).toContain("No evidence questions yet.");
+    expect(markup).toContain("you claim one to answer it paper by paper.");
   });
 });
 
@@ -154,7 +154,7 @@ describe("MyQueue", () => {
 
   it("says the queue is empty when the member holds none", () => {
     const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="nobody" />);
-    expect(markup).toContain("No evidence questions are waiting for you.");
+    expect(markup).toContain("Claim a question in All questions to answer it paper by paper.");
   });
 });
 

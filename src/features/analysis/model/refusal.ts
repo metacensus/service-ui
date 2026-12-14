@@ -1,6 +1,6 @@
 import { ApiError } from "@metacensus/library-api";
 
-/** What a refusal says beyond its code: the route's `unimplemented`, the
+/** What a refusal says beyond its code: the route's `unavailable`, the
  *  words for anything else, and what a submission lacks where the walk can
  *  work it out. */
 export type RefusalWords = {
@@ -8,6 +8,8 @@ export type RefusalWords = {
   fallback: string;
   missing?: readonly string[];
   notMember?: string;
+  invalidContent?: string;
+  notFound?: string;
 };
 
 const detail = (error: string) => error.replace(/\.$/, "");
@@ -20,19 +22,20 @@ const FINAL = new Set([
   "reason_omitted",
   "guideline_invalid",
   "invalid_content",
+  "unavailable",
 ]);
 
 /** A failure whose code answers the same however often it is asked; the
- *  server codes its transient failures too (`internal`, `unavailable`). */
+ *  server codes its transient failures too (`internal`). */
 export const isRefusal = (error: unknown) =>
   error instanceof ApiError && FINAL.has(error.failure?.code ?? "");
 
 /** A refusal, in words, from its `Failure.code`. */
-export function refusal(error: unknown, { unavailable, fallback, missing = [], notMember }: RefusalWords): string {
+export function refusal(error: unknown, { unavailable, fallback, missing = [], notMember, invalidContent, notFound }: RefusalWords): string {
   const failure = error instanceof ApiError ? error.failure : undefined;
-  if (error instanceof ApiError && !failure && error.status === 404) return "This question no longer exists.";
+  if (error instanceof ApiError && !failure && error.status === 404) return notFound ?? "This question no longer exists.";
   switch (failure?.code) {
-    case "unimplemented":
+    case "unavailable":
       return unavailable;
     case "not_member":
       return notMember ?? "Only the topic's members can answer this question.";
@@ -52,7 +55,7 @@ export function refusal(error: unknown, { unavailable, fallback, missing = [], n
     case "guideline_invalid":
       return "The guideline can't be saved as it is. Check its fields and try again.";
     case "invalid_content":
-      return "The question's methodology doesn't hold that answer. Reload and try again.";
+      return invalidContent ?? "The question's methodology doesn't hold that answer. Reload and try again.";
   }
   return fallback;
 }
