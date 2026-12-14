@@ -14,11 +14,12 @@ export default function NotFoundPage() {
   const [signedIn, setSignedIn] = useState<boolean>();
   useEffect(() => {
     let active = true;
-    void apiClient.resume().then(
-      (resumed) => { if (active) setSignedIn(resumed); },
-      () => { /* A missing page still has a public exit if refresh fails. */ },
-    );
-    return () => { active = false; };
+    void apiClient.resume().catch(() => false).then((resumed) => {
+      if (active) setSignedIn(resumed);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
   const home = signedIn ? link("/dashboard") : { href: publicUrl("/"), linkProps: undefined };
 
