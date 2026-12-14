@@ -13,6 +13,8 @@ import {
 import { QueryClient } from "@tanstack/react-query";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createProtocol, updateProtocol } from "@/features/protocol/data/protocolApi";
+import { newProtocol } from "@/features/protocol/model/protocol";
 import { createTopicMutation } from "@/features/topics/data/createTopic";
 import { apiClient } from "./apiClient";
 import type { Passkey } from "./passkey";
@@ -80,8 +82,12 @@ const verifies = (content: unknown, { interpretation, userSignature }: { interpr
   verifyUser(keys.publicKey, content, interpretation, userSignature, participantPolicy(ORIGIN));
 
 const signed = {
-  signUp: () =>
-    apiClient.signUp({ content: { name: "Ada", email: "ada@example.com", country: "GB" }, password: "pw" }),
+  // As sign-up does: with the passkey it enrols, not the stored one.
+  signUp: async () =>
+    apiClient.signUp(
+      { content: { name: "Ada", email: "ada@example.com", country: "GB" }, password: "pw" },
+      { credentialId: new Uint8Array([2]).buffer, publicKey: await encodePublicKey(keys.publicKey) }
+    ),
   createTopic: () => apiClient.createTopic({ content: { name: "Sleep", description: "" } }),
   createProp: () =>
     apiClient.createProp({ topicId: "t", content: { topicId: "t", type: Prop_Type.Statement, description: "" } }),
@@ -98,6 +104,9 @@ const signed = {
       content: { publicationVersionId: "v", sha256: "00" },
       bytes: new Uint8Array([1, 2, 3]),
     }),
+  // Signed beside the Client until metacensus/service-ui-app#67 moves them onto it.
+  createProtocol: () => createProtocol({ topicId: "t", content: newProtocol("t") }),
+  updateProtocol: () => updateProtocol({ topicId: "t", protocolId: "p", content: newProtocol("t") }),
 };
 
 const unsigned = {
@@ -107,34 +116,59 @@ const unsigned = {
   logout: () => apiClient.logout(),
 };
 
-const isRead = (method: string) => /^(get|list|healthcheck)/.test(method);
+const reads = {
+  healthcheck: () => apiClient.healthcheck({}),
+  listPapers: () => apiClient.listPapers({ topicId: "t" }),
+  listPapersSigned: () => apiClient.listPapersSigned({ topicId: "t" }),
+  getPaper: () => apiClient.getPaper({ topicId: "t", paperId: "p" }),
+  getPaperSigned: () => apiClient.getPaperSigned({ topicId: "t", paperId: "p" }),
+  listProps: () => apiClient.listProps({ topicId: "t" }),
+  listPropsSigned: () => apiClient.listPropsSigned({ topicId: "t" }),
+  getProp: () => apiClient.getProp({ topicId: "t", propId: "p" }),
+  getPropSigned: () => apiClient.getPropSigned({ topicId: "t", propId: "p" }),
+  listVotes: () => apiClient.listVotes({ topicId: "t", propId: "p" }),
+  listVotesSigned: () => apiClient.listVotesSigned({ topicId: "t", propId: "p" }),
+  listTopicVotes: () => apiClient.listTopicVotes({ topicId: "t" }),
+  listTopicVotesSigned: () => apiClient.listTopicVotesSigned({ topicId: "t" }),
+  listPublicationFiles: () => apiClient.listPublicationFiles({ publicationId: "pub" }),
+  listPublicationFilesSigned: () => apiClient.listPublicationFilesSigned({ publicationId: "pub" }),
+  getPublicationFile: () => apiClient.getPublicationFile({ publicationId: "pub", publicationFileId: "f" }),
+  listTopics: () => apiClient.listTopics({}),
+  listTopicsSigned: () => apiClient.listTopicsSigned({}),
+  getTopic: () => apiClient.getTopic({ topicId: "t" }),
+  getTopicSigned: () => apiClient.getTopicSigned({ topicId: "t" }),
+  listMembers: () => apiClient.listMembers({ topicId: "t" }),
+  getMember: () => apiClient.getMember({ topicId: "t", userId: "u" }),
+  listUsers: () => apiClient.listUsers({}),
+  listUsersSigned: () => apiClient.listUsersSigned({}),
+  getUser: () => apiClient.getUser({ userId: "u" }),
+  getUserSigned: () => apiClient.getUserSigned({ userId: "u" }),
+  getSelf: () => apiClient.getSelf({}),
+  getSelfSigned: () => apiClient.getSelfSigned({}),
+};
+
+const clientWrites = Object.keys(signed).filter((name) => name in Client.prototype);
 
 describe("the signing rule: one assertion per verified write, nothing batched", () => {
   it("names every Client method a read, an unsigned session call, or a signed write", () => {
     const methods = Object.getOwnPropertyNames(Client.prototype).filter((name) => name !== "constructor");
 
-    expect(methods.filter((name) => !isRead(name)).sort()).toEqual(
-      [...Object.keys(signed), ...Object.keys(unsigned)].sort()
-    );
+    expect(methods.sort()).toEqual([...clientWrites, ...Object.keys(unsigned), ...Object.keys(reads)].sort());
   });
 
   it.each(Object.entries(signed))("%s asks for one assertion, over its own record", async (_, write) => {
     await write();
 
     expect(get).toHaveBeenCalledOnce();
-    const [{ body, verifies }] = await posted();
+    const bodies = await posted();
+    expect(bodies).toHaveLength(1);
+    const [{ body, verifies }] = bodies;
     expect(body.userSignature.assertion).toBeDefined();
     expect(verifies).toBe(true);
   });
 
-  it.each(Object.entries(unsigned))("%s asks for none", async (_, call) => {
+  it.each(Object.entries({ ...unsigned, ...reads }))("%s asks for none", async (_, call) => {
     await call();
-
-    expect(get).not.toHaveBeenCalled();
-  });
-
-  it("a read asks for none", async () => {
-    await apiClient.listTopics({});
 
     expect(get).not.toHaveBeenCalled();
   });
@@ -145,9 +179,12 @@ describe("the signing rule: one assertion per verified write, nothing batched", 
     await mutationFn!({ name: "Sleep", description: "How sleep shapes memory.", question: "Does sleep help?" }, {} as never);
 
     expect(get).toHaveBeenCalledTimes(2);
-    const [topic, question] = await posted();
+    const bodies = await posted();
+    expect(bodies).toHaveLength(2);
+    const [topic, question] = bodies;
     expect([topic.verifies, question.verifies]).toEqual([true, true]);
     expect(topic.body.userSignature.assertion).not.toEqual(question.body.userSignature.assertion);
     expect(await verifies(question.body.content, topic.body)).toBe(false);
+    expect(await verifies(topic.body.content, question.body)).toBe(false);
   });
 });
