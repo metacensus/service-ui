@@ -1,4 +1,5 @@
 import { apiPrefix as api } from "@metacensus/library-api";
+import { passkeyReasons } from "../src/lib/passkey";
 import { expect, test } from "./app";
 
 type Create = { called: boolean; outcome?: "resolved" | "rejected" };
@@ -6,12 +7,12 @@ type Create = { called: boolean; outcome?: "resolved" | "rejected" };
 // Chromium (light), Firefox and WebKit run this spec without a virtual authenticator.
 // The init script records what `navigator.credentials.create` did, so sign-up passes only
 // when create resolved and the page reached the dashboard, or when create rejected or was
-// never called and the sign-up status line, not a field error or an API error, says the
-// passkey or the browser is why.
+// never called and the sign-up status line, not a field error or an API error, shows one of
+// the app's passkey reasons.
 test("signing up reaches the dashboard or states a passkey reason", async ({ page }) => {
   await page.addInitScript(() => {
     const create: Create = { called: false };
-    (window as unknown as { create: Create }).create = create;
+    (window as unknown as { __passkeyCreate: Create }).__passkeyCreate = create;
     const container = window.CredentialsContainer?.prototype;
     const original = container?.create;
     if (!container || !original) return;
@@ -41,11 +42,15 @@ test("signing up reaches the dashboard or states a passkey reason", async ({ pag
   await expect
     .poll(
       async () => {
-        const create = await page.evaluate(() => (window as unknown as { create: Create }).create);
+        const create = await page.evaluate(() => (window as unknown as { __passkeyCreate: Create }).__passkeyCreate);
         const said = (await line.innerText().catch(() => "")).trim();
         const seen = `create ${JSON.stringify(create)}, url ${page.url()}, status line "${said}", ${await fieldAlerts.count()} field alerts`;
         if (create.outcome === "resolved" && /\/dashboard$/.test(page.url())) return "ok";
-        const stated = /passkey|browser/i.test(said) && said !== "Registering…";
+        const stated = [
+          passkeyReasons.cancelled,
+          passkeyReasons.failed,
+          passkeyReasons.unsupported,
+        ].includes(said as never);
         const field = (await fieldAlerts.count()) > 0;
         return create.outcome !== "resolved" && stated && !field ? "ok" : seen;
       },
