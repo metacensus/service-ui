@@ -180,9 +180,8 @@ export const apiClient = new SessionClient({
 });
 
 /**
- * The session's token as headers for a fetch of an API url outside the Client,
- * refreshed first if it has expired. A session that can't be resumed goes to
- * log in, as the transport's does.
+ * The session's token as headers for a fetch of an API url outside the Client;
+ * a session that can't be resumed goes to log in.
  */
 export async function sessionHeaders(): Promise<HeadersInit> {
   if (await apiClient.resume()) return { Authorization: `Bearer ${apiClient.token}` };

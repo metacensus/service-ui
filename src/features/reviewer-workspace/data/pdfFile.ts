@@ -7,12 +7,9 @@ export type PdfFile = Extract<PdfSource, { data: Uint8Array }> & {
   sha256: string;
 };
 
-/**
- * The PDF file at `url`, or null when none is served there. An API url is
- * fetched with the session's token.
- */
+/** The PDF file at `url`, or null when none is served there. */
 export async function fetchPdfFile(url: string): Promise<PdfFile | null> {
-  const headers = url.startsWith(apiPrefix) ? await sessionHeaders() : undefined;
+  const headers = url.startsWith(`${apiPrefix}/`) ? await sessionHeaders() : undefined;
   const response = await fetch(url, { headers });
   const type = response.headers.get("content-type") ?? "";
   if (!response.ok || !type.toLowerCase().includes("application/pdf"))
