@@ -20,7 +20,7 @@ function renderOn(canSign: boolean | undefined, node: ReactNode): string {
   return renderToStaticMarkup(<QueryClientProvider client={queryClient}>{node}</QueryClientProvider>);
 }
 
-const submitDisabled = (html: string) => /<button[^>]*type="submit"[^>]*disabled=""/.test(html);
+const submitDisabled = (html: string) => /<button[^>]*type="submit"[^>]*aria-disabled="true"/.test(html);
 
 describe("SignPrompt", () => {
   it("names the record its prompt signs", () => {

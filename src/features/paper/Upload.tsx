@@ -1,4 +1,4 @@
-import { SignPrompt } from "@/components/shared/SignedWrite";
+import { SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
@@ -156,7 +156,7 @@ export function Upload({
       </StatusLine>
       <div className="flex flex-col gap-2">
         <div>
-          <Button signs type="submit" disabled={upload.isPending || !canSign}>
+          <Button signs type="submit" disabled={upload.isPending} {...signsProps(canSign)}>
             Upload
           </Button>
         </div>
