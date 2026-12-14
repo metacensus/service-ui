@@ -1,5 +1,6 @@
 import {
   apiPrefix as api,
+  Identifier_Scheme,
   type PaperSigned,
   type Publication,
 } from "@metacensus/library-api";
@@ -15,9 +16,10 @@ const paper: PaperSigned = {
 const publication: Publication = {
   id: "pub1",
   recorded: "2026-01-01T00:00:00Z",
-  doi: "10.1000/xyz",
-  identifiers: [],
-  pmid: "12345",
+  identifiers: [
+    { scheme: Identifier_Scheme.Doi, value: "10.1000/xyz" },
+    { scheme: Identifier_Scheme.Pmid, value: "12345" },
+  ],
   title: "Sleep and memory",
   journal: "Journal of Sleep",
   published: "2021 Mar 4",

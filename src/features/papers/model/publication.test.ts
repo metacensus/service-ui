@@ -51,7 +51,7 @@ describe("requestOf", () => {
     ["10.1000/xyz123", doi],
     [" https://doi.org/10.1000/xyz123 ", { scheme: Identifier_Scheme.Doi, value: "https://doi.org/10.1000/xyz123" }],
   ])("reads %j", (entry, identifier) => {
-    expect(requestOf(entry)).toEqual({ doi: "", pmid: "", identifier });
+    expect(requestOf(entry)).toEqual({ identifier });
   });
 
   it("asks for nothing when empty", () => {

@@ -33,12 +33,10 @@ import { Papers } from "./Papers";
 
 const publication = (id: string, title: string): Publication => ({
   id,
-  doi: `10.1/${id}`,
   identifiers: [
     { scheme: Identifier_Scheme.Doi, value: `10.1/${id}` },
     { scheme: Identifier_Scheme.Pmid, value: "31452104" },
   ],
-  pmid: "31452104",
   title,
   journal: "J Sleep",
   published: "2021 Mar 4",

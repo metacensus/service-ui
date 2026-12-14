@@ -51,7 +51,7 @@ export function requestOf(entry: string): PublicationCreateRequest | null {
   const identifier = pmid
     ? { scheme: Identifier_Scheme.Pmid, value: pmid[1] }
     : { scheme: Identifier_Scheme.Doi, value: text };
-  return { doi: "", pmid: "", identifier };
+  return { identifier };
 }
 
 /** Why `CreatePublication` resolved nothing, as its status says. */

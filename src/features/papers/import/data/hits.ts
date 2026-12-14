@@ -38,7 +38,7 @@ async function publicationOf(hit: HitRow, client: Writes): Promise<string> {
   if (hit.publication.id) return hit.publication.id;
   try {
     const identifier = identifierOf(hit.publication);
-    return (await client.unsigned.createPublication({ doi: "", pmid: "", identifier })).id;
+    return (await client.unsigned.createPublication({ identifier })).id;
   } catch (error) {
     const reason = resolveError(error);
     throw reason ? new Error(reason) : error;
