@@ -6,6 +6,14 @@ const { useProps, createProp } = vi.hoisted(() => ({
   useProps: vi.fn(),
   createProp: vi.fn(),
 }));
+vi.mock("../hooks/useEvidenceQuestions", () => ({
+  useEvidenceQuestions: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+}));
+vi.mock("@/features/members", () => ({
+  useTopicMembers: () => ({ members: [] }),
+  memberName: (m: { id: string }) => m.id,
+}));
+vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1" } }) }));
 vi.mock("@/hooks/useProps", () => ({
   useProps,
   propsQuery: (topicId: string) => ({ queryKey: ["props", topicId] }),
@@ -41,6 +49,15 @@ describe("Analysis", () => {
     expect(markup).not.toContain("Other prop");
     expect(markup).not.toContain("<form");
     expect(markup).toContain("stored for this topic yet.");
+  });
+
+  it("says there are no evidence questions in All questions and My queue", () => {
+    useProps.mockReturnValue(loaded([]));
+    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    expect(markup).toContain("All questions");
+    expect(markup).toContain("No evidence questions are stored for this topic yet.");
+    expect(markup).toContain("My queue");
+    expect(markup).toContain("No evidence questions are in your queue.");
   });
 
   it("shows the question form in place when there is no question", () => {
