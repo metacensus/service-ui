@@ -16,20 +16,18 @@ export const runsQuery = (topicId: string) =>
     ...cached,
   });
 
-/** The `run` search param that names the chosen run; absent, the latest is chosen. */
 const RUN_PARAM = "run";
 
 /** The search a link carries to keep the chosen run: empty for the latest. */
 export const runSearch = (runId?: string) => (runId ? `?${new URLSearchParams({ [RUN_PARAM]: runId })}` : "");
 
+export const useRunParam = () => useSearchParams().get(RUN_PARAM) ?? undefined;
+
 /** The run the URL's `run` names, or the topic's latest; `null` when the topic has none, or none by that id. */
 export function useSelectedRun(topicId: string): UseQueryResult<Run | null> {
-  const runId = useSearchParams().get(RUN_PARAM) ?? undefined;
+  const runId = useRunParam();
   return useQuery({ ...runsQuery(topicId), select: (runs) => selectRun(runs, runId) });
 }
-
-/** The `run` param as the URL holds it, for links that carry it along. */
-export const useRunParam = () => useSearchParams().get(RUN_PARAM) ?? undefined;
 
 /** A read that waits on the chosen run: the run's state until it names one, then the read's; `none` for a topic without it. */
 function afterRun<T>(run: UseQueryResult<Run | null>, read: UseQueryResult<T>, none: T) {
@@ -64,7 +62,7 @@ export function useResultsIndex(topicId: string) {
     error: ids.error ?? papers.error,
     isPending: ids.isPending || papers.isPending,
     refetch: () => {
-      ids.refetch();
+      void ids.refetch();
       void papers.refetch();
     },
   };

@@ -13,8 +13,8 @@ import { useQuery } from "@tanstack/react-query";
 import { formatDate } from "@/lib/date";
 import { usePathname, useRouter } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
-import type { ResultsEntry } from "./runModel";
-import { runSearch, runsQuery, useResultsIndex, useRunParam, useSelectedRun } from "./runQueries";
+import { selectRun, type ResultsEntry } from "./runModel";
+import { runSearch, runsQuery, useResultsIndex, useRunParam } from "./runQueries";
 
 /** The path of the topic's results index; `runId` keeps a chosen run. */
 export const resultsIndexPath = (topicId: string, runId?: string) => `/topics/${topicId}/topic-extraction${runSearch(runId)}`;
@@ -25,7 +25,7 @@ const paperPath = (topicId: string, paperId: string, runId?: string) =>
 /** Chooses the run this page reads, by its name and the day it was recorded. */
 export function RunPicker({ topicId }: { topicId: string }) {
   const runs = useQuery(runsQuery(topicId)).data ?? [];
-  const selected = useSelectedRun(topicId).data;
+  const selected = selectRun(runs, useRunParam());
   const pathname = usePathname();
   const router = useRouter();
   if (runs.length < 2 || !selected) return null;
