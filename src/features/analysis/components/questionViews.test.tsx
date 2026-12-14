@@ -110,7 +110,7 @@ describe("MyQueue", () => {
 
   it("says the queue is empty when the member holds none", () => {
     const markup = renderToStaticMarkup(<MyQueue topicId="t1" questions={questions} userId="nobody" />);
-    expect(markup).toContain("Nothing is waiting for you.");
+    expect(markup).toContain("No evidence questions are waiting for you.");
   });
 });
 

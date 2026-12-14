@@ -57,7 +57,7 @@ describe("Analysis", () => {
     expect(markup).toContain("All questions");
     expect(markup).toContain("No evidence questions yet.");
     expect(markup).toContain("My queue");
-    expect(markup).toContain("Nothing is waiting for you.");
+    expect(markup).toContain("No evidence questions are waiting for you.");
   });
 
   it("shows the question form in place when there is no question", () => {

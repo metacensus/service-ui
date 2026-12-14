@@ -348,7 +348,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
   // Same query key as Data → Table, so both views read and update one cache.
   const workingSet = useWorkingSet(topicId, runId);
   const manifestQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.manifest(runId ?? "unresolved"),
+    queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
     queryFn: () => fetchManifest(runId),
   });
   const titles = useMemo(

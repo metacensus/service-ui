@@ -29,7 +29,7 @@ const TopicExtraction = ({
   return (
     <div className="my-6 flex flex-col gap-6">
       <PageHeader title={data.title} />
-      <EmptyState title="Extraction is not available">
+      <EmptyState title="No extraction yet">
         Once this paper&apos;s data is extracted, it appears here for review. Papers are added from
         the topic&apos;s Papers page.
       </EmptyState>
