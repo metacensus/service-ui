@@ -8,6 +8,7 @@ import {
 } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { paperQuery } from "./queries";
+import { Versions } from "./Versions";
 
 const name = ({ literal, given, family }: Author) =>
   literal || [given, family].filter(Boolean).join(" ");
@@ -39,6 +40,7 @@ export default function Paper({ topicId, paperId }: { topicId: string; paperId: 
       />
       {items.length > 0 && <DescriptionList items={items} />}
       {abstract && <p>{abstract}</p>}
+      <Versions publicationId={data.publication.id} />
     </div>
   );
 }
