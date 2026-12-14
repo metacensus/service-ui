@@ -1,4 +1,5 @@
 import type { AnalysisMessage } from "@metacensus/library-api";
+import { POLL_MS } from "../run/query";
 import { isAgent, isNotConnected, NOT_CONNECTED, replyOf, type AgentReply, type MemberMessage, type Messages, type Quote } from "./seam";
 
 /** One entry of the thread. */
@@ -10,9 +11,6 @@ export const SUGGESTIONS = [
   "Which studies can be pooled?",
   "Suggest a model for these studies",
 ] as const;
-
-/** How often a pending thread is read again, in ms; the contract streams nothing. */
-export const POLL_MS = 1500;
 
 /** What the thread says while a member's message has no agent message after it. */
 export const PENDING = "The agent will answer here.";
@@ -34,7 +32,6 @@ export type ChatState = { thread: readonly Entry[]; composer: string };
 export class ChatThread {
   #messages: Messages | undefined;
   #listed = new Map<number, AnalysisMessage>();
-  /** The highest seq a read returned, which the next read starts after. */
   #after = 0;
   #sending: string[] = [];
   #unsent: Entry[] = [];
@@ -117,8 +114,12 @@ export class ChatThread {
     this.#poll();
   }
 
+  #ordered() {
+    return [...this.#listed.values()].sort((a, b) => a.seq - b.seq);
+  }
+
   #pending() {
-    const last = [...this.#listed.values()].sort((a, b) => a.seq - b.seq).at(-1);
+    const last = this.#ordered().at(-1);
     return this.#failure === undefined && last !== undefined && !isAgent(last);
   }
 
@@ -131,7 +132,7 @@ export class ChatThread {
   }
 
   #set(next: Partial<ChatState>) {
-    const listed = [...this.#listed.values()].sort((a, b) => a.seq - b.seq).map(entryOf);
+    const listed = this.#ordered().map(entryOf);
     const sending = this.#sending.map((text): Entry => ({ from: "member", text }));
     const status = this.#failure ?? (this.#sending.length > 0 || this.#pending() ? PENDING : undefined);
     const thread = [...listed, ...this.#unsent, ...sending, ...(status ? [said(status)] : [])];

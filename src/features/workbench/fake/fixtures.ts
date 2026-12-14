@@ -424,12 +424,12 @@ export const sampleFixture = (): Fixture =>
     .analysis("an4", "as3", "NotPoolable", { recorded: "2026-04-02T12:00:00Z" })
     .build();
 
-/** Each spec of the fixture at its latest revision, oldest first, as `ListAnalysisSpecs` returns them. */
 /** The agent's proposal of `patch` over `spec`: the whole update it makes, at that revision. */
 export const proposalOver = (spec: AnalysisSpec, patch: SpecPatch): AnalysisMessage_Proposal => ({
   baseRevision: spec.revision,
   ...applyPatch(contentOf(spec), patch),
 });
 
+/** Each spec of the fixture at its latest revision, oldest first, as `ListAnalysisSpecs` returns them. */
 export const latestSpecs = ({ specs }: Pick<Fixture, "specs">): AnalysisSpec[] =>
   [...new Set(specs.map((s) => s.id))].map((id) => specs.filter((s) => s.id === id).at(-1)!);

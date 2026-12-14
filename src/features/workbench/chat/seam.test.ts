@@ -3,7 +3,8 @@ import { AnalysisMessage_Role, type AnalysisMessage } from "@metacensus/library-
 import { codedFailure } from "@/test/codedFailure";
 import { proposalOver, sampleFixture } from "../fake/fixtures";
 import { NOT_CONNECTED, replyOf, specMessages, type Messages } from "./seam";
-import { ChatThread, NOT_READ, NOT_SAVED, NOT_SENT, PENDING, POLL_MS } from "./thread";
+import { POLL_MS } from "../run/query";
+import { ChatThread, NOT_READ, NOT_SAVED, NOT_SENT, PENDING } from "./thread";
 
 const URL = "/api/topic/t1/analysis-spec/as1/message";
 const message = (seq: number, role: AnalysisMessage_Role, text: string, more: Partial<AnalysisMessage> = {}): AnalysisMessage => ({

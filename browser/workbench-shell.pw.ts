@@ -60,7 +60,6 @@ test("the thread starts empty, with three suggestions above a composer that is n
   expect(pane.y + pane.height - (composer.y + composer.height)).toBeLessThan(80);
 });
 
-
 test.describe("a refused thread", () => {
   // The browser logs each refused read and send.
   test.use({ tolerated: ["/message", "/message?after=0"] });

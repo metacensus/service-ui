@@ -24,9 +24,7 @@ export type AgentReply =
 /** The one seam between the chat and the agent: a spec's conversation, in
  *  which the agent answers a member's message later and never speaks first. */
 export type Messages = {
-  /** The messages whose seq is after `after`, by seq. */
   list(after: number): Promise<readonly AnalysisMessage[]>;
-  /** Sends the member's message, which comes back with its seq. */
   send(message: MemberMessage): Promise<AnalysisMessage>;
 };
 
