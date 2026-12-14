@@ -7,7 +7,7 @@ import TopicGroupMembers from "@/components/partials/topics/TopicGroupMembers";
 import TopicProtocolView from "@/components/partials/topics/TopicProtocolView";
 import { useProtocol } from "@/features/protocol";
 import { memberName, useTopicMembers } from "@/features/members";
-import { useGetUserId } from "@/hooks/useGetUserId";
+import { useSelf } from "@/hooks/useGetUserId";
 import { papersQuery } from "@/features/papers/data/papers";
 import { screeningQuery } from "@/features/papers/data/screening";
 import { topicVotesQuery, useProps, useVotes } from "@/hooks/useProps";
@@ -29,7 +29,8 @@ type Form = "question" | "createProtocol" | "viewProtocol" | "editProtocol" | "b
 
 /** A topic's dashboard: what the user can act on first, then each stage of the work. */
 const TopicDashboard = ({ topicId }: { topicId: string }) => {
-  const { userId } = useGetUserId();
+  const self = useSelf();
+  const userId = self.data?.id;
   const topicQuery = useTopic(topicId);
   const propsQuery = useProps(topicId);
   const votesQuery = useVotes(topicId, questionOf(propsQuery.data ?? [])?.id);
@@ -67,7 +68,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
     <div className="mt-6 flex w-full flex-col gap-4">
       <ActionItems
         topicId={topicId}
-        userId={userId}
+        selfQuery={self}
         propsQuery={propsQuery}
         myVotesQuery={myVotes}
         papersQuery={papers}

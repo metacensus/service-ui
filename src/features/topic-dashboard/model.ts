@@ -32,16 +32,14 @@ export type ActionGroup = {
   items: ActionItem[];
 };
 
-/** What the user can act on in the topic, by category, in the order the card lists them; a category with nothing in it is left out. */
+/** What the user can act on in the topic, given the user's own votes, by category, in the order the card lists them; a category with nothing in it is left out. */
 export function actionItems(
   topicId: string,
   props: readonly PropRecord[],
   myVotes: readonly VoteRecord[],
   papers: readonly PaperRow[],
-  screening: readonly PropRecord[],
-  userId: string | undefined
+  screening: readonly PropRecord[]
 ): ActionGroup[] {
-  if (!userId) return [];
   const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.propId));
   const open = (prop: PropRecord) => !prop.removal && !voted.has(prop.id);
   const screenings = byPaper(screening);

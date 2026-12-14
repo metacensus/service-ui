@@ -8,7 +8,10 @@ import { describe, expect, it, vi } from "vitest";
 import TopicDashboard from "./TopicDashboard";
 
 vi.mock("@/lib/routerLink", async () => (await import("./queryFixtures")).routerLinkStub());
-vi.mock("@/hooks/useGetUserId", () => ({ useGetUserId: () => ({ userId: "7" }) }));
+vi.mock("@/hooks/useGetUserId", async () => {
+  const { loaded } = await import("./queryFixtures");
+  return { useSelf: () => loaded({ id: "7" }) };
+});
 vi.mock("@/hooks/useTopics", async () => {
   const { loaded } = await import("./queryFixtures");
   return { useTopic: () => loaded({ id: "t1", name: "Creatine" }) };

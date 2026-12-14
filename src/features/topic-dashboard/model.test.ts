@@ -40,7 +40,7 @@ describe("actionItems", () => {
   ];
 
   it("lists statements and screenings without my vote, each screening linking to its paper", () => {
-    expect(actionItems("t1", props, [vote("s1"), vote("ta2")], papers, screening, "7")).toEqual([
+    expect(actionItems("t1", props, [vote("s1"), vote("ta2")], papers, screening)).toEqual([
       {
         category: "Vote on consensus statements",
         items: [{ kind: "Statement", id: "s2", label: "s2 text", to: "/topics/t1/topic-consensus-statements" }],
@@ -56,16 +56,12 @@ describe("actionItems", () => {
   });
 
   it("counts a removed vote as no vote", () => {
-    const [statements] = actionItems("t1", props, [vote("s1", "2026-01-02"), vote("s2")], [], [], "7");
+    const [statements] = actionItems("t1", props, [vote("s1", "2026-01-02"), vote("s2")], [], []);
     expect(statements.items.map((item) => item.id)).toEqual(["s1"]);
   });
 
   it("leaves out a category with nothing in it", () => {
-    expect(actionItems("t1", props, [vote("s1"), vote("s2")], [], [], "7")).toEqual([]);
-  });
-
-  it("is empty while the user is unknown", () => {
-    expect(actionItems("t1", props, [], papers, screening, undefined)).toEqual([]);
+    expect(actionItems("t1", props, [vote("s1"), vote("s2")], [], [])).toEqual([]);
   });
 });
 

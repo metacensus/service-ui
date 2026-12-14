@@ -1,5 +1,5 @@
 import type { PaperRow } from "@/features/papers/data/papers";
-import { Prop_Type, Vote_Position, type PropRecord, type VoteRecord } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type PropRecord, type UserRecord, type VoteRecord } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
@@ -12,20 +12,34 @@ const screen: PropRecord = { id: "ta1", authorId: "u1", type: Prop_Type.PaperScr
 const paper = { id: "p1", topicId: "t1", publicationId: "pub1", recorded: "", publication: { id: "pub1", title: "A trial of creatine" } } as PaperRow;
 const voteOn = (propId: string) => ({ propId, topicId: "t1", userId: "7", position: Vote_Position.For }) as VoteRecord;
 
+const self = { id: "7" } as UserRecord;
+
 const render = (
   props = loaded([statement]),
   myVotes = loaded<VoteRecord[]>([]),
   papers = loaded<PaperRow[]>([]),
-  screening = loaded<PropRecord[]>([])
+  screening = loaded<PropRecord[]>([]),
+  selfQuery = loaded(self)
 ) =>
   renderToStaticMarkup(
-    <ActionItems topicId="t1" userId="7" propsQuery={props} myVotesQuery={myVotes} papersQuery={papers} screeningQuery={screening} />
+    <ActionItems topicId="t1" selfQuery={selfQuery} propsQuery={props} myVotesQuery={myVotes} papersQuery={papers} screeningQuery={screening} />
   );
 
 describe("ActionItems", () => {
   it("is loading while a read is pending", () => {
     expect(render(loaded([statement]), pending())).toContain("Loading your action items");
     expect(render(loaded([statement]), loaded([]), loaded([]), pending())).toContain("Loading your action items");
+  });
+
+  it("is loading while the user's own read is pending", () => {
+    expect(render(loaded([statement]), loaded([]), loaded([]), loaded([]), pending())).toContain("Loading your action items");
+  });
+
+  it("offers a retry when the user's own read fails", () => {
+    const selfQuery = failed<UserRecord>();
+    const html = render(loaded([statement]), loaded([]), loaded([]), loaded([]), selfQuery);
+    expect(html).toContain("Could not load your action items.");
+    expect(html).toContain("Try again");
   });
 
   it("offers a retry when a read fails", () => {

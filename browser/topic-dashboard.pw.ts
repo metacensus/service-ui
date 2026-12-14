@@ -93,3 +93,23 @@ test("the topic dashboard leads with action items and passes axe", async ({ page
 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
+
+test.describe("when the user's own read fails", () => {
+  test.use({ tolerated: [`${api}/self`] });
+
+  test("action items offer a retry that reads the user again", async ({ page, baseURL }) => {
+    const origin = new URL(baseURL!).origin;
+    await stubTopic(page, origin);
+    let selfAnswers = false;
+    await page.route(`${origin}${api}/self`, (route) =>
+      selfAnswers ? route.fallback() : route.fulfill({ status: 500, contentType: "text/plain", body: "" })
+    );
+    await page.goto("/topics/t1/topic-dashboard");
+
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Action items", level: 2 }) });
+    await expect(card.getByText("Could not load your action items.")).toBeVisible({ timeout: 15_000 });
+    selfAnswers = true;
+    await card.getByRole("button", { name: "Try again" }).click();
+    await expect(card.getByRole("link", { name: /Title and abstract: A trial of creatine/ })).toBeVisible();
+  });
+});
