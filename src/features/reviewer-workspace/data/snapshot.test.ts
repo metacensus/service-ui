@@ -6,6 +6,15 @@ function rowWith(provenance: Record<string, unknown>) {
 }
 
 describe("reviewer snapshot provenance contract", () => {
+  it("rejects an entry with no provenance type", () => {
+    expect(() =>
+      validatePaperRows(
+        rowWith({ hwe_p_value: { extraction_certainty: "abstained", sources: [] } }),
+        "Lee"
+      )
+    ).toThrow("missing provenance type");
+  });
+
   it("rejects unsupported vocabulary instead of flattening it", () => {
     expect(() =>
       validatePaperRows(

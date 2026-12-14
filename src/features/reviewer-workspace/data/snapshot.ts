@@ -56,6 +56,9 @@ export function validatePaperRows(value: unknown, paperId: string): Row[] {
     }
     for (const [field, provenance] of Object.entries(row.provenance ?? {})) {
       const coordinate = `${paperId}:${row.row_index}:${field}`;
+      if (provenance.type == null) {
+        throw new Error(`Invalid reviewer snapshot at ${coordinate}: missing provenance type`);
+      }
       assertAllowed(provenance.type, PROVENANCE_TYPES, "provenance type", coordinate);
       assertAllowed(
         provenance.derivation_kind,
