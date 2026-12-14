@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingState } from "@metacensus/library-ui";
 import { NO_LABELS } from "@/features/reviewer-workspace/data/snapshot";
 import { fetchSchemaIndex } from "@/features/reviewer-workspace/data/schemaIndex";
 import {
@@ -211,7 +211,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
       )}
 
       {!runDataError && (indexPending || manifestQuery.isLoading) && (
-        <Skeleton className="mt-6 h-64 w-full" />
+        <LoadingState label="Loading extracted data" className="mt-6" />
       )}
 
       {!runDataError && indexQuery.isError && (

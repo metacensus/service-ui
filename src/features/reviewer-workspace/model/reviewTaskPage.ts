@@ -5,7 +5,7 @@ import type {
   ReviewTaskQuestion,
   ReviewTasksDocument,
 } from "../data/reviewIndex";
-import type { ProvSource, StoredReviewAction, UnitMember } from "../types";
+import type { StoredReviewAction, UnitMember } from "../types";
 import { isDecided, resolveReview, type ReviewSeed, type RowReviewState } from "./rowStatus";
 
 export { isDecided };
@@ -92,30 +92,6 @@ export function questionDetail(
     derivation: first.derivation != null ? doc.evidence.derivation[first.derivation] : "",
     reasoning: first.reasoning != null ? doc.evidence.reasoning[first.reasoning] : "",
   };
-}
-
-export function taskFirstQuote(
-  doc: ReviewTasksDocument,
-  task: ReviewTaskDetail
-): ReviewSource | null {
-  const first = task.citations[0];
-  return first ? doc.evidence.sources[first.source] : null;
-}
-
-const sameQuote = (a: ProvSource, b: ProvSource) =>
-  a.location === b.location &&
-  a.quote.replace(/\s+/g, " ").trim() === b.quote.replace(/\s+/g, " ").trim();
-
-/** A chosen question's own citation of the quote being shown (its page and
- *  highlight), else its first source. */
-export function questionEvidence(
-  doc: ReviewTasksDocument,
-  task: ReviewTaskDetail,
-  questionIndex: number
-): ReviewSource | null {
-  const sources = questionDetail(doc, task, questionIndex)?.sources ?? [];
-  const shown = taskFirstQuote(doc, task);
-  return (shown && sources.find((s) => sameQuote(s, shown))) ?? sources[0] ?? shown;
 }
 
 export type TaskHistoryEntry = {
