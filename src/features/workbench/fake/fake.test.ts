@@ -112,7 +112,8 @@ describe("the Analysis fake", () => {
   });
 
   it("lists a sent message at once, and the agent's replies to it on the read after", async () => {
-    const api = client({ replies: [[{ text: "Three can." }]] });
+    const fixture = new FixtureBuilder().spec("as1", { sandbox: AnalysisSandbox_Kind.StatsPython }).build();
+    const api = client({ fixture, replies: [[{ text: "Three can." }]] });
     const at = { topicId: TOPIC, analysisSpecId: "as1" };
     const sent = await api.sendAnalysisMessage({ ...at, text: "Which pool?" });
     expect([sent.seq, sent.role, sent.userId]).toEqual([1, AnalysisMessage_Role.Member, "u1"]);
@@ -122,6 +123,15 @@ describe("the Analysis fake", () => {
       [2, AnalysisMessage_Role.Agent, "Three can."],
     ]);
     expect(await api.listAnalysisMessages({ ...at, after: 2 })).toEqual([]);
+
+    const spec = (await api.getAnalysisSpec(at))!;
+    const moved = api.updateAnalysisSpec({ ...at, ...spec, expectedRevision: spec.revision, sandbox: AnalysisSandbox_Kind.StatsR });
+    expect([(await failure(moved)).status, (await failure(moved)).failure?.code]).toEqual([409, "sandbox_changed"]);
+  });
+
+  it("refuses a send to a spec naming no sandbox", async () => {
+    const error = await failure(client().sendAnalysisMessage({ topicId: TOPIC, analysisSpecId: "as1", text: "Hello" }));
+    expect([error.status, error.failure?.code]).toEqual([409, "sandbox_required"]);
   });
 
   it("builds a fixture from its builder, each earlier revision held, and confirms the revision an analysis names", () => {
