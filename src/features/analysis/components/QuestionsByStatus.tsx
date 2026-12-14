@@ -7,10 +7,9 @@ type Props = {
   topicId: string;
   questions: readonly EvidenceQuestion[];
   people: readonly Person[];
-  userId: string | undefined;
 };
 
-const QuestionsByStatus = ({ topicId, questions, people, userId }: Props) => {
+const QuestionsByStatus = ({ topicId, questions, people }: Props) => {
   const bands = groupBy(questions, QUESTION_STATES, stateOf);
   const hues = categoryHues(questions);
   return (
@@ -28,7 +27,7 @@ const QuestionsByStatus = ({ topicId, questions, people, userId }: Props) => {
               {bands[state].map((q) => (
                 <li key={q.id} className="rounded-md border p-3" style={{ borderLeft: `4px solid ${hues.get(q.category)}` }}>
                   <p>
-                    <QuestionLink topicId={topicId} question={q} userId={userId} />
+                    <QuestionLink topicId={topicId} question={q} />
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     <CategoryMark category={q.category} hue={hues.get(q.category)!} />

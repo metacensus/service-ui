@@ -23,7 +23,7 @@ const MyQueue = ({ topicId, questions, userId }: Props) => {
           <Card
             as="div"
             level={3}
-            title={<QuestionLink topicId={topicId} question={q} userId={userId} />}
+            title={<QuestionLink topicId={topicId} question={q} />}
             status={<StateChip state={state} />}
             meta={referenceCount(q.paperIds.length)}
             tags={<CategoryMark category={q.category} hue={hues.get(q.category)!} />}

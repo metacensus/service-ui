@@ -74,7 +74,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
           loading="Loading the questions"
           error="The evidence questions could not be loaded."
         >
-          <AllQuestions topicId={topicId} userId={self.data?.id} questions={questions.data ?? []} people={people} />
+          <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} />
         </Loaded>
       </section>
       <section aria-labelledby="analysis-queue">

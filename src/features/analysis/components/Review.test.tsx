@@ -18,6 +18,9 @@ vi.mock("@/lib/apiClient", () => ({ apiClient: { getPaper, unsigned: { getPublic
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  Navigate: ({ to, params }: { to: string; params: Record<string, string> }) => (
+    <a data-navigate={to.replace(/\$(\w+)/g, (_, key: string) => params[key]!)} />
+  ),
 }));
 vi.mock("@metacensus/library-ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@metacensus/library-ui")>();
@@ -58,6 +61,7 @@ import {
 import { choose, type Choices } from "../model/review";
 import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
 import { criteria, data, grades, ordered, question } from "../model/fixtures";
+import { OpenWalkPage } from "./OpenWalk";
 import { OverallStep, OverallStepPage } from "./OverallStep";
 import { PaperStep, PaperStepPage } from "./PaperStep";
 import { Held, QuestionReview } from "./QuestionReview";
@@ -328,5 +332,45 @@ describe("the review's pages, while no route serves the review", () => {
       to: "/topics/$topicId/topic-analysis/questions/$questionId/answer",
       params: { topicId: "topc:1", questionId: "evq:1" },
     });
+  });
+});
+
+describe("OpenWalkPage", () => {
+  const opens = (choices: Choices) => {
+    const client = new QueryClient();
+    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
+    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
+    return renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <Held topicId="topc:1" questionId="evq:1" initialChoices={choices} initialOverall={{ gradeId: null, reason: "" }}>
+          <OpenWalkPage />
+        </Held>
+      </QueryClientProvider>,
+    );
+  };
+  const walk = "/topics/topc:1/topic-analysis/questions/evq:1";
+
+  it("opens at the first paper with a criterion open", () => {
+    expect(opens({})).toContain(`data-navigate="${walk}/papers/papr:1"`);
+    expect(opens(answered(["papr:1"]))).toContain(`data-navigate="${walk}/papers/papr:2"`);
+  });
+
+  it("opens at the overall answer once every paper is done", () => {
+    expect(opens(answered(question.paperIds))).toContain(`data-navigate="${walk}/answer"`);
+  });
+
+  it("says the criteria are not set while none are served", () => {
+    const client = new QueryClient();
+    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
+    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, null);
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <Held topicId="topc:1" questionId="evq:1" initialChoices={{}} initialOverall={{ gradeId: null, reason: "" }}>
+          <OpenWalkPage />
+        </Held>
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("criteria are not set yet.");
+    expect(html).not.toContain("data-navigate");
   });
 });

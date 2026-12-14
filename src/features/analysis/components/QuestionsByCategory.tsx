@@ -7,10 +7,9 @@ type Props = {
   topicId: string;
   questions: readonly EvidenceQuestion[];
   people: readonly Person[];
-  userId: string | undefined;
 };
 
-const QuestionsByCategory = ({ topicId, questions, people, userId }: Props) => {
+const QuestionsByCategory = ({ topicId, questions, people }: Props) => {
   const hues = categoryHues(questions);
   const columns: DataTableColumn<EvidenceQuestion>[] = [
     {
@@ -18,7 +17,7 @@ const QuestionsByCategory = ({ topicId, questions, people, userId }: Props) => {
       header: "Question",
       sortable: true,
       value: (q) => q.text,
-      render: (q) => <QuestionLink topicId={topicId} question={q} userId={userId} />,
+      render: (q) => <QuestionLink topicId={topicId} question={q} />,
     },
     { key: "papers", header: "References", sortable: true, value: (q) => q.paperIds.length },
     { key: "state", header: "Status", value: (q) => stateOf(q), render: (q) => <StateChip state={stateOf(q)} /> },

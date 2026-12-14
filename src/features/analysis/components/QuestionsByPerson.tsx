@@ -6,23 +6,12 @@ type Props = {
   topicId: string;
   questions: readonly EvidenceQuestion[];
   people: readonly Person[];
-  userId: string | undefined;
 };
 
-const Tile = ({
-  topicId,
-  q,
-  hue,
-  userId,
-}: {
-  topicId: string;
-  q: EvidenceQuestion;
-  hue: string;
-  userId: string | undefined;
-}) => (
+const Tile = ({ topicId, q, hue }: { topicId: string; q: EvidenceQuestion; hue: string }) => (
   <li className="flex h-28 flex-col justify-between overflow-hidden rounded-md border p-2 text-sm" style={{ borderLeft: `4px solid ${hue}` }}>
     <p className="line-clamp-3">
-      <QuestionLink topicId={topicId} question={q} userId={userId} />
+      <QuestionLink topicId={topicId} question={q} />
     </p>
     <p className="text-xs text-muted-foreground">
       {referenceCount(q.paperIds.length)} · <CategoryMark category={q.category} hue={hue} />
@@ -31,7 +20,7 @@ const Tile = ({
 );
 
 /** Fixed-size tiles stack low in a member's column, open on the left and answered on the right. */
-const QuestionsByPerson = ({ topicId, questions, people, userId }: Props) => {
+const QuestionsByPerson = ({ topicId, questions, people }: Props) => {
   const hues = categoryHues(questions);
   return (
     <div className="flex gap-4 overflow-x-auto">
@@ -40,7 +29,7 @@ const QuestionsByPerson = ({ topicId, questions, people, userId }: Props) => {
         const lane = (label: string, list: EvidenceQuestion[]) => (
           <ul aria-label={`${person.name}, ${label}`} className="flex min-h-40 flex-1 flex-col-reverse justify-start gap-2">
             {list.map((q) => (
-              <Tile key={q.id} topicId={topicId} q={q} hue={hues.get(q.category)!} userId={userId} />
+              <Tile key={q.id} topicId={topicId} q={q} hue={hues.get(q.category)!} />
             ))}
           </ul>
         );

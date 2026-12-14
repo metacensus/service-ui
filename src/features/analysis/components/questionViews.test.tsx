@@ -9,7 +9,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { CATEGORY_HUES, categoryHues } from "../model/colour";
-import { QUESTION_STATES, stateLabel, stateOf, walkStart, type EvidenceQuestion } from "../model/evidenceQuestion";
+import { QUESTION_STATES, stateLabel, stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
 import AllQuestions from "./AllQuestions";
 import { StateChip } from "./shared";
 import MyQueue from "./MyQueue";
@@ -60,7 +60,7 @@ describe("state and colour", () => {
 
 describe("QuestionsByCategory", () => {
   it("groups by category with a claim per section and a tick per row", () => {
-    const markup = renderToStaticMarkup(<QuestionsByCategory topicId="t1" questions={questions} people={people} userId="u1" />);
+    const markup = renderToStaticMarkup(<QuestionsByCategory topicId="t1" questions={questions} people={people} />);
     expect(markup).toContain("Methods questions");
     expect(markup).toContain("Outcomes questions");
     expect(markup).toContain("Is blinding stated?");
@@ -69,7 +69,7 @@ describe("QuestionsByCategory", () => {
 
 describe("QuestionsByStatus", () => {
   it("lists a question in the band of its state", () => {
-    const markup = renderToStaticMarkup(<QuestionsByStatus topicId="t1" questions={questions} people={people} userId="u1" />);
+    const markup = renderToStaticMarkup(<QuestionsByStatus topicId="t1" questions={questions} people={people} />);
     for (const band of ["Unclaimed", "Held", "Answered"]) expect(markup).toContain(`aria-label="${band}"`);
     expect(markup).toContain("Is dose tracked?");
     expect(markup).toContain("Ada, Bo");
@@ -78,7 +78,7 @@ describe("QuestionsByStatus", () => {
 
 describe("QuestionsByPerson", () => {
   it("gives each member a column, open and answered apart, and keeps every holder's tile", () => {
-    const markup = renderToStaticMarkup(<QuestionsByPerson topicId="t1" questions={questions} people={people} userId="u1" />);
+    const markup = renderToStaticMarkup(<QuestionsByPerson topicId="t1" questions={questions} people={people} />);
     expect(markup).toContain('aria-label="Ada, open"');
     expect(markup).toContain('aria-label="Ada, answered"');
     expect(markup).toContain('aria-label="Bo, answered"');
@@ -90,13 +90,13 @@ describe("QuestionsByPerson", () => {
 
 describe("AllQuestions", () => {
   it("opens on by category and offers the three views", () => {
-    const markup = renderToStaticMarkup(<AllQuestions topicId="t1" questions={questions} people={people} userId="u1" />);
+    const markup = renderToStaticMarkup(<AllQuestions topicId="t1" questions={questions} people={people} />);
     for (const label of ["By category", "By status", "By person"]) expect(markup).toContain(label);
     expect(markup).toContain("Methods questions");
   });
 
   it("says there are none when the list is empty", () => {
-    const markup = renderToStaticMarkup(<AllQuestions topicId="t1" questions={[]} people={people} userId="u1" />);
+    const markup = renderToStaticMarkup(<AllQuestions topicId="t1" questions={[]} people={people} />);
     expect(markup).toContain("No evidence questions are stored for this topic yet.");
   });
 });
@@ -114,36 +114,18 @@ describe("MyQueue", () => {
   });
 });
 
-describe("a question's walk", () => {
-  const walk = "/topics/t1/topic-analysis/questions";
-
-  it("opens a question part-way through at its first paper, an answered one at its overall answer", () => {
-    expect(walkStart(questions[1]!, "u1")).toEqual({ to: "paper", paperId: "a" });
-    expect(walkStart(questions[2]!, "u1")).toEqual({ to: "answer" });
-  });
-
-  it("opens an unheld question, and one answered only by others, at its first paper", () => {
-    expect(walkStart(questions[0]!, "u1")).toEqual({ to: "paper", paperId: "a" });
-    expect(walkStart(questions[1]!, "u2")).toEqual({ to: "paper", paperId: "a" });
-  });
-
-  it("opens a question with no paper at its overall answer", () => {
-    expect(walkStart({ ...questions[0]!, paperIds: [] }, "u1")).toEqual({ to: "answer" });
-  });
-
-  it("links each question in the queue and in every view to where its walk opens", () => {
-    const part = `href="${walk}/q2/papers/a"`;
-    const done = `href="${walk}/q3/answer"`;
+describe("a question's link", () => {
+  it("leads from the queue and every view to the question's root", () => {
+    const root = (id: string) => `href="/topics/t1/topic-analysis/questions/${id}"`;
     const queue = renderToStaticMarkup(<MyQueue topicId="t1" questions={questions} userId="u1" />);
-    expect(queue).toContain(part);
-    expect(queue).toContain(done);
+    expect(queue).toContain(root("q2"));
+    expect(queue).toContain(root("q3"));
     for (const initialView of ["category", "status", "person"] as const) {
       const markup = renderToStaticMarkup(
-        <AllQuestions topicId="t1" questions={questions} people={people} userId="u1" initialView={initialView} />,
+        <AllQuestions topicId="t1" questions={questions} people={people} initialView={initialView} />,
       );
-      expect(markup).toContain(part);
-      expect(markup).toContain(done);
-      if (initialView !== "person") expect(markup).toContain(`href="${walk}/q1/papers/a"`);
+      expect(markup).toContain(root("q2"));
+      expect(markup).toContain(root("q3"));
     }
   });
 });

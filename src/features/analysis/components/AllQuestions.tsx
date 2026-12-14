@@ -15,13 +15,12 @@ type View = (typeof VIEWS)[number]["value"];
 
 type Props = {
   topicId: string;
-  userId: string | undefined;
   questions: readonly EvidenceQuestion[];
   people: readonly Person[];
   initialView?: View;
 };
 
-const AllQuestions = ({ topicId, userId, questions, people, initialView = "category" }: Props) => {
+const AllQuestions = ({ topicId, questions, people, initialView = "category" }: Props) => {
   const [view, setView] = useState<View>(initialView);
   if (questions.length === 0) {
     return <EmptyState>No evidence questions are stored for this topic yet.</EmptyState>;
@@ -29,9 +28,9 @@ const AllQuestions = ({ topicId, userId, questions, people, initialView = "categ
   return (
     <div className="mt-2 flex flex-col gap-4">
       <SegmentedControl label="Group questions" options={VIEWS} value={view} onChange={setView} />
-      {view === "category" && <QuestionsByCategory topicId={topicId} questions={questions} people={people} userId={userId} />}
-      {view === "status" && <QuestionsByStatus topicId={topicId} questions={questions} people={people} userId={userId} />}
-      {view === "person" && <QuestionsByPerson topicId={topicId} questions={questions} people={people} userId={userId} />}
+      {view === "category" && <QuestionsByCategory topicId={topicId} questions={questions} people={people} />}
+      {view === "status" && <QuestionsByStatus topicId={topicId} questions={questions} people={people} />}
+      {view === "person" && <QuestionsByPerson topicId={topicId} questions={questions} people={people} />}
     </div>
   );
 };
