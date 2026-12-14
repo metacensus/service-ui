@@ -41,7 +41,6 @@ vi.mock("./data/reads", async () => {
 });
 
 describe("TopicDashboard", () => {
-  // The reads the dashboard makes through `useQuery`, answered from the cache.
   const queryClient = new QueryClient();
   queryClient.setQueryData(papersQuery("t1").queryKey, [
     { id: "p1", topicId: "t1", publicationId: "pub1", recorded: "", publication: { id: "pub1", identifiers: [], title: "A trial of creatine", journal: "", published: "", abstract: "", authors: [] } },

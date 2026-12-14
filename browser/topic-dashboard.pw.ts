@@ -66,7 +66,6 @@ async function stubTopic(page: Page, origin: string) {
     page.route(`${origin}${api}${path}?${query}`, (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) })
     );
-  // The screening is read by type, one read per screening.
   await answer("/topic/t1/prop", `type=${Prop_Type.PaperScreen}`, screening);
   await answer("/topic/t1/prop", `type=${Prop_Type.PaperEligible}`, { items: [] });
   await respond("/topic/t1", topic);

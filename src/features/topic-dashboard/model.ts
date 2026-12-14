@@ -23,7 +23,6 @@ export type ActionItem = {
   /** The prop the item asks a vote on. */
   id: string;
   label: string;
-  /** The page the vote is cast on. */
   to: string;
 };
 
