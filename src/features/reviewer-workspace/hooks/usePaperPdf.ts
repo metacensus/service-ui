@@ -1,32 +1,29 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { apiClient, is4xx } from "@/lib/apiClient";
+import { filesQuery } from "@/features/paper";
+import { apiClient } from "@/lib/apiClient";
 import type { PaperMeta } from "../types";
 
-type PaperPdf = Pick<PaperMeta, "pdf" | "pdf_available">;
-
 /**
- * The paper's PDF: the file its run read, or else the first file its
- * publication holds, listed only once the paper's evidence is open. While
- * the list is pending `pdf_available` is unset; an empty list leaves it false.
+ * The URL of the paper's PDF: the file its run read, or else the file its
+ * publication holds that has the run's input sha256, or else the first file
+ * not removed, listed only once the paper's evidence is open. `undefined`
+ * while the paper or the list is pending, and "" where there is none.
  */
-export function usePaperPdf(paper: Pick<PaperMeta, "pdf" | "pdf_available" | "publication_id"> | undefined): PaperPdf & {
-  pending: boolean;
-} {
+export function usePaperPdf(
+  paper: Pick<PaperMeta, "pdf" | "publication_id" | "input_sha256"> | undefined
+): string | undefined {
   const publicationId = paper && !paper.pdf ? paper.publication_id : undefined;
   const files = useQuery({
-    queryKey: ["publication-files", publicationId ?? ""],
-    queryFn: () => apiClient.listPublicationFiles({ publicationId: publicationId ?? "" }),
+    ...filesQuery(publicationId ?? ""),
     enabled: !!publicationId,
     staleTime: Infinity,
-    retry: (count, error) => !is4xx(error) && count < 2,
   });
-  if (!paper) return { pdf: "", pdf_available: undefined, pending: true };
-  if (!publicationId) return { pdf: paper.pdf, pdf_available: paper.pdf_available, pending: false };
-  if (files.isPending) return { pdf: "", pdf_available: undefined, pending: true };
-  const file = files.data?.find((f) => !f.removal);
-  return file
-    ? { pdf: apiClient.getPublicationFile({ publicationId, publicationFileId: file.id }), pdf_available: true, pending: false }
-    : { pdf: "", pdf_available: false, pending: false };
+  if (!paper) return undefined;
+  if (!publicationId) return paper.pdf;
+  if (files.isPending) return undefined;
+  const live = files.data?.filter((f) => !f.removal) ?? [];
+  const file = live.find((f) => paper.input_sha256 && f.sha256 === paper.input_sha256) ?? live[0];
+  return file ? apiClient.getPublicationFile({ publicationId, publicationFileId: file.id }) : "";
 }

@@ -42,6 +42,7 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
   const title = new Map(papers.map((p) => [p.id, p.publication?.title || p.id]));
   const publication = new Map(papers.map((p) => [p.id, p.publicationId]));
   const file = new Map(run.papers.map((p) => [p.paperId, p.publicationFileId]));
+  const inputSha256 = new Map(run.papers.map((p) => [p.paperId, p.inputSha256]));
   return {
     run_id: run.id,
     domain: "",
@@ -70,6 +71,7 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
         tier_counts: {},
         pdf_available: pdf !== "",
         publication_id: publication.get(r.paperId) || undefined,
+        input_sha256: inputSha256.get(r.paperId) || undefined,
       };
     }),
     tier_totals: {},
