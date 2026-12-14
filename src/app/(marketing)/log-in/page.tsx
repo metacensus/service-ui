@@ -5,7 +5,7 @@ import { useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 
 import { canSignQuery } from "@/hooks/useCanSign";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, rateLimitMessage } from "@/lib/apiClient";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { recoverPasskey } from "@/lib/passkeyRecovery";
 import { publicUrl } from "@/lib/publicUrl";
@@ -111,6 +111,11 @@ export default function LogIn() {
       if (canSign) router.push("/dashboard");
       else setReadOnly(true);
     } catch (error) {
+      const limited = rateLimitMessage(error, "sign in");
+      if (limited) {
+        setLoginError(limited);
+        return;
+      }
       if (error instanceof ApiError) {
         setLoginError(
           "We couldn't sign you in with those details. Check your email and password and try again."
