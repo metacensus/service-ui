@@ -112,13 +112,26 @@ async function answerFiles(
   );
 }
 
+/** The topic's members; the caller is `u1`. */
+async function answerMembers(page: Page, members: { id: string }[] = [{ id: "u1" }]) {
+  const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: members })));
+  await page.route(`**${api}/user/*`, (route) => {
+    const id = route.request().url().split("/").pop()!;
+    return route.fulfill(json({ id, recorded: "2026-01-01T00:00:00Z", content: { name: "Test User" } }));
+  });
+}
+
 const answerPaper = async (page: Page) => {
   await page.route(`**${api}/topic/t1/paper/p1`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(paper) })
   );
 };
 
-test.beforeEach(({ page }) => answerFiles(page, "pub1", { versions: [record, preprint], files: [file] }));
+test.beforeEach(async ({ page }) => {
+  await answerMembers(page);
+  await answerFiles(page, "pub1", { versions: [record, preprint], files: [file] });
+});
 
 test("the paper page shows its publication", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/p1`, (route) =>
@@ -181,14 +194,14 @@ test("the paper page lists its versions, and opens a file in the reader with the
   await expect(original.getByText("arXiv 2101.00001v2")).toBeVisible();
   await expect(original.getByText("No file of this version yet.")).toBeVisible();
 
-  await ofRecord.getByRole("button", { name: "Open the file uploaded Jan 2, 2026, 12:00 AM" }).click();
+  await ofRecord.getByRole("button", { name: "PDF · Jan 2, 2026, 12:00 AM" }).click();
   expect((await fetched).headers().authorization).toBe("Bearer t");
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Find in this paper" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a publication whose file routes answer 501 says files are not available yet", async ({ page }) => {
+test("a publication whose file routes answer unavailable says files are not available yet", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/p3`, (route) =>
     route.fulfill({
       contentType: "application/json",
@@ -204,15 +217,24 @@ test("a publication whose file routes answer 501 says files are not available ye
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ ...record, publicationId: "pub3" }] }) })
   );
   await page.route(`**${api}/publication/pub3/file`, (route) =>
-    route.fulfill({ status: 501, contentType: "text/plain", body: "not implemented" })
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "no file store", code: "unavailable" }) })
   );
   await page.goto("/topics/t1/topic-papers/p3");
 
   await expect(page.getByText("Files are not available yet.")).toBeVisible();
   await expect(card(page, "Version of record")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Upload a file" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Open the file/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^PDF/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a caller who is not a member is offered no upload", async ({ page }) => {
+  await answerMembers(page, [{ id: "u2" }]);
+  await answerPaper(page);
+  await page.goto("/topics/t1/topic-papers/p1");
+
+  await expect(card(page, "Version of record").getByRole("button", { name: "PDF · Jan 2, 2026, 12:00 AM" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Upload a file" })).toHaveCount(0);
 });
 
 test.describe("uploading", () => {
@@ -287,7 +309,7 @@ test.describe("uploading", () => {
     await form.getByRole("button", { name: "Upload" }).click();
 
     await expect(
-      card(page, "Accepted manuscript").getByRole("button", { name: "Open the file uploaded Jan 5, 2026, 12:00 AM" })
+      card(page, "Accepted manuscript").getByRole("button", { name: "PDF · Jan 5, 2026, 12:00 AM" })
     ).toBeVisible();
     await expect(form.getByLabel("Version")).toHaveValue("v1");
     expect(named).toEqual([{ publicationId: "pub1", stage: "AcceptedManuscript", identifiers: [], published: "2021 Jan" }]);

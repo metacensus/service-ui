@@ -16,11 +16,12 @@ import {
   type VersionChoice,
 } from "./files";
 
-/** The version select's value for a version not yet named. */
-const another = "";
+/** The version select's value before a version is picked. */
+const choose = "";
+const another = "another";
 
 const preferred = (versions: PublicationVersion[]) =>
-  (versions.find((version) => version.stage === Stage.VersionOfRecord) ?? versions[0])?.id ?? another;
+  versions.find((version) => version.stage === Stage.VersionOfRecord)?.id ?? choose;
 
 type Named = Exclude<Stage, Stage.Unspecified>;
 
@@ -76,10 +77,11 @@ export function Upload({
       : file.size > maxBytes
         ? "The file is larger than 32 MiB."
         : undefined;
+  const versionError = versionId === choose ? "Choose the version." : undefined;
   const stageError =
     versionId === another && stage === null ? "Choose the version's stage." : undefined;
 
-  const choose = (chosen: File | undefined) => {
+  const chooseFile = (chosen: File | undefined) => {
     setFile(chosen);
     upload.reset();
   };
@@ -89,7 +91,7 @@ export function Upload({
     setTried(true);
     const version =
       versionId !== another ? { id: versionId } : stage && { stage, published: published.trim() };
-    if (fileError || !version || !file) return;
+    if (fileError || versionError || !version || !file) return;
     upload.mutate({ version, file });
   };
 
@@ -97,7 +99,7 @@ export function Upload({
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     if (input.current) input.current.files = event.dataTransfer.files;
-    choose(event.dataTransfer.files[0]);
+    chooseFile(event.dataTransfer.files[0]);
   };
 
   return (
@@ -117,12 +119,15 @@ export function Upload({
           ref={input}
           type="file"
           accept="application/pdf,.pdf"
-          onChange={(event) => choose(event.target.files?.[0])}
+          onChange={(event) => chooseFile(event.target.files?.[0])}
         />
       </Field>
-      <Field>
+      <Field error={tried ? versionError : undefined}>
         <Label>Version</Label>
         <Select value={versionId} onChange={(event) => setPicked(event.target.value)}>
+          <option value={choose} disabled>
+            Choose
+          </option>
           {versions.map((version) => (
             <option key={version.id} value={version.id}>
               {versionLabel(version)}
@@ -152,7 +157,7 @@ export function Upload({
           ? "Uploading the file…"
           : upload.isError
             ? uploadError(upload.error)
-            : "Uploading signs the file as a copy of the version."}
+            : "Your key signs the upload, so the file is recorded as yours."}
       </StatusLine>
       <div className="flex flex-col gap-2">
         <div>
