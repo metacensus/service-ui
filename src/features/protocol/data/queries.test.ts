@@ -1,11 +1,10 @@
-import { ApiError } from "@metacensus/library-api";
 import { codedFailure } from "@/test/codedFailure";
 import { describe, expect, it } from "vitest";
 
 import { saveError, unavailable } from "./queries";
 
 const answered = (status: number, code = "") =>
-  code ? codedFailure("POST", "/topic/t1/protocol", status, code) : new ApiError("POST", "/topic/t1/protocol", status, "");
+  codedFailure("POST", "/topic/t1/protocol", status, code);
 
 describe("a protocol route's answer", () => {
   it("of 501, or 503 coded unavailable, reads as not available yet", () => {

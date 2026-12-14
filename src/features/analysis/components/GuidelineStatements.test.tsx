@@ -1,4 +1,4 @@
-import { ApiError, Prop_Type, Vote_Position, type Grade, type PropRecord, type Question, type VoteRecord } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type Grade, type PropRecord, type Question, type VoteRecord } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";

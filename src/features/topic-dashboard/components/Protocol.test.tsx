@@ -1,5 +1,4 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { ApiError } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import type { useProtocol } from "@/features/protocol";
 import { codedFailure } from "@/test/codedFailure";
