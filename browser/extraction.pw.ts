@@ -129,3 +129,28 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
   await expect(page.getByRole("heading", { name: "Run-wide review set" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
+
+test("Extraction's section nav links to the latest run's results", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/run`, (route) =>
+    route.fulfill(
+      json({
+        items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [] }],
+      }),
+    ),
+  );
+  await page.route(`**${api}/topic/t1/run/r1/result?*`, (route) =>
+    route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 1 }] })),
+  );
+  await page.goto("/topics/t1/topic-review/schema");
+  await expect(page.getByRole("link", { name: "Results" })).toHaveAttribute(
+    "href",
+    "/topics/t1/topic-extraction/p1",
+  );
+});
+
+test("Extraction's section nav has no Results tab for a topic without runs", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [] })));
+  await page.goto("/topics/t1/topic-review/schema");
+  await expect(page.getByRole("link", { name: "Schema" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Results" })).toHaveCount(0);
+});
