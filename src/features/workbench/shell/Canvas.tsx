@@ -9,6 +9,7 @@ import Result from "../result/Result";
 import { RunButton } from "../run/RunButton";
 import Shelf from "../shelf/Shelf";
 import { useShelf } from "../shelf/useShelf";
+import { useSources } from "../sources/Sourced";
 import Studies from "../studies/Studies";
 import type { Marks } from "../proposals/model";
 import "../proposals/preview.css";
@@ -62,6 +63,7 @@ const Canvas = ({
   // The result the plan was opened beside; another result in view folds it again.
   const [planShownFor, setPlanShownFor] = useState<string>();
   const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
+  const source = useSources({ topicId, runId: view?.content.selection?.runId, schemaVersion: latest?.selection?.schemaVersion }, chat);
   return (
     <section
       aria-label="Canvas"
@@ -88,6 +90,7 @@ const Canvas = ({
             spec={spec}
             chat={chat}
             proposed={proposed}
+            source={source}
             marks={marks}
             footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} onStarted={shelf.add} />}
           />

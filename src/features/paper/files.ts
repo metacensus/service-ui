@@ -54,9 +54,10 @@ export const fileSource = (publicationId: string, publicationFileId: string, sha
   ({
     url: apiClient.getPublicationFile({ publicationId, publicationFileId }),
     sha256,
-    headers: async () => {
-      if (!(await apiClient.resume())) window.location.assign(LOGIN_PATH);
-      return { Authorization: `Bearer ${apiClient.token}` };
+    headers: async (): Promise<HeadersInit> => {
+      if (await apiClient.resume()) return { Authorization: `Bearer ${apiClient.token}` };
+      window.location.assign(LOGIN_PATH);
+      return {};
     },
   }) satisfies PdfSource;
 

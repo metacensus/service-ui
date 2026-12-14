@@ -1,5 +1,7 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { ChatMessage, ChatPane } from "../shell/ChatPane";
+import { askedOf, pulse } from "./focused";
+import "./pulse.css";
 import type { AgentReply } from "./seam";
 import { SUGGESTIONS, type ChatThread, type Entry } from "./thread";
 
@@ -29,7 +31,9 @@ const EntryView = ({ entry, index, proposal }: { entry: Entry; index: number; pr
   }
 };
 
-/** The chat with the agent, over the seam: the thread starts empty and the agent answers only what the member sends. */
+/** The chat with the agent, over the seam: the thread starts empty and the
+ *  agent answers only what the member sends. `?` on a focused element of the
+ *  canvas sends it as an Explain this, opening the chat, and pulses it once. */
 export function Chat({
   chat,
   header,
@@ -44,6 +48,19 @@ export function Chat({
   proposal: ProposalView;
 }) {
   const { thread, composer } = useSyncExternalStore(chat.subscribe, chat.getState);
+  useEffect(() => {
+    const ask = (event: KeyboardEvent) => {
+      if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey || !(event.target instanceof Element)) return;
+      const asked = askedOf(event.target);
+      if (!asked) return;
+      event.preventDefault();
+      onFoldedChange(false);
+      pulse(asked.element);
+      void chat.explain(asked.quote);
+    };
+    document.addEventListener("keydown", ask);
+    return () => document.removeEventListener("keydown", ask);
+  }, [chat, onFoldedChange]);
   return (
     <ChatPane
       title={AGENT_NAME}

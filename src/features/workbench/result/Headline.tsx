@@ -50,7 +50,7 @@ export function Headline({ measure, estimate, lower, upper, countKey, size = 64 
   const progress = useCount(countKey);
   const whole = `${measure} ${estimate}, 95% CI ${lower} to ${upper}`;
   return (
-    <p className="flex flex-col gap-1" aria-label={whole} role="group">
+    <span className="flex flex-col gap-1" aria-label={whole} role="group">
       <span className="text-sm font-medium text-(--mc-ink-secondary)" aria-hidden="true">
         {measure}
       </span>
@@ -60,6 +60,6 @@ export function Headline({ measure, estimate, lower, upper, countKey, size = 64 
           95% CI {countedTo(lower, progress)} to {countedTo(upper, progress)}
         </span>
       </span>
-    </p>
+    </span>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "@metacensus/library-api";
 import { Button, Chip, Notice, StatusChip, type DataTableColumn } from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
+import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { apiClient } from "@/lib/apiClient";
 import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
@@ -136,6 +137,12 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
   );
 };
 
+/** A study's number, drawn through the source slot as the cell of its standing row that `field` names. */
+const sourced = (view: StudiesViewProps, row: StudyRow, field: string, text: string) => {
+  const key = standing(row)?.key;
+  return view.source && key && text !== "—" ? view.source({ reference: `${key}/${field}`, children: text }) : text;
+};
+
 /** The list and its confirmation, from what has been read. */
 export function StudiesView(view: StudiesViewProps) {
   const { inclusion, rows, name, confirmation, folded, choices } = view;
@@ -168,8 +175,13 @@ export function StudiesView(view: StudiesViewProps) {
         </span>
       ),
     },
-    { key: "estimate", header: "Estimate (interval)", value: (row) => estimateText(standing(row)) },
-    { key: "n", header: "n", value: (row) => nText(standing(row)) },
+    {
+      key: "estimate",
+      header: "Estimate (interval)",
+      value: (row) => estimateText(standing(row)),
+      render: (row) => sourced(view, row, RESULT_FIELDS.estimate, estimateText(standing(row))),
+    },
+    { key: "n", header: "n", value: (row) => nText(standing(row)), render: (row) => sourced(view, row, RESULT_FIELDS.total, nText(standing(row))) },
     {
       key: "value",
       header: "Value",

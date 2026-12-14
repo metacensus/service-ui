@@ -248,7 +248,7 @@ describe("fileSource", () => {
     vi.stubGlobal("window", { location: { assign } });
     client.resume.mockResolvedValue(false);
 
-    await fileSource("pub1", "f1", "ab").headers();
+    await expect(fileSource("pub1", "f1", "ab").headers()).resolves.toEqual({});
 
     expect(assign).toHaveBeenCalledWith("/log-in");
     vi.unstubAllGlobals();
