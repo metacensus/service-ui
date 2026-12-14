@@ -24,8 +24,6 @@ export interface PaperMeta {
   pdf_available?: boolean;
   /** The paper's publication, whose files hold its PDF when the run names none. */
   publication_id?: string;
-  /** The sha256 of the file the run read, which picks it from the publication's files. */
-  input_sha256?: string;
   highlight_stats?: Partial<RectStats>;
 }
 

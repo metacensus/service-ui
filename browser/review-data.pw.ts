@@ -101,25 +101,16 @@ test("the file list is read once a finding is open, and once across two opens", 
   });
   await page.goto("/topics/t1/topic-review/data?mode=table");
   await page.getByText("A synthetic paper").first().click();
+  await expect(page.getByRole("treeitem", { name: /outcome-a/ })).toBeVisible();
   expect(reads).toBe(0);
   await page.getByText("outcome-a").click();
   await expect(page.getByText("A synthetic page.").first()).toBeVisible();
-  // Closing the paper and opening it again mounts its evidence anew.
-  const paper = page.getByRole("button", { name: /A synthetic paper/ });
-  await paper.dispatchEvent("click");
+  // Closing the evidence and opening the finding again mounts it anew.
+  await page.getByRole("button", { name: "Close evidence" }).click();
   await expect(page.getByText("A synthetic page.")).toHaveCount(0);
-  await paper.dispatchEvent("click");
   await page.getByRole("treeitem", { name: /outcome-a/ }).click();
   await expect(page.getByText("A synthetic page.").first()).toBeVisible();
   expect(reads).toBe(1);
-});
-
-test("a finding's evidence opens the file the run read, not the publication's first", async ({ page }) => {
-  await stubRun(page, { ...unread, papers: [{ paperId: "p1", publicationFileId: "", inputSha256: "bb" }] });
-  await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill(listed([file("f1", "aa"), file("f2", "bb")])));
-  const read = page.waitForRequest(`**${api}/publication/pub1/file/f2`);
-  await openFinding(page);
-  await read;
 });
 
 test.describe("when the paper's file route fails", () => {

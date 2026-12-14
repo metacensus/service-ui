@@ -116,11 +116,6 @@ describe("manifestOf", () => {
     );
   });
 
-  it("carries the sha256 of the file the run read", () => {
-    const read = { ...run, papers: [{ paperId: "paper-a", publicationFileId: "", inputSha256: "sha256:ab" }] } as unknown as Run;
-    expect(manifestOf(read, summaries, papers).papers[0].input_sha256).toBe("sha256:ab");
-  });
-
   it("names a paper without a record by its id", () => {
     expect(manifestOf(run, summaries, []).papers[0].title).toBe("paper-a");
   });
