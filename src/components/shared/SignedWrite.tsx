@@ -37,7 +37,8 @@ const KEY_STRIP = "3.5rem";
  * Where this device's signing stands, mounted once in the authenticated
  * layout. Unset, it names the way out: recovering a synced passkey at log-in.
  * The pill sits in a solid strip along the bottom of the viewport, so it never
- * covers a row or a control, and a focused control scrolls clear of the strip.
+ * covers a row or a control; the page keeps the strip's height free at its end
+ * so the footer's last link clears it, and a focused control scrolls clear too.
  */
 export function KeyStatus() {
   // Not useCanSign, whose optimistic true would claim a key before the read lands.
@@ -47,8 +48,10 @@ export function KeyStatus() {
     if (!shown) return;
     const root = document.documentElement;
     root.style.scrollPaddingBottom = KEY_STRIP;
+    document.body.style.paddingBottom = KEY_STRIP;
     return () => {
       root.style.removeProperty("scroll-padding-bottom");
+      document.body.style.removeProperty("padding-bottom");
     };
   }, [shown]);
   if (!shown) return null;
