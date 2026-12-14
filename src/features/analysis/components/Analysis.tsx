@@ -5,11 +5,13 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { useProps } from "@/hooks/useProps";
 import { memberName, useTopicMembers } from "@/features/members";
 import { questionOf } from "@/features/topic-dashboard";
-import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
+import { notServed, useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import AllQuestions from "./AllQuestions";
 import MyQueue from "./MyQueue";
 
 const noop = () => {};
+
+const UNAVAILABLE = "Evidence questions are not available yet.";
 
 type LoadedProps = {
   pending: boolean;
@@ -73,9 +75,9 @@ const Analysis = ({ topicId }: { topicId: string }) => {
           failed={questions.isError}
           onRetry={() => void questions.refetch()}
           loading="Loading the questions"
-          error="The evidence questions could not be loaded."
+          error={notServed(questions.error) ? UNAVAILABLE : "The evidence questions could not be loaded."}
         >
-          <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} />
+          <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} userId={self.data?.id} />
         </Loaded>
       </section>
       <section aria-labelledby="analysis-queue">
@@ -90,7 +92,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
             void self.refetch();
           }}
           loading="Loading your queue"
-          error="Your queue could not be loaded."
+          error={notServed(questions.error) ? UNAVAILABLE : "Your queue could not be loaded."}
         >
           <MyQueue topicId={topicId} questions={questions.data ?? []} userId={self.data?.id} />
         </Loaded>

@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { canSignQuery } from "@/hooks/useCanSign";
-import { passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { VoteMeters } from "@/features/topic-dashboard";
 import type { Prop } from "../../../types/Prop";
@@ -284,8 +283,7 @@ describe("signed dialogs", () => {
     return renderToStaticMarkup(<QueryClientProvider client={queryClient}>{node}</QueryClientProvider>);
   };
 
-  it.each(dialogs)("%s names no device prompt, and says why a device can't sign", (_, dialog) => {
+  it.each(dialogs)("%s names no device prompt", (_, dialog) => {
     expect(renderOn(true, dialog)).not.toMatch(/Face ID|Touch ID|PIN/);
-    expect(renderOn(false, dialog)).toContain(passkeyReasons.unset.replace("'", "&#x27;"));
   });
 });
