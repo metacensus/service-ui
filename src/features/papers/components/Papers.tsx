@@ -126,20 +126,23 @@ export function Papers({ topicId }: { topicId: string }) {
           {member ? "Add a paper by its DOI or PMID, or import papers from PubMed." : "The topic's members add its papers."}
         </EmptyState>
       ) : (
-        <DataTable
-          label="Papers"
-          filterLabel="Search papers"
-          rows={papers.data}
-          columns={columns(topicId, proposal, tally, member ? setScreened : undefined)}
-          rowKey={(row) => row.id}
-          defaultSort={{ column: "added", direction: "descending" }}
-          onOpen={(row) =>
-            void navigate({
-              to: "/topics/$topicId/topic-papers/$paperId",
-              params: { topicId, paperId: row.id },
-            })
-          }
-        />
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">Search papers.</p>
+          <DataTable
+            label="Papers"
+            filterLabel="Search papers"
+            rows={papers.data}
+            columns={columns(topicId, proposal, tally, member ? setScreened : undefined)}
+            rowKey={(row) => row.id}
+            defaultSort={{ column: "added", direction: "descending" }}
+            onOpen={(row) =>
+              void navigate({
+                to: "/topics/$topicId/topic-papers/$paperId",
+                params: { topicId, paperId: row.id },
+              })
+            }
+          />
+        </div>
       )}
 
       <AddPaperDialog
