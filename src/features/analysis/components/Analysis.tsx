@@ -1,13 +1,22 @@
 import { EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
+import { useSelf } from "@/hooks/useGetUserId";
 import { useProps } from "@/hooks/useProps";
-import { questionOf } from "../model/question";
+import { memberName, useTopicMembers } from "@/features/members";
+import { questionOf } from "@/features/topic-dashboard";
+import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
+import AllQuestions from "./AllQuestions";
+import MyQueue from "./MyQueue";
 
 const noop = () => {};
 
 const Analysis = ({ topicId }: { topicId: string }) => {
   const { data, isPending, isError, refetch } = useProps(topicId);
   const question = data ? questionOf(data) : undefined;
+  const questions = useEvidenceQuestions(topicId);
+  const { members } = useTopicMembers(topicId);
+  const self = useSelf().data;
+  const people = (members ?? []).map((m) => ({ id: m.id, name: memberName(m) }));
 
   return (
     <article className="mt-6 flex flex-col gap-6">
@@ -34,6 +43,28 @@ const Analysis = ({ topicId }: { topicId: string }) => {
             />
           </div>
         )}
+      </section>
+      <section aria-labelledby="analysis-all">
+        <h2 id="analysis-all" className="text-lg font-bold">
+          All questions
+        </h2>
+        {questions.isPending ? (
+          <LoadingState label="Loading the questions" lines={2} />
+        ) : questions.isError ? (
+          <ErrorState onRetry={() => void questions.refetch()}>
+            The evidence questions could not be loaded.
+          </ErrorState>
+        ) : (
+          <AllQuestions questions={questions.data} people={people} />
+        )}
+      </section>
+      <section aria-labelledby="analysis-queue">
+        <h2 id="analysis-queue" className="text-lg font-bold">
+          My queue
+        </h2>
+        {questions.data ? (
+          <MyQueue questions={questions.data} userId={self?.id} />
+        ) : null}
       </section>
       <section aria-labelledby="analysis-found">
         <h2 id="analysis-found" className="text-lg font-bold">
