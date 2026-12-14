@@ -10,11 +10,35 @@ type Choice = ComponentProps<typeof ChoiceCards<Position>>["options"][number] & 
   chip: NonNullable<ComponentProps<typeof Chip>["family"]>;
 };
 
+/** What a vote is on, in the words the dialog uses for each kind of prop; any other type reads as a statement. */
+export const voteSubject = (type: Prop_Type | undefined) => {
+  switch (type) {
+    case Prop_Type.PaperScreen:
+      return {
+        title: "Vote on the screening",
+        noun: "the screening",
+        supports: "The paper passes the screening.",
+      };
+    case Prop_Type.PaperEligible:
+      return {
+        title: "Vote on the eligibility",
+        noun: "the eligibility assessment",
+        supports: "The paper passes the eligibility assessment.",
+      };
+    default:
+      return {
+        title: "Vote on the statement",
+        noun: "the statement",
+        supports: "The evidence supports the statement.",
+      };
+  }
+};
+
 export const POSITIONS = [
   {
     value: Vote_Position.For,
     label: "For",
-    description: "The evidence supports the statement.",
+    description: voteSubject(undefined).supports,
     tone: "positive",
     chip: "blue",
   },
@@ -33,6 +57,14 @@ export const POSITIONS = [
     chip: "grey",
   },
 ] as const satisfies readonly Choice[];
+
+/** The positions as a voter on this kind of prop reads them. */
+export const positionsFor = (type: Prop_Type | undefined) =>
+  POSITIONS.map((choice) =>
+    choice.value === Vote_Position.For
+      ? { ...choice, description: voteSubject(type).supports }
+      : choice
+  );
 
 export const positionOf = (position: Vote_Position) =>
   POSITIONS.find((choice) => choice.value === position);

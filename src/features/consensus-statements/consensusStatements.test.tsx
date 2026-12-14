@@ -199,6 +199,39 @@ describe("vote dialog", () => {
   );
 });
 
+describe("vote dialog subject", () => {
+  const render = (statement: Prop) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <VoteDialog
+          open
+          onClose={noop}
+          topicId="topic:1"
+          statement={statement}
+          userId="user:1"
+          mine={undefined}
+        />
+      </QueryClientProvider>
+    );
+
+  it("words a statement as a statement", () => {
+    const html = render(prop("s1", Prop_Type.Statement, "2026-01-01"));
+    expect(html).toContain("Vote on the statement");
+    expect(html).toContain("in the statement above");
+    expect(html).toContain("The evidence supports the statement.");
+  });
+
+  it.each([
+    [Prop_Type.PaperScreen, "Vote on the screening", "in the screening above"],
+    [Prop_Type.PaperEligible, "Vote on the eligibility", "in the eligibility assessment above"],
+  ])("words a %s prop as itself, with no statement", (type, title, help) => {
+    const html = render(prop("p1", type, "2026-01-01"));
+    expect(html).toContain(title);
+    expect(html).toContain(help);
+    expect(html).not.toMatch(/the statement/i);
+  });
+});
+
 describe("signed dialogs", () => {
   const dialogs = [
     ["propose a statement", <ProposeStatementDialog open onClose={noop} topicId="topic:1" topicName="T" />],
