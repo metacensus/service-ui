@@ -92,9 +92,6 @@ export default defineConfig(({ mode }) => {
       alias: {
         "@": path.resolve(__dirname, "./src"),
       },
-      // Force a single React instance: without deduping, Vite can resolve a
-      // second copy of React for lazy-loaded chunks, producing the "Should have
-      // a queue. This is likely a bug in React" crash.
       dedupe: ["react", "react-dom"],
     },
     server: {
