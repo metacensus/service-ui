@@ -4,7 +4,7 @@ import {
   type PropList,
   type VoteList,
 } from "@metacensus/library-api";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true });
@@ -17,6 +17,10 @@ const props: PropList = {
   ],
 };
 const votes: VoteList = { items: [] };
+const stubMembers = (page: Page, origin: string, items: { id: string }[]) =>
+  page.route(`${origin}${api}/topic/t1/member`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items }) })
+  );
 
 /** Where `words` start within the element's text, in the viewport. */
 const startOf = (element: Locator, words: string) =>
@@ -36,6 +40,7 @@ test("a drag past the statement's edge highlights the words it selected, whateve
   await page.route(`${origin}${api}/topic/t1/vote*`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(votes) })
   );
+  await stubMembers(page, origin, [{ id: "u1" }]);
   await page.goto("/topics/t1/topic-consensus-statements");
   await page.getByRole("button", { name: "Vote", exact: true }).click();
 
@@ -63,4 +68,23 @@ test("a drag past the statement's edge highlights the words it selected, whateve
   await expect(forVote).toBeChecked();
 
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("only a member can propose a statement, and anyone can vote", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  await page.route(`${origin}${api}/topic/t1/prop`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(props) })
+  );
+  await page.route(`${origin}${api}/topic/t1/vote*`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(votes) })
+  );
+  await stubMembers(page, origin, []);
+  await page.goto("/topics/t1/topic-consensus-statements");
+  await expect(page.getByRole("button", { name: "Vote", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Propose a statement", exact: true })).toHaveCount(0);
+
+  await page.unroute(`${origin}${api}/topic/t1/member`);
+  await stubMembers(page, origin, [{ id: "u1" }]);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Propose a statement", exact: true })).toBeVisible();
 });
