@@ -60,6 +60,24 @@ describe("diagram sections", () => {
     expect(fieldNames(sections[1].nodes)).toEqual(["material", "family"]);
   });
 
+  it("lists the labels under one part per vocabulary the group's fields hold, with its entry count", () => {
+    const group = {
+      ...batch,
+      vocabularies: ["batch.material", "batch.grade", "batch.additive"],
+      labels: [
+        ...batch.labels,
+        { vocabulary: "batch.grade", id: "low", label: "Low" },
+      ],
+    };
+    const { sections } = buildDiagramSections(modelWith([]), group);
+    expect(sections[0].parts?.map((p) => [p.title, p.nodes.map((n) => n.key)])).toEqual([
+      ["batch.material · 2 entries", ["batch.material:clay", "batch.material:glass"]],
+      ["batch.grade · 1 entry", ["batch.grade:low"]],
+      ["batch.additive · no entries", []],
+    ]);
+    expect(sections[0].nodes).toHaveLength(3);
+  });
+
   it("skips fields absent from the summary", () => {
     const { sections } = buildDiagramSections(modelWith(["family"]), batch);
     expect(fieldNames(sections[1].nodes)).toEqual(["family"]);

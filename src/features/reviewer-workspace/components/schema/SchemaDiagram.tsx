@@ -169,44 +169,55 @@ function SchemaDiagramBody({
                 >
                   {section.title}
                 </h3>
-                <div className="mt-[5px] grid grid-cols-2 gap-2 md:mt-2.5 md:gap-[13px]">
-                  {section.nodes.map((entry) =>
-                    entry.kind === "label" ? (
-                      <button
-                        aria-pressed={entry.key === nodeKey}
-                        className={cn(
-                          "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[13px] font-semibold leading-[1.5] shadow-sm transition-colors [overflow-wrap:anywhere] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
-                          entry.key === nodeKey
-                            ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
-                            : "border-border bg-white text-foreground hover:border-mc-blue-mid"
+                {(section.parts ?? [{ title: null, nodes: section.nodes }]).map(
+                  (part) => (
+                    <div key={part.title ?? section.title}>
+                      {part.title !== null && (
+                        <h4 className="mt-3 text-xs font-semibold text-foreground md:mt-4">
+                          {part.title}
+                        </h4>
+                      )}
+                      <div className="mt-[5px] grid grid-cols-2 gap-2 md:mt-2.5 md:gap-[13px]">
+                        {part.nodes.map((entry) =>
+                          entry.kind === "label" ? (
+                            <button
+                              aria-pressed={entry.key === nodeKey}
+                              className={cn(
+                                "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[13px] font-semibold leading-[1.5] shadow-sm transition-colors [overflow-wrap:anywhere] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
+                                entry.key === nodeKey
+                                  ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
+                                  : "border-border bg-white text-foreground hover:border-mc-blue-mid"
+                              )}
+                              data-label={entry.key}
+                              key={entry.key}
+                              type="button"
+                              onClick={() => pickNode(entry)}
+                            >
+                              {entry.label}
+                            </button>
+                          ) : (
+                            <button
+                              aria-label={spaceSchemaFieldName(entry.view.name)}
+                              aria-pressed={entry.key === nodeKey}
+                              className={cn(
+                                "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[11px] font-medium leading-[1.35] shadow-sm transition-colors [overflow-wrap:normal] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
+                                entry.key === nodeKey
+                                  ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
+                                  : "border-border bg-white text-foreground hover:border-mc-blue-mid"
+                              )}
+                              data-field={entry.view.name}
+                              key={entry.key}
+                              type="button"
+                              onClick={() => pickNode(entry)}
+                            >
+                              {spaceSchemaFieldName(entry.view.name)}
+                            </button>
+                          )
                         )}
-                        data-label={entry.key}
-                        key={entry.key}
-                        type="button"
-                        onClick={() => pickNode(entry)}
-                      >
-                        {entry.label}
-                      </button>
-                    ) : (
-                      <button
-                        aria-label={spaceSchemaFieldName(entry.view.name)}
-                        aria-pressed={entry.key === nodeKey}
-                        className={cn(
-                          "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[11px] font-medium leading-[1.35] shadow-sm transition-colors [overflow-wrap:normal] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
-                          entry.key === nodeKey
-                            ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
-                            : "border-border bg-white text-foreground hover:border-mc-blue-mid"
-                        )}
-                        data-field={entry.view.name}
-                        key={entry.key}
-                        type="button"
-                        onClick={() => pickNode(entry)}
-                      >
-                        {spaceSchemaFieldName(entry.view.name)}
-                      </button>
-                    )
-                  )}
-                </div>
+                      </div>
+                    </div>
+                  )
+                )}
               </div>
               ))}
             </>

@@ -33,10 +33,19 @@ export type SchemaDiagramNode =
   | SchemaDiagramLabelNode
   | SchemaDiagramFieldNode;
 
+/** The nodes of one vocabulary, under its own heading. */
+type SchemaDiagramPart = { title: string; nodes: SchemaDiagramNode[] };
+
 type SchemaDiagramSection = {
   title: string;
+  /** Every node of the section, across its parts. */
   nodes: SchemaDiagramNode[];
+  /** A section's nodes by the vocabulary they belong to; unset for one without. */
+  parts?: SchemaDiagramPart[];
 };
+
+const entryCount = (count: number) =>
+  count === 0 ? "no entries" : `${count} ${count === 1 ? "entry" : "entries"}`;
 
 /** The run's groups, then, if any field of the summary sits in none, `OTHER_FIELDS`. */
 export function withOtherFields(
@@ -61,14 +70,19 @@ export function buildDiagramSections(
   group: SchemaDiagramGroup
 ): { sections: SchemaDiagramSection[]; labelsAvailable: boolean } {
   const present = new Map(model.fields.map((field) => [field.name, field]));
+  const labelNodes = group.labels.map((label) => ({
+    ...label,
+    kind: "label" as const,
+    key: `${label.vocabulary}:${label.id}`,
+  }));
   const sections: SchemaDiagramSection[] = [
     {
       title: "Standardized labels",
-      nodes: group.labels.map((label) => ({
-        ...label,
-        kind: "label" as const,
-        key: `${label.vocabulary}:${label.id}`,
-      })),
+      nodes: labelNodes,
+      parts: group.vocabularies.map((name) => {
+        const nodes = labelNodes.filter((node) => node.vocabulary === name);
+        return { title: `${name} · ${entryCount(nodes.length)}`, nodes };
+      }),
     },
     {
       title: "Schema fields",
