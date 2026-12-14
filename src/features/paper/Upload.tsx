@@ -156,7 +156,7 @@ export function Upload({
       </StatusLine>
       <div className="flex flex-col gap-2">
         <div>
-          <Button type="submit" disabled={upload.isPending || !canSign}>
+          <Button signs type="submit" disabled={upload.isPending || !canSign}>
             Upload
           </Button>
         </div>
