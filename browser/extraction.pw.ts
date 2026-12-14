@@ -143,10 +143,11 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   const runs = [
     { id: "r1", recorded: "2026-11-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] },
     { id: "r2", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-2", papers: [], frames: [] },
+    { id: "r0", recorded: "2026-10-01T00:00:00Z", topicId: "t1", name: "archive/2026-10/load", papers: [], frames: [] },
   ];
   const summary = (paperId: string) => ({ id: `res-${paperId}`, paperId, schemaVersion: "s1", rows: 0 });
   const results: Record<string, string[]> = { r1: ["p1"], r2: ["p1", "p2"] };
-  const second: Publication = { ...publication, id: "pub2", title: "Dreams and recall" };
+  const second: Publication = { ...publication, id: "pub2", title: `Dreams and recall: ${"a title longer than any viewport ".repeat(12)}` };
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: runs })));
   await page.route(`**${api}/topic/t1/run/*/result*`, (route) => {
     const url = new URL(route.request().url());
@@ -157,7 +158,11 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   await page.route(`**${api}/topic/t1/run/*/result/*`, (route) =>
     route.fulfill(json({ id: "res", paperId: "p2", evidence: [], rows: [] })),
   );
-  await page.route(`**${api}/topic/t1/run/*/review-set`, (route) => route.fulfill(json({ items: [] })));
+  const setReads: string[] = [];
+  await page.route(`**${api}/topic/t1/run/*/review-set`, (route) => {
+    setReads.push(new URL(route.request().url()).pathname);
+    return route.fulfill(json({ items: [] }));
+  });
   // The Schema page reads the run's vocabularies.
   await page.route(`**${api}/topic/t1/run/*/vocabulary`, (route) => route.fulfill(json({ items: [] })));
   await stubPaper(page);
@@ -180,6 +185,10 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   await page.getByRole("link", { name: "Results" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-extraction$/);
   await expect(page.getByRole("link", { name: "Dreams and recall" })).toBeVisible();
+  await expect(page.getByText("Search papers by title.")).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search papers by title" })).toBeVisible();
+  // The flow nav's steps fade to their new state, and axe reads a colour mid-fade.
+  await page.waitForFunction(() => document.getAnimations().length === 0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.getByRole("link", { name: "Dreams and recall" }).click();
@@ -187,7 +196,16 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   await expect(page.getByRole("link", { name: "Results", exact: true })).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "Previous: Sleep and memory" }).click();
   await expect(page.getByRole("heading", { name: "Sleep and memory", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Next: Dreams and recall" })).toBeVisible();
+  const next = page.getByRole("link", { name: "Next: Dreams and recall" });
+  await expect(next).toBeVisible();
+  const box = (await next.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(setReads).toEqual([`${api}/topic/t1/run/r2/review-set`]);
+  const picker = page.getByLabel("Run", { exact: true });
+  // Each option is its run's name, then the day it was recorded.
+  const named = (texts: string[]) => texts.map((t) => t.split(", ")[0]);
+  expect(named(await picker.locator("option").allTextContents())).toEqual(["run-2", "run-1", "archive/2026-10/load"]);
+  expect(named(await picker.locator('optgroup[label="Earlier loads"] option').allTextContents())).toEqual(["archive/2026-10/load"]);
 
   await page.getByLabel("Run", { exact: true }).selectOption("r1");
   await expect(page).toHaveURL(/\?run=r1$/);

@@ -13,7 +13,8 @@ import { useQuery } from "@tanstack/react-query";
 import { formatDate } from "@/lib/date";
 import { usePathname, useRouter } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
-import { selectRun, type ResultsEntry } from "./runModel";
+import type { Run } from "@metacensus/library-api";
+import { pickerRuns, selectRun, type ResultsEntry } from "./runModel";
 import { runSearch, runsQuery, useResultsIndex, useRunParam } from "./runQueries";
 
 /** The path of the topic's results index; `runId` keeps a chosen run. */
@@ -29,15 +30,19 @@ export function RunPicker({ topicId }: { topicId: string }) {
   const pathname = usePathname();
   const router = useRouter();
   if (runs.length < 2 || !selected) return null;
+  const { named, earlier } = pickerRuns(runs);
+  const options = (list: Run[]) =>
+    list.map((run) => (
+      <option key={run.id} value={run.id}>
+        {run.recorded ? `${run.name}, ${formatDate(run.recorded)}` : run.name}
+      </option>
+    ));
   return (
     <Field>
       <Label htmlFor="extraction-run">Run</Label>
       <Select id="extraction-run" value={selected.id} onChange={(event) => router.push(pathname + runSearch(event.target.value))}>
-        {runs.map((run) => (
-          <option key={run.id} value={run.id}>
-            {run.recorded ? `${run.name}, ${formatDate(run.recorded)}` : run.name}
-          </option>
-        ))}
+        {options(named)}
+        {earlier.length > 0 && <optgroup label="Earlier loads">{options(earlier)}</optgroup>}
       </Select>
     </Field>
   );
@@ -72,14 +77,18 @@ export function ResultsIndex({ topicId }: { topicId: string }) {
     },
   ];
   return (
-    <DataTable
-      label="Papers with results"
-      rows={data}
-      columns={columns}
-      rowKey={(row) => row.paperId}
-      // A single column leaves the Columns menu nothing to choose.
-      className="[&_.mc-data-table-toolbar>:last-child]:hidden"
-    />
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted-foreground">Search papers by title.</p>
+      <DataTable
+        label="Papers with results"
+        filterLabel="Search papers by title"
+        rows={data}
+        columns={columns}
+        rowKey={(row) => row.paperId}
+        // A single column leaves the Columns menu nothing to choose.
+        className="[&_.mc-data-table-toolbar>:last-child]:hidden"
+      />
+    </div>
   );
 }
 
@@ -94,8 +103,10 @@ export function ResultsPager({ topicId, paperId }: { topicId: string; paperId: s
     if (!entry) return null;
     const to = link(paperPath(topicId, entry.paperId, runId));
     return (
-      <Button variant="text" href={to.href} {...to.linkProps}>
-        {label}: {entry.title}
+      <Button variant="text" className="min-w-0 max-w-full" href={to.href} {...to.linkProps}>
+        <span className="truncate">
+          {label}: {entry.title}
+        </span>
       </Button>
     );
   };

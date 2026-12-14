@@ -3,7 +3,7 @@ import type { Run } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { useSearchParams } from "@/lib/next-navigation-compat";
 import { papersQuery } from "@/features/papers";
-import { readRunResults, resultsIndex, resultsPapers, selectRun, type RunResultsData } from "./runModel";
+import { readPaperResult, resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
 
 /** A run's results are stored once, so a page reads them once per visit rather than again on focus. */
 const cached = { staleTime: 10 * 60_000, refetchOnWindowFocus: false } as const;
@@ -29,8 +29,10 @@ export function useSelectedRun(topicId: string): UseQueryResult<Run | null> {
   return useQuery({ ...runsQuery(topicId), select: (runs) => selectRun(runs, runId) });
 }
 
+type Read<T> = Pick<UseQueryResult<T>, "data" | "error" | "isPending"> & { refetch: () => Promise<unknown> };
+
 /** A read that waits on the chosen run: the run's state until it names one, then the read's; `none` for a topic without it. */
-function afterRun<T>(run: UseQueryResult<Run | null>, read: UseQueryResult<T>, none: T) {
+function afterRun<T>(run: UseQueryResult<Run | null>, read: Read<T>, none: T) {
   const from = run.data ? read : run;
   return {
     data: run.data === null ? none : read.data,
@@ -68,14 +70,31 @@ export function useResultsIndex(topicId: string) {
   };
 }
 
+/** A run's review sets, every paper's in one read of megabytes, so each paper's page shares the one copy. */
+const reviewSetsQuery = (topicId: string, runId: string) =>
+  queryOptions({
+    queryKey: ["extraction-review-sets", topicId, runId],
+    queryFn: () => apiClient.unsigned.listReviewSets({ topicId, runId }),
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+  });
+
 /** One paper's results from the chosen run; `null` for a topic with no run. */
 export function useRunResults(topicId: string, paperId: string) {
   const run = useSelectedRun(topicId);
-  const results = useQuery({
-    queryKey: ["extraction-paper-results", topicId, run.data?.id, paperId],
-    queryFn: () => readRunResults(apiClient, topicId, run.data!, paperId),
-    enabled: !!run.data,
+  const runId = run.data?.id ?? "";
+  const result = useQuery({
+    queryKey: ["extraction-paper-result", topicId, runId, paperId],
+    queryFn: () => readPaperResult(apiClient, topicId, runId, paperId),
+    enabled: runId !== "",
     ...cached,
   });
-  return afterRun<RunResultsData | null>(run, results, null);
+  const sets = useQuery({ ...reviewSetsQuery(topicId, runId), enabled: runId !== "" });
+  const read = {
+    data: run.data && result.isSuccess && sets.isSuccess ? runResultsData(run.data, result.data, sets.data, paperId) : undefined,
+    error: result.error ?? sets.error,
+    isPending: result.isPending || sets.isPending,
+    refetch: () => Promise.all([result.refetch(), sets.refetch()]),
+  };
+  return afterRun<RunResultsData | null>(run, read, null);
 }
