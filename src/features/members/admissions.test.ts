@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
 
-import { admissionCandidates, pendingAdmissions, proposeAdmissionMutation, type Admission } from "./admissions";
+import { admissionCandidates, pendingAdmissions, selfAdmission, proposeAdmissionMutation, type Admission } from "./admissions";
 
 const prop = (id: string, type: Prop_Type, userId?: string): PropRecord =>
   ({ id, topicId: "t1", type, description: "", target: userId ? { userId } : undefined }) as PropRecord;
@@ -39,5 +39,11 @@ describe("proposeAdmissionMutation", () => {
       topicId: "t1",
       content: { topicId: "t1", type: Prop_Type.UserAdmit, description: "Ada screens papers.", target: { userId: "u2" } },
     });
+  });
+});
+
+describe("selfAdmission", () => {
+  it("names the caller as the user to admit", () => {
+    expect(selfAdmission({ id: "u3", name: "Cy" })).toEqual({ userId: "u3", description: "Cy asks to join this topic." });
   });
 });

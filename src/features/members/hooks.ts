@@ -19,15 +19,26 @@ export const useTopicMembers = (topicId: string) => {
   };
 };
 
+/** Where the caller stands with a topic: a member, asking to join, or neither. */
+export type Standing = "member" | "asking" | "outside";
+
 /**
- * A topic's pending admissions and members, and whether the caller is one of
- * them. All three wait on the topic's props and members, and the caller.
+ * A topic's pending admissions and members, and where the caller stands. All
+ * three wait on the topic's props and members, and the caller.
  */
 export const useAdmissions = (topicId: string) => {
   const props = useProps(topicId);
   const members = useQuery(memberListQuery(topicId));
   const self = useSelf().data?.id;
   const pending = props.data && members.data && pendingAdmissions(props.data, members.data);
+  const standing: Standing | undefined =
+    !self || !pending
+      ? undefined
+      : members.data?.some((member) => member.id === self)
+        ? "member"
+        : pending.some((admission) => admission.target.userId === self)
+          ? "asking"
+          : "outside";
   return {
     pending,
     members: members.data,
@@ -35,6 +46,6 @@ export const useAdmissions = (topicId: string) => {
     isError: props.isError || members.isError,
     refetch: () => void Promise.all([props.refetch(), members.refetch()]),
     self,
-    isMember: !!self && !!members.data?.some((member) => member.id === self),
+    standing,
   };
 };
