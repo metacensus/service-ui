@@ -283,7 +283,7 @@ test.describe("uploading", () => {
     await form.getByLabel("PDF").setInputFiles({ name: "sleep.pdf", mimeType: "application/pdf", buffer: pdf });
     await expect(form.getByLabel("Version")).toHaveValue("v1");
     await form.getByLabel("Version").selectOption("Another version");
-    await form.getByLabel("Stage").selectOption("Accepted manuscript");
+    await form.getByRole("radio", { name: "Accepted manuscript" }).check();
     await form.getByLabel("Published").fill("2021 Jan");
     expect((await axe(page).analyze()).violations).toEqual([]);
     await form.getByRole("button", { name: "Upload" }).click();

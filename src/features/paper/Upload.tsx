@@ -2,7 +2,7 @@ import { SignPrompt } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
-import { Button, Field, Input, Label, Select, StatusLine } from "@metacensus/library-ui";
+import { Button, Field, Input, Label, RadioGroup, Select, StatusLine } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type DragEvent, type FormEvent, useId, useRef, useState } from "react";
 import {
@@ -22,6 +22,11 @@ const another = "";
 /** The version a file goes to unless another is picked: the version of record, else the first. */
 const preferred = (versions: PublicationVersion[]) =>
   (versions.find((version) => version.stage === Stage.VersionOfRecord) ?? versions[0])?.id ?? another;
+
+const stageOptions = Object.entries(stageLabels).map(([value, label]) => ({
+  value: value as Exclude<Stage, Stage.Unspecified>,
+  label,
+}));
 
 const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
@@ -57,6 +62,8 @@ export function Upload({
       if (input.current) input.current.value = "";
       setFile(undefined);
       setPicked(undefined);
+      setStage(Stage.Unspecified);
+      setPublished("");
       setTried(false);
     },
   });
@@ -127,15 +134,12 @@ export function Upload({
       {versionId === another && (
         <>
           <Field error={tried ? stageError : undefined}>
-            <Label>Stage</Label>
-            <Select value={stage} onChange={(event) => setStage(event.target.value as Stage)}>
-              <option value={Stage.Unspecified}>Choose a stage</option>
-              {Object.entries(stageLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
+            <RadioGroup
+              label="Stage"
+              options={stageOptions}
+              value={stage === Stage.Unspecified ? null : stage}
+              onChange={setStage}
+            />
           </Field>
           <Field description="As its publisher or repository dates it, like 2021 Mar 4.">
             <Label>Published</Label>

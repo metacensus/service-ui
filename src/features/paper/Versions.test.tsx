@@ -68,6 +68,7 @@ describe("the versions section", () => {
     expect(record).toContain("Version of record");
     expect(record).toContain("Published 2021 Mar 4");
     // Two files uploaded on one day read apart by their time.
+    expect(formatDateTime("2026-01-02T09:00:00Z")).not.toBe(formatDateTime("2026-01-02T15:30:00Z"));
     expect(record).toContain(`Open the file uploaded ${formatDateTime("2026-01-02T09:00:00Z")}`);
     expect(record).toContain(`Open the file uploaded ${formatDateTime("2026-01-02T15:30:00Z")}`);
     expect(record).toContain(`A file uploaded ${formatDateTime("2026-01-03T00:00:00Z")}, since removed`);
