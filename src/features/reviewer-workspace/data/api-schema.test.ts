@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/apiClient", () => ({ apiClient: {}, is4xx: () => false }));
 
-import { openReads, RESULT_READS, schemaSummaryOf, TOP_N } from "./api-schema";
+import { diagramGroupsOf, openReads, RESULT_READS, schemaSummaryOf, TOP_N } from "./api-schema";
 
 const field = (name: string, over: Partial<RunFrame_Field> = {}): RunFrame_Field => ({
   name,
@@ -188,6 +188,29 @@ describe("schemaSummaryOf", () => {
     expect(top).toHaveLength(TOP_N);
     expect(top[0]).toEqual({ value: "zz", count: 2 });
     expect(top[1]).toEqual({ value: "v02", count: 1 });
+  });
+});
+
+describe("diagramGroupsOf", () => {
+  it("makes a group of each entity of the latest frame, its fields by summary name, and its vocabularies' entries", () => {
+    expect(diagramGroupsOf(run, vocabularies)).toEqual([
+      {
+        name: "arm",
+        fields: ["arm.label", "colour", "size"],
+        vocabularies: ["arm.colour"],
+        labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red" }],
+      },
+      { name: "dose", fields: ["dose.label", "amount"], vocabularies: [], labels: [] },
+    ]);
+  });
+
+  it("names a vocabulary the run does not serve, with no entries", () => {
+    const [arm] = diagramGroupsOf(run, []);
+    expect(arm).toMatchObject({ vocabularies: ["arm.colour"], labels: [] });
+  });
+
+  it("has no groups for a run without frames", () => {
+    expect(diagramGroupsOf({ ...run, frames: [] }, vocabularies)).toEqual([]);
   });
 });
 

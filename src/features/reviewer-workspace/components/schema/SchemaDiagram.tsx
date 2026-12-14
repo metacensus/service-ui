@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import {
   buildDiagramSections,
   buildFieldStatsView,
-  SCHEMA_DIAGRAM_GROUPS,
+  withOtherFields,
   type SchemaDiagramGroup,
   type SchemaDiagramNode,
 } from "../../model/schemaDiagram";
@@ -14,29 +14,30 @@ import {
   spaceSchemaFieldName,
   type SchemaExplorerModel,
 } from "../../model/schemaView";
-import type { RunLabels } from "../../types";
 
 export function SchemaDiagram({
-  idLabels,
+  groups,
   model,
   runId,
 }: {
-  idLabels: RunLabels["id_labels"] | undefined;
+  groups: SchemaDiagramGroup[];
   model: SchemaExplorerModel;
   runId: string | null;
 }) {
   if (!runId) return null;
-  return <SchemaDiagramBody idLabels={idLabels} key={runId} model={model} />;
+  return <SchemaDiagramBody groups={groups} key={runId} model={model} />;
 }
 
 function SchemaDiagramBody({
-  idLabels,
+  groups: runGroups,
   model,
 }: {
-  idLabels: RunLabels["id_labels"] | undefined;
+  groups: SchemaDiagramGroup[];
   model: SchemaExplorerModel;
 }) {
-  const [group, setGroup] = useState<SchemaDiagramGroup | null>(null);
+  const groups = withOtherFields(runGroups, model);
+  const [groupName, setGroupName] = useState<string | null>(null);
+  const group = groups.find((entry) => entry.name === groupName) ?? null;
   const [nodeKey, setNodeKey] = useState<string | null>(null);
   const [top, setTop] = useState<number | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
@@ -45,7 +46,7 @@ function SchemaDiagramBody({
   const detailRef = useRef<HTMLDivElement>(null);
 
   const { sections, labelsAvailable } = group
-    ? buildDiagramSections(model, idLabels, group)
+    ? buildDiagramSections(model, group)
     : { sections: [], labelsAvailable: true };
   const nodes = sections.flatMap((section) => section.nodes);
   const node = nodes.find((entry) => entry.key === nodeKey) ?? null;
@@ -55,8 +56,8 @@ function SchemaDiagramBody({
     ? buildFieldStatsView(fieldView, model.totals.papers)
     : null;
 
-  const pickGroup = (next: SchemaDiagramGroup) => {
-    setGroup(next === group ? null : next);
+  const pickGroup = (next: string) => {
+    setGroupName(next === groupName ? null : next);
     setNodeKey(null);
   };
 
@@ -124,12 +125,12 @@ function SchemaDiagramBody({
           ref={svgRef}
         />
         <div className="relative z-10 flex flex-row flex-wrap gap-2.5 md:flex-col md:gap-[13px] md:pt-1.5">
-          {SCHEMA_DIAGRAM_GROUPS.map((name) => (
+          {groups.map(({ name }) => (
             <button
-              aria-pressed={group === name}
+              aria-pressed={groupName === name}
               className={cn(
                 "flex min-h-[60px] items-center justify-center rounded-[10px] border px-2 py-2.5 text-center text-sm font-semibold leading-[1.5] text-foreground shadow-sm transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:whitespace-nowrap md:px-4 md:py-3",
-                group === name
+                groupName === name
                   ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
                   : "border-border bg-white hover:border-mc-blue-mid"
               )}
@@ -138,7 +139,7 @@ function SchemaDiagramBody({
               type="button"
               onClick={() => pickGroup(name)}
             >
-              {name}
+              {spaceSchemaFieldName(name)}
             </button>
           ))}
         </div>
@@ -219,7 +220,7 @@ function SchemaDiagramBody({
               data-testid="schema-label-detail"
             >
               <p className="text-[11px] font-normal uppercase tracking-[0.06em] text-muted-foreground">
-                {`Standardized label · ${spaceSchemaFieldName(labelNode.field)}`}
+                {`Standardized label · ${labelNode.vocabulary}`}
               </p>
               <p className="mt-2 font-mono text-[15px] font-bold text-foreground [overflow-wrap:anywhere]">
                 {labelNode.label}

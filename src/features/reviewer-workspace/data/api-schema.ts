@@ -28,6 +28,7 @@ import type {
   SchemaSummary,
   TopValue,
 } from "@/features/reviewer-workspace/types";
+import type { SchemaDiagramGroup } from "@/features/reviewer-workspace/model/schemaDiagram";
 
 /** How many of a field's most frequent values the summary keeps. */
 export const TOP_N = 10;
@@ -45,6 +46,8 @@ const vocabulariesQuery = (topicId: string, runId: string) =>
 export type ApiSchemaSummary = {
   /** Set once the run is read: its fields at once, their counts over the results read so far. */
   summary: SchemaSummary | undefined;
+  /** Set with `summary`: the diagram's groups, one per entity of the latest frame. */
+  groups: SchemaDiagramGroup[] | undefined;
   read: number;
   failed: number;
   total: number | undefined;
@@ -82,8 +85,13 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
     () => run && vocabularies.data && schemaSummaryOf(run, loaded, vocabularies.data),
     [run, loaded, vocabularies.data]
   );
+  const groups = useMemo(
+    () => run && vocabularies.data && diagramGroupsOf(run, vocabularies.data),
+    [run, vocabularies.data]
+  );
   return {
     summary,
+    groups,
     read: loaded.length,
     failed,
     total: summaries.data?.length,
@@ -123,6 +131,32 @@ function fieldNames(entities: RunFrame["entities"]): Map<string, string> {
       )
     )
   );
+}
+
+/**
+ * The diagram's groups: each entity of the run's latest frame, in the frame's
+ * order, with its fields by their summary names and the entries of each
+ * vocabulary they hold, once per vocabulary.
+ */
+export function diagramGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaDiagramGroup[] {
+  const entities = run.frames.at(-1)?.entities ?? [];
+  const names = fieldNames(entities);
+  const served = new Map(vocabularies.map((vocabulary) => [vocabulary.name, vocabulary]));
+  return entities.map((entity) => {
+    const held = [...new Set(entity.fields.map((field) => field.vocabulary).filter(Boolean))];
+    return {
+      name: entity.name,
+      fields: entity.fields.map((field) => names.get(cellKey(entity.name, field.name))!),
+      vocabularies: held,
+      labels: held.flatMap((name) =>
+        (served.get(name)?.entries ?? []).map((entry) => ({
+          vocabulary: name,
+          id: entry.id,
+          label: entry.label,
+        }))
+      ),
+    };
+  });
 }
 
 type Tally = {
