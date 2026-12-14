@@ -42,10 +42,10 @@ describe("signed write controls", () => {
   it("give each signing button signsProps, so without the key it stays focusable and says why", () => {
     const bare = sources.flatMap(({ file, text }) =>
       buttons(text)
-        .filter((tag) => marked(tag) && !/\.\.\.signsProps\(/.test(tag))
+        .filter((tag) => marked(tag) && !(/\.\.\.signsProps\(/.test(tag) && !/\sonClick=/.test(tag)))
         .map((tag) => `${file}: ${tag.replace(/\s+/g, " ")}`)
     );
-    expect(bare, "a Button with signs spreads {...signsProps(canSign)}").toEqual([]);
+    expect(bare, "a Button with signs spreads {...signsProps(canSign, onPress?)} and sets no onClick of its own").toEqual([]);
   });
 
   it("each mark a signing button wherever they render SignPrompt", () => {
