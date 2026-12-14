@@ -2,7 +2,7 @@ import { SignPrompt } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
-import { Button, Field, Input, Label, Select, StatusLine } from "@metacensus/library-ui";
+import { Button, Field, Input, Label, RadioGroup, Select, StatusLine } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type DragEvent, type FormEvent, useId, useRef, useState } from "react";
 import {
@@ -18,6 +18,16 @@ import {
 
 /** The version select's value for a version not yet named. */
 const another = "";
+
+const preferred = (versions: PublicationVersion[]) =>
+  (versions.find((version) => version.stage === Stage.VersionOfRecord) ?? versions[0])?.id ?? another;
+
+type Named = Exclude<Stage, Stage.Unspecified>;
+
+const stageOptions = Object.entries(stageLabels).map(([value, label]) => ({
+  value: value as Named,
+  label,
+}));
 
 const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
@@ -35,8 +45,9 @@ export function Upload({
   const canSign = useCanSign();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
-  const [versionId, setVersionId] = useState(versions[0]?.id ?? another);
-  const [stage, setStage] = useState<Stage>(Stage.Unspecified);
+  const [picked, setPicked] = useState<string>();
+  const versionId = picked ?? preferred(versions);
+  const [stage, setStage] = useState<Named | null>(null);
   const [published, setPublished] = useState("");
   const [tried, setTried] = useState(false);
 
@@ -51,6 +62,9 @@ export function Upload({
       toast({ title: "File uploaded" });
       if (input.current) input.current.value = "";
       setFile(undefined);
+      setPicked(undefined);
+      setStage(null);
+      setPublished("");
       setTried(false);
     },
   });
@@ -63,7 +77,7 @@ export function Upload({
         ? "The file is larger than 32 MiB."
         : undefined;
   const stageError =
-    versionId === another && stage === Stage.Unspecified ? "Choose the version's stage." : undefined;
+    versionId === another && stage === null ? "Choose the version's stage." : undefined;
 
   const choose = (chosen: File | undefined) => {
     setFile(chosen);
@@ -73,11 +87,10 @@ export function Upload({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (fileError || stageError || !file) return;
-    upload.mutate({
-      version: versionId === another ? { stage, published: published.trim() } : { id: versionId },
-      file,
-    });
+    const version =
+      versionId !== another ? { id: versionId } : stage && { stage, published: published.trim() };
+    if (fileError || !version || !file) return;
+    upload.mutate({ version, file });
   };
 
   // A dropped file goes into the input, which then names it as a chosen one would.
@@ -109,7 +122,7 @@ export function Upload({
       </Field>
       <Field>
         <Label>Version</Label>
-        <Select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+        <Select value={versionId} onChange={(event) => setPicked(event.target.value)}>
           {versions.map((version) => (
             <option key={version.id} value={version.id}>
               {versionLabel(version)}
@@ -121,15 +134,12 @@ export function Upload({
       {versionId === another && (
         <>
           <Field error={tried ? stageError : undefined}>
-            <Label>Stage</Label>
-            <Select value={stage} onChange={(event) => setStage(event.target.value as Stage)}>
-              <option value={Stage.Unspecified}>Choose a stage</option>
-              {Object.entries(stageLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
+            <RadioGroup
+              label="Stage"
+              options={stageOptions}
+              value={stage}
+              onChange={setStage}
+            />
           </Field>
           <Field description="As its publisher or repository dates it, like 2021 Mar 4.">
             <Label>Published</Label>
