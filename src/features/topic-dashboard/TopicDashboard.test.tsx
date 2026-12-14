@@ -21,10 +21,13 @@ vi.mock("@/hooks/useProps", async () => {
     useVotes: () => loaded([{ position: "For" }]),
   };
 });
+vi.mock("@/features/protocol", async () => {
+  const { loaded } = await import("./queryFixtures");
+  return { useProtocol: () => loaded({ protocolId: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] }) };
+});
 vi.mock("./data/reads", async () => {
   const { loaded } = await import("./queryFixtures");
   return {
-    useProtocol: () => loaded({ id: 1, title: "PICO", protocolSections: [] }),
     usePapers: () => loaded([{ id: 1, title: "Paper 1", status: "Pending Review" }]),
     useMyVotes: () => loaded([]),
     useExtraction: () => ({ runId: null, summary: null, isPending: false, isError: false, refetch: async () => {} }),
