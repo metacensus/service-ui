@@ -75,6 +75,7 @@ async function answerPapers(page: Page, fileStatus: () => number) {
     const file: PublicationFileSigned = {
       id: "f1",
       recorded: "2026-01-02T00:00:00Z",
+      authorId: "u1",
       content: route.request().postDataJSON().content,
     };
     return route.fulfill(json(file));

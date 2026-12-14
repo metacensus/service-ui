@@ -36,13 +36,21 @@ const versions: PublicationVersion[] = [
   },
 ];
 const files: PublicationFileRecord[] = [
-  { id: "f1", recorded: "2026-01-02T09:00:00Z", publicationVersionId: "v1", sha256: "ab" },
-  { id: "f3", recorded: "2026-01-02T15:30:00Z", publicationVersionId: "v1", sha256: "ef" },
+  {
+    id: "f1",
+    recorded: "2026-01-02T09:00:00Z",
+    publicationVersionId: "v1",
+    sha256: "ab",
+    name: "Smith 2021.pdf",
+    authorId: "u2",
+  },
+  { id: "f3", recorded: "2026-01-02T15:30:00Z", publicationVersionId: "v1", sha256: "ef", authorId: "" },
   {
     id: "f2",
     recorded: "2026-01-03T00:00:00Z",
     publicationVersionId: "v1",
     sha256: "cd",
+    authorId: "",
     removal: { userId: "u1", recorded: "2026-01-04T00:00:00Z" },
   },
 ];
@@ -52,6 +60,7 @@ const asMember = (queryClient: QueryClient, member = true) => {
   queryClient.setQueryData(["member-list", "t1"], member ? [{ id: "u1" }] : [{ id: "u2" }]);
   queryClient.setQueryData(["user", "u1"], { id: "u1", name: "Ada" });
   queryClient.setQueryData(["user", "u2"], { id: "u2", name: "Bo" });
+  queryClient.setQueryData(["users"], [{ id: "u1", name: "Ada" }, { id: "u2", name: "Bo" }]);
 };
 
 /** The API's 503 for a route with no store behind it. */
@@ -82,7 +91,7 @@ describe("the versions section", () => {
     expect(record).toContain("Version of record");
     expect(record).toContain("Published 2021 Mar 4");
     expect(formatDateTime("2026-01-02T09:00:00Z")).not.toBe(formatDateTime("2026-01-02T15:30:00Z"));
-    expect(record).toContain(`PDF · ${formatDateTime("2026-01-02T09:00:00Z")}`);
+    expect(record).toContain(`Smith 2021.pdf · Bo · ${formatDateTime("2026-01-02T09:00:00Z")}`);
     expect(record).toContain(`PDF · ${formatDateTime("2026-01-02T15:30:00Z")}`);
     expect(record).toContain(`PDF · ${formatDateTime("2026-01-03T00:00:00Z")}, since removed`);
     expect(record.match(/<button/g)).toHaveLength(2);
@@ -162,7 +171,7 @@ describe("the versions section", () => {
 });
 
 describe("uploadFile", () => {
-  const pdf = new Blob(["%PDF-1.4"]);
+  const pdf = new File(["%PDF-1.4"], "Smith 2021.pdf");
 
   beforeEach(() => client.createPublicationFile.mockResolvedValue({}));
 
@@ -175,6 +184,7 @@ describe("uploadFile", () => {
     expect(content).toEqual({
       publicationVersionId: "v1",
       sha256: createHash("sha256").update("%PDF-1.4").digest("hex"),
+      name: "Smith 2021.pdf",
     });
     expect(new TextDecoder().decode(bytes)).toBe("%PDF-1.4");
   });
