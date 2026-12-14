@@ -29,9 +29,9 @@ vi.mock("@/hooks/useProps", async (importOriginal) => {
     useVotes: () => loaded([{ position: "For" }]),
   };
 });
-vi.mock("@/features/protocol", async () => {
+vi.mock("@/features/protocol", async (importOriginal) => {
   const { loaded } = await import("./queryFixtures");
-  return { useProtocol: () => loaded({ id: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] }) };
+  return { ...(await importOriginal<object>()), useProtocol: () => loaded({ id: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] }) };
 });
 vi.mock("./data/reads", async () => {
   const { loaded } = await import("./queryFixtures");

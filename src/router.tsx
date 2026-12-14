@@ -52,10 +52,7 @@ import {
   resolveDataMode,
 } from "@/features/reviewer-workspace/model/dataMode";
 
-// Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
-import TopicHeader from "@/components/partials/TopicHeader";
-import TopicFlowNav from "@/components/partials/topics/TopicFlowNav";
-import { PushRecentlyViewedTopic } from "@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic";
+import TopicLayout from "@/components/partials/TopicLayout";
 
 // ---------------------------------------------------------------------------
 // Root route — ports `app/layout.tsx` + `app/providers.tsx`.
@@ -95,12 +92,7 @@ const authenticatedLayoutRoute = createRoute({
   ),
 });
 
-// ---------------------------------------------------------------------------
-// Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
-// Wraps every topic sub-page with the topic title header, the sub-navigation
-// tab bar, and the recently-viewed side effect. (topicId is already decoded by
-// TanStack Router — do NOT decodeURIComponent it again.)
-// ---------------------------------------------------------------------------
+// A topic's pages share its layout. topicId arrives decoded: do not decode it again.
 const topicLayoutRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: "/topics/$topicId",
@@ -112,15 +104,12 @@ const topicLayoutRoute = createRoute({
       .catch(() => undefined);
     return { topicName: topics?.find((t) => t.id === params.topicId)?.name };
   },
-  component: function TopicLayout() {
+  component: function TopicRoute() {
     const { topicId } = topicLayoutRoute.useParams();
     return (
-      <>
-        <TopicHeader topicId={topicId} />
-        <TopicFlowNav topicId={topicId} />
-        <PushRecentlyViewedTopic topicId={topicId} />
+      <TopicLayout topicId={topicId}>
         <Outlet />
-      </>
+      </TopicLayout>
     );
   },
 });
