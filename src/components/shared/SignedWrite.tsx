@@ -27,11 +27,7 @@ export function signsProps(canSign: boolean, onClick?: () => void) {
   };
 }
 
-/**
- * Where this device's signing stands, mounted once in the authenticated
- * layout, in a solid strip along the viewport's bottom that globals.css keeps
- * clear at the page's end.
- */
+/** Where this device's signing stands, mounted once in the authenticated layout. */
 export function KeyStatus() {
   // Not useCanSign, whose optimistic true would claim a key before the read lands.
   const { data: canSign } = useQuery(canSignQuery, queryClient);

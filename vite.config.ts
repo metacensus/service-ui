@@ -104,8 +104,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     test: {
-      // A fixed zone away from UTC, so a date shown in the host's zone instead
-      // of the user's, or in UTC, fails here whatever zone CI runs in.
+      // Non-UTC, so a date rendered in UTC or the host's zone fails whatever zone CI runs in.
       env: { TZ: "America/Los_Angeles" },
     },
     optimizeDeps: {

@@ -17,7 +17,7 @@ export const routes = {
     workingSetMembership: (topicId: string, runId: string) =>
       `${apiPrefix}/topic/${topicId}/runs/${runId}/working-set/membership`,
 
-    // Extraction
+    // Explore
     exploreQuery: apiPrefix + "/explore/query",
   },
 
