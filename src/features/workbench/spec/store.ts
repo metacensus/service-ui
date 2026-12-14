@@ -1,4 +1,4 @@
-import { applyPatch, contentOf, type SpecPatch, type SpecView } from "./model";
+import { applyPatch, contentOf, type SpecContent, type SpecPatch, type SpecView } from "./model";
 import { writeSpec, type SpecApi, type WriteBase, type WriteOutcome } from "./write";
 
 export const STALE_NOTICE = "This exploration has a newer revision, shown now. Your change was not saved: make it again on this one.";
@@ -55,10 +55,16 @@ export class SpecStore {
   /** What the next write applies to. */
   base = (): WriteBase | undefined => newer(this.#state.written, this.#read);
 
+  /** What the spec holds, without a preview. */
+  content(): SpecContent | undefined {
+    const base = this.base();
+    return base && ("spec" in base ? contentOf(base.spec) : base.draft);
+  }
+
   view(): SpecView | undefined {
     const base = this.base();
-    if (!base) return undefined;
-    const content = "spec" in base ? contentOf(base.spec) : base.draft;
+    const content = this.content();
+    if (!base || !content) return undefined;
     const { proposed } = this.#state;
     return {
       content: proposed ? applyPatch(content, proposed) : content,

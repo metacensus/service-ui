@@ -30,6 +30,7 @@ const chat = { fill: () => {}, explain: () => {} };
 const handleOf = (spec: AnalysisSpec, write = vi.fn()): SpecHandle => ({
   view: { content: contentOf(spec), revision: spec.revision },
   latest: spec,
+  content: contentOf(spec),
   write,
   preview: () => {},
   saving: false,

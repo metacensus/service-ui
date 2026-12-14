@@ -3,7 +3,7 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AnalysisSpec } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { retryUnlessRefused, runsQuery } from "../entry/useDataSets";
-import { draftFor, type SpecPatch, type SpecView } from "./model";
+import { draftFor, type SpecContent, type SpecPatch, type SpecView } from "./model";
 import { SpecStore } from "./store";
 import type { WriteBase, WriteOutcome } from "./write";
 
@@ -26,6 +26,8 @@ export type SpecHandle = {
   view: SpecView | undefined;
   /** The latest revision, read or written; undefined while a new exploration is held. */
   latest: AnalysisSpec | undefined;
+  /** What the spec holds without a preview: the latest revision's content, or the held exploration. */
+  content: SpecContent | undefined;
   /** Writes a patch over the spec without its preview, after any write still
    *  in flight, over what that one left: a new exploration is created once and
    *  then updated. Resolves once saved, held, or reread after a stale
@@ -87,6 +89,7 @@ export function useSpec(source: SpecSource): SpecHandle {
   return {
     view: store.view(),
     latest: base && "spec" in base ? base.spec : undefined,
+    content: store.content(),
     write: store.write,
     preview: store.preview,
     saving: state.saving,

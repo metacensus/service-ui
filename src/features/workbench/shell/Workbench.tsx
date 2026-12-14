@@ -7,6 +7,7 @@ import { appAgent, type Agent } from "../chat/seam";
 import { ChatThread } from "../chat/thread";
 import { startTarget, type Sandbox } from "../entry/model";
 import { analysesQuery } from "../entry/useExplorations";
+import { useProposals } from "../proposals/useProposals";
 import { useSpec, type SpecSource } from "../spec/useSpec";
 import Canvas from "./Canvas";
 import { ROLES } from "./roles";
@@ -42,6 +43,7 @@ const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: Workbench
           onCreated: (spec: AnalysisSpec) => void navigate({ ...specTarget(topicId, spec.id, address), replace: true }),
         };
   const spec = useSpec(source);
+  const proposals = useProposals(chat, spec);
   const analyses = useQuery(analysesQuery(topicId));
   const specId = "analysisSpecId" in at ? at.analysisSpecId : undefined;
   const sandbox = sandboxInView(analyses.data ?? [], specId, address);
@@ -71,8 +73,9 @@ const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: Workbench
         header={<SandboxChip sandbox={sandbox} onChoose={choose} />}
         folded={folded}
         onFoldedChange={setFolded}
+        proposal={proposals.block}
       />
-      <Canvas topicId={topicId} spec={spec} chat={sectionChat} chatFolded={folded} />
+      <Canvas topicId={topicId} spec={spec} chat={sectionChat} chatFolded={folded} marks={proposals.marks} />
     </div>
   );
 };

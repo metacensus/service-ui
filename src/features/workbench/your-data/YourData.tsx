@@ -7,6 +7,7 @@ import {
   ApiError,
 } from "@metacensus/library-api";
 import { Checkbox, Notice, RadioGroup } from "@metacensus/library-ui";
+import type { Marks } from "../proposals/model";
 import { changeOf, Section, type SectionProps } from "../shell/section";
 import AddFilter, { FilterDialog } from "./AddFilter";
 import { LabelledValue } from "./LabelledValue";
@@ -71,8 +72,9 @@ const writeFailure = (error: unknown) =>
 /** The member's half of the plan: the run and the rows its selection keeps,
  *  each clause a labelled value that opens the field's values. A clause not
  *  yet set opens a field step first. A control a proposal changes shows the
- *  proposed state, and what it was. */
-const YourData = ({ topicId, view, spec, proposed }: SectionProps) => {
+ *  proposed state, and what it was; at rest, `marks` dots what the live
+ *  proposal touches and flashes what an Apply wrote. */
+const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps & { marks?: Marks }) => {
   const selection = view.content.selection;
   const was = spec.latest && spec.latest.selection;
   const { data, error } = useRunData(topicId, selection);
@@ -86,6 +88,10 @@ const YourData = ({ topicId, view, spec, proposed }: SectionProps) => {
   const includeDerived = selection?.includeDerived ?? false;
   const mark = (part: AnalysisSpec_Part, key: string | undefined, before: string) =>
     changeOf(proposed, part, key) ? { was: before } : undefined;
+  const rest = (part: AnalysisSpec_Part, key = "") => ({
+    pending: Boolean(changeOf(marks?.pending, part, key)),
+    applied: Boolean(changeOf(marks?.applied, part, key)),
+  });
   const setFilter = (field: string, values: string[]) =>
     edit({ filters: filters.map((filter) => (filter.field === field ? { ...filter, values } : filter)) });
 
@@ -99,7 +105,7 @@ const YourData = ({ topicId, view, spec, proposed }: SectionProps) => {
           const [key, label, part] = clause;
           const filter = selection?.[key];
           return (
-            <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))}>
+            <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} {...rest(part)}>
               {filter ? (
                 <ValueList data={data} includeDerived={includeDerived} filter={filter} onChange={(values) => edit({ [key]: { ...filter, values } })} />
               ) : (
@@ -116,6 +122,7 @@ const YourData = ({ topicId, view, spec, proposed }: SectionProps) => {
           label="Measure"
           value={MEASURES[selection?.measure ?? AnalysisMeasure_Kind.Unspecified]}
           proposed={mark(AnalysisSpec_Part.Measure, "", MEASURES[was?.measure ?? AnalysisMeasure_Kind.Unspecified])}
+          {...rest(AnalysisSpec_Part.Measure)}
         >
           <div className="p-2">
             <RadioGroup
@@ -130,7 +137,7 @@ const YourData = ({ topicId, view, spec, proposed }: SectionProps) => {
             />
           </div>
         </LabelledValue>
-        <LabelledValue label="Values" value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))}>
+        <LabelledValue label="Values" value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))} {...rest(AnalysisSpec_Part.Derived)}>
           <div className="p-2">
             <RadioGroup
               label="Values"
@@ -151,6 +158,7 @@ const YourData = ({ topicId, view, spec, proposed }: SectionProps) => {
               filter.field,
               filterText(data, was?.filters.find((before) => before.field === filter.field)),
             )}
+            {...rest(AnalysisSpec_Part.Filter, filter.field)}
           >
             <ValueList
               data={data}

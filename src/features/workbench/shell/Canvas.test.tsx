@@ -21,6 +21,7 @@ describe("the canvas", () => {
     const spec: SpecHandle = {
       view: store.view(),
       latest,
+      content: store.content(),
       write: store.write,
       preview: store.preview,
       saving: false,
