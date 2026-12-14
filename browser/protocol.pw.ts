@@ -101,7 +101,11 @@ test.beforeEach(async ({ context, page }) => {
         : route.fulfill({ status: 404, body: "" });
     const body = request.postDataJSON() as Posted["body"];
     server.posted.push({ url: request.url(), body });
-    if (server.saveStatus !== 200) return route.fulfill({ status: server.saveStatus, body: "" });
+    if (server.saveStatus !== 200) return route.fulfill({
+        status: server.saveStatus,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "", code: "unavailable" }),
+      });
     server.protocol = mint(body);
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(server.protocol) });
   });
