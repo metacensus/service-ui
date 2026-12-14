@@ -4,14 +4,28 @@ import type { Analysis } from "@metacensus/library-api";
 import { analysesQuery } from "../entry/useExplorations";
 import { analysisQuery, isRunning } from "../run/query";
 
-/** The exploration's analyses, oldest first, and which one the canvas shows. */
+/** The id the Draft tab selects: the spec's latest revision, not yet run. */
+export const DRAFT = "draft";
+
+/** The exploration's analyses, oldest first, which one the canvas shows, and which are ticked to compare. */
 export type ShelfState = {
   analyses: readonly Analysis[];
-  /** The analysis in view, if any. */
+  /** The analysis in view; undefined while the draft is, or before any. */
   selected: Analysis | undefined;
-  select: (analysisId: string) => void;
+  /** Whether the Draft tab is in view. */
+  draft: boolean;
+  /** Brings an analysis into view, or with `DRAFT`, the draft, closing any comparison. */
+  select: (id: string) => void;
   /** Puts a just-started analysis on the shelf; it comes into view once it ends. */
   add: (analysis: Analysis) => void;
+  /** The ids ticked to compare, in the order they were ticked, the first `most` of them. */
+  ticked: readonly string[];
+  /** Ticks these ids; with fewer than two, closes any comparison. */
+  setTicked: (ids: readonly string[]) => void;
+  /** The ticked analyses, oldest first, while two or more are compared. */
+  comparing: readonly Analysis[] | undefined;
+  /** Compares the ticked analyses, or with false, closes the comparison. */
+  compare: (on: boolean) => void;
 };
 
 /** Which analysis is in view: the one chosen, else the latest that has ended, else the latest. */
@@ -19,8 +33,8 @@ export const inView = (analyses: readonly Analysis[], chosen: string | undefined
   analyses.find((a) => a.id === chosen) ?? analyses.filter((a) => !isRunning(a)).at(-1) ?? analyses.at(-1);
 
 /** The shelf's state: `ListAnalyses` filtered to the spec, each running one
- *  polled through `GetAnalysis` until it ends. */
-export function useShelf(topicId: string, analysisSpecId: string | undefined): ShelfState {
+ *  polled through `GetAnalysis` until it ends, and at most `most` ticked. */
+export function useShelf(topicId: string, analysisSpecId: string | undefined, most: number): ShelfState {
   const queryClient = useQueryClient();
   const list = useQuery(analysesQuery(topicId));
   const listed = (list.data ?? []).filter((a) => analysisSpecId !== undefined && a.analysisSpecId === analysisSpecId);
@@ -48,10 +62,26 @@ export function useShelf(topicId: string, analysisSpecId: string | undefined): S
     setPending(undefined);
   }, [pendingEnded, pending]);
 
+  const [allTicked, setTicked] = useState<readonly string[]>([]);
+  const ticked = allTicked.slice(0, most);
+  const [comparing, setComparing] = useState(false);
+  const compared = analyses.filter((a) => ticked.includes(a.id));
+
   return {
     analyses,
-    selected: inView(analyses, chosen),
-    select: setChosen,
+    selected: chosen === DRAFT ? undefined : inView(analyses, chosen),
+    draft: chosen === DRAFT,
+    select: (id) => {
+      setChosen(id);
+      setComparing(false);
+    },
+    ticked,
+    setTicked: (ids) => {
+      setTicked(ids);
+      if (ids.length < 2) setComparing(false);
+    },
+    comparing: comparing && compared.length >= 2 ? compared : undefined,
+    compare: setComparing,
     add: (analysis) => {
       queryClient.setQueryData(analysesQuery(topicId).queryKey, (old) => [...(old ?? []), analysis]);
       setPending(analysis.id);

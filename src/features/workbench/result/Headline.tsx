@@ -1,5 +1,6 @@
 // stand-in: library-ui#609
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 
 export type HeadlineProps = {
   /** What is estimated: "Odds ratio". */
@@ -10,6 +11,8 @@ export type HeadlineProps = {
   upper: string;
   /** Names the estimate whose count-up has run, so it counts once however often it is shown. */
   countKey: string;
+  /** The estimate's size in px; 64 by default. */
+  size?: 64 | 32;
 };
 
 const COUNT_MS = 900;
@@ -42,8 +45,8 @@ function useCount(key: string) {
   return progress;
 }
 
-/** An estimate and its 95% interval at 64px in tabular figures, counting up once on first show. */
-export function Headline({ measure, estimate, lower, upper, countKey }: HeadlineProps) {
+/** An estimate and its 95% interval at 64px or 32px in tabular figures, counting up once on first show. */
+export function Headline({ measure, estimate, lower, upper, countKey, size = 64 }: HeadlineProps) {
   const progress = useCount(countKey);
   const whole = `${measure} ${estimate}, 95% CI ${lower} to ${upper}`;
   return (
@@ -52,8 +55,8 @@ export function Headline({ measure, estimate, lower, upper, countKey }: Headline
         {measure}
       </span>
       <span className="flex items-baseline gap-4 tabular-nums" aria-hidden="true">
-        <span className="text-[64px] leading-none font-semibold">{countedTo(estimate, progress)}</span>
-        <span className="text-2xl">
+        <span className={cn(size === 64 ? "text-[64px]" : "text-[32px]", "leading-none font-semibold")}>{countedTo(estimate, progress)}</span>
+        <span className={size === 64 ? "text-2xl" : "text-base"}>
           95% CI {countedTo(lower, progress)} to {countedTo(upper, progress)}
         </span>
       </span>
