@@ -6,7 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
-import { fetchPaperRows } from "@/features/reviewer-workspace/data/snapshot";
+import { fetchPaperRows } from "@/features/reviewer-workspace/data/api";
+import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import {
   reviewerWorkspaceQueryKeys,
@@ -68,9 +69,9 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const paperId = paper.paper_id;
   const {
     runId,
-    schemaSummaryQuery,
     demoConfigQuery,
   } = useRunSnapshot(topicId);
+  const schemaFields = useApiSchemaSummary(topicId, runId).summary?.fields;
   const { actions: reviewActions } = useReviewState(topicId, runId);
   // useReviewState returns a fresh `[]` while the local store is loading;
   // pinning the empty case keeps memo identities (and expansion state) stable.
@@ -105,7 +106,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const rowsQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.paperRows(runId ?? "unresolved", paperId),
-    queryFn: () => fetchPaperRows(runId!, paperId),
+    queryFn: () => fetchPaperRows(topicId, runId!, paperId),
     enabled: Boolean(runId),
   });
   // Only the findings and result values with a text highlight; the fetched rows stay untouched.
@@ -135,10 +136,10 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const fieldGroups = useMemo(
     () =>
       buildDataWorkspaceFieldOptionGroups(
-        schemaSummaryQuery.data?.fields ?? [],
+        schemaFields ?? [],
         presentation
       ),
-    [presentation, schemaSummaryQuery.data?.fields]
+    [presentation, schemaFields]
   );
 
   // Built from every shown row of the paper; filters only hide nodes (see CleanTree).
@@ -347,7 +348,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         </div>
       )}
       <CleanEvidence
-        runId={runId}
         paper={paper}
         selection={shownSelection}
         rowsByIndex={rowsByIndex}

@@ -2,8 +2,14 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchReviewIndex, fetchReviewTasks } from "../data/reviewIndex";
+import { ReviewIndexNotFoundError, type ReviewIndex, type ReviewTasksDocument } from "../data/reviewIndex";
 import { reviewTasksFromIndex } from "../model/reviewTasks";
+
+// The API serves no review tasks yet: the index is empty and a paper's tasks are not found, so the pages show their empty state.
+const emptyIndex = async (runId: string): Promise<ReviewIndex> => ({ run_id: runId, papers: [] });
+const noTasks = async (runId: string, paperId: string): Promise<ReviewTasksDocument> => {
+  throw new ReviewIndexNotFoundError(`review-tasks of ${paperId} in ${runId}`, 404, "Not Found");
+};
 
 const staticSeedFile = { staleTime: Infinity, retry: false } as const;
 
@@ -16,7 +22,7 @@ const reviewTasksQueryKey = (runId: string, paperId: string) =>
 export function useReviewIndex(runId: string | null) {
   const query = useQuery({
     queryKey: reviewIndexQueryKey(runId ?? "unresolved"),
-    queryFn: () => fetchReviewIndex(runId!),
+    queryFn: () => emptyIndex(runId!),
     enabled: runId !== null,
     ...staticSeedFile,
   });
@@ -30,7 +36,7 @@ export function useReviewIndex(runId: string | null) {
 export function useReviewTasksDocument(runId: string | null, paperId: string | null) {
   return useQuery({
     queryKey: reviewTasksQueryKey(runId ?? "unresolved", paperId ?? "none"),
-    queryFn: () => fetchReviewTasks(runId!, paperId!),
+    queryFn: () => noTasks(runId!, paperId!),
     enabled: runId !== null && paperId !== null,
     ...staticSeedFile,
   });

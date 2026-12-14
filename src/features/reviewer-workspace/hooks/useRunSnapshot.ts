@@ -1,14 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { resolveRunId } from "../data/runResolver";
-import {
-  fetchDemoConfig,
-  fetchManifest,
-  fetchReviewUnits,
-  fetchRunLabels,
-  fetchSchemaSummary,
-} from "../data/snapshot";
+import { useSelectedRun } from "@/features/extraction";
+import { fetchManifest, fetchRunLabels } from "../data/api";
+import { fetchDemoConfig, fetchReviewUnits } from "../data/snapshot";
 
 export const reviewerWorkspaceQueryKeys = {
   run: (runId: string) => ["reviewer-workspace", runId] as const,
@@ -16,14 +11,10 @@ export const reviewerWorkspaceQueryKeys = {
     ["reviewer-workspace", runId, "manifest"] as const,
   reviewUnits: (runId: string) =>
     ["reviewer-workspace", runId, "review-units"] as const,
-  schemaSummary: (runId: string) =>
-    ["reviewer-workspace", runId, "schema-summary"] as const,
   demoConfig: (runId: string) =>
     ["reviewer-workspace", runId, "demo-config"] as const,
   runLabels: (runId: string) =>
     ["reviewer-workspace", runId, "labels"] as const,
-  normalizationManifest: (runId: string) =>
-    ["reviewer-workspace", runId, "normalization"] as const,
   paperRows: (runId: string, paperId: string) =>
     ["reviewer-workspace", runId, "rows", paperId] as const,
   reviewState: (runId: string, topicId: string) =>
@@ -53,25 +44,19 @@ export const reviewerWorkspaceQueryKeys = {
 };
 
 export function useRunSnapshot(topicId: string) {
-  const runId = resolveRunId(topicId);
+  const runId = useSelectedRun(topicId).data?.id ?? null;
   const enabled = runId !== null;
   const queryRunId = runId ?? "unresolved";
 
   const manifestQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(queryRunId),
-    queryFn: () => fetchManifest(queryRunId),
+    queryFn: () => fetchManifest(topicId, queryRunId),
     enabled,
   });
 
   const reviewUnitsQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.reviewUnits(queryRunId),
     queryFn: () => fetchReviewUnits(queryRunId),
-    enabled,
-  });
-
-  const schemaSummaryQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.schemaSummary(queryRunId),
-    queryFn: () => fetchSchemaSummary(queryRunId),
     enabled,
   });
 
@@ -83,7 +68,7 @@ export function useRunSnapshot(topicId: string) {
 
   const runLabelsQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.runLabels(queryRunId),
-    queryFn: () => fetchRunLabels(queryRunId),
+    queryFn: () => fetchRunLabels(topicId, queryRunId),
     enabled,
     // A failure settles at once: the page shows values as stored rather than waiting on retries.
     retry: false,
@@ -93,7 +78,6 @@ export function useRunSnapshot(topicId: string) {
     runId,
     manifestQuery,
     reviewUnitsQuery,
-    schemaSummaryQuery,
     demoConfigQuery,
     runLabelsQuery,
   };

@@ -19,12 +19,13 @@ const ReviewSubNav = ({ topicId, dataMode }: ReviewSubNavProps) => {
   const base = `/topics/${topicId}/topic-review`;
   const reviewSearch = reviewSearchFromData(dataMode, searchParams);
   const hasResults = (useResultsPapers(topicId).data?.length ?? 0) > 0;
-  const runParam = useRunParam();
+  const run = runSearch(useRunParam());
+  const withRun = (search: string) => (search && run ? `${search}&${run.slice(1)}` : search || run);
   const sections = [
-    { label: "Schema", path: `${base}/schema`, search: "" },
-    { label: "Data", path: `${base}/data`, search: "" },
-    { label: "Review", path: base, search: reviewSearch },
-    ...(hasResults ? [{ label: "Results", path: `/topics/${topicId}/topic-extraction`, search: runSearch(runParam) }] : []),
+    { label: "Schema", path: `${base}/schema`, search: run },
+    { label: "Data", path: `${base}/data`, search: run },
+    { label: "Review", path: base, search: withRun(reviewSearch) },
+    ...(hasResults ? [{ label: "Results", path: `/topics/${topicId}/topic-extraction`, search: run }] : []),
   ];
 
   const activePath = sections
