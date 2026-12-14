@@ -16,8 +16,8 @@ import {
   hasOptions,
   hasPlaceholder,
   relabel,
+  relabelOption,
   removeOption,
-  renameOption,
   retype,
   revalueOption,
   TYPE_LABELS,
@@ -94,9 +94,9 @@ export function ElementEditor({
                 <Label>Option {index + 1} label</Label>
                 <Input
                   autoComplete="off"
-                  value={option.name}
+                  value={option.label}
                   onChange={(event) =>
-                    onChange(renameOption(element, index, event.target.value))
+                    onChange(relabelOption(element, index, event.target.value))
                   }
                 />
               </Field>

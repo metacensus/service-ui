@@ -13,7 +13,6 @@ import {
 import { QueryClient } from "@tanstack/react-query";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createProtocol, updateProtocol } from "@/features/protocol/data/protocolApi";
 import { newProtocol } from "@/features/protocol/model/protocol";
 import { createTopicMutation } from "@/features/topics/data/createTopic";
 import { apiClient } from "./apiClient";
@@ -103,9 +102,6 @@ const signed = {
       content: { publicationVersionId: "v", sha256: "00" },
       bytes: new Uint8Array([1, 2, 3]),
     }),
-  // Signed beside the Client until metacensus/service-ui-app#67 moves them onto it.
-  createProtocol: () => createProtocol({ topicId: "t", content: newProtocol("t") }),
-  updateProtocol: () => updateProtocol({ topicId: "t", protocolId: "p", content: newProtocol("t") }),
 };
 
 const unsigned = {
@@ -113,6 +109,13 @@ const unsigned = {
   login: () => apiClient.login({ email: "ada@example.com", password: "pw" }),
   refresh: () => apiClient.refresh(),
   logout: () => apiClient.logout(),
+};
+
+/** The UnsignedClient's records a member writes. */
+const unsignedRecords = {
+  createProtocol: () => apiClient.unsigned.createProtocol({ topicId: "t", sections: newProtocol("t").sections }),
+  updateProtocol: () =>
+    apiClient.unsigned.updateProtocol({ topicId: "t", protocolId: "p", sections: newProtocol("t").sections }),
 };
 
 const reads = {
@@ -165,7 +168,7 @@ describe("the signing rule: one assertion per verified write, nothing batched", 
     expect(verifies).toBe(true);
   });
 
-  it.each(Object.entries({ ...unsigned, ...reads }))("%s asks for none", async (_, call) => {
+  it.each(Object.entries({ ...unsigned, ...unsignedRecords, ...reads }))("%s asks for none", async (_, call) => {
     await call();
 
     expect(get).not.toHaveBeenCalled();

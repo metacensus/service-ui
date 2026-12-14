@@ -1,3 +1,4 @@
+import { ProtocolElement_Type } from "@metacensus/library-api";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
 import type { EvidenceQuestion } from "./evidenceQuestion";
 import { criteriaInOrder, type EvidenceGrade, type QuestionCriteria, type QuestionData } from "./review";
@@ -55,7 +56,7 @@ export const data: QuestionData = {
   elements: [
     {
       elementId: "pelm:genotyped",
-      type: "Number",
+      type: ProtocolElement_Type.Number,
       name: "patients_genotyped",
       label: "Patients genotyped",
       placeholder: "",
