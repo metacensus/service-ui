@@ -13,15 +13,16 @@ export const stateLabel: Record<QuestionState, string> = {
 /** A hold is answered once its member has submitted their review, else held. */
 const holdState = (h: Hold): QuestionState => (h.submitted ? "answered" : "held");
 
-/** `Question.holders` holds only the holds still held, so no holders is unclaimed. */
+/** A hold no longer held is not a holder, so none held is unclaimed. */
 export function stateOf(q: Question): QuestionState {
-  if (q.holders.length === 0) return "unclaimed";
-  return q.holders.every((h) => holdState(h) === "answered") ? "answered" : "held";
+  const holds = q.holders.filter((h) => h.held);
+  if (holds.length === 0) return "unclaimed";
+  return holds.every((h) => holdState(h) === "answered") ? "answered" : "held";
 }
 
 /** The caller's hold on the question; `undefined` when they hold none of it. */
 export const holdOf = (q: Question, userId: string | undefined): Hold | undefined =>
-  q.holders.find((h) => h.userId === userId);
+  q.holders.find((h) => h.held && h.userId === userId);
 
 /** The question as one member holds it; `undefined` when they hold none of it. */
 export function stateFor(q: Question, userId: string | undefined): QuestionState | undefined {

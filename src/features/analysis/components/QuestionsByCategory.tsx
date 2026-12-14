@@ -32,10 +32,12 @@ const QuestionsByCategory = ({ topicId, questions, people, userId }: Props) => {
     <div className="flex flex-col gap-6">
       {categoriesOf(questions).map((category) => (
         <section key={category} aria-label={category} className="flex flex-col gap-2">
-          <h3 className="flex items-center gap-3 font-bold">
-            <CategoryMark category={category} hue={hues.get(category)!} />
+          <div className="flex items-center gap-3">
+            <h3 className="font-bold">
+              <CategoryMark category={category} hue={hues.get(category)!} />
+            </h3>
             <ClaimSection topicId={topicId} category={category} questions={inCategory(category)} userId={userId} />
-          </h3>
+          </div>
           <DataTable
             label={`${category} questions`}
             rows={inCategory(category)}

@@ -34,15 +34,15 @@ export const CategoryMark = ({ category, hue }: { category: string; hue: string 
 );
 
 export const holderNames = (q: Question, people: readonly Person[]): string =>
-  q.holders.map((h) => people.find((p) => p.id === h.userId)?.name ?? h.userId).join(", ");
+  q.holders.filter((h) => h.held).map((h) => people.find((p) => p.id === h.userId)?.name ?? h.userId).join(", ");
 
 /** Claims, joins or leaves one question for the signed-in member. A member who has submitted cannot leave, so it offers nothing then. */
 export const HoldButton = ({ topicId, question, userId }: { topicId: string; question: Question; userId: string | undefined }) => {
   const setHold = useSetHold(topicId);
   const hold = holdOf(question, userId);
-  if (hold?.submitted) return null;
+  if (!userId || hold?.submitted) return null;
   const held = !hold;
-  const label = hold ? "Leave" : question.holders.length === 0 ? "Claim" : "Join";
+  const label = hold ? "Leave" : question.holders.filter((h) => h.held).length === 0 ? "Claim" : "Join";
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <Button
@@ -72,7 +72,7 @@ export const ClaimSection = ({
 }) => {
   const setHold = useSetHold(topicId);
   const open = questions.filter((q) => !holdOf(q, userId));
-  if (open.length === 0) return null;
+  if (!userId || open.length === 0) return null;
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <Button

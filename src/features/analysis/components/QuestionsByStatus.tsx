@@ -34,7 +34,7 @@ const QuestionsByStatus = ({ topicId, questions, people, userId }: Props) => {
                   <p className="mt-1 text-sm text-muted-foreground">
                     <CategoryMark category={q.category} hue={hues.get(q.category)!} />
                     {` · ${referenceCount(q.paperIds.length)}`}
-                    {q.holders.length > 0 && ` · ${holderNames(q, people)}`}
+                    {holderNames(q, people) !== "" && ` · ${holderNames(q, people)}`}
                   </p>
                   <p className="mt-2">
                     <HoldButton topicId={topicId} question={q} userId={userId} />

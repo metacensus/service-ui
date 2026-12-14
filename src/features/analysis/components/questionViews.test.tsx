@@ -56,6 +56,17 @@ describe("state and colour", () => {
     expect(questions.map(stateOf)).toEqual(["unclaimed", "held", "answered"]);
   });
 
+  it("reads a hold that is no longer held as no hold", () => {
+    const left = question({ id: "q4", text: "Left?", category: "Methods", paperIds: [], holders: [{ ...hold("u1"), held: false }] });
+    expect(stateOf(left)).toBe("unclaimed");
+  });
+
+  it("offers no hold controls before the member is known", () => {
+    const markup = markupOf(<QuestionsByCategory topicId="t1" questions={questions} people={people} userId={undefined} />);
+    expect(markup).not.toContain("Claim:");
+    expect(markup).not.toContain("Claim all");
+  });
+
   it("draws every state as a neutral chip with no hue", () => {
     for (const state of QUESTION_STATES) {
       const markup = markupOf(<StateChip state={state} />);
