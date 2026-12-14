@@ -56,6 +56,7 @@ export function ResultsIndex({ topicId }: { topicId: string }) {
       key: "title",
       header: "Title",
       value: (row) => row.title,
+      sortable: true,
       render: (row) => {
         const to = link(paperPath(topicId, row.paperId, runId));
         return (
@@ -70,7 +71,16 @@ export function ResultsIndex({ topicId }: { topicId: string }) {
       },
     },
   ];
-  return <DataTable label="Papers with results" rows={data} columns={columns} rowKey={(row) => row.paperId} />;
+  return (
+    <DataTable
+      label="Papers with results"
+      rows={data}
+      columns={columns}
+      rowKey={(row) => row.paperId}
+      // A single column leaves the Columns menu nothing to choose.
+      className="[&_.mc-data-table-toolbar>:last-child]:hidden"
+    />
+  );
 }
 
 /** The previous and next paper in the index's order, around `paperId`. */

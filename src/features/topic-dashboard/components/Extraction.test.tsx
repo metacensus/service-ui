@@ -51,6 +51,11 @@ describe("Extraction", () => {
     expect(html).toContain("Try again");
   });
 
+  it("shows the identity columns when known and omits the stat when not", () => {
+    expect(render({ summary })).toContain("Identity columns");
+    expect(render({ summary: { ...summary, identityColumnCount: null } })).not.toContain("Identity columns");
+  });
+
   it("gives the run's figures and links to review and explore", () => {
     const html = render({ summary });
     expect(html).toContain("Data rows");

@@ -36,6 +36,12 @@ describe("topic flow", () => {
     }
   });
 
+  it("opens the Extraction stage on the results index and keeps it active there", () => {
+    expect(stages[1].href).toBe("/topics/t1/topic-extraction");
+    expect(activeStageIndex(stages, "/topics/t1/topic-extraction")).toBe(1);
+    expect(activeStageIndex(stages, "/topics/t1/topic-extraction/p1")).toBe(1);
+  });
+
   it("marks earlier stages past and later ones future", () => {
     const active = activeStageIndex(stages, "/topics/t1/topic-analysis");
     expect(stages.map((_, i) => stageState(i, active))).toEqual([
