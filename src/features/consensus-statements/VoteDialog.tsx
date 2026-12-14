@@ -1,5 +1,6 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
+import { useCanSign } from "@/hooks/useCanSign";
 import { voteKey } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
 import { Vote_Position, type PropCitation, type VoteRecord } from "@metacensus/library-api";
@@ -51,6 +52,7 @@ type VoteFormProps = Omit<VoteDialogProps, "open" | "onClose"> & {
 function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const canSign = useCanSign();
   const statementRef = useRef<HTMLParagraphElement>(null);
   const [position, setPosition] = useState<Position | null>(
     (mine && positionOf(mine.position)?.value) ?? null
@@ -178,7 +180,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
 
       <div className="flex flex-col gap-2">
         <div>
-          <Button type="submit" disabled={!position || !userId || cast.isPending}>
+          <Button type="submit" disabled={!position || !userId || cast.isPending || !canSign}>
             Cast vote
           </Button>
         </div>

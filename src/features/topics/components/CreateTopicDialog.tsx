@@ -1,4 +1,5 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { useCanSign } from "@/hooks/useCanSign";
 import { Button, Dialog, Field, Input, Label, Notice, Textarea } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,6 +17,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
     formState: { errors },
   } = useForm<NewTopic>({ defaultValues: EMPTY });
   const [created, setCreated] = useState<string>();
+  const canSign = useCanSign();
 
   const create = useMutation(createTopicMutation(useQueryClient(), setCreated, () => close()));
 
@@ -56,7 +58,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
         )}
         <SignPrompt action="Creating a topic and proposing its question" />
         <div>
-          <Button type="submit" disabled={create.isPending}>
+          <Button type="submit" disabled={create.isPending || !canSign}>
             {create.isPending ? "Creating" : created ? "Propose question" : "Create topic"}
           </Button>
         </div>

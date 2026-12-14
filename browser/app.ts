@@ -39,7 +39,11 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
       route.fulfill({ status, ...json(body) })
     );
   await respond("/refresh", signedIn ? 200 : 401, signedIn ? session : {});
-  await respond("/self", 200, self);
+  // As the API does, /self carries the signature the account signed up with.
+  let signedUp: Pick<UserSigned, "userSignature"> = {};
+  await page.route(`${origin}${api}/self`, (route) =>
+    route.fulfill({ status: 200, ...json({ ...self, ...signedUp }) })
+  );
   await respond("/topic", 200, topics);
   await page.route(`${origin}${api}/topic/*`, (route) => {
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()!);
@@ -52,7 +56,10 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
   });
   await respond("/user", 200, users);
   await respond("/logout", 200, loggedOut);
-  await respond("/signup", 200, session);
+  await page.route(`${origin}${api}/signup`, (route) => {
+    signedUp = { userSignature: route.request().postDataJSON().userSignature };
+    return route.fulfill({ status: 200, ...json(session) });
+  });
 }
 
 export const test = base.extend<{ app: void; signedIn: boolean; tolerated: string[] }>({
