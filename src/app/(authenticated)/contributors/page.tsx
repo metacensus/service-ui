@@ -8,8 +8,7 @@ import {
 import type { UserRecord } from "@metacensus/library-api";
 
 const columns: DataTableColumn<UserRecord>[] = [
-  { key: "name", header: "Name", sortable: true },
-  { key: "email", header: "Email", sortable: true },
+  { key: "name", header: "Name", value: (user) => user.name || user.id, sortable: true },
   { key: "country", header: "Country", sortable: true, facet: true },
 ];
 
