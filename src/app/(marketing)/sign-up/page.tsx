@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/apiClient";
-import { PasskeyError, passkeyReasons, registerPasskey } from "@/lib/passkey";
+import { type Passkey, PasskeyError, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
 import { ApiError } from "@metacensus/library-api";
@@ -64,21 +64,26 @@ type SignUpFormInputs = z.infer<typeof SignUpFormSchema>;
 // Built once at module load: the list is 250 entries and does not vary.
 const countryList = countryOptions();
 
-/** A second registration replaces the stored passkey, so only the first submit registers. */
+/**
+ * The first submit registers a passkey and every resubmit signs with it. It
+ * replaces the device's stored passkey only once the account is created, so a
+ * rejected sign-up leaves the device signing for whichever account it did.
+ */
 export async function submitSignUp(
-  registered: { current: boolean },
+  pending: { current?: Passkey },
   { name, email, country, password }: SignUpFormInputs
 ): Promise<void> {
-  if (!registered.current) {
-    await registerPasskey({ name, email });
-    registered.current = true;
-  }
-  await apiClient.signUp({ content: { name, email, country }, password });
+  pending.current ??= await registerPasskey({ name, email });
+  await apiClient.signUp({ content: { name, email, country }, password }, pending.current);
+  await storePasskey(pending.current);
 }
 
-export function signUpNotice(error: unknown): { text: string; isError: boolean } {
+export function signUpNotice(error: unknown): { text: string; isError: boolean; logIn?: boolean } {
   if (error instanceof PasskeyError) {
     return { text: passkeyReasons[error.reason], isError: error.reason !== "cancelled" };
+  }
+  if (error instanceof ApiError && error.status === 409) {
+    return { text: "An account with this email already exists.", isError: true, logIn: true };
   }
   if (error instanceof ApiError) {
     return { text: "We couldn't create your account. Check your details and try again.", isError: true };
@@ -92,7 +97,7 @@ export function signUpNotice(error: unknown): { text: string; isError: boolean }
 export default function SignUp() {
   const router = useRouter();
   const passkey = useLoaderData({ from: "/sign-up" });
-  const registered = useRef(false);
+  const pending = useRef<Passkey>(undefined);
   const warning = useId();
   const [notice, setNotice] = useState<ReturnType<typeof signUpNotice>>();
 
@@ -115,7 +120,7 @@ export default function SignUp() {
   const onSubmit: SubmitHandler<SignUpFormInputs> = async (data) => {
     setNotice(undefined);
     try {
-      await submitSignUp(registered, data);
+      await submitSignUp(pending, data);
     } catch (error) {
       setNotice(signUpNotice(error));
       return;
@@ -236,6 +241,13 @@ export default function SignUp() {
 
         <StatusLine
           state={isSubmitting ? "busy" : notice?.isError ? "failed" : "idle"}
+          fix={
+            notice?.logIn && (
+              <Link to={LOGIN_PATH} className={authLink}>
+                Log in
+              </Link>
+            )
+          }
         >
           {isSubmitting ? "Registering…" : notice?.text}
         </StatusLine>

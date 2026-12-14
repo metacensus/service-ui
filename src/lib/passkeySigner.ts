@@ -4,7 +4,7 @@ import {
   userChallenge,
 } from "@metacensus/library-api/signing";
 
-import { getPasskey, passkeyCeremony, PasskeyError, passkeyKeyId } from "@/lib/passkey";
+import { getPasskey, type Passkey, passkeyCeremony, PasskeyError, passkeyKeyId } from "@/lib/passkey";
 
 const base64url = (bytes: ArrayBuffer) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -12,10 +12,14 @@ const base64url = (bytes: ArrayBuffer) =>
     .replaceAll("/", "_")
     .replace(/=+$/, "");
 
+/** Signs with this device's stored passkey. */
 export const passkeySigner: Signer = async (content, contentType) => {
   const passkey = await getPasskey();
   if (!passkey) throw new PasskeyError("unset");
+  return signWith(passkey)(content, contentType);
+};
 
+export const signWith = (passkey: Passkey): Signer => async (content, contentType) => {
   const interp = interpretation(contentType);
   const kid = await passkeyKeyId(passkey);
   // Whole seconds: the server re-emits `time` through protojson, which drops a

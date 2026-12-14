@@ -14,7 +14,7 @@ vi.mock("@/lib/indexdb", () => ({
   }),
 }));
 
-import { getPasskey, PasskeyError, registerPasskey } from "./passkey";
+import { getPasskey, PasskeyError, registerPasskey, storePasskey } from "./passkey";
 
 const user = { name: "Ada Lovelace", email: "ada@example.com" };
 const rawId = new Uint8Array([1, 2, 3]).buffer;
@@ -83,17 +83,17 @@ describe("registerPasskey", () => {
     await registered;
   });
 
-  it("stores only the credential id and the public key that keyId hashes", async () => {
+  it("returns only the credential id and the public key that keyId hashes, and stores nothing", async () => {
     const { publicKey, encoded, spki } = await generatedKey();
     create.mockResolvedValue(credential(spki));
 
-    await registerPasskey(user);
+    const passkey = await registerPasskey(user);
 
-    const stored = await getPasskey();
-    expect(stored).toStrictEqual({ credentialId: rawId, publicKey: encoded });
-    expect(await keyId(await decodePublicKey(stored!.publicKey))).toBe(
+    expect(passkey).toStrictEqual({ credentialId: rawId, publicKey: encoded });
+    expect(await keyId(await decodePublicKey(passkey.publicKey))).toBe(
       await keyId(publicKey)
     );
+    expect(store.size).toBe(0);
   });
 
   it.each([
@@ -133,6 +133,16 @@ describe("registerPasskey", () => {
     }
     expect(create).not.toHaveBeenCalled();
     expect(store.size).toBe(0);
+  });
+});
+
+describe("storePasskey", () => {
+  it("makes the passkey the one getPasskey reads", async () => {
+    const passkey = { credentialId: rawId, publicKey: (await generatedKey()).encoded };
+
+    await storePasskey(passkey);
+
+    expect(await getPasskey()).toStrictEqual(passkey);
   });
 });
 
