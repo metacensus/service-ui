@@ -26,16 +26,28 @@ export type RunResultsData = {
   runWideItems: ReviewItem[];
 };
 
+async function latestRun(reader: RunReader, topicId: string): Promise<Run | undefined> {
+  const runs = await reader.unsigned.listRuns({ topicId });
+  return runs.reduce<Run | undefined>(
+    (latest, r) => (latest === undefined || Date.parse(r.recorded ?? "") > Date.parse(latest.recorded ?? "") ? r : latest),
+    undefined,
+  );
+}
+
+/** The first paper the topic's latest run holds a result for, where the results view opens. */
+export async function latestResultsPaper(reader: RunReader, topicId: string): Promise<string | undefined> {
+  const run = await latestRun(reader, topicId);
+  if (!run) return undefined;
+  const [first] = await reader.listResults({ topicId, runId: run.id });
+  return first?.paperId;
+}
+
 export async function readRunResults(
   reader: RunReader,
   topicId: string,
   paperId: string,
 ): Promise<RunResultsData | undefined> {
-  const runs = await reader.unsigned.listRuns({ topicId });
-  const run = runs.reduce<Run | undefined>(
-    (latest, r) => (latest === undefined || Date.parse(r.recorded ?? "") > Date.parse(latest.recorded ?? "") ? r : latest),
-    undefined,
-  );
+  const run = await latestRun(reader, topicId);
   if (!run) return undefined;
   const [summaries, sets] = await Promise.all([
     reader.listResults({ topicId, runId: run.id, paperId }),

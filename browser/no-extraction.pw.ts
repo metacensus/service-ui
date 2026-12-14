@@ -1,6 +1,8 @@
+import { apiPrefix as api } from "@metacensus/library-api";
 import { axe, expect, test } from "./app";
 
-test.use({ signedIn: true });
+// The nav's Results tab asks for the topic's runs, which this spec leaves unserved.
+test.use({ signedIn: true, tolerated: [`${api}/topic/t1/run`] });
 
 const pages = [
   ["Schema", "/topics/t1/topic-review/schema"],
