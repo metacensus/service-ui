@@ -25,7 +25,7 @@ import {
 } from "./files";
 import { Upload } from "./Upload";
 
-/** A file's label: the contract carries no file name, so each is a PDF, then its date. */
+/** The contract carries no file name, so a file is "PDF" and its date. */
 const fileLabel = (file: PublicationFileRecord) =>
   file.recorded ? `PDF · ${formatDateTime(file.recorded)}` : "PDF";
 

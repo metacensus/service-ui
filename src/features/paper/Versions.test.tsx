@@ -46,7 +46,6 @@ const files: PublicationFileRecord[] = [
   },
 ];
 
-/** The caller, `u1`, standing in the topic as a member unless `member` is false. */
 const asMember = (queryClient: QueryClient, member = true) => {
   queryClient.setQueryData(["user-self"], { id: "u1" });
   queryClient.setQueryData(["member-list", "t1"], member ? [{ id: "u1" }] : [{ id: "u2" }]);
@@ -58,19 +57,20 @@ const asMember = (queryClient: QueryClient, member = true) => {
 const unavailable = (method: string, url: string) =>
   new ApiError(method, url, 503, JSON.stringify({ error: "no file store", code: "unavailable" }));
 
-const render = (queryClient: QueryClient) =>
-  renderToStaticMarkup(
+const render = (queryClient: QueryClient, member = true) => {
+  asMember(queryClient, member);
+  return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
       <Versions topicId="t1" publicationId="pub1" />
     </QueryClientProvider>
   );
+};
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("the versions section", () => {
   it("lists each version with its files beneath it", () => {
     const queryClient = new QueryClient();
-    asMember(queryClient);
     queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
     queryClient.setQueryData(filesQuery("pub1").queryKey, files);
 
@@ -84,7 +84,7 @@ describe("the versions section", () => {
     expect(record).toContain(`PDF · ${formatDateTime("2026-01-02T09:00:00Z")}`);
     expect(record).toContain(`PDF · ${formatDateTime("2026-01-02T15:30:00Z")}`);
     expect(record).toContain(`PDF · ${formatDateTime("2026-01-03T00:00:00Z")}, since removed`);
-    expect(record).not.toContain("Open");
+    expect(record.match(/<button/g)).toHaveLength(2);
     expect(original).toContain("Author&#x27;s original");
     expect(original).toContain("arXiv 2101.00001v2");
     expect(original).toContain("No file of this version yet.");
@@ -94,7 +94,6 @@ describe("the versions section", () => {
   it("says files are not available yet when the file routes answer unavailable, and offers no upload", async () => {
     // A mount would read again what failed; a server render shows the failure instead.
     const queryClient = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
-    asMember(queryClient);
     queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
     client.listPublicationFiles.mockRejectedValue(unavailable("GET", "/publication/pub1/file"));
     await queryClient.prefetchQuery(filesQuery("pub1"));
@@ -113,7 +112,6 @@ describe("the versions section", () => {
     ["a network error", new TypeError("Failed to fetch")],
   ])("says the files could not be loaded on %s, not that they are unavailable", async (_, error) => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
-    asMember(queryClient);
     queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
     client.listPublicationFiles.mockRejectedValue(error);
     await queryClient.prefetchQuery({ ...filesQuery("pub1"), retry: false });
@@ -126,7 +124,6 @@ describe("the versions section", () => {
 
   it("picks the version of record for an upload, wherever it is listed", () => {
     const queryClient = new QueryClient();
-    asMember(queryClient);
     queryClient.setQueryData(versionsQuery("pub1").queryKey, [...versions].reverse());
     queryClient.setQueryData(filesQuery("pub1").queryKey, []);
 
@@ -135,7 +132,6 @@ describe("the versions section", () => {
 
   it("asks for a version when none is the version of record", () => {
     const queryClient = new QueryClient();
-    asMember(queryClient);
     queryClient.setQueryData(versionsQuery("pub1").queryKey, versions.slice(1));
     queryClient.setQueryData(filesQuery("pub1").queryKey, []);
 
@@ -146,11 +142,10 @@ describe("the versions section", () => {
 
   it("offers no upload to a caller who is not a member", () => {
     const queryClient = new QueryClient();
-    asMember(queryClient, false);
     queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
     queryClient.setQueryData(filesQuery("pub1").queryKey, files);
 
-    const markup = render(queryClient);
+    const markup = render(queryClient, false);
 
     expect(markup).not.toContain("Upload a file");
     expect(markup).toContain("PDF ·");
@@ -158,7 +153,6 @@ describe("the versions section", () => {
 
   it("says when the publication has no versions", () => {
     const queryClient = new QueryClient();
-    asMember(queryClient);
     queryClient.setQueryData(versionsQuery("pub1").queryKey, []);
     queryClient.setQueryData(filesQuery("pub1").queryKey, []);
 
