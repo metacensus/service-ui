@@ -1,19 +1,33 @@
-import type {
-  NormalizationManifest,
-  SchemaDiagramGroup,
-} from "./schemaNormalization";
+import type { RunLabels } from "../types";
 import {
   truncateSchemaValue,
   type SchemaExplorerModel,
   type SchemaFieldView,
 } from "./schemaView";
 
-const LABEL_GROUPS = ["Variants", "Study context", "Outcomes"] as const;
+export const SCHEMA_DIAGRAM_GROUPS = [
+  "Variants",
+  "Study context",
+  "Outcomes",
+  "Results",
+  "Paper",
+] as const;
+
+export type SchemaDiagramGroup = (typeof SCHEMA_DIAGRAM_GROUPS)[number];
+
+/** Each group that standardizes a label family, and the family's id field. */
+const LABEL_FIELDS: Partial<Record<SchemaDiagramGroup, string>> = {
+  Variants: "entity_id",
+  "Study context": "study_design_id",
+  Outcomes: "outcome_id",
+};
 
 type SchemaDiagramLabelNode = {
   kind: "label";
   key: string;
-  entry: NormalizationManifest["groups"][number];
+  field: string;
+  id: string;
+  label: string;
 };
 
 type SchemaDiagramFieldNode = {
@@ -136,39 +150,43 @@ const fieldNode = (view: SchemaFieldView): SchemaDiagramNode => ({
   view,
 });
 
+/**
+ * A group's Standardized labels are the entries of the vocabularies its fields
+ * hold. `idLabels` is undefined while unread; `labelsAvailable` is false only
+ * for a label-family group whose fields hold no vocabulary once read.
+ */
 export function buildDiagramSections(
   model: SchemaExplorerModel,
-  manifest: NormalizationManifest | null | undefined,
+  idLabels: RunLabels["id_labels"] | undefined,
   group: SchemaDiagramGroup
 ): { sections: SchemaDiagramSection[]; labelsAvailable: boolean } {
   const present = new Map(model.fields.map((field) => [field.name, field]));
-  const isLabelGroup = (LABEL_GROUPS as readonly string[]).includes(group);
-  const labels = isLabelGroup
-    ? (manifest?.groups.filter(
-        (entry) => entry.diagram_group === group
-      ) ?? [])
-    : [];
-  const sections: SchemaDiagramSection[] = [];
-  if (labels.length > 0) {
-    sections.push({
-      title: "Standardized labels",
-      nodes: labels.map((entry) => ({
-        kind: "label" as const,
-        key: `${entry.field}:${entry.id}`,
-        entry,
-      })),
-    });
-  }
-  for (const entry of SCHEMA_DIAGRAM_FIELD_ASSIGNMENT) {
-    if (entry.group === group) {
-      sections.push({
-        title: entry.section,
-        nodes: entry.fields
-          .filter((name) => present.has(name))
-          .map((name) => fieldNode(present.get(name)!)),
-      });
-    }
-  }
+  const assignments = SCHEMA_DIAGRAM_FIELD_ASSIGNMENT.filter(
+    (entry) => entry.group === group
+  );
+  const familyField = LABEL_FIELDS[group];
+  const groupFields = [
+    ...(familyField ? [familyField] : []),
+    ...assignments.flatMap((entry) => entry.fields),
+  ];
+  const labels: SchemaDiagramNode[] = groupFields.flatMap((field) =>
+    Object.entries(idLabels?.[field] ?? {}).map(([id, label]) => ({
+      kind: "label" as const,
+      key: `${field}:${id}`,
+      field,
+      id,
+      label,
+    }))
+  );
+  const sections: SchemaDiagramSection[] = [
+    { title: "Standardized labels", nodes: labels },
+    ...assignments.map((entry) => ({
+      title: entry.section,
+      nodes: entry.fields
+        .filter((name) => present.has(name))
+        .map((name) => fieldNode(present.get(name)!)),
+    })),
+  ];
   if (group === "Results") {
     const assigned = new Set(assignedDiagramFieldNames());
     const extra = [...present.values()].filter(
@@ -181,7 +199,10 @@ export function buildDiagramSections(
       });
     }
   }
-  return { sections, labelsAvailable: !isLabelGroup || labels.length > 0 };
+  return {
+    sections: sections.filter((section) => section.nodes.length > 0),
+    labelsAvailable: !familyField || !idLabels || labels.length > 0,
+  };
 }
 
 function formatCount(value: number): string {
@@ -217,45 +238,4 @@ export function buildFieldStatsView(
       formattedCount: formatCount(value.count),
     })),
   };
-}
-
-export function concernStorageKey(runId: string): string {
-  return `metacensus-schema-concerns:${runId}`;
-}
-
-export function concernKey(labelKey: string, raw: string): string {
-  return JSON.stringify([labelKey, raw]);
-}
-
-export function readConcerns(runId: string): Record<string, string> {
-  try {
-    const raw =
-      typeof window === "undefined"
-        ? null
-        : window.localStorage.getItem(concernStorageKey(runId));
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return {};
-    }
-    return Object.fromEntries(
-      Object.entries(parsed as Record<string, unknown>).filter(
-        (entry): entry is [string, string] => typeof entry[1] === "string"
-      )
-    );
-  } catch {
-    return {};
-  }
-}
-
-export function writeConcerns(
-  runId: string,
-  concerns: Record<string, string>
-): void {
-  try {
-    window.localStorage.setItem(
-      concernStorageKey(runId),
-      JSON.stringify(concerns)
-    );
-  } catch {}
 }
