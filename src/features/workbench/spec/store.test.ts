@@ -99,6 +99,18 @@ describe("the spec's writes", () => {
     expect(store.view()).toMatchObject({ revision: read.revision + 1, content: { question: "Elsewhere" } });
   });
 
+  it("takes a reread at the revision its own write made, with what the server fills after it", async () => {
+    const { store, api } = setup();
+    store.read({ spec: await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as1" }) });
+    const outcome = await store.write({ question: "Confirmed next" });
+    if (outcome.kind !== "saved") throw new Error(`expected saved, got ${outcome.kind}`);
+    await api.setAnalysisConfirmation({ topicId: TOPIC, analysisSpecId: "as1", revision: outcome.spec.revision });
+
+    store.read({ spec: await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as1" }) });
+    const base = store.base();
+    expect(base && "spec" in base ? base.spec.confirmation?.revision : undefined).toBe(outcome.spec.revision);
+  });
+
   it("puts a previewed proposal in view over the spec, and takes it away", async () => {
     const { store, api } = setup();
     store.read({ spec: await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" }) });

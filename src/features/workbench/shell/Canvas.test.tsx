@@ -26,7 +26,7 @@ describe("the canvas", () => {
       error: null,
       refetch: () => {},
     };
-    const markup = renderToStaticMarkup(<Canvas spec={spec} chat={{ fill: () => {}, explain: () => {} }} />);
+    const markup = renderToStaticMarkup(<Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />);
     expect(markup).toMatch(/<h1[^>]*>Risk by dose, adults<\/h1>/);
     expect(markup).toContain("Risk ratio");
     expect(markup).not.toContain("Odds ratio");

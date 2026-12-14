@@ -11,11 +11,13 @@ export type SpecState = {
   notice: string | undefined;
 };
 
-/** The newer of what a write left and what was read: the higher revision,
- *  any spec over a draft, and a written draft over a read one. */
+/** The newer of what a write left and what was read: any spec over a draft, a
+ *  written draft over a read one, and the higher revision, the read one at the
+ *  same revision, since a reread carries what the server fills after a write
+ *  (`confirmation`, `preview`, `changes`). */
 const newer = (written: WriteBase | undefined, read: WriteBase | undefined): WriteBase | undefined => {
   if (!written || !read) return written ?? read;
-  return "spec" in read && (!("spec" in written) || read.spec.revision > written.spec.revision) ? read : written;
+  return "spec" in read && (!("spec" in written) || read.spec.revision >= written.spec.revision) ? read : written;
 };
 
 /** The spec's writes, one after another. Each write applies to the base the

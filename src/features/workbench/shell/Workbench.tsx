@@ -73,7 +73,7 @@ const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: Workbench
         folded={folded}
         onFoldedChange={setFolded}
       />
-      <Canvas spec={spec} chat={sectionChat} />
+      <Canvas topicId={topicId} spec={spec} chat={sectionChat} />
     </div>
   );
 };

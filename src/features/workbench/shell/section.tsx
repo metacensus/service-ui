@@ -32,6 +32,7 @@ export type SectionChat = {
  *  is previewed, and `source` where sources open; a section draws its sourced
  *  values through `source` when it is given. */
 export type SectionProps = {
+  topicId: string;
   view: SpecView;
   spec: SpecHandle;
   chat: SectionChat;

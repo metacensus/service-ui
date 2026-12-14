@@ -25,7 +25,7 @@ const failure = (error: unknown) =>
       });
 
 /** The member's canvas: the spec in view, each section mounted from its own folder. */
-const Canvas = ({ spec, chat }: { spec: SpecHandle; chat: SectionChat }) => {
+const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; chat: SectionChat }) => {
   const { view } = spec;
   return (
     <section aria-label="Canvas" className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-8 py-6">
@@ -33,13 +33,13 @@ const Canvas = ({ spec, chat }: { spec: SpecHandle; chat: SectionChat }) => {
       {spec.notice && <Notice tone="info">{spec.notice}</Notice>}
       {view ? (
         <>
-          <Shelf view={view} spec={spec} chat={chat} />
+          <Shelf topicId={topicId} view={view} spec={spec} chat={chat} />
           <div className="grid grid-cols-2 gap-8">
-            <YourData view={view} spec={spec} chat={chat} />
-            <ModelSteps view={view} spec={spec} chat={chat} />
+            <YourData topicId={topicId} view={view} spec={spec} chat={chat} />
+            <ModelSteps topicId={topicId} view={view} spec={spec} chat={chat} />
           </div>
-          <Studies view={view} spec={spec} chat={chat} />
-          <Result view={view} spec={spec} chat={chat} />
+          <Studies topicId={topicId} view={view} spec={spec} chat={chat} />
+          <Result topicId={topicId} view={view} spec={spec} chat={chat} />
         </>
       ) : spec.error ? (
         <ErrorState onRetry={final(spec.error) ? undefined : spec.refetch}>{failure(spec.error)}</ErrorState>

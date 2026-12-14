@@ -21,8 +21,8 @@ describe("the canvas's sections", () => {
     const view = { content: draftFor("run-1", "s001") };
     const spec = { view, latest: undefined, isPending: false, error: null } as unknown as SpecHandle;
     const chat = { fill: vi.fn(), explain: vi.fn() };
-    renderToStaticMarkup(<Canvas spec={spec} chat={chat} />);
+    renderToStaticMarkup(<Canvas topicId="t1" spec={spec} chat={chat} />);
     expect([...seen.keys()].sort()).toEqual(["model-steps", "result", "shelf", "studies", "your-data"]);
-    for (const props of seen.values()) expect(props).toMatchObject({ view, spec, chat });
+    for (const props of seen.values()) expect(props).toMatchObject({ topicId: "t1", view, spec, chat });
   });
 });
