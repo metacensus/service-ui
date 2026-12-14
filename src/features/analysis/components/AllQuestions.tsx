@@ -19,7 +19,6 @@ type Props = {
   initialView?: View;
 };
 
-/** A topic's evidence questions in one of three views. */
 const AllQuestions = ({ questions, people, initialView = "category" }: Props) => {
   const [view, setView] = useState<View>(initialView);
   if (questions.length === 0) {

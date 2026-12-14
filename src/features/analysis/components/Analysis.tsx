@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
 import { useSelf } from "@/hooks/useGetUserId";
@@ -10,13 +11,30 @@ import MyQueue from "./MyQueue";
 
 const noop = () => {};
 
+type LoadedProps = {
+  pending: boolean;
+  failed: boolean;
+  onRetry: () => void;
+  loading: string;
+  error: string;
+  children: ReactNode;
+};
+
+const Loaded = ({ pending, failed, onRetry, loading, error, children }: LoadedProps) =>
+  pending ? (
+    <LoadingState label={loading} lines={2} />
+  ) : failed ? (
+    <ErrorState onRetry={onRetry}>{error}</ErrorState>
+  ) : (
+    children
+  );
+
 const Analysis = ({ topicId }: { topicId: string }) => {
   const { data, isPending, isError, refetch } = useProps(topicId);
   const question = data ? questionOf(data) : undefined;
   const questions = useEvidenceQuestions(topicId);
   const { members } = useTopicMembers(topicId);
-  const selfQuery = useSelf();
-  const self = selfQuery.data;
+  const self = useSelf();
   const people = (members ?? []).map((m) => ({ id: m.id, name: memberName(m) }));
 
   return (
@@ -49,34 +67,32 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <h2 id="analysis-all" className="text-lg font-bold">
           All questions
         </h2>
-        {questions.isPending ? (
-          <LoadingState label="Loading the questions" lines={2} />
-        ) : questions.isError ? (
-          <ErrorState onRetry={() => void questions.refetch()}>
-            The evidence questions could not be loaded.
-          </ErrorState>
-        ) : (
-          <AllQuestions questions={questions.data} people={people} />
-        )}
+        <Loaded
+          pending={questions.isPending}
+          failed={questions.isError}
+          onRetry={() => void questions.refetch()}
+          loading="Loading the questions"
+          error="The evidence questions could not be loaded."
+        >
+          <AllQuestions questions={questions.data ?? []} people={people} />
+        </Loaded>
       </section>
       <section aria-labelledby="analysis-queue">
         <h2 id="analysis-queue" className="text-lg font-bold">
           My queue
         </h2>
-        {questions.isPending || selfQuery.isPending ? (
-          <LoadingState label="Loading your queue" lines={2} />
-        ) : questions.isError || selfQuery.isError ? (
-          <ErrorState
-            onRetry={() => {
-              void questions.refetch();
-              void selfQuery.refetch();
-            }}
-          >
-            Your queue could not be loaded.
-          </ErrorState>
-        ) : (
-          <MyQueue questions={questions.data} userId={self?.id} />
-        )}
+        <Loaded
+          pending={questions.isPending || self.isPending}
+          failed={questions.isError || self.isError}
+          onRetry={() => {
+            void questions.refetch();
+            void self.refetch();
+          }}
+          loading="Loading your queue"
+          error="Your queue could not be loaded."
+        >
+          <MyQueue questions={questions.data ?? []} userId={self.data?.id} />
+        </Loaded>
       </section>
       <section aria-labelledby="analysis-found">
         <h2 id="analysis-found" className="text-lg font-bold">

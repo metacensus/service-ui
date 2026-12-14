@@ -1,4 +1,4 @@
-import { categoriesOf, stateFor, type EvidenceQuestion } from "../model/evidenceQuestion";
+import { heldBy, type EvidenceQuestion } from "../model/evidenceQuestion";
 import { categoryHues } from "../model/colour";
 import { CategoryMark, referenceCount, type Person } from "./shared";
 
@@ -13,15 +13,13 @@ const Tile = ({ q, hue }: { q: EvidenceQuestion; hue: string }) => (
   </li>
 );
 
-/** A column per member; fixed-size tiles stack low in it, open on the left and answered on the right. Every holder keeps their own tile. */
+/** Fixed-size tiles stack low in a member's column, open on the left and answered on the right. */
 const QuestionsByPerson = ({ questions, people }: Props) => {
-  const hues = categoryHues(categoriesOf(questions));
+  const hues = categoryHues(questions);
   return (
     <div className="flex gap-4 overflow-x-auto">
       {people.map((person) => {
-        const mine = questions.filter((q) => stateFor(q, person.id));
-        const open = mine.filter((q) => stateFor(q, person.id) === "held");
-        const answered = mine.filter((q) => stateFor(q, person.id) === "answered");
+        const { open, answered } = heldBy(questions, person.id);
         const lane = (label: string, list: EvidenceQuestion[]) => (
           <ul aria-label={`${person.name}, ${label}`} className="flex min-h-40 flex-1 flex-col-reverse justify-start gap-2">
             {list.map((q) => (

@@ -1,15 +1,13 @@
 import { EmptyState } from "@metacensus/library-ui";
-import { categoriesOf, QUESTION_STATES, groupBy, stateLabel, stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
+import { QUESTION_STATES, groupBy, stateLabel, stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
 import { categoryHues } from "../model/colour";
-import { CategoryMark, referenceCount, StateChip, type Person } from "./shared";
+import { CategoryMark, holderNames, referenceCount, StateChip, type Person } from "./shared";
 
 type Props = { questions: readonly EvidenceQuestion[]; people: readonly Person[] };
 
-/** Three bands: unclaimed, held, answered. */
 const QuestionsByStatus = ({ questions, people }: Props) => {
   const bands = groupBy(questions, QUESTION_STATES, stateOf);
-  const hues = categoryHues(categoriesOf(questions));
-  const names = new Map(people.map((p) => [p.id, p.name]));
+  const hues = categoryHues(questions);
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {QUESTION_STATES.map((state) => (
@@ -28,8 +26,7 @@ const QuestionsByStatus = ({ questions, people }: Props) => {
                   <p className="mt-1 text-sm text-muted-foreground">
                     <CategoryMark category={q.category} hue={hues.get(q.category)!} />
                     {` · ${referenceCount(q.paperIds.length)}`}
-                    {q.holders.length > 0 &&
-                      ` · ${q.holders.map((h) => names.get(h.userId) ?? h.userId).join(", ")}`}
+                    {q.holders.length > 0 && ` · ${holderNames(q, people)}`}
                   </p>
                 </li>
               ))}

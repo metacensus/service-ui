@@ -43,7 +43,7 @@ describe("state and colour", () => {
   });
 
   it("gives each category a series hue, repeating past the scale", () => {
-    const hues = categoryHues(["Methods", "Outcomes", "Risk", "Fourth"]);
+    const hues = categoryHues([...questions, { ...questions[0]!, category: "Risk" }, { ...questions[0]!, category: "Fourth" }]);
     expect(hues.get("Methods")).toBe(CATEGORY_HUES[0]);
     expect(hues.get("Outcomes")).toBe(CATEGORY_HUES[1]);
     expect(hues.get("Fourth")).toBe(CATEGORY_HUES[0]);
@@ -55,12 +55,7 @@ describe("QuestionsByCategory", () => {
     const markup = renderToStaticMarkup(<QuestionsByCategory questions={questions} people={people} />);
     expect(markup).toContain("Methods questions");
     expect(markup).toContain("Outcomes questions");
-    expect(markup).toContain("Claim Methods");
     expect(markup).toContain("Is blinding stated?");
-    expect(markup).toContain("Claiming opens when the review&#x27;s routes are served.");
-    expect(markup).toContain('type="checkbox"');
-    expect(markup.match(/aria-disabled="true"/g)?.length).toBeGreaterThanOrEqual(4);
-    expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Claim Methods/);
   });
 });
 

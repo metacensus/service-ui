@@ -22,7 +22,8 @@ export const stateLabel: Record<QuestionState, string> = {
   answered: "Answered",
 };
 
-/** Unclaimed with no holder, answered once every holder has answered, held otherwise. */
+const holderState = (h: Holder): QuestionState => (h.answered ? "answered" : "held");
+
 export function stateOf(q: EvidenceQuestion): QuestionState {
   if (q.holders.length === 0) return "unclaimed";
   return q.holders.every((h) => h.answered) ? "answered" : "held";
@@ -31,13 +32,24 @@ export function stateOf(q: EvidenceQuestion): QuestionState {
 /** The question as one member holds it; `undefined` when they hold none of it. */
 export function stateFor(q: EvidenceQuestion, userId: string | undefined): QuestionState | undefined {
   const holder = q.holders.find((h) => h.userId === userId);
-  return holder ? (holder.answered ? "answered" : "held") : undefined;
+  return holder && holderState(holder);
 }
 
-/** Categories in first-seen order, each once. */
-export function categoriesOf(questions: readonly EvidenceQuestion[]): string[] {
-  return [...new Set(questions.map((q) => q.category))];
+/** A member's questions as they hold them, open and answered apart; every holder keeps their own. */
+export function heldBy(questions: readonly EvidenceQuestion[], userId: string | undefined) {
+  const mine = questions.flatMap((q) => {
+    const state = stateFor(q, userId);
+    return state ? [{ q, state }] : [];
+  });
+  return {
+    open: mine.filter((m) => m.state === "held").map((m) => m.q),
+    answered: mine.filter((m) => m.state === "answered").map((m) => m.q),
+  };
 }
+
+export const categoriesOf = (questions: readonly EvidenceQuestion[]): string[] => [
+  ...new Set(questions.map((q) => q.category)),
+];
 
 export function groupBy<K extends string>(
   questions: readonly EvidenceQuestion[],
