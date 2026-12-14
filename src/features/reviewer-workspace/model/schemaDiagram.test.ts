@@ -3,8 +3,6 @@ import {
   assignedDiagramFieldNames,
   buildDiagramSections,
   buildFieldStatsView,
-  concernKey,
-  concernStorageKey,
   formatFillRate,
   LABEL_FAMILY_FIELDS,
   type SchemaDiagramNode,
@@ -50,30 +48,68 @@ describe("field assignment", () => {
 
   it("skips fields absent from the summary", () => {
     const model = modelWith(["n_events", "n_total"]);
-    const { sections } = buildDiagramSections(model, null, "Results");
+    const { sections } = buildDiagramSections(model, {}, "Results");
     expect(fieldNames(sections)).toEqual(["n_events", "n_total"]);
   });
 
   it("lands an unassigned summary field in Results under Other schema fields, not under Paper", () => {
     const model = modelWith(["n_events", "pmid", "surprise_field"]);
-    const other = buildDiagramSections(model, null, "Results").sections.find(
+    const other = buildDiagramSections(model, {}, "Results").sections.find(
       (s) => s.title === "Other schema fields"
     );
     expect(fieldNames(other ? [other] : [])).toEqual(["surprise_field"]);
     expect(
-      fieldNames(buildDiagramSections(model, null, "Paper").sections)
+      fieldNames(buildDiagramSections(model, {}, "Paper").sections)
     ).not.toContain("surprise_field");
   });
+});
 
-  it("gives Variants with no manifest the labels-unavailable state plus field nodes", () => {
-    const model = modelWith(["entity_locus_type"]);
+describe("standardized labels", () => {
+  const labels = {
+    entity_id: { "shape-a": "Shape A", "shape-b": "Shape B" },
+    outcome_id: { "colour-red": "Red" },
+  };
+
+  it("holds one node per vocabulary entry of the group's fields, before its schema fields", () => {
     const { sections, labelsAvailable } = buildDiagramSections(
-      model,
-      null,
+      modelWith(["entity_locus_type"]),
+      labels,
+      "Variants"
+    );
+    expect(labelsAvailable).toBe(true);
+    expect(sections.map((s) => s.title)).toEqual([
+      "Standardized labels",
+      "Schema fields",
+    ]);
+    expect(sections[0].nodes).toEqual([
+      { kind: "label", key: "entity_id:shape-a", field: "entity_id", id: "shape-a", label: "Shape A" },
+      { kind: "label", key: "entity_id:shape-b", field: "entity_id", id: "shape-b", label: "Shape B" },
+    ]);
+  });
+
+  it("is not available for a label-family group whose fields hold no vocabulary", () => {
+    const { sections, labelsAvailable } = buildDiagramSections(
+      modelWith(["entity_locus_type"]),
+      { outcome_id: labels.outcome_id },
       "Variants"
     );
     expect(labelsAvailable).toBe(false);
     expect(sections.map((s) => s.title)).toEqual(["Schema fields"]);
+  });
+
+  it("claims nothing while the labels are unread", () => {
+    const model = modelWith(["entity_locus_type"]);
+    expect(buildDiagramSections(model, undefined, "Variants").labelsAvailable).toBe(true);
+  });
+
+  it("claims nothing for a group outside the label families", () => {
+    const model = modelWith(["n_events"]);
+    expect(buildDiagramSections(model, {}, "Results").labelsAvailable).toBe(true);
+  });
+
+  it("leaves out a section with no nodes", () => {
+    const { sections } = buildDiagramSections(modelWith([]), {}, "Outcomes");
+    expect(sections).toEqual([]);
   });
 });
 
@@ -114,14 +150,5 @@ describe("stats helpers", () => {
       value: "0",
       formattedCount: "1,124",
     });
-  });
-});
-
-describe("concern storage", () => {
-  it("keys concerns per run", () => {
-    expect(concernStorageKey("run-a")).toBe("metacensus-schema-concerns:run-a");
-    expect(concernKey("entity_id:dpyd_c1236g>a", "raw")).toBe(
-      JSON.stringify(["entity_id:dpyd_c1236g>a", "raw"])
-    );
   });
 });

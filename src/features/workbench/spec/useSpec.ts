@@ -1,6 +1,6 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AnalysisSpec } from "@metacensus/library-api";
+import type { AnalysisSandbox_Kind, AnalysisSpec } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { retryUnlessRefused, runsQuery } from "../entry/useDataSets";
 import { draftFor, type SpecContent, type SpecPatch, type SpecView } from "./model";
@@ -17,8 +17,8 @@ export const specQuery = (topicId: string, analysisSpecId: string) =>
 export type SpecSource =
   /** An exploration's spec, read at its latest revision. */
   | { topicId: string; analysisSpecId: string }
-  /** A new exploration of a run, held in the app until its selection is complete. */
-  | { topicId: string; runId: string; onCreated: (spec: AnalysisSpec) => void };
+  /** A new exploration of a run in the sandbox the member chose, held in the app until its selection is complete. */
+  | { topicId: string; runId: string; sandbox: AnalysisSandbox_Kind; onCreated: (spec: AnalysisSpec) => void };
 
 /** The one place the Workbench reads and writes its `AnalysisSpec`. */
 export type SpecHandle = {
@@ -50,6 +50,7 @@ export function useSpec(source: SpecSource): SpecHandle {
   const { topicId } = source;
   const id = "analysisSpecId" in source ? source.analysisSpecId : undefined;
   const runId = "runId" in source ? source.runId : undefined;
+  const sandbox = "sandbox" in source ? source.sandbox : undefined;
   const queryClient = useQueryClient();
   const spec = useQuery({ ...specQuery(topicId, id ?? ""), enabled: id !== undefined });
   const runs = useQuery({ ...runsQuery(topicId), enabled: runId !== undefined });
@@ -63,9 +64,9 @@ export function useSpec(source: SpecSource): SpecHandle {
       id !== undefined
         ? spec.data && { spec: spec.data }
         : run && schemaVersion
-          ? { draft: draftFor(run.id, schemaVersion) }
+          ? { draft: draftFor(run.id, schemaVersion, sandbox) }
           : undefined,
-    [id, spec.data, run, schemaVersion],
+    [id, spec.data, run, schemaVersion, sandbox],
   );
   store.read(read);
   store.onWritten = (outcome) => {

@@ -44,6 +44,8 @@ export function WorkingSetSummary({
   const set = workingSet.workingSet;
   const lists = set && open ? summaryLists(set, titleFor) : null;
 
+  if (workingSet.unserved) return null;
+
   return (
     <div className="mt-4" data-membership-scope="summary">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
