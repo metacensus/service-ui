@@ -71,6 +71,7 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
         certainty_counts: {},
         tier_counts: {},
         pdf_available: pdf !== "",
+        publication_id: publication.get(r.paperId) || undefined,
       };
     }),
     tier_totals: {},

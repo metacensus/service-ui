@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { Prose } from "@metacensus/library-ui";
 import EvidencePanel from "@/features/reviewer-workspace/components/EvidencePanel";
+import { usePaperPdf } from "@/features/reviewer-workspace/hooks/usePaperPdf";
 import {
   dataWorkspaceFieldValue,
   dataWorkspaceValueText,
@@ -188,6 +189,7 @@ export default function CleanEvidence({
   const field = selection.field;
   const provenance = (anchor?.provenance[field] ?? null) as Provenance | null;
   const shown = activeSource ?? firstSourceFor(selection, rowsByIndex);
+  const pdf = usePaperPdf(paper);
 
   const value = anchor
     ? dataWorkspaceValueText(dataWorkspaceFieldValue(anchor, field), provenance ?? undefined)
@@ -356,9 +358,10 @@ export default function CleanEvidence({
 
       <div className="min-h-[620px] xl:h-[calc(100vh-8rem)]">
         <EvidencePanel
-          pdfUrl={paper.pdf}
+          key={pdf.pending ? "finding" : "found"}
+          pdfUrl={pdf.pdf}
           source={shown}
-          pdfAvailable={paper.pdf_available}
+          pdfAvailable={pdf.pdf_available}
         />
       </div>
     </div>
