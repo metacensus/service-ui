@@ -1,7 +1,7 @@
 import type { SpecPatch, SpecView } from "../spec/model";
 
-/** What the member sends. */
-export type MemberMessage = { text: string };
+/** What the member sends; an Explain this carries the element it asks about. */
+export type MemberMessage = { text: string; quote?: Quote };
 
 /** The element of the canvas an explanation answers, as the canvas names it and as it reads there. */
 export type Quote = { element: string; text: string };

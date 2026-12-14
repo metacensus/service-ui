@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import type { AnalysisSpec_Change, AnalysisSpec_Part } from "@metacensus/library-api";
+import type { Quote } from "../chat/seam";
 import type { SpecView } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 
@@ -18,6 +19,14 @@ export const changeOf = (proposed: Proposed | undefined, part: AnalysisSpec_Part
  *  as `receipt.values[].ref` or a row's cell names it. */
 export type SourceSlot = (props: { reference: string; children: ReactNode }) => ReactNode;
 
+/** How a section reaches the chat. */
+export type SectionChat = {
+  /** Puts text in the composer for the member to edit and send, as the agent's fill does. */
+  fill(text: string): void;
+  /** Sends the element's quote to the agent as an Explain this; the answer arrives in the thread quoting it. */
+  explain(quote: Quote): void;
+};
+
 /** Every section's props. A section renders `view`, the spec in view, and
  *  writes only through `spec`. The canvas passes `proposed` while a proposal
  *  is previewed, and `source` where sources open; a section draws its sourced
@@ -25,6 +34,7 @@ export type SourceSlot = (props: { reference: string; children: ReactNode }) => 
 export type SectionProps = {
   view: SpecView;
   spec: SpecHandle;
+  chat: SectionChat;
   proposed?: Proposed;
   source?: SourceSlot;
 };

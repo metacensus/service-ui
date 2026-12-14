@@ -4,12 +4,14 @@ import { useNavigate } from "@tanstack/react-router";
 import type { AnalysisSpec } from "@metacensus/library-api";
 import { Chat } from "../chat/Chat";
 import { appAgent, type Agent } from "../chat/seam";
+import { ChatThread } from "../chat/thread";
 import { startTarget, type Sandbox } from "../entry/model";
 import { analysesQuery } from "../entry/useExplorations";
 import { useSpec, type SpecSource } from "../spec/useSpec";
 import Canvas from "./Canvas";
 import { ROLES } from "./roles";
 import { sandboxInView } from "./sandbox";
+import type { SectionChat } from "./section";
 import SandboxChip from "./SandboxChip";
 
 /** An exploration's address: its spec's id once created, its sandbox until its first run. */
@@ -29,7 +31,7 @@ export type WorkbenchProps = { topicId: string; sandbox?: Sandbox; agent?: Agent
  *  folds it, and the member's canvas on the right. */
 const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: WorkbenchProps) => {
   const navigate = useNavigate();
-  const [agent] = useState(() => given ?? appAgent());
+  const [chat] = useState(() => new ChatThread(given ?? appAgent()));
   const [folded, setFolded] = useState(false);
   const source: SpecSource =
     "analysisSpecId" in at
@@ -44,6 +46,19 @@ const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: Workbench
   const specId = "analysisSpecId" in at ? at.analysisSpecId : undefined;
   const sandbox = sandboxInView(analyses.data ?? [], specId, address);
 
+  chat.spec = spec.view;
+  // A section's fill or Explain this opens a folded chat, where its words land.
+  const sectionChat: SectionChat = {
+    fill: (text) => {
+      setFolded(false);
+      chat.fill(text);
+    },
+    explain: (quote) => {
+      setFolded(false);
+      void chat.explain(quote);
+    },
+  };
+
   const choose = (chosen: Sandbox) =>
     void navigate({
       ...("analysisSpecId" in at ? specTarget(topicId, at.analysisSpecId, chosen) : startTarget(topicId, at.runId, chosen)),
@@ -53,13 +68,12 @@ const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: Workbench
   return (
     <div style={ROLES} className="flex h-[calc(100dvh-4rem)] min-h-[600px] border-y border-(--mc-hairline)">
       <Chat
-        agent={agent}
-        spec={spec.view}
+        chat={chat}
         header={<SandboxChip sandbox={sandbox} onChoose={choose} />}
         folded={folded}
         onFoldedChange={setFolded}
       />
-      <Canvas spec={spec} />
+      <Canvas spec={spec} chat={sectionChat} />
     </div>
   );
 };

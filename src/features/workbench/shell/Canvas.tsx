@@ -6,6 +6,7 @@ import Result from "../result/Result";
 import Shelf from "../shelf/Shelf";
 import Studies from "../studies/Studies";
 import { UnusableRun, type SpecHandle } from "../spec/useSpec";
+import type { SectionChat } from "./section";
 import YourData from "../your-data/YourData";
 
 const missing = (error: unknown) => error instanceof ApiError && error.status === 404;
@@ -24,7 +25,7 @@ const failure = (error: unknown) =>
       });
 
 /** The member's canvas: the spec in view, each section mounted from its own folder. */
-const Canvas = ({ spec }: { spec: SpecHandle }) => {
+const Canvas = ({ spec, chat }: { spec: SpecHandle; chat: SectionChat }) => {
   const { view } = spec;
   return (
     <section aria-label="Canvas" className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-8 py-6">
@@ -32,13 +33,13 @@ const Canvas = ({ spec }: { spec: SpecHandle }) => {
       {spec.notice && <Notice tone="info">{spec.notice}</Notice>}
       {view ? (
         <>
-          <Shelf view={view} spec={spec} />
+          <Shelf view={view} spec={spec} chat={chat} />
           <div className="grid grid-cols-2 gap-8">
-            <YourData view={view} spec={spec} />
-            <ModelSteps view={view} spec={spec} />
+            <YourData view={view} spec={spec} chat={chat} />
+            <ModelSteps view={view} spec={spec} chat={chat} />
           </div>
-          <Studies view={view} spec={spec} />
-          <Result view={view} spec={spec} />
+          <Studies view={view} spec={spec} chat={chat} />
+          <Result view={view} spec={spec} chat={chat} />
         </>
       ) : spec.error ? (
         <ErrorState onRetry={final(spec.error) ? undefined : spec.refetch}>{failure(spec.error)}</ErrorState>

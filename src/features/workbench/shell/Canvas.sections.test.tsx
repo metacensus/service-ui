@@ -1,0 +1,28 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { draftFor } from "../spec/model";
+import type { SpecHandle } from "../spec/useSpec";
+import type { SectionProps } from "./section";
+
+const { seen, section } = vi.hoisted(() => {
+  const seen = new Map<string, SectionProps>();
+  return { seen, section: (name: string) => ({ default: (props: SectionProps) => (seen.set(name, props), null) }) };
+});
+vi.mock("../shelf/Shelf", () => section("shelf"));
+vi.mock("../your-data/YourData", () => section("your-data"));
+vi.mock("../model-steps/ModelSteps", () => section("model-steps"));
+vi.mock("../studies/Studies", () => section("studies"));
+vi.mock("../result/Result", () => section("result"));
+
+import Canvas from "./Canvas";
+
+describe("the canvas's sections", () => {
+  it("each reach the chat through the handle the canvas is given", () => {
+    const view = { content: draftFor("run-1", "s001") };
+    const spec = { view, latest: undefined, isPending: false, error: null } as unknown as SpecHandle;
+    const chat = { fill: vi.fn(), explain: vi.fn() };
+    renderToStaticMarkup(<Canvas spec={spec} chat={chat} />);
+    expect([...seen.keys()].sort()).toEqual(["model-steps", "result", "shelf", "studies", "your-data"]);
+    for (const props of seen.values()) expect(props).toMatchObject({ view, spec, chat });
+  });
+});

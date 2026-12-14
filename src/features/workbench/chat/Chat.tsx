@@ -1,12 +1,8 @@
-import { useState, type ReactNode } from "react";
-import type { SpecView } from "../spec/model";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { ChatBlock, ChatMessage, ChatPane } from "../shell/ChatPane";
-import type { Agent } from "./seam";
-import { SUGGESTIONS, withReplies, type Entry } from "./thread";
+import { SUGGESTIONS, type ChatThread, type Entry } from "./thread";
 
 export const AGENT_NAME = "Stats agent";
-
-const NO_ANSWER = "The agent could not answer. Send your message again.";
 
 const EntryView = ({ entry }: { entry: Entry }) => {
   if (entry.from === "member") return <ChatMessage from="member">{entry.text}</ChatMessage>;
@@ -36,32 +32,17 @@ const EntryView = ({ entry }: { entry: Entry }) => {
 
 /** The chat with the agent, over the seam: the thread starts empty and the agent answers only what the member sends. */
 export function Chat({
-  agent,
-  spec,
+  chat,
   header,
   folded,
   onFoldedChange,
 }: {
-  agent: Agent;
-  spec: SpecView | undefined;
+  chat: ChatThread;
   header: ReactNode;
   folded: boolean;
   onFoldedChange: (folded: boolean) => void;
 }) {
-  const [thread, setThread] = useState<Entry[]>([]);
-  const [composer, setComposer] = useState("");
-
-  const send = async (message: string) => {
-    const text = message.trim();
-    if (!text) return;
-    setComposer("");
-    setThread((entries) => [...entries, { from: "member", text }]);
-    const replies = await agent.reply({ text }, { spec }).catch(() => [{ kind: "text", text: NO_ANSWER } as const]);
-    const { fill } = withReplies([], replies);
-    setThread((entries) => withReplies(entries, replies).thread);
-    if (fill !== undefined) setComposer(fill);
-  };
-
+  const { thread, composer } = useSyncExternalStore(chat.subscribe, chat.getState);
   return (
     <ChatPane
       title={AGENT_NAME}
@@ -69,8 +50,8 @@ export function Chat({
       folded={folded}
       onFoldedChange={onFoldedChange}
       suggestions={thread.length === 0 ? SUGGESTIONS : []}
-      onSuggestion={(text) => void send(text)}
-      composer={{ label: "Message the agent", value: composer, onChange: setComposer, onSend: () => void send(composer) }}
+      onSuggestion={(text) => void chat.send(text)}
+      composer={{ label: "Message the agent", value: composer, onChange: chat.fill, onSend: () => void chat.send(composer) }}
     >
       {thread.map((entry, i) => (
         <EntryView key={i} entry={entry} />
