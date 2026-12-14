@@ -11,8 +11,6 @@ export const SignPrompt = ({
   signing,
 }: {
   signing?: string;
-  /** Read by nothing: `VoteDialog` and `ProposeStatementDialog` drop it as they pass `signing` (#105). */
-  action?: string;
 }) => {
   const canSign = useCanSign();
   const text = !canSign ? passkeyReasons.unset : signing && `Signing ${signing}.`;
