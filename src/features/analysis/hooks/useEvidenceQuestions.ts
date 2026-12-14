@@ -23,7 +23,6 @@ export function useSetHold(topicId: string) {
   });
 }
 
-/** How a refused hold reads. */
 export const HOLD_WORDS = {
   unavailable: "Claiming is not available yet.",
   fallback: "We couldn't save that. Try again.",

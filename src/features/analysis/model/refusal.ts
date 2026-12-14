@@ -14,6 +14,7 @@ const detail = (error: string) => error.replace(/\.$/, "");
 /** A refused write, in words, from its `Failure.code`. */
 export function refusal(error: unknown, { unavailable, fallback, missing = [] }: RefusalWords): string {
   const failure = error instanceof ApiError ? error.failure : undefined;
+  if (error instanceof ApiError && !failure && error.status === 404) return "This question no longer exists.";
   switch (failure?.code) {
     case "unimplemented":
       return unavailable;

@@ -1,5 +1,6 @@
 import { ApiError } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
+import { HOLD_WORDS } from "../hooks/useEvidenceQuestions";
 import { refusal } from "./refusal";
 
 const words = { unavailable: "Not available yet.", fallback: "Try again." };
@@ -38,9 +39,20 @@ describe("refusal", () => {
     expect(refusal(refused(400, "reason_omitted"), words)).toBe("This answer takes no reason. Clear it and save again.");
   });
 
+  it("says a question no longer exists on a 404 with no failure", () => {
+    expect(refusal(new ApiError("POST", "/api/x", 404, "404 page not found"), words)).toBe(
+      "This question no longer exists.",
+    );
+  });
+
   it("falls back for an unknown code, a refusal with no failure, and any other error", () => {
     expect(refusal(refused(400, "something_new"), words)).toBe("Try again.");
-    expect(refusal(new ApiError("POST", "/api/x", 404, "404 page not found"), words)).toBe("Try again.");
+    expect(refusal(new ApiError("POST", "/api/x", 500, ""), words)).toBe("Try again.");
     expect(refusal(new Error("boom"), words)).toBe("Try again.");
+  });
+
+  it("words a hold's refusal in the hold's own words", () => {
+    expect(refusal(refused(501, "unimplemented"), HOLD_WORDS)).toBe("Claiming is not available yet.");
+    expect(refusal(new Error("boom"), HOLD_WORDS)).toBe("We couldn't save that. Try again.");
   });
 });

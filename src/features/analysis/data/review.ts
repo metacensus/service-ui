@@ -122,7 +122,6 @@ export const paperHeadingQuery = (topicId: string, paperId: string) =>
     },
   });
 
-/** How a refused save of the walk reads. */
 export const SAVE_WORDS = {
   unavailable: "Saving reviews is not available yet.",
   fallback: "We couldn't save your answer. Try again.",

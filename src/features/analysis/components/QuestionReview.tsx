@@ -187,9 +187,10 @@ export function Held({
 /** How the walk's last save went; `missing` names what a submission lacks. */
 export function Saving({ saving, missing }: { saving?: SaveState; missing?: readonly string[] }) {
   if (!saving || saving.state === "idle") return null;
+  const words = { ...SAVE_WORDS, missing };
   return (
     <StatusLine state={saving.state}>
-      {saving.state === "busy" ? "Saving…" : saving.state === "done" ? "Saved." : refusal(saving.error, { ...SAVE_WORDS, missing })}
+      {saving.state === "busy" ? "Saving…" : saving.state === "done" ? "Saved." : refusal(saving.error, words)}
     </StatusLine>
   );
 }
