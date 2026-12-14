@@ -74,3 +74,17 @@ test("the walk's PDF pane says the PDF is not served while the publication lists
   await expect(page.getByText("This paper’s PDF is not served yet.")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
+
+test.describe("when the publication's file list fails", () => {
+  test.use({ tolerated: [`${api}/publication/pub1/file`] });
+
+  test("the walk's PDF pane says the files could not be loaded", async ({ page }) => {
+    await answerWalk(page, []);
+    await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill({ status: 403, body: "forbidden" }));
+    await page.goto(walk);
+
+    await expect(page.getByRole("heading", { name: "Clopidogrel and CYP2C19" })).toBeVisible();
+    await expect(page.getByText("The paper’s files could not be loaded.")).toBeVisible();
+    await expect(page.getByText("This paper’s PDF is not served yet.")).toHaveCount(0);
+  });
+});
