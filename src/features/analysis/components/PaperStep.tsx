@@ -67,7 +67,7 @@ function DataElements({
         {data.elements.map((element) => {
           const value = data.values.find((v) => v.elementId === element.elementId);
           const named = (value?.values ?? []).map(
-            (v) => element.options.find((option) => option.value === v)?.name ?? v,
+            (v) => element.options.find((option) => option.value === v)?.label ?? v,
           );
           return (
             <div key={element.elementId} className="flex flex-col gap-1">

@@ -1,0 +1,48 @@
+import { propsQuery } from "@/hooks/useProps";
+import { apiClient } from "@/lib/apiClient";
+import { Prop_Type, type Member, type PropRecord } from "@metacensus/library-api";
+import { mutationOptions, type QueryClient } from "@tanstack/react-query";
+
+/** A `UserAdmit` prop, which the store refuses without its user. */
+export type Admission = PropRecord & { target: { userId: string } };
+
+/**
+ * A topic's pending admissions: its `UserAdmit` props whose user is not yet a
+ * member. A passed prop admits its user, so membership is what closes one.
+ */
+export const pendingAdmissions = (
+  props: readonly PropRecord[],
+  members: readonly Member[]
+): Admission[] => {
+  const memberIds = new Set(members.map((member) => member.id));
+  return props.filter(
+    (prop): prop is Admission =>
+      prop.type === Prop_Type.UserAdmit && !memberIds.has(prop.target!.userId)
+  );
+};
+
+/** The users a member may propose: neither members nor already proposed. */
+export const admissionCandidates = <U extends { id: string }>(
+  users: readonly U[],
+  members: readonly Member[],
+  pending: readonly Admission[]
+): U[] => {
+  const excluded = new Set([
+    ...members.map((member) => member.id),
+    ...pending.map((admission) => admission.target.userId),
+  ]);
+  return users.filter((user) => !excluded.has(user.id));
+};
+
+export type NewAdmission = { userId: string; description: string };
+
+/** Proposes admitting `userId`, signed by the caller; the server records the caller as its author. */
+export const proposeAdmissionMutation = (queryClient: QueryClient, topicId: string) =>
+  mutationOptions({
+    mutationFn: ({ userId, description }: NewAdmission) =>
+      apiClient.createProp({
+        topicId,
+        content: { topicId, type: Prop_Type.UserAdmit, description, target: { userId } },
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: propsQuery(topicId).queryKey }),
+  });
