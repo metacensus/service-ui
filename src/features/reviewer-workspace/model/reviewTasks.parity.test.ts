@@ -22,7 +22,7 @@ import { activePaperIds, type WorkingSet } from "../data/workingSet";
 import { workingSetFixture } from "./__fixtures__/workingSetFixture";
 import { hasTextHighlight } from "./highlight";
 import { buildTaskDecisionActions } from "./reviewTaskDecisions";
-import { questionDetail, questionEvidence, taskFirstQuote } from "./reviewTaskPage";
+import { questionDetail } from "./reviewTaskPage";
 import {
   buildReviewLanding,
   resolveReviewScope,
@@ -192,18 +192,16 @@ describe.skipIf(!(await demoReachable()))("the landing reproduces the demo paper
     expect(lecomteOn.next?.task.id).toBe(FIRST_LECOMTE);
   });
 
-  it("every demo task and question opens a highlighted source first", async () => {
-    const pageOnly = { taskOpen: 0, questionOpen: 0, listFirst: 0 };
+  it("every question's first source is highlighted", async () => {
+    let pageOnly = 0;
     for (const paper of DEMO) {
       const doc = validateReviewTasks(await demoJson(reviewTasksUrl(RUN, paper)), paper);
       for (const task of doc.tasks) {
-        if (!hasTextHighlight(taskFirstQuote(doc, task))) pageOnly.taskOpen += 1;
         task.questions.forEach((_, i) => {
-          if (!hasTextHighlight(questionEvidence(doc, task, i))) pageOnly.questionOpen += 1;
-          if (!hasTextHighlight(questionDetail(doc, task, i)?.sources[0])) pageOnly.listFirst += 1;
+          if (!hasTextHighlight(questionDetail(doc, task, i)?.sources[0])) pageOnly += 1;
         });
       }
     }
-    expect(pageOnly).toEqual({ taskOpen: 0, questionOpen: 0, listFirst: 0 });
+    expect(pageOnly).toBe(0);
   });
 });

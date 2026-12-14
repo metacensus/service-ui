@@ -25,20 +25,14 @@ async function fill(page: import("@playwright/test").Page) {
   await page.getByLabel("Re-enter password").fill("Correct-horse-9-battery");
 }
 
-test("signing up needs the tick, shows one warning, and reaches the dashboard", async ({
+test("signing up goes straight from Register to the passkey prompt and reaches the dashboard", async ({
   page,
 }) => {
   await fill(page);
-  const register = page.getByRole("button", { name: "Register" });
-  const tick = page.getByLabel("I confirm that I have read and understood the information.");
-  await expect(tick).toBeEnabled();
-  await expect(register).toBeDisabled();
-  await expect(page.getByRole("note")).toHaveCount(1);
-  await expect(tick).toHaveAccessibleDescription(/I am responsible for keeping my passkey safe/);
-  await tick.check();
-  await expect(register).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Create a passkey" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
 
-  await register.click();
+  await page.getByRole("button", { name: "Register" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
@@ -52,7 +46,6 @@ test.describe("rejected", () => {
       route.fulfill({ status: 409, contentType: "application/json", body: "{}" })
     );
     await fill(page);
-    await page.getByLabel("I confirm that I have read and understood the information.").check();
     await page.getByRole("button", { name: "Register" }).click();
 
     await expect(
@@ -72,7 +65,6 @@ test.describe("rejected", () => {
       route.fulfill({ status: 429, headers: { "Retry-After": "120" }, contentType: "text/plain", body: "rate_limited" })
     );
     await fill(page);
-    await page.getByLabel("I confirm that I have read and understood the information.").check();
     await page.getByRole("button", { name: "Register" }).click();
 
     await expect(

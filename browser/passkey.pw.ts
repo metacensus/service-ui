@@ -34,7 +34,6 @@ test("signing up reaches the dashboard or states a passkey reason", async ({ pag
   await page.getByLabel("Country").selectOption("GB");
   await page.getByLabel("Password", { exact: true }).fill("Correct-horse-9-battery");
   await page.getByLabel("Re-enter password").fill("Correct-horse-9-battery");
-  await page.getByLabel("I confirm that I have read and understood the information.").check();
   await page.getByRole("button", { name: "Register" }).click();
 
   const line = page.locator("form .mc-status-line");
