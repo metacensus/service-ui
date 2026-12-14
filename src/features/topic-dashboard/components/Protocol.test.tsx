@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { ApiError } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import type { useProtocol } from "@/features/protocol";
 import { failed, loaded, pending } from "../queryFixtures";
@@ -19,6 +20,13 @@ describe("Protocol", () => {
     const html = render(failed() as Query);
     expect(html).toContain("Could not load the protocol.");
     expect(html).toContain("Try again");
+  });
+
+  it("says protocols are not available when the read answers 503", () => {
+    const html = render({ ...failed(), error: new ApiError("GET", "/protocol", 503, "") } as Query);
+    expect(html).toContain("Protocols are not available yet.");
+    expect(html).toContain("Try again");
+    expect(html).not.toContain("Could not load the protocol.");
   });
 
   it("offers to create one when there is none", () => {
