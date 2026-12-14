@@ -2,6 +2,7 @@
 
 import {
   Button,
+  Excerpt,
   Field,
   FieldError,
   Input,
@@ -10,6 +11,7 @@ import {
   StatusChip,
   Textarea,
 } from "@metacensus/library-ui";
+import type { PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useState } from "react";
 import { parseCorrectionValue } from "../model/correctionValue";
 import { stateTone, type RowReviewState } from "../model/rowStatus";
@@ -22,6 +24,8 @@ type ActionControlsProps = {
   selectedCount?: number;
   fieldType?: string | null;
   originalValue: unknown;
+  /** A passage selected in the paper, which a correction cites. */
+  selection?: PdfAnchor | null;
   onApprove: () => Promise<unknown>;
   onCorrect: (corrected: CorrectedPayload) => Promise<unknown>;
   onFlag: (reason: string) => Promise<unknown>;
@@ -39,6 +43,7 @@ const ActionControls = ({
   selectedCount,
   fieldType,
   originalValue,
+  selection = null,
   onApprove,
   onCorrect,
   onFlag,
@@ -93,10 +98,23 @@ const ActionControls = ({
         setError(parsed.error);
         return;
       }
+      const producer = reviewerName?.trim();
       void run(() =>
         onCorrect({
           value: parsed.value,
           ...(correctedNote.trim() ? { note: correctedNote.trim() } : {}),
+          ...(selection && producer
+            ? {
+                evidence: {
+                  ...selection,
+                  body: {
+                    producer,
+                    method: "select" as const,
+                    time: new Date().toISOString(),
+                  },
+                },
+              }
+            : {}),
         }),
       );
     }
@@ -177,6 +195,24 @@ const ActionControls = ({
               placeholder="Why the extracted value was wrong"
             />
           </Field>
+          {selection ? (
+            <div data-testid="correction-evidence">
+              <p className="text-sm font-bold">
+                Cites the passage selected in the paper
+              </p>
+              <Excerpt
+                place={{
+                  id: "selection",
+                  source: selection.target.source.sha256,
+                  anchor: selection,
+                }}
+              />
+            </div>
+          ) : (
+            <p className="text-sm">
+              Select a passage in the paper to cite it in the correction.
+            </p>
+          )}
         </>
       )}
       {choice === "flag" && (
