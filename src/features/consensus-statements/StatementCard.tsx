@@ -1,6 +1,6 @@
 import VoteBar from "@/components/partials/VoteBar";
 import { tallyVotes } from "@/components/partials/voteTally";
-import formatIsoDate from "@/functions/formatIsoDate";
+import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
 import type { VoteRecord } from "@metacensus/library-api";
 import { Button, Card, Chip, ErrorState, LoadingState } from "@metacensus/library-ui";
@@ -42,7 +42,7 @@ export function StatementCardView({
       title={statement.description}
       meta={
         statement.recorded &&
-        `Proposed ${formatIsoDate(statement.recorded)}${author ? ` by ${author}` : ""}`
+        `Proposed ${formatDate(statement.recorded)}${author ? ` by ${author}` : ""}`
       }
       tags={own && <Chip family={own.chip}>Your vote: {own.label}</Chip>}
       actions={
