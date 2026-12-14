@@ -1,4 +1,4 @@
-import type { PaperRow } from "@/features/papers/data/papers";
+import type { PaperRow } from "@/features/papers";
 import { Prop_Type, type PropRecord } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -6,8 +6,8 @@ import { failed, loaded, pending } from "../queryFixtures";
 import Papers from "./Papers";
 
 const paper = (id: string) => ({ id, topicId: "t1", publicationId: id, recorded: "", publication: { id, title: id } }) as PaperRow;
-const screening = (type: Prop_Type, paperId: string): PropRecord =>
-  ({ id: `${type}-${paperId}`, authorId: "u1", type, recorded: "", topicId: "t1", description: "", subject: { paperId } });
+const screening = (type: Prop_Type, paperId: string, recorded = ""): PropRecord =>
+  ({ id: `${type}-${paperId}`, authorId: "u1", type, recorded, topicId: "t1", description: "", subject: { paperId } });
 
 const render = (papers = loaded<PaperRow[]>([]), props = loaded<PropRecord[]>([])) =>
   renderToStaticMarkup(<Papers papersQuery={papers} screeningQuery={props} onBulkImport={() => {}} onSubmit={() => {}} />);
@@ -29,19 +29,20 @@ describe("Papers", () => {
     expect(render()).toContain("No papers have been submitted");
   });
 
-  it("counts the papers at each screening stage, each at its furthest", () => {
+  it("counts the papers by their latest screening proposal, in the papers list's words", () => {
     const html = render(
       loaded([paper("p1"), paper("p2"), paper("p3"), paper("p4")]),
       loaded([
         screening(Prop_Type.PaperScreen, "p2"),
-        screening(Prop_Type.PaperScreen, "p3"),
-        screening(Prop_Type.PaperEligible, "p3"),
+        // p3's latest is its title and abstract proposal, though full text was proposed first.
+        screening(Prop_Type.PaperEligible, "p3", "2026-01-01T00:00:00Z"),
+        screening(Prop_Type.PaperScreen, "p3", "2026-01-02T00:00:00Z"),
         screening(Prop_Type.PaperScreen, "p4"),
       ])
     );
-    expect(html).toMatch(/Not yet screened<\/dt><dd[^>]*>1</);
-    expect(html).toMatch(/Title and abstract<\/dt><dd[^>]*>2</);
-    expect(html).toMatch(/Full text<\/dt><dd[^>]*>1</);
+    expect(html).toMatch(/No screening proposed<\/dt><dd[^>]*>1</);
+    expect(html).toMatch(/Title and abstract proposed<\/dt><dd[^>]*>3</);
+    expect(html).toMatch(/Full text proposed<\/dt><dd[^>]*>0</);
     expect(html).toContain("Import from PubMed");
     expect(html).toContain("Add paper");
   });
