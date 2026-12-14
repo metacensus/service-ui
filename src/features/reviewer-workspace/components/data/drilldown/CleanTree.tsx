@@ -1,11 +1,7 @@
-// Clean study tree, ruthlessly simplified: library-ui's Tree, one line per
-// node — value and count — and one per finding: what it is, then the result.
-// A treeitem is drawn as text; selecting a node or a finding opens its value,
-// or the finding's fields, in the side pane. Field names stay in tooltips and
-// in "All extracted fields".
+// Findings of one paper as a library-ui Tree: a node per study level, a line per finding.
 
 import { Pill, Users } from "lucide-react";
-import { Chip, Tree, type TreeNodeState } from "@metacensus/library-ui";
+import { Chip, SearchInput, SegmentedControl, Tree, type TreeNodeState } from "@metacensus/library-ui";
 import type { PaperMeta, Row, RunLabels, SchemaPresentation } from "@/features/reviewer-workspace/types";
 import { selectionKey, type Selection } from "./selection";
 import { prettyValue } from "@/features/reviewer-workspace/model/drilldown/displayLabel";
@@ -161,7 +157,6 @@ type CleanTreeProps = {
   matched: Set<number>;
   filtering: boolean;
   query: string;
-  /** The selected node's or finding's key. */
   selected: string | null;
   /** A populated level selects its value, shared by its findings; a finding selects its row. */
   onSelect: (selection: Selection, key: string) => void;
@@ -320,9 +315,9 @@ function GroupLine({
             </Chip>
           ))}
       </span>
-      <span className="shrink-0 self-center rounded-full bg-secondary px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">
+      <Chip family="grey" className="shrink-0 self-center tabular-nums">
         {count}
-      </span>
+      </Chip>
     </span>
   );
 }
@@ -420,31 +415,17 @@ export function CleanControls({
 }) {
   return (
     <div className="flex flex-col gap-2 md:flex-row md:items-center">
-      <input
-        aria-label="Search findings"
-        value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onQueryChange("");
-        }}
-        placeholder="Search"
-        className="h-10 min-w-0 rounded-md border border-mc-line-input bg-white px-3 text-sm shadow-sm focus:outline-hidden focus:ring-2 focus:ring-ring/20 md:w-64"
+      <SearchInput aria-label="Search findings" value={query} onChange={onQueryChange} placeholder="Search" className="md:w-64" />
+      <SegmentedControl<TreeOrder>
+        label="Order"
+        options={[
+          { value: "variant_first", label: "By variant" },
+          { value: "outcome_first", label: "By outcome" },
+        ]}
+        value={order}
+        onChange={onOrderChange}
+        className="[&>legend]:sr-only md:ml-auto"
       />
-      <div className="inline-flex h-10 shrink-0 self-start rounded-md bg-secondary p-1 text-sm md:ml-auto md:self-auto">
-        {(["variant_first", "outcome_first"] as TreeOrder[]).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={order === value}
-            onClick={() => onOrderChange(value)}
-            className={`rounded px-3 font-medium transition-colors ${
-              order === value ? "bg-white text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {value === "variant_first" ? "By variant" : "By outcome"}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
