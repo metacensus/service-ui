@@ -1,5 +1,7 @@
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { useProps } from "@/hooks/useProps";
+import { useUsers } from "@/features/members";
+import { useProps, useTopicVotes } from "@/hooks/useProps";
+import { sameEntityId } from "@/lib/entityId";
 import { useTopic } from "@/hooks/useTopics";
 import { Button, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useState } from "react";
@@ -9,6 +11,8 @@ import { StatementCard } from "./StatementCard";
 
 export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
   const props = useProps(topicId);
+  const votes = useTopicVotes(topicId);
+  const users = useUsers();
   const topic = useTopic(topicId);
   const { userId } = useGetUserId();
   const [proposing, setProposing] = useState(false);
@@ -35,7 +39,13 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
         <ul className="grid gap-4">
           {statements.map((statement) => (
             <li key={statement.id}>
-              <StatementCard topicId={topicId} statement={statement} userId={userId} />
+              <StatementCard
+                topicId={topicId}
+                statement={statement}
+                author={users.data?.find((user) => sameEntityId(user.id, statement.authorId))?.name}
+                votes={votes}
+                userId={userId}
+              />
             </li>
           ))}
         </ul>

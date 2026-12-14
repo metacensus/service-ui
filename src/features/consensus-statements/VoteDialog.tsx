@@ -1,7 +1,7 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
-import { voteKey } from "@/hooks/useProps";
+import { topicVotesKey } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
 import { Vote_Position, type PropCitation, type VoteRecord } from "@metacensus/library-api";
 import {
@@ -80,7 +80,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     onMutate: () => onBusy(true),
     onSettled: () => onBusy(false),
     onSuccess: async (_, chosen) => {
-      await queryClient.invalidateQueries({ queryKey: voteKey(topicId, statement.id) });
+      await queryClient.invalidateQueries({ queryKey: topicVotesKey(topicId) });
       toast({ title: "Vote recorded", description: `You voted ${positionOf(chosen)?.label}.` });
       onDone();
     },

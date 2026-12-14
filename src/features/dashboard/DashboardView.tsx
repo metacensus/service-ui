@@ -17,6 +17,8 @@ export type DashboardState =
 
 type Link = (to: string) => { href: string; linkProps: LinkProps };
 
+const joinedDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+
 const topicPath = (id: string) => `/topics/${id}/topic-dashboard`;
 
 export function DashboardView({
@@ -47,11 +49,18 @@ export function DashboardView({
       },
     },
     {
-      key: "props",
-      header: "Props",
+      key: "awaiting",
+      header: "Awaiting your vote",
       sortable: true,
-      value: (row) => row.props ?? -1,
-      render: (row) => row.props ?? "—",
+      value: (row) => row.awaiting ?? -1,
+      render: (row) => row.awaiting ?? "—",
+    },
+    {
+      key: "joined",
+      header: "Joined",
+      sortable: true,
+      value: (row) => row.joined ?? "",
+      render: (row) => (row.joined ? joinedDate.format(new Date(row.joined)) : "—"),
     },
   ];
 

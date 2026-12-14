@@ -5,6 +5,7 @@ import { actionItems, dashboardStatements, questionOf } from "./model";
 
 const prop = (id: string, type: Prop_Type, recorded = "2026-01-01"): PropRecord => ({
   id,
+  authorId: "u1",
   type,
   recorded,
   topicId: "t1",

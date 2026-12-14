@@ -1,9 +1,10 @@
 import { useQueries, useQuery, queryOptions } from "@tanstack/react-query";
-import { propsQuery } from "@/hooks/useProps";
-import { topicsQuery } from "@/hooks/useTopics";
+import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
+import { memberGetQuery } from "@/features/members";
+import { memberTopicsQuery, topicsQuery } from "@/hooks/useTopics";
 import { useSelf } from "@/hooks/useGetUserId";
 import { get } from "@/lib/indexdb";
-import { recentTopics, type TopicRow } from "./model";
+import { awaitingVote, recentTopics, type TopicRow } from "./model";
 import type { DashboardState } from "./DashboardView";
 
 const recentQuery = queryOptions({
@@ -13,7 +14,9 @@ const recentQuery = queryOptions({
 
 export function useDashboard(): { state: DashboardState; retry: () => void } {
   const self = useSelf();
-  const topics = useQuery(topicsQuery);
+  const memberId = self.data?.id;
+  const topics = useQuery(memberTopicsQuery(memberId));
+  const allTopics = useQuery(topicsQuery);
   const recent = useQuery(recentQuery);
   const topicList = topics.data ?? [];
 
@@ -21,15 +24,27 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
     queries: topicList.map((topic) => propsQuery(topic.id)),
   });
 
-  const rows: TopicRow[] = topicList.map((topic, i) => ({
-    id: topic.id,
-    name: topic.name,
-    props: propLists[i]?.data?.length,
-  }));
+  const voteLists = useQueries({
+    queries: topicList.map((topic) => topicVotesQuery(topic.id, memberId)),
+  });
+  const memberships = useQueries({
+    queries: topicList.map((topic) => memberGetQuery(topic.id, memberId)),
+  });
 
-  const queries = [self, topics, ...propLists];
+  const rows: TopicRow[] = topicList.map((topic, i) => {
+    const props = propLists[i]?.data;
+    const votes = voteLists[i]?.data;
+    return {
+      id: topic.id,
+      name: topic.name,
+      awaiting: props && votes ? awaitingVote(props, votes) : undefined,
+      joined: memberships[i]?.data?.joined,
+    };
+  });
+
+  const queries = [self, topics, allTopics, ...propLists, ...voteLists, ...memberships];
   const failed = queries.filter((query) => query.isError);
-  const pending = self.isPending || topics.isPending;
+  const pending = self.isPending || topics.isPending || allTopics.isPending;
 
   const retry = () => {
     for (const query of failed) void query.refetch();
@@ -43,7 +58,7 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
           kind: "ready",
           name: self.data?.name,
           rows,
-          recent: recentTopics(recent.data, topicList),
+          recent: recentTopics(recent.data, allTopics.data ?? []),
         };
   return { state, retry };
 }

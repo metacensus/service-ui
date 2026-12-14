@@ -20,6 +20,14 @@ export const memberListQuery = (topicId: string) =>
     queryFn: () => apiClient.listMembers({ topicId }),
   });
 
+/** When `userId` joined the topic. */
+export const memberGetQuery = (topicId: string, userId: string | undefined) =>
+  queryOptions({
+    queryKey: ["member-get", topicId, userId],
+    queryFn: () => apiClient.getMember({ topicId, userId: userId! }),
+    enabled: !!userId,
+  });
+
 export type TopicMember = Member & { user?: UserRecord; userPending?: boolean };
 
 /** A member whose user is still loading or failed stays in the list, without a user. */

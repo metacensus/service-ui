@@ -7,7 +7,7 @@ import ActionItems from "./ActionItems";
 
 vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).routerLinkStub());
 
-const statement: PropRecord = { id: "s1", type: Prop_Type.Statement, recorded: "", topicId: "t1", description: "Dose matters" };
+const statement: PropRecord = { id: "s1", authorId: "u1", type: Prop_Type.Statement, recorded: "", topicId: "t1", description: "Dose matters" };
 const render = (props = loaded([statement]), myVotes = loaded<string[]>([]), papers = loaded<Paper[]>([])) =>
   renderToStaticMarkup(
     <ActionItems topicId="t1" userId="7" propsQuery={props} myVotesQuery={myVotes} papersQuery={papers} />

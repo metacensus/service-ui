@@ -8,6 +8,14 @@ export const topicsQuery = queryOptions({
   queryFn: (): Promise<Topic[]> => apiClient.listTopics({}),
 });
 
+/** The topics `memberId` belongs to. */
+export const memberTopicsQuery = (memberId: string | undefined) =>
+  queryOptions({
+    queryKey: ["topics", "member", memberId],
+    queryFn: (): Promise<Topic[]> => apiClient.listTopics({ memberId }),
+    enabled: !!memberId,
+  });
+
 export const useTopics = () => useQuery(topicsQuery);
 
 export const useTopic = (topicId: string) =>

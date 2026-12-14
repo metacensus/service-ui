@@ -44,7 +44,10 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
   await page.route(`${origin}${api}/self`, (route) =>
     route.fulfill({ status: 200, ...json({ ...self, ...signedUp }) })
   );
-  await respond("/topic", 200, topics);
+  // `?memberId=` narrows the dashboard's read to the member's topics.
+  await page.route(new RegExp(`${origin}${api}/topic(\\?.*)?$`), (route) =>
+    route.fulfill({ status: 200, ...json(topics) })
+  );
   await page.route(`${origin}${api}/topic/*`, (route) => {
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()!);
     const topic: TopicSigned = {

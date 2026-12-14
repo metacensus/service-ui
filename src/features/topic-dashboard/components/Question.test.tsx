@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
 import Question from "./Question";
 
-const question: PropRecord = { id: "q", type: Prop_Type.TopicQuestion, recorded: "", topicId: "t1", description: "Does it work?" };
+const question: PropRecord = { id: "q", authorId: "u1", type: Prop_Type.TopicQuestion, recorded: "", topicId: "t1", description: "Does it work?" };
 const render = (props = loaded([question]), votes = loaded<VoteRecord[]>([])) =>
   renderToStaticMarkup(<Question propsQuery={props} votesQuery={votes} onPropose={() => {}} />);
 

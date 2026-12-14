@@ -2,12 +2,13 @@ import { Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-a
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Prop } from "../../../types/Prop";
-import { POSITIONS, positionOf, statementsOf } from "./positions";
+import { POSITIONS, positionOf, statementsOf, votesOfProp } from "./positions";
 import { StatementCardView } from "./StatementCard";
 import { VoteList } from "./VotesDrawer";
 
 const prop = (id: string, type: Prop_Type, recorded: string): Prop => ({
   id,
+  authorId: "user:1",
   type,
   recorded,
   topicId: "topic:1",
@@ -71,6 +72,11 @@ describe("statement card", () => {
     expect(html).toContain("Change your vote");
   });
 
+  it("takes only its own prop's votes from the topic's one read", () => {
+    const other = vote("user:3", Vote_Position.For, { propId: "s2" });
+    expect(votesOfProp([...votes, other], "s1")).toEqual(votes);
+  });
+
   it("offers a first vote, and no votes to view, before anyone votes", () => {
     const html = renderToStaticMarkup(
       <StatementCardView
@@ -88,10 +94,11 @@ describe("statement card", () => {
     expect(html).not.toContain("Your vote");
   });
 
-  it("names no author and no verdict", () => {
+  it("names its author and no verdict", () => {
     const html = renderToStaticMarkup(
       <StatementCardView
-        statement={{ ...statement, authorId: "user:9", conclusion: "passed", concluded: "2026-02-01" }}
+        statement={{ ...statement, conclusion: "passed", concluded: "2026-02-01" }}
+        author="Ada"
         votes={votes}
         status="success"
         onRetry={noop}
@@ -100,7 +107,7 @@ describe("statement card", () => {
         onViewVotes={noop}
       />
     );
-    expect(html).not.toContain("user:9");
+    expect(html).toContain("by Ada");
     expect(html).not.toContain("passed");
   });
 
