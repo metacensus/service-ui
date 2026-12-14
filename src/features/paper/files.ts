@@ -1,5 +1,6 @@
 import { signedWriteError } from "@/components/shared/SignedWrite";
 import { apiClient, is4xx } from "@/lib/apiClient";
+import { LOGIN_PATH } from "@/lib/session";
 import {
   ApiError,
   type Identifier,
@@ -62,13 +63,17 @@ export const identifierLabel = ({ scheme, value }: Identifier): string =>
 export const versionLabel = ({ stage, published }: PublicationVersion): string =>
   [stageLabel(stage), published].filter(Boolean).join(" · ");
 
-/** The reader's source for a file, fetched with the session's token, refreshed first if it has expired. */
+/**
+ * The reader's source for a file, fetched with the session's token, refreshed
+ * first if it has expired. A session that can't be resumed goes to log in, as
+ * the API transport's does.
+ */
 export const fileSource = (publicationId: string, publicationFileId: string, sha256: string) =>
   ({
     url: apiClient.getPublicationFile({ publicationId, publicationFileId }),
     sha256,
     headers: async () => {
-      await apiClient.resume();
+      if (!(await apiClient.resume())) window.location.assign(LOGIN_PATH);
       return { Authorization: `Bearer ${apiClient.token}` };
     },
   }) satisfies PdfSource;
@@ -112,7 +117,10 @@ export function uploadError(error: unknown): string {
       case 400:
         return "The file was refused: it is not a PDF, or its bytes changed on the way.";
       case 404:
-        return "That version is no longer there. Pick another.";
+        // Naming a new version posts to the publication; the file posts to the version.
+        return error.url.endsWith("/version")
+          ? "This publication is no longer there."
+          : "That version is no longer there. Pick another.";
       case 413:
         return "The file is larger than 32 MiB.";
       case 501:

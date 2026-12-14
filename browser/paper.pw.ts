@@ -286,7 +286,7 @@ test.describe("uploading", () => {
     await form.getByLabel("Version").selectOption("Another version");
     await form.getByLabel("Stage").selectOption("Accepted manuscript");
     await form.getByLabel("Published").fill("2021 Jan");
-    expect((await axe(page).include("form").analyze()).violations).toEqual([]);
+    expect((await axe(page).analyze()).violations).toEqual([]);
     await form.getByRole("button", { name: "Upload" }).click();
 
     await expect(

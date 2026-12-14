@@ -143,6 +143,12 @@ describe("uploadError", () => {
     expect(uploadError(failed(status))).toContain(text);
   });
 
+  it("tells an unknown publication from an unknown version", () => {
+    expect(uploadError(new ApiError("POST", "/api/publication/pub1/version", 404, ""))).toBe(
+      "This publication is no longer there."
+    );
+  });
+
   it("falls back to the signed write's reason", () => {
     expect(uploadError(failed(500))).toContain("The file was not uploaded:");
   });
@@ -151,6 +157,7 @@ describe("uploadError", () => {
 describe("fileSource", () => {
   it("reads the file's URL and sends the session's token, resumed first", async () => {
     client.getPublicationFile.mockReturnValue("/api/publication/pub1/file/f1");
+    client.resume.mockResolvedValue(true);
 
     const source = fileSource("pub1", "f1", "ab");
 
@@ -158,5 +165,16 @@ describe("fileSource", () => {
     expect(source).toMatchObject({ url: "/api/publication/pub1/file/f1", sha256: "ab" });
     await expect(source.headers()).resolves.toEqual({ Authorization: "Bearer the-token" });
     expect(client.resume).toHaveBeenCalled();
+  });
+
+  it("sends a session that can't be resumed to log in", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { assign } });
+    client.resume.mockResolvedValue(false);
+
+    await fileSource("pub1", "f1", "ab").headers();
+
+    expect(assign).toHaveBeenCalledWith("/log-in");
+    vi.unstubAllGlobals();
   });
 });
