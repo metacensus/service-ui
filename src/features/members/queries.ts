@@ -28,6 +28,9 @@ export const memberGetQuery = (topicId: string, userId: string | undefined) =>
     enabled: !!userId,
   });
 
+export const isMember = (members: readonly Member[], userId: string): boolean =>
+  members.some((member) => member.id === userId);
+
 export type TopicMember = Member & { user?: UserRecord; userPending?: boolean };
 
 /** A member whose user is still loading or failed stays in the list, without a user. */

@@ -34,7 +34,8 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
   const topicQuery = useTopic(topicId);
   const propsQuery = useProps(topicId);
   const votesQuery = useVotes(topicId, questionOf(propsQuery.data ?? [])?.id);
-  const { members } = useTopicMembers(topicId);
+  const membersQuery = useTopicMembers(topicId);
+  const { members } = membersQuery;
   const protocolQuery = useProtocol(topicId);
   const papers = useQuery(papersQuery(topicId));
   const screening = useQuery(screeningQuery(topicId));
@@ -60,8 +61,8 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
       title: `Edit protocol${forTopic}`,
       body: () => protocol && <EditProtocol topicId={topicId} setDrawerOpen={close} />,
     },
-    bulkImport: { title: `Bulk import papers${forTopic}`, body: () => <BulkImportPapers topicId={topicId} onSuccess={close} /> },
-    submitPaper: { title: `Submit paper${forTopic}`, body: () => <CreatePaper topicId={topicId} setDrawerOpen={close} /> },
+    bulkImport: { title: `Import from PubMed${forTopic}`, body: () => <BulkImportPapers topicId={topicId} onSuccess={close} /> },
+    submitPaper: { title: `Add a paper${forTopic}`, body: () => <CreatePaper topicId={topicId} setDrawerOpen={close} /> },
   };
 
   return (
@@ -69,6 +70,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
       <ActionItems
         topicId={topicId}
         selfQuery={self}
+        membersQuery={membersQuery}
         propsQuery={propsQuery}
         myVotesQuery={myVotes}
         papersQuery={papers}
