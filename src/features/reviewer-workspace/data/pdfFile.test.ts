@@ -26,10 +26,10 @@ describe("fetchPdfFile", () => {
     expect(authorizationSent()).toBe("Bearer the-token");
   });
 
-  it("sends any other url no token", async () => {
+  it("sends a url beside the API's, sharing its prefix, no token", async () => {
     vi.stubGlobal("fetch", fetchMock);
 
-    await fetchPdfFile("/metacensus/demo/paper.pdf");
+    await fetchPdfFile(`${apiPrefix}x/paper.pdf`);
     expect(authorizationSent()).toBeNull();
   });
 });
