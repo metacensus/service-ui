@@ -53,7 +53,7 @@ describe("MembersPage", () => {
       isError: false,
       refetch: vi.fn(),
       self: "u1",
-      isMember: true,
+      standing: "member",
     };
   });
 
@@ -74,7 +74,7 @@ describe("MembersPage", () => {
   });
 
   it("offers a non-member neither a proposal nor a vote", () => {
-    state.admissions = { ...state.admissions, isMember: false };
+    state.admissions = { ...state.admissions, standing: "outside" };
     const markup = render();
     expect(markup).not.toContain("Propose an admission");
     expect(markup).not.toContain("Your vote");
