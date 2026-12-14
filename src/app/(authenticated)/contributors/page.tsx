@@ -23,16 +23,19 @@ const Contributors = () => {
           The contributors did not load.
         </ErrorState>
       ) : (
-        <DataTable
-          label="Contributors"
-          filterLabel="Filter contributors"
-          rows={data ?? []}
-          columns={columns}
-          rowKey={(user) => user.id}
-          defaultSort={{ column: "name", direction: "ascending" }}
-          loading={isPending}
-          empty="No contributors yet."
-        />
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">Search contributors.</p>
+          <DataTable
+            label="Contributors"
+            filterLabel="Search contributors"
+            rows={data ?? []}
+            columns={columns}
+            rowKey={(user) => user.id}
+            defaultSort={{ column: "name", direction: "ascending" }}
+            loading={isPending}
+            empty="No contributors yet."
+          />
+        </div>
       )}
     </div>
   );

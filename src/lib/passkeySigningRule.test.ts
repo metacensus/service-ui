@@ -125,6 +125,7 @@ const reads = {
   getPaper: () => apiClient.getPaper({ topicId: "t", paperId: "p" }),
   getPaperSigned: () => apiClient.getPaperSigned({ topicId: "t", paperId: "p" }),
   listProps: () => apiClient.listProps({ topicId: "t" }),
+  listResults: () => apiClient.listResults({ topicId: "t", runId: "r" }),
   listPropsSigned: () => apiClient.listPropsSigned({ topicId: "t" }),
   getProp: () => apiClient.getProp({ topicId: "t", propId: "p" }),
   getPropSigned: () => apiClient.getPropSigned({ topicId: "t", propId: "p" }),

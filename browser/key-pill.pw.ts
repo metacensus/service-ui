@@ -75,5 +75,19 @@ for (const viewport of [
       const box = (await last.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(strip.y);
     }
+
+    // At the end of the page the footer's last link is on screen and nothing,
+    // the strip included, sits over it.
+    await page.evaluate(() => window.scrollTo(0, 1e6));
+    const link = page.getByRole("contentinfo").getByRole("link").last();
+    await expect(link).toBeInViewport({ ratio: 1 });
+    const footer = (await page.getByRole("contentinfo").boundingBox())!;
+    expect(footer.y + footer.height).toBeLessThanOrEqual(strip.y);
+    const covered = await link.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return !(top && el.contains(top));
+    });
+    expect(covered).toBe(false);
   });
 }

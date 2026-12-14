@@ -37,17 +37,20 @@ export function MembersPage({ topicId }: { topicId: string }) {
       {isError && !contributors ? (
         <ErrorState onRetry={() => void refetch()}>The contributors did not load.</ErrorState>
       ) : (
-        <DataTable
-          label="Contributors"
-          filterLabel="Filter contributors"
-          rows={contributors ?? []}
-          columns={contributorColumns}
-          rowKey={(person) => person.id}
-          // "Member" sorts before "Not a member", so members come first.
-          defaultSort={{ column: "member", direction: "ascending" }}
-          loading={isPending}
-          empty="No one has proposed or voted on this topic yet."
-        />
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">Search contributors.</p>
+          <DataTable
+            label="Contributors"
+            filterLabel="Search contributors"
+            rows={contributors ?? []}
+            columns={contributorColumns}
+            rowKey={(person) => person.id}
+            // "Member" sorts before "Not a member", so members come first.
+            defaultSort={{ column: "member", direction: "ascending" }}
+            loading={isPending}
+            empty="No one has proposed or voted on this topic yet."
+          />
+        </div>
       )}
       <Admissions topicId={topicId} />
     </div>

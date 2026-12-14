@@ -1,6 +1,7 @@
 "use client";
 
 import { apiClient } from "@/lib/apiClient";
+import { RunResults } from "@/features/extraction";
 import { ApiError } from "@metacensus/library-api";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
@@ -29,10 +30,7 @@ const TopicExtraction = ({
   return (
     <div className="my-6 flex flex-col gap-6">
       <PageHeader title={data.title} />
-      <EmptyState title="No extraction yet">
-        Once this paper&apos;s data is extracted, it appears here for review. Papers are added from
-        the topic&apos;s Papers page.
-      </EmptyState>
+      <RunResults topicId={topicId} paperId={paperId} paperTitle={data.title} />
     </div>
   );
 };
