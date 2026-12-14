@@ -1,6 +1,7 @@
 "use client";
 
 import { apiClient } from "@/lib/apiClient";
+import { RunResults } from "@/features/extraction";
 import { ApiError } from "@metacensus/library-api";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
