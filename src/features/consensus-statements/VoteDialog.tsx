@@ -3,7 +3,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { topicVotesKey } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
-import { Vote_Position, type PropCitation, type VoteRecord } from "@metacensus/library-api";
+import type { PropCitation, VoteRecord } from "@metacensus/library-api";
 import {
   Button,
   ChoiceCards,
@@ -14,7 +14,7 @@ import {
   Textarea,
 } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Prop } from "../../../types/Prop";
 import { POSITIONS, positionOf, type Position } from "./positions";
 import { excerptForCitation, selectionOffsetsWithin } from "./statementCitations";
@@ -32,12 +32,14 @@ type VoteDialogProps = {
 export function VoteDialog({ open, onClose, ...form }: VoteDialogProps) {
   const [busy, setBusy] = useState(false);
   return (
+    // Tailwind's preflight zeroes the margin the native dialog centers by, and
+    // the dialog shrinks to its content, so it sets a width its fields read at.
     <Dialog
       open={open}
       onClose={onClose}
       title="Vote on the statement"
       busy={busy}
-      className="m-auto"
+      className="m-auto w-[40rem]"
     >
       {open && <VoteForm {...form} onDone={onClose} onBusy={setBusy} />}
     </Dialog>
@@ -58,10 +60,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     (mine && positionOf(mine.position)?.value) ?? null
   );
   const [explanation, setExplanation] = useState(mine?.explanation ?? "");
-  const [citation, setCitation] = useState<PropCitation | undefined>(
-    mine?.position === Vote_Position.Against ? mine.citations[0] : undefined
-  );
-  const against = position === Vote_Position.Against;
+  const [citation, setCitation] = useState<PropCitation | undefined>(mine?.citations?.[0]);
 
   const cast = useMutation({
     mutationFn: (chosen: Position) =>
@@ -74,7 +73,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
           userId: userId!,
           position: chosen,
           explanation,
-          citations: chosen === Vote_Position.Against && citation ? [citation] : [],
+          citations: citation ? [citation] : [],
         },
       }),
     onMutate: () => onBusy(true),
@@ -86,20 +85,20 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     },
   });
 
-  const choose = (next: Position) => {
-    setPosition(next);
-    if (next !== Vote_Position.Against) setCitation(undefined);
-  };
-
-  // Selecting a span of the statement starts an Against vote citing it.
-  const captureSelection = () => {
-    const element = statementRef.current;
-    if (!element) return;
-    const offsets = selectionOffsetsWithin({ element });
-    if (!offsets) return;
-    setCitation(offsets);
-    setPosition(Vote_Position.Against);
-  };
+  // A selection ends wherever the pointer or key is released, often past the statement's edge.
+  useEffect(() => {
+    const capture = () => {
+      const element = statementRef.current;
+      const offsets = element && selectionOffsetsWithin({ element });
+      if (offsets) setCitation(offsets);
+    };
+    document.addEventListener("pointerup", capture);
+    document.addEventListener("keyup", capture);
+    return () => {
+      document.removeEventListener("pointerup", capture);
+      document.removeEventListener("keyup", capture);
+    };
+  }, []);
 
   const text = statement.description;
   const excerpt = excerptForCitation({ statement: text, citation });
@@ -115,14 +114,12 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
       <p
         ref={statementRef}
         className="select-text rounded-md border border-dashed border-mc-ink-secondary px-4 py-3"
-        onPointerUp={captureSelection}
-        onKeyUp={captureSelection}
         tabIndex={0}
       >
         {citation ? (
           <>
             {text.slice(0, citation.start)}
-            <mark className="rounded-sm bg-mc-fill-emphasis px-0.5 text-inherit">
+            <mark className="rounded-sm bg-mc-fill-emphasis text-inherit">
               {text.slice(citation.start, citation.end)}
             </mark>
             {text.slice(citation.end)}
@@ -136,33 +133,29 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
         label="Your position"
         options={POSITIONS}
         value={position}
-        onChange={choose}
+        onChange={setPosition}
         disabled={cast.isPending}
       />
 
-      {against && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          {excerpt ? (
-            <>
-              <span>
-                Citing &ldquo;{excerpt}&rdquo;
-              </span>
-              <Button variant="text" onClick={() => setCitation(undefined)}>
-                Clear citation
-              </Button>
-            </>
-          ) : (
-            <span>Select the words you object to in the statement above to cite them.</span>
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {excerpt ? (
+          <>
+            <span>Citing &ldquo;{excerpt}&rdquo;</span>
+            <Button variant="text" onClick={() => setCitation(undefined)}>
+              Clear citation
+            </Button>
+          </>
+        ) : (
+          <span>Select the words your explanation refers to in the statement above to cite them.</span>
+        )}
+      </div>
 
       <Field>
         <Label>Explanation</Label>
         <Textarea
           value={explanation}
           onChange={(event) => setExplanation(event.target.value)}
-          placeholder={against ? "What would you change?" : "Why this position?"}
+          placeholder="Why this position?"
         />
       </Field>
 
@@ -184,7 +177,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
             Cast vote
           </Button>
         </div>
-        <SignPrompt action="Casting a vote" />
+        <SignPrompt signing={cast.isPending ? "the vote" : undefined} />
       </div>
     </form>
   );

@@ -1,9 +1,17 @@
 import { Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { canSignQuery } from "@/hooks/useCanSign";
+import { passkeyReasons } from "@/lib/passkey";
+import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
+import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { POSITIONS, positionOf, statementsOf, votesOfProp } from "./positions";
 import { StatementCardView } from "./StatementCard";
+import { StatementHeatmap } from "./StatementHeatmap";
+import { VoteDialog } from "./VoteDialog";
 import { VoteList } from "./VotesDrawer";
 
 const prop = (id: string, type: Prop_Type, recorded: string): Prop => ({
@@ -149,5 +157,71 @@ describe("vote list", () => {
     expect(html).toContain("Strong trials.");
     expect(html).toContain("Ada Lovelace</span><span class=\"mc-chip mc-chip-red\">Against</span>");
     expect(html).toContain(">lowers</q>");
+  });
+});
+
+describe("statement heat map", () => {
+  it("shades the words that For and Abstain votes cite", () => {
+    const shaded = (votes: VoteRecord[]) =>
+      [...renderToStaticMarkup(<StatementHeatmap statement="Aspirin lowers risk." votes={votes} />)
+        .matchAll(/<span style="background-color:hsla\(255, 100%, (\d+)%, 0.5\)">(.)<\/span>/g)]
+        .filter(([, lightness]) => lightness !== "100")
+        .map(([, , char]) => char)
+        .join("");
+    expect(
+      shaded([
+        vote("user:1", Vote_Position.For, { citations: [{ start: 0, end: 7 }] }),
+        vote("user:2", Vote_Position.Abstain, { citations: [{ start: 15, end: 19 }] }),
+      ])
+    ).toBe("Aspirinrisk");
+  });
+});
+
+describe("vote dialog", () => {
+  it.each([Vote_Position.For, Vote_Position.Against, Vote_Position.Abstain])(
+    "reopens a saved %s vote's citation",
+    (position) => {
+      const html = renderToStaticMarkup(
+        <QueryClientProvider client={queryClient}>
+          <VoteDialog
+            open
+            onClose={noop}
+            topicId="topic:1"
+            statement={prop("s1", Prop_Type.Statement, "2026-01-01")}
+            userId="user:1"
+            mine={vote("user:1", position, { citations: [{ start: 0, end: 9 }] })}
+          />
+        </QueryClientProvider>
+      );
+      expect(html).toMatch(/<mark[^>]*>Statement<\/mark> s1/);
+      expect(html).toContain("Citing “Statement”");
+    }
+  );
+});
+
+describe("signed dialogs", () => {
+  const dialogs = [
+    ["propose a statement", <ProposeStatementDialog open onClose={noop} topicId="topic:1" topicName="T" />],
+    [
+      "vote",
+      <VoteDialog
+        open
+        onClose={noop}
+        topicId="topic:1"
+        statement={prop("s1", Prop_Type.Statement, "2026-01-01")}
+        userId="user:1"
+        mine={undefined}
+      />,
+    ],
+  ] as const;
+  const renderOn = (canSign: boolean, node: ReactNode) => {
+    queryClient.clear();
+    queryClient.setQueryData(canSignQuery.queryKey, canSign);
+    return renderToStaticMarkup(<QueryClientProvider client={queryClient}>{node}</QueryClientProvider>);
+  };
+
+  it.each(dialogs)("%s names no device prompt, and says why a device can't sign", (_, dialog) => {
+    expect(renderOn(true, dialog)).not.toMatch(/Face ID|Touch ID|PIN/);
+    expect(renderOn(false, dialog)).toContain(passkeyReasons.unset.replace("'", "&#x27;"));
   });
 });

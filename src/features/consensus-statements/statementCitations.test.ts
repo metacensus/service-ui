@@ -47,26 +47,27 @@ describe("citationsFromVotes", () => {
     ]);
   });
 
-  it("ignores For/Abstain and empty/invalid spans", () => {
+  it("ignores empty and invalid spans", () => {
     expect(
       citationsFromVotes([
         vote([{ start: 4, end: 4 }]),
         vote([{ start: 2, end: 1 }]),
         vote([]),
-        vote([{ start: 0, end: 5 }], Vote_Position.For),
       ])
     ).toEqual([]);
   });
 
-  it("flattens multiple Against citations", () => {
+  it("flattens the citations of For, Against and Abstain votes", () => {
     expect(
       citationsFromVotes([
-        vote([{ start: 0, end: 3 }]),
+        vote([{ start: 0, end: 3 }], Vote_Position.For),
         vote([{ start: 10, end: 15 }]),
+        vote([{ start: 4, end: 8 }], Vote_Position.Abstain),
       ])
     ).toEqual([
       { start: 0, end: 3 },
       { start: 10, end: 15 },
+      { start: 4, end: 8 },
     ]);
   });
 });
