@@ -1,18 +1,19 @@
 import type { Progress } from "@/features/reviewer-workspace/model/extractionSummary";
-import { resolveRunId } from "@/features/reviewer-workspace/data/runResolver";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, EmptyState, Notice } from "@metacensus/library-ui";
 
 type AnalysisReadinessProps = {
   topicId: string;
+  /** Whether the topic has an extraction run. */
+  hasRun: boolean;
   /** Ambiguous review tasks, decided of total; null while unknown. */
   ambiguous: Progress | null;
 };
 
 /** Shows no analysis: it sends the user to adjudicate the data first. */
-const AnalysisReadiness = ({ topicId, ambiguous }: AnalysisReadinessProps) => {
+const AnalysisReadiness = ({ topicId, hasRun, ambiguous }: AnalysisReadinessProps) => {
   const adjudicate = useRouterLink()(`/topics/${topicId}/topic-review`);
-  if (!resolveRunId(topicId)) {
+  if (!hasRun) {
     return (
       <Card title="Analysis and results" level={2}>
         <EmptyState>Analysis opens once the papers are extracted and reviewed.</EmptyState>

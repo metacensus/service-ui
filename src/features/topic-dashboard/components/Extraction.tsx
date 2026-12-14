@@ -117,12 +117,12 @@ const Extraction = ({ topicId, extraction }: { topicId: string; extraction: Extr
       actions={
         extraction.runId && (
           <>
-          <Button variant="secondary" href={review.href} {...review.linkProps}>
-            Review
-          </Button>
-          <Button variant="text" href={explore.href} {...explore.linkProps}>
-            Explore
-          </Button>
+            <Button variant="secondary" href={review.href} {...review.linkProps}>
+              Review
+            </Button>
+            <Button variant="text" href={explore.href} {...explore.linkProps}>
+              Explore
+            </Button>
           </>
         )
       }

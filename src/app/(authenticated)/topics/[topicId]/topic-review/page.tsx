@@ -155,6 +155,7 @@ const TopicReview = ({ params }: Props) => {
       <PageHeader
         title="Extraction review"
         description={
+          runId && (
           <>
             High-leverage extraction decisions, ordered by their impact on the
             evidence base.
@@ -165,6 +166,7 @@ const TopicReview = ({ params }: Props) => {
               </>
             )}
           </>
+          )
         }
         actions={
           <>

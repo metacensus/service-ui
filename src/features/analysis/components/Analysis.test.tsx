@@ -48,7 +48,7 @@ describe("Analysis", () => {
     expect(markup).toContain("Does X reduce Y?");
     expect(markup).not.toContain("Other prop");
     expect(markup).not.toContain("<form");
-    expect(markup).toContain("Results appear here once the papers are extracted.");
+    expect(markup).toContain("Results across the papers appear here once their analyses are run.");
   });
 
   it("says there are no evidence questions in All questions and My queue", () => {

@@ -22,9 +22,11 @@ import { useSearchParams } from "@/lib/next-navigation-compat";
 /** Merged Data destination: one Chat/Table toggle over the two existing workspaces. */
 const DataModeShell = ({
   topicId,
+  runId,
   mode,
 }: {
   topicId: string;
+  runId: string;
   mode: DataMode;
 }) => {
   const navigate = useNavigate();
@@ -121,7 +123,7 @@ const DataModeShell = ({
 
       {/* `hidden`, not unmounted: each workspace keeps its own useState. */}
       <div hidden={mode !== "chat"}>
-        <ExploreWorkspace topicId={topicId} />
+        <ExploreWorkspace topicId={topicId} runId={runId} />
       </div>
       {tableMounted && (
         <div hidden={mode !== "table"}>

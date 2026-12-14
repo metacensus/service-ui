@@ -22,11 +22,13 @@ const TopicReviewData = ({ params }: Props) => {
     readLastDataMode(localStorage)
   );
 
+  const runId = resolveRunId(params.topicId);
+
   return (
     <div>
       <ReviewSubNav topicId={params.topicId} dataMode={mode} />
-      {resolveRunId(params.topicId) ? (
-        <DataModeShell topicId={params.topicId} mode={mode} />
+      {runId ? (
+        <DataModeShell topicId={params.topicId} runId={runId} mode={mode} />
       ) : (
         <NoExtraction topicId={params.topicId} />
       )}
