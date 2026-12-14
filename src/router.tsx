@@ -36,7 +36,12 @@ import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/pag
 import TopicReviewUnit from "@/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page";
 import TopicReviewSchema from "@/app/(authenticated)/topics/[topicId]/topic-review/schema/page";
 import TopicReviewData from "@/app/(authenticated)/topics/[topicId]/topic-review/data/page";
-import { Analysis } from "@/features/analysis";
+import {
+  Analysis,
+  OverallStepPage,
+  PaperStepPage,
+  QuestionReview,
+} from "@/features/analysis";
 import { TopicDetailsPage, TopicsPage } from "@/features/topics";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
@@ -321,6 +326,37 @@ const topicAnalysisRoute = createRoute({
   },
 });
 
+// One evidence question, worked paper by paper and then answered overall; the
+// layout holds the member's answers across its pages.
+const topicAnalysisQuestionRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-analysis/questions/$questionId",
+  head: topicHead("Analysis"),
+  component: function TopicAnalysisQuestionRoute() {
+    const { topicId, questionId } = topicAnalysisQuestionRoute.useParams();
+    return (
+      <QuestionReview key={questionId} topicId={topicId} questionId={questionId}>
+        <Outlet />
+      </QuestionReview>
+    );
+  },
+});
+
+const topicAnalysisPaperRoute = createRoute({
+  getParentRoute: () => topicAnalysisQuestionRoute,
+  path: "papers/$paperId",
+  component: function TopicAnalysisPaperRoute() {
+    const { paperId } = topicAnalysisPaperRoute.useParams();
+    return <PaperStepPage key={paperId} paperId={paperId} />;
+  },
+});
+
+const topicAnalysisAnswerRoute = createRoute({
+  getParentRoute: () => topicAnalysisQuestionRoute,
+  path: "answer",
+  component: OverallStepPage,
+});
+
 // ---------------------------------------------------------------------------
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -343,6 +379,10 @@ const routeTree = rootRoute.addChildren([
       topicReviewSchemaRoute,
       topicReviewDataRoute,
       topicAnalysisRoute,
+      topicAnalysisQuestionRoute.addChildren([
+        topicAnalysisPaperRoute,
+        topicAnalysisAnswerRoute,
+      ]),
     ]),
   ]),
 ]);
