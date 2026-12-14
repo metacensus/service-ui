@@ -1,5 +1,3 @@
-import VoteBar from "@/components/partials/VoteBar";
-import { tallyVotes } from "@/components/partials/voteTally";
 import AsyncSection from "@/components/shared/AsyncSection";
 import { useVotes } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
@@ -7,6 +5,7 @@ import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/
 import type { PropRecord } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { dashboardStatements } from "../model";
+import VoteMeters from "./VoteMeters";
 
 const Statement = ({ topicId, statement }: { topicId: string; statement: PropRecord }) => {
   const votesQuery = useVotes(topicId, statement.id);
@@ -20,7 +19,7 @@ const Statement = ({ topicId, statement }: { topicId: string; statement: PropRec
         loading={<LoadingState label="Loading the votes" lines={1} />}
         error={<ErrorState onRetry={() => void votesQuery.refetch()}>Could not load the votes.</ErrorState>}
       >
-        {(votes) => <VoteBar tally={tallyVotes(votes)} />}
+        {(votes) => <VoteMeters votes={votes} />}
       </AsyncSection>
     </li>
   );
