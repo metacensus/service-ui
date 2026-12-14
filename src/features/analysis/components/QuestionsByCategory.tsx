@@ -25,7 +25,7 @@ const QuestionsByCategory = ({ topicId, questions, people, userId }: Props) => {
     { key: "papers", header: "References", sortable: true, value: (q) => q.paperIds.length },
     { key: "state", header: "Status", value: (q) => stateOf(q), render: (q) => <StateChip state={stateOf(q)} /> },
     { key: "holders", header: "Held by", value: (q) => holderNames(q, people) },
-    { key: "hold", header: "Claim", value: () => "", render: (q) => <HoldButton topicId={topicId} question={q} userId={userId} /> },
+    { key: "hold", header: "Claim", render: (q) => <HoldButton topicId={topicId} question={q} userId={userId} /> },
   ];
 
   return (

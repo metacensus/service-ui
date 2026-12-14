@@ -14,6 +14,7 @@ type Props = {
 const QuestionsByStatus = ({ topicId, questions, people, userId }: Props) => {
   const bands = groupBy(questions, QUESTION_STATES, stateOf);
   const hues = categoryHues(questions);
+  const holders = (q: Question) => holderNames(q, people);
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {QUESTION_STATES.map((state) => (
@@ -34,7 +35,7 @@ const QuestionsByStatus = ({ topicId, questions, people, userId }: Props) => {
                   <p className="mt-1 text-sm text-muted-foreground">
                     <CategoryMark category={q.category} hue={hues.get(q.category)!} />
                     {` · ${referenceCount(q.paperIds.length)}`}
-                    {holderNames(q, people) !== "" && ` · ${holderNames(q, people)}`}
+                    {holders(q) !== "" && ` · ${holders(q)}`}
                   </p>
                   <p className="mt-2">
                     <HoldButton topicId={topicId} question={q} userId={userId} />

@@ -11,12 +11,9 @@ export const evidenceQuestionsQuery = (topicId: string) =>
 
 export const useEvidenceQuestions = (topicId: string) => useQuery(evidenceQuestionsQuery(topicId));
 
-// Neighbour change: protocol's `unavailable()` could take 501 too, and its
-// `NotAvailable` a message, so the two would serve every route not yet served.
 /** Every review route answers 501 until the API's store holds the review. */
 export const notServed = (error: unknown) => error instanceof ApiError && error.status === 501;
 
-/** Claims or joins (`held`) or leaves each question for the caller, then reads the questions again. */
 export function useSetHold(topicId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -26,7 +23,6 @@ export function useSetHold(topicId: string) {
   });
 }
 
-/** Why a claim or leave failed, in words. */
 export function holdError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 501) return "Claiming is not available yet.";

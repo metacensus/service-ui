@@ -2,7 +2,7 @@ import type { Question } from "@metacensus/library-api";
 import { Button, CheckIcon, PlusIcon, ProgressIcon, StatusChip } from "@metacensus/library-ui";
 import { Link } from "@tanstack/react-router";
 import { holdError, useSetHold } from "../hooks/useEvidenceQuestions";
-import { holdOf, stateLabel, type QuestionState } from "../model/evidenceQuestion";
+import { holdOf, holdsOf, stateLabel, stateOf, type QuestionState } from "../model/evidenceQuestion";
 
 export type Person = { id: string; name: string };
 
@@ -34,15 +34,15 @@ export const CategoryMark = ({ category, hue }: { category: string; hue: string 
 );
 
 export const holderNames = (q: Question, people: readonly Person[]): string =>
-  q.holders.filter((h) => h.held).map((h) => people.find((p) => p.id === h.userId)?.name ?? h.userId).join(", ");
+  holdsOf(q).map((h) => people.find((p) => p.id === h.userId)?.name ?? h.userId).join(", ");
 
-/** Claims, joins or leaves one question for the signed-in member. A member who has submitted cannot leave, so it offers nothing then. */
+/** A member who has submitted cannot leave, so it offers nothing then. */
 export const HoldButton = ({ topicId, question, userId }: { topicId: string; question: Question; userId: string | undefined }) => {
   const setHold = useSetHold(topicId);
   const hold = holdOf(question, userId);
   if (!userId || hold?.submitted) return null;
   const held = !hold;
-  const label = hold ? "Leave" : question.holders.filter((h) => h.held).length === 0 ? "Claim" : "Join";
+  const label = hold ? "Leave" : stateOf(question) === "unclaimed" ? "Claim" : "Join";
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <Button
@@ -58,7 +58,6 @@ export const HoldButton = ({ topicId, question, userId }: { topicId: string; que
   );
 };
 
-/** Claims every question of a section the member holds no part of. */
 export const ClaimSection = ({
   topicId,
   category,

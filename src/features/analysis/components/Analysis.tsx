@@ -11,21 +11,20 @@ import MyQueue from "./MyQueue";
 
 const noop = () => {};
 
+const UNAVAILABLE = "Evidence questions are not available yet.";
+
 type LoadedProps = {
   pending: boolean;
   failed: boolean;
-  unserved: boolean;
   onRetry: () => void;
   loading: string;
   error: string;
   children: ReactNode;
 };
 
-const Loaded = ({ pending, failed, unserved, onRetry, loading, error, children }: LoadedProps) =>
+const Loaded = ({ pending, failed, onRetry, loading, error, children }: LoadedProps) =>
   pending ? (
     <LoadingState label={loading} lines={2} />
-  ) : unserved ? (
-    <ErrorState onRetry={onRetry}>Evidence questions are not available yet.</ErrorState>
   ) : failed ? (
     <ErrorState onRetry={onRetry}>{error}</ErrorState>
   ) : (
@@ -74,10 +73,9 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <Loaded
           pending={questions.isPending}
           failed={questions.isError}
-          unserved={notServed(questions.error)}
           onRetry={() => void questions.refetch()}
           loading="Loading the questions"
-          error="The evidence questions could not be loaded."
+          error={notServed(questions.error) ? UNAVAILABLE : "The evidence questions could not be loaded."}
         >
           <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} userId={self.data?.id} />
         </Loaded>
@@ -89,13 +87,12 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <Loaded
           pending={questions.isPending || self.isPending}
           failed={questions.isError || self.isError}
-          unserved={notServed(questions.error)}
           onRetry={() => {
             void questions.refetch();
             void self.refetch();
           }}
           loading="Loading your queue"
-          error="Your queue could not be loaded."
+          error={notServed(questions.error) ? UNAVAILABLE : "Your queue could not be loaded."}
         >
           <MyQueue topicId={topicId} questions={questions.data ?? []} userId={self.data?.id} />
         </Loaded>
