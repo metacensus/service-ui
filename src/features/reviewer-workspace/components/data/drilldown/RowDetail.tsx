@@ -80,7 +80,7 @@ export default function RowDetail({
     .filter((field) => shownAsOwnLine(field) && !present(field)).length;
 
   return (
-    <div className="mt-2 border-t pt-2">
+    <div className="pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <ColumnHeading>All extracted fields for this finding</ColumnHeading>
         <span className="text-[11px] text-muted-foreground">

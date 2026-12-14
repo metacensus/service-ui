@@ -6,6 +6,7 @@ import {
   type PdfMark,
   type PdfTarget,
 } from "@metacensus/library-ui/pdf";
+import "@/features/pdf-reader";
 import type { PdfFile } from "../data/pdfFile";
 import type { ProvSource, ResolutionKind } from "../types";
 
@@ -45,8 +46,9 @@ export function declaredResolution(source: ProvSource | null): Resolution {
  * The export's highlight, page fractions of the displayed page, as an anchor
  * on the file in hand, measured on its own pages' geometry; the quote rides
  * along as a TextQuoteSelector. `undefined` for a page-only source, one whose
- * rects fall on no page of the file, or a file that will not read. Callers
- * import `@/features/pdf-reader`, which runs `configurePdf` before any read.
+ * rects fall on no page of the file, or a file that will not read. This
+ * module imports `@/features/pdf-reader`, which runs `configurePdf` before any
+ * read.
  */
 export async function citedAnchor(
   source: ProvSource | null,

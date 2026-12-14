@@ -1,26 +1,15 @@
 import type { ProvSource } from "../types";
 
-export type QuoteSegment = { text: string; mark: boolean };
-
-export function splitOnQuote(text: string, quote: string): QuoteSegment[] {
+/** Whether the quote, its whitespace read loosely, appears in the text. */
+export function containsQuote(text: string, quote: string): boolean {
   const q = quote.trim();
-  if (!q) return [{ text, mark: false }];
+  if (!q) return false;
 
   const escaped = q
     .split(/\s+/)
     .map((tok) => tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("\\s+");
-  const re = new RegExp(escaped);
-  const match = re.exec(text);
-  if (!match) return [{ text, mark: false }];
-
-  const start = match.index;
-  const end = start + match[0].length;
-  return [
-    { text: text.slice(0, start), mark: false },
-    { text: text.slice(start, end), mark: true },
-    { text: text.slice(end), mark: false },
-  ].filter((part) => part.text.length > 0);
+  return new RegExp(escaped).test(text);
 }
 
 export type BundleTableData = {
