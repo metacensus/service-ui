@@ -58,7 +58,7 @@ import {
   questionDataQuery,
   reviewQuestionQuery,
 } from "../data/review";
-import { choose, type Choices, type QuestionCriteria } from "../model/review";
+import { choose, type Choices, type CriterionAnswer, type QuestionCriteria } from "../model/review";
 import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
 import { criteria, data, grades, ordered, question } from "../model/fixtures";
 import { OpenWalkPage } from "./OpenWalk";
@@ -156,24 +156,24 @@ describe("PaperStep", () => {
     expect(html).toContain("<li>Patients genotyped</li>");
   });
 
-  it("asks the priors first, one at a time, and holds Next until answered", () => {
+  it("asks the priors first, one at a time, and lets an optional one stay blank", () => {
     const html = step({}, 0);
     expect(html).toContain("Question 1 of 3");
     expect(html).toContain("Risk of selection bias");
     expect(html).not.toContain("Does the paper report a changed response?");
-    expect(disabledSubmit(html)).toBe(true);
-    expect(html).toContain("Answer this question to go on.");
-  });
-
-  it("makes Next the form's default once the criterion is answered, a jump included", () => {
-    const html = step(choose({}, "papr:1", "crit:bias", "low"), 0);
     expect(disabledSubmit(html)).toBe(false);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
-    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="low"/);
-    // Jumped to the last with an earlier one open, Next leads back to it.
-    const jumped = step(choose({}, "papr:1", "crit:own", "yes"), 2);
-    expect(disabledSubmit(jumped)).toBe(false);
-    expect(jumped).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
+  });
+
+  it("holds Next on a required criterion until it is answered", () => {
+    const blank = step({}, 2);
+    expect(disabledSubmit(blank)).toBe(true);
+    expect(blank).toContain("Answer this question to go on.");
+    expect(disabledSubmit(step(choose({}, "papr:1", "crit:own", "yes"), 2))).toBe(false);
+  });
+
+  it("shows the answer a member gave", () => {
+    expect(step(choose({}, "papr:1", "crit:bias", "low"), 0)).toMatch(/<input[^>]*checked=""[^>]*value="low"/);
   });
 
   it("asks the question's own sub-question last, then leads to the next paper", () => {
@@ -232,13 +232,18 @@ describe("OverallStep", () => {
     expect(html).toMatch(/<input[^>]*name="papr:2:crit:own"/);
   });
 
-  it("names what is still required", () => {
-    expect(overall({})).toContain("Required, with no answer: answers on 2 papers, an evidence level, its reason.");
+  it("names what is still to give", () => {
+    expect(overall({})).toContain("Still to give: answers on 2 papers, an evidence level, its reason.");
   });
 
-  it("says when every answer is given", () => {
+  it("leaves a paper's optional criteria out of what is to give", () => {
+    const required = choose({}, "papr:1", "crit:own", "yes");
+    expect(overall(choose(required, "papr:2", "crit:own", "yes"))).toContain("Still to give: an evidence level, its reason.");
+  });
+
+  it("says when it is ready to submit", () => {
     expect(overall(answered(question.paperIds), { gradeId: "grade:strong", reason: "Three trials agree." })).toContain(
-      "Every answer is given.",
+      "Ready to submit.",
     );
   });
 });
@@ -249,6 +254,7 @@ describe("the review's pages, while no route serves the review", () => {
     getPaper.mockResolvedValue({ topicId: "topc:1", publicationId: "pub:1" });
     getPublication.mockResolvedValue({ title: "Clopidogrel and CYP2C19", authors: [], published: "2021" });
     const client = new QueryClient();
+    client.setQueryData(["user-self"], { id: "u1" });
     await Promise.all([
       client.fetchQuery(reviewQuestionQuery("topc:1", "evq:1")),
       client.fetchQuery(criteriaQuery("topc:1", "evq:1")),
@@ -363,5 +369,39 @@ describe("OpenWalkPage", () => {
     const html = opens({}, null);
     expect(html).toContain("criteria are not set yet.");
     expect(html).not.toContain("data-navigate");
+  });
+});
+
+describe("QuestionReview", () => {
+  const walk = (answers: CriterionAnswer[]) => {
+    const client = new QueryClient();
+    client.setQueryData(["user-self"], { id: "u1" });
+    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
+    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
+    client.setQueryData(answersQuery("topc:1", "evq:1").queryKey, answers);
+    client.setQueryData(overallAnswerQuery("topc:1", "evq:1").queryKey, null);
+    return renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <QuestionReview topicId="topc:1" questionId="evq:1">
+          <PaperStepPage paperId="papr:1" />
+        </QuestionReview>
+      </QueryClientProvider>,
+    );
+  };
+  const answer = (userId: string, value: string): CriterionAnswer => ({
+    questionId: "evq:1",
+    paperId: "papr:1",
+    criterionId: "crit:bias",
+    userId,
+    value,
+    evidence: [],
+  });
+
+  it("holds the member's own answer", () => {
+    expect(walk([answer("u1", "low")])).toContain("Question 2 of 3");
+  });
+
+  it("never lets another member's answer reach the walk", () => {
+    expect(walk([answer("u2", "high")])).toContain("Question 1 of 3");
   });
 });

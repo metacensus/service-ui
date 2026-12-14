@@ -18,12 +18,13 @@ const levels = [
 export const criteria: QuestionCriteria = {
   questionId: "evq:1",
   priors: [
-    { criterionId: "crit:bias", text: "Risk of selection bias", options: levels },
-    { criterionId: "crit:size", text: "Sample size adequate", options: levels },
+    { criterionId: "crit:bias", text: "Risk of selection bias", required: false, options: levels },
+    { criterionId: "crit:size", text: "Sample size adequate", required: false, options: levels },
   ],
   subQuestion: {
     criterionId: "crit:own",
     text: "Does the paper report a changed response?",
+    required: true,
     options: [
       { value: "yes", label: "Yes" },
       { value: "no", label: "No" },

@@ -125,8 +125,8 @@ export function OverallStep({
       <StickyBar side="bottom">
         <p>
           {missing.length === 0
-            ? "Every answer is given."
-            : `Required, with no answer: ${missing.join(", ")}.`}
+            ? "Ready to submit."
+            : `Still to give: ${missing.join(", ")}.`}
         </p>
       </StickyBar>
     </article>

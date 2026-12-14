@@ -109,8 +109,8 @@ type PaperStepProps = {
   onShow: (mark: string) => void;
 };
 
-/** One question on one paper: its criteria one at a time on the left, every
- *  answer required, Next the form's default; the paper's PDF on the right. */
+/** One question on one paper: its criteria one at a time on the left, Next
+ *  the form's default; the paper's PDF on the right. */
 export function PaperStep({
   question,
   paperId,

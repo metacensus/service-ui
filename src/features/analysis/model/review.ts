@@ -22,10 +22,11 @@ export type CriterionOption = {
   description?: string;
 };
 
-/** One thing asked of each paper; its answer is required. */
+/** One thing asked of each paper; the methodology decides whether its answer is required. */
 export type Criterion = {
   criterionId: string;
   text: string;
+  required: boolean;
   options: CriterionOption[];
 };
 
@@ -73,12 +74,11 @@ export const criteriaInOrder = (criteria: QuestionCriteria): Criterion[] => [
  *  option's value. */
 export type Choices = Record<string, Record<string, string>>;
 
-/** Assumes `answers` are the caller's own, as the answers route returns them,
- *  so no other member's answer reaches the walk. */
-export const choicesOf = (answers: readonly CriterionAnswer[]): Choices => {
+/** Only the caller's answers reach the walk: peers' stay hidden until every holder has submitted. */
+export const choicesOf = (answers: readonly CriterionAnswer[], userId: string): Choices => {
   const choices: Choices = {};
-  for (const { paperId, criterionId, value } of answers)
-    (choices[paperId] ??= {})[criterionId] = value;
+  for (const { paperId, criterionId, value, userId: answerer } of answers)
+    if (answerer === userId) (choices[paperId] ??= {})[criterionId] = value;
   return choices;
 };
 
@@ -98,15 +98,18 @@ export const firstOpen = (criteria: readonly Criterion[], choices: Choices, pape
   return open === -1 ? Math.max(criteria.length - 1, 0) : open;
 };
 
+const unanswered = (c: Criterion, choices: Choices, paperId: string) => !choiceOf(choices, paperId, c.criterionId);
+
+/** Every required criterion on the paper is answered. */
 export const paperDone = (criteria: readonly Criterion[], choices: Choices, paperId: string) =>
-  criteria.every((c) => !!choiceOf(choices, paperId, c.criterionId));
+  !criteria.some((c) => c.required && unanswered(c, choices, paperId));
 
 export const firstOpenPaper = (criteria: readonly Criterion[], choices: Choices, paperIds: readonly string[]) =>
-  paperIds.find((paperId) => !paperDone(criteria, choices, paperId));
+  paperIds.find((paperId) => criteria.some((c) => unanswered(c, choices, paperId)));
 
 /** Where Next leads from criterion `index` of `paperId`: the paper's next
- *  criterion, else its first still open, else the question's next paper,
- *  else the overall answer; none while the criterion is unanswered. */
+ *  criterion, else its first required one still open, else the question's next
+ *  paper, else the overall answer; none while a required criterion is unanswered. */
 export type Step =
   | { to: "criterion"; index: number }
   | { to: "paper"; paperId: string }
@@ -120,10 +123,10 @@ export const next = (
   index: number,
 ): Step | undefined => {
   const criterion = criteria[index];
-  if (!criterion || !choiceOf(choices, paperId, criterion.criterionId)) return undefined;
+  if (!criterion || (criterion.required && unanswered(criterion, choices, paperId))) return undefined;
   if (index < criteria.length - 1) return { to: "criterion", index: index + 1 };
   if (!paperDone(criteria, choices, paperId))
-    return { to: "criterion", index: firstOpen(criteria, choices, paperId) };
+    return { to: "criterion", index: criteria.findIndex((c) => c.required && unanswered(c, choices, paperId)) };
   const after = paperIds[paperIds.indexOf(paperId) + 1];
   return after ? { to: "paper", paperId: after } : { to: "overall" };
 };
