@@ -1,6 +1,9 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { MatchBadge } from "@metacensus/library-ui";
+import { PdfReader } from "@metacensus/library-ui/pdf";
+import { useEffect, useMemo, useState } from "react";
+import { fetchPdfFile, type PdfFile } from "../data/pdfFile";
 import { bundleAssetUrl, fetchBundleFile } from "../data/snapshot";
 import {
   isImageLocation,
@@ -8,9 +11,8 @@ import {
   resolveCitedCell,
   splitOnQuote,
 } from "../model/bundleView";
+import { pdfEvidence } from "../model/pdfEvidence";
 import type { ProvSource } from "../types";
-
-const ViewPDF = lazy(() => import("@/components/pdf/ViewPDF"));
 
 type EvidencePanelProps = {
   runId: string;
@@ -34,9 +36,13 @@ const EvidencePanel = ({
   pdfAvailable,
 }: EvidencePanelProps) => {
   const [tab, setTab] = useState<Tab>("pdf");
-  const [pdfState, setPdfState] = useState<
-    "checking" | "available" | "missing"
-  >(pdfAvailable === false ? "missing" : "checking");
+  const [pdf, setPdf] = useState<PdfFile | "checking" | "missing">(
+    pdfAvailable === false ? "missing" : "checking"
+  );
+  const evidence = useMemo(
+    () => (typeof pdf === "string" ? null : pdfEvidence(source, pdf)),
+    [pdf, source]
+  );
   const isPageOnly =
     source?.resolution === "page_only" ||
     source?.resolution === "not_resolved_for_demo";
@@ -47,24 +53,14 @@ const EvidencePanel = ({
 
   useEffect(() => {
     let alive = true;
-    if (pdfAvailable !== undefined) {
-      setPdfState(pdfAvailable ? "available" : "missing");
-      return () => {
-        alive = false;
-      };
+    if (pdfAvailable === false) {
+      setPdf("missing");
+      return;
     }
-    setPdfState("checking");
-    fetch(pdfUrl, { method: "HEAD" })
-      .then((response) => {
-        if (!alive) return;
-        const contentType = response.headers.get("content-type") ?? "";
-        setPdfState(
-          response.ok && contentType.toLowerCase().includes("application/pdf")
-            ? "available"
-            : "missing"
-        );
-      })
-      .catch(() => alive && setPdfState("missing"));
+    setPdf("checking");
+    fetchPdfFile(pdfUrl)
+      .then((file) => alive && setPdf(file ?? "missing"))
+      .catch(() => alive && setPdf("missing"));
     return () => {
       alive = false;
     };
@@ -86,35 +82,41 @@ const EvidencePanel = ({
           which is which — and the article page is only worth naming when it is
           a real page number (some rows carry page 0).
         */}
-        {pdfHighlightPage != null && !isPageOnly ? (
-          <span className="ml-auto text-xs text-muted-foreground">
-            PDF page {pdfHighlightPage}
-            {source?.page != null &&
-            source.page > 0 &&
-            source.page !== pdfHighlightPage
-              ? ` · article page ${source.page}`
-              : ""}
-          </span>
-        ) : source?.page != null ? (
-          <span className="ml-auto text-xs text-muted-foreground">
-            page {source.page}
-          </span>
-        ) : null}
+        <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          {pdfHighlightPage != null && !isPageOnly ? (
+            <span>
+              PDF page {pdfHighlightPage}
+              {source?.page != null &&
+              source.page > 0 &&
+              source.page !== pdfHighlightPage
+                ? ` · article page ${source.page}`
+                : ""}
+            </span>
+          ) : source?.page != null ? (
+            <span>page {source.page}</span>
+          ) : null}
+          {evidence && <MatchBadge resolution={evidence.resolution} />}
+        </span>
       </div>
 
+      {/*
+        PdfReader scrolls only its own frame, so the frame holds 80vh where
+        the host gives the panel no height, and grows or shrinks to fill one
+        that does.
+      */}
       {tab === "pdf" && (
-        <div className="relative flex-1 overflow-auto">
-          {pdfState === "available" && isPageOnly && (
+        <div className="flex h-[80vh] min-h-0 grow flex-col">
+          {evidence?.resolution === "page" && (
             <div className="border-b bg-secondary px-3 py-2 text-xs text-foreground">
               {source?.resolution === "not_resolved_for_demo"
                 ? "This paper was not pre-highlighted for the demo. Showing the cited page; the quote remains available in Source text."
                 : "An exact highlight could not be resolved for this value. Showing the cited page; the quote remains available in Source text."}
             </div>
           )}
-          {pdfState === "checking" && (
+          {pdf === "checking" && (
             <div className="p-6 text-sm text-muted-foreground">Checking PDF…</div>
           )}
-          {pdfState === "missing" && (
+          {pdf === "missing" && (
             <div className="p-6">
               <p className="text-sm font-medium text-foreground">
                 PDF is not available in this snapshot.
@@ -125,18 +127,14 @@ const EvidencePanel = ({
               </p>
             </div>
           )}
-          {pdfState === "available" && (
-            <Suspense
-              fallback={
-                <div className="p-6 text-sm text-muted-foreground">Loading PDF…</div>
-              }
-            >
-              <ViewPDF
-                fileLocation={pdfUrl}
-                highlight={isPageOnly ? null : source?.highlight ?? null}
-                citedPage={pdfHighlightPage}
-              />
-            </Suspense>
+          {evidence && typeof pdf !== "string" && (
+            <PdfReader
+              source={pdf}
+              marks={evidence.marks}
+              current={evidence.marks[0]?.id}
+              target={evidence.target}
+              className="min-h-0 flex-1"
+            />
           )}
         </div>
       )}

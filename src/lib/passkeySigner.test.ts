@@ -128,10 +128,13 @@ describe("passkeySigner", () => {
     expect(error).toMatchObject({ reason, cause });
   });
 
-  it("rejects failed without a prompt on a device with no passkey", async () => {
+  it("refuses without a prompt on a device with no passkey", async () => {
     getPasskey.mockResolvedValue(undefined);
 
-    await expect(sign()).rejects.toMatchObject({ reason: "failed" });
+    await expect(sign()).rejects.toMatchObject({
+      reason: "unset",
+      message: "Signing isn't set up on this device.",
+    });
     expect(get).not.toHaveBeenCalled();
   });
 });

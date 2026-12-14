@@ -25,6 +25,8 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
+import { canSignQuery } from "@/hooks/useCanSign";
+import appQueryClient from "@/lib/queryClient";
 import { papersQuery } from "../data/papers";
 import { AddPaperForm } from "./AddPaper";
 import { Papers } from "./Papers";
@@ -89,5 +91,20 @@ describe("add paper", () => {
     expect(markup).toContain("Looked-up work");
     expect(markup).toContain("What the trial found.");
     expect(markup).toContain("Add to topic");
+  });
+
+  it.each([
+    ["can't sign", false, true],
+    ["can sign", true, false],
+    ["is still being read", undefined, false],
+  ])("disables Add to topic only on a device that can't sign: %s", (_, canSign, disabled) => {
+    looked.publication = publication("b2", "Looked-up work");
+    appQueryClient.clear();
+    if (canSign !== undefined) appQueryClient.setQueryData(canSignQuery.queryKey, canSign);
+
+    const markup = render(new QueryClient(), <AddPaperForm topicId="t1" onDone={() => {}} />);
+    const button = markup.split("<button").find((tag) => tag.split("</button>")[0].includes("Add to topic"));
+
+    expect(button?.slice(0, button.indexOf(">")).includes('disabled=""')).toBe(disabled);
   });
 });

@@ -2,6 +2,7 @@ import { Button, Notice, StatusLine } from "@metacensus/library-ui";
 import { useState } from "react";
 
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { useCanSign } from "@/hooks/useCanSign";
 import { useSaveProtocol } from "../data/queries";
 import { problems, type Protocol } from "../model/protocol";
 import { ProtocolBuilder } from "./ProtocolBuilder";
@@ -22,6 +23,7 @@ export function ProtocolEditor({
   const [draft, setDraft] = useState(initial);
   const [tried, setTried] = useState(false);
   const save = useSaveProtocol(topicId, exists);
+  const canSign = useCanSign();
   const blocking = tried ? problems(draft) : [];
 
   const status = save.isPending
@@ -38,7 +40,7 @@ export function ProtocolEditor({
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (problems(draft).length > 0 || save.isPending) return;
+        if (problems(draft).length > 0 || save.isPending || !canSign) return;
         save.mutate(draft, { onSuccess: onDone });
       }}
     >
@@ -53,7 +55,7 @@ export function ProtocolEditor({
         </Notice>
       )}
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit">{exists ? "Save protocol" : "Create protocol"}</Button>
+        <Button type="submit" disabled={!canSign}>{exists ? "Save protocol" : "Create protocol"}</Button>
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>

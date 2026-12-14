@@ -1,5 +1,6 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
+import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
 import { propsQuery } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
@@ -44,6 +45,7 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
   } = useForm<FormValues>();
   const { toast } = useToast();
   const submitting = useRef(false);
+  const canSign = useCanSign();
 
   const onSubmit: SubmitHandler<FormValues> = async ({ statement }) => {
     if (submitting.current) return;
@@ -57,6 +59,7 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
       setDrawerOpen(false);
       reset();
     } catch (error) {
+      recheckSigning(error);
       toast({
         title: "Meta Analysis Question",
         description: signedWriteError(error),
@@ -76,7 +79,7 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
           {...register("statement", { required: "This field is required" })}
         />
       </Field>
-      <Button type="submit" variant="primary" disabled={isSubmitting}>
+      <Button type="submit" variant="primary" disabled={isSubmitting || !canSign}>
         {isSubmitting ? "Submitting..." : "Submit"}
       </Button>
       <SignPrompt action="Proposing a question" />

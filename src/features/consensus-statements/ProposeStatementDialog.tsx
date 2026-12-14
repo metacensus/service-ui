@@ -1,5 +1,6 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
+import { useCanSign } from "@/hooks/useCanSign";
 import { propsQuery } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
 import { Prop_Type } from "@metacensus/library-api";
@@ -44,6 +45,7 @@ type ProposeFormProps = {
 function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const canSign = useCanSign();
   const {
     register,
     handleSubmit,
@@ -86,7 +88,7 @@ function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
       </StatusLine>
       <div className="flex flex-col gap-2">
         <div>
-          <Button type="submit" disabled={propose.isPending}>
+          <Button type="submit" disabled={propose.isPending || !canSign}>
             Propose
           </Button>
         </div>

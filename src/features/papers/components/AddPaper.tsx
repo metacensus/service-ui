@@ -1,4 +1,5 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import { ApiError, type Publication } from "@metacensus/library-api";
 import {
@@ -58,6 +59,7 @@ const addError = (error: unknown): string =>
 export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const canSign = useCanSign();
   const [entry, setEntry] = useState("");
   const [invalid, setInvalid] = useState(false);
 
@@ -134,7 +136,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
           </StatusLine>
           <div className="flex flex-col gap-2">
             <div>
-              <Button onClick={() => add.mutate(publication)} disabled={add.isPending}>
+              <Button onClick={() => add.mutate(publication)} disabled={add.isPending || !canSign}>
                 Add to topic
               </Button>
             </div>
