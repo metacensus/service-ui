@@ -1,5 +1,7 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { VoteDialog } from "@/features/consensus-statements";
 import { useCanSign } from "@/hooks/useCanSign";
+import { useGetUserId } from "@/hooks/useGetUserId";
 import { topicVotesQuery } from "@/hooks/useProps";
 import {
   Button,
@@ -14,6 +16,7 @@ import {
   Textarea,
   useToast,
 } from "@metacensus/library-ui";
+import type { PropRecord } from "@metacensus/library-api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { type FormEvent, useState } from "react";
@@ -21,10 +24,13 @@ import type { PaperRow } from "../data/papers";
 import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
 import { SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
 
-/** One paper's screening: the props proposed on it, with their votes, and a form to propose another. */
+/** One paper's screening: the props proposed on it, voted on and counted, and a form to propose another. */
 export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
   const props = useQuery(paperScreeningQuery(topicId, paper.id));
   const votes = useQuery(topicVotesQuery(topicId));
+  const { userId } = useGetUserId();
+  const [voting, setVoting] = useState<PropRecord>();
+  const mine = (propId: string) => votes.data?.find((vote) => vote.propId === propId && vote.userId === userId);
   const screenings = (props.data ?? []).flatMap((prop) => {
     const screening = screeningOf(prop.type);
     return screening ? [{ prop, screening }] : [];
@@ -55,11 +61,26 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
               ]
                 .filter(Boolean)
                 .join(" · ")}
+              actions={
+                <Button variant="secondary" onClick={() => setVoting(prop)} disabled={!userId}>
+                  {mine(prop.id) ? "Change your vote" : "Vote"}
+                </Button>
+              }
             >
               <p>{prop.description}</p>
             </Card>
           ))}
         </div>
+      )}
+      {voting && (
+        <VoteDialog
+          open
+          onClose={() => setVoting(undefined)}
+          topicId={topicId}
+          statement={voting}
+          userId={userId}
+          mine={mine(voting.id)}
+        />
       )}
       <ProposeScreening topicId={topicId} paper={paper} />
     </div>
