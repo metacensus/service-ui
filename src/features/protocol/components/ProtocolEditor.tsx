@@ -61,7 +61,7 @@ export function ProtocolEditor({
         </Button>
         <StatusLine state={status[0]}>{status[1]}</StatusLine>
       </div>
-      <SignPrompt action={exists ? "Saving the protocol" : "Creating the protocol"} />
+      <SignPrompt signing={save.isPending ? "the protocol" : undefined} />
     </form>
   );
 }

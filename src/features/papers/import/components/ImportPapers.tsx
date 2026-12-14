@@ -351,7 +351,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
                     : `${progress.of} of ${progress.of} done.`}
               </StatusLine>
             )}
-            <SignPrompt action="Adding each paper" />
+            <SignPrompt signing={importing ? `paper ${progress.done + 1} of ${progress.of}` : undefined} />
           </div>
         </>
       )}

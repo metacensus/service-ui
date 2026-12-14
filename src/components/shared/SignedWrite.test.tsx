@@ -31,16 +31,20 @@ describe("SignPrompt", () => {
   it.each([
     ["can sign", true],
     ["is still being read", undefined],
-  ])("names the prompt the write raises when the device %s", (_, canSign) => {
-    const html = renderOn(canSign, <SignPrompt action="Creating a topic" />);
-    expect(html).toContain("Creating a topic asks your device for Face ID, Touch ID or your PIN.");
+  ])("names the record its prompt signs when the device %s", (_, canSign) => {
+    const html = renderOn(canSign, <SignPrompt signing="the topic" />);
+    expect(html).toContain("Signing the topic.");
     expect(html).not.toContain(READ_ONLY);
   });
 
+  it("says nothing while no prompt is up", () => {
+    expect(renderOn(true, <SignPrompt />)).toBe('<p role="status" class="text-xs text-muted-foreground"></p>');
+  });
+
   it("says signing isn't set up when the device can't sign", () => {
-    const html = renderOn(false, <SignPrompt action="Creating a topic" />);
+    const html = renderOn(false, <SignPrompt signing="the topic" />);
     expect(html).toContain(READ_ONLY);
-    expect(html).not.toContain("Face ID");
+    expect(html).not.toContain("Signing the topic");
   });
 });
 
