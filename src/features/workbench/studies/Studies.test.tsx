@@ -102,6 +102,13 @@ describe("the studies list", () => {
     expect(markup({ rows: studyRows(spec.comparability, known, results, pending), marks: { pending } })).not.toContain("A proposal is pending");
   });
 
+  it("dots the folded list once while the live proposal touches any of its studies", () => {
+    const pending = [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed }];
+    const confirmation = { recorded: "", topicId: "t1", analysisSpecId: SPEC, revision: 4, userId: "u1" };
+    expect(markup({ confirmation, folded: true, marks: { pending } }).match(/A proposal is pending/g)).toHaveLength(1);
+    expect(markup({ confirmation, folded: true })).not.toContain("A proposal is pending");
+  });
+
   it("flashes the study an Apply wrote", () => {
     const html = markup({ marks: { applied: [{ part: AnalysisSpec_Part.Study, key: "p1", kind: AnalysisSpec_Change_Kind.Changed }] } });
     expect(html.match(/data-applied/g)).toHaveLength(1);

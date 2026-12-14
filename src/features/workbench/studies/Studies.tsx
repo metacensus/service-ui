@@ -213,6 +213,7 @@ export function StudiesView(view: StudiesViewProps) {
       {folded ? (
         <p className="flex flex-wrap items-center gap-3 text-sm">
           <span>{used.map((row) => name(row.paperId)).join(", ")}</span>
+          {rows.some((row) => touches(view.marks?.pending, row.paperId)) && <AgentDot label="A proposal is pending" />}
           <Button variant="text" size="compact" onClick={view.onReopen}>
             Show studies
           </Button>
@@ -271,7 +272,6 @@ export function StudiesView(view: StudiesViewProps) {
 
 /** The section's props, and what its foot hands on once the studies are confirmed. */
 export type StudiesProps = SectionProps & {
-  marks?: Marks;
   footer?: (confirmation: AnalysisConfirmation | undefined) => ReactNode;
 };
 

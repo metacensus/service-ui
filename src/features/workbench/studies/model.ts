@@ -93,7 +93,7 @@ const wasOf = (proposed: Proposed | undefined, saved: AnalysisComparability | un
   const changed = (part: AnalysisSpec_Part) => changeOf(proposed, part, paperId)?.kind === AnalysisSpec_Change_Kind.Changed;
   const exclusion = saved?.exclusions.find((e) => e.paperId === paperId);
   const study = saved?.studies.find((s) => s.paperId === paperId);
-  if (changed(AnalysisSpec_Part.Exclusion) && exclusion?.why) return exclusion.why;
+  if (changed(AnalysisSpec_Part.Exclusion) && exclusion) return exclusion.why || "Left out";
   if (changed(AnalysisSpec_Part.Study) && study) return `row ${study.rowId}`;
   return stateIn(saved, paperId);
 };

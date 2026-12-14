@@ -111,6 +111,11 @@ describe("the study rows", () => {
     expect(marked.find((r) => r.paperId === "p2")?.was).toBeUndefined();
     const reason = studyRows(spec.comparability, known, results, [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: changed }]);
     expect(reason.find((r) => r.paperId === "p3")?.was).toBe("Reports the same patients as the second study.");
+    const unexplained = { ...spec.comparability!, exclusions: [{ ...spec.comparability!.exclusions[0]!, why: "" }] };
+    const bare = studyRows(spec.comparability, { ...known, comparability: unexplained }, results, [
+      { part: AnalysisSpec_Part.Exclusion, key: "p3", kind: changed },
+    ]);
+    expect(bare.find((r) => r.paperId === "p3")?.was).toBe("Left out");
     const putBack = studyRows(spec.comparability, known, results, [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed }]);
     expect(putBack.find((r) => r.paperId === "p3")?.was).toBe("left out");
   });
