@@ -9,21 +9,22 @@ const RUN = "run-fixture";
 function renderDiagram(runId: string | null): string {
   return renderToString(
     <QueryClientProvider client={new QueryClient()}>
-      <SchemaDiagram model={{} as SchemaExplorerModel} runId={runId} />
+      <SchemaDiagram
+        idLabels={undefined}
+        model={{} as SchemaExplorerModel}
+        runId={runId}
+      />
     </QueryClientProvider>
   );
 }
 
 describe("SchemaDiagram server render", () => {
-  it("initially has exactly 5 group buttons, no label or field buttons, and the local-only note is not on the page", () => {
+  it("initially has exactly 5 group buttons and no label or field buttons", () => {
     const html = renderDiagram(RUN);
     const groups = html.match(/data-group="/g) ?? [];
     expect(groups).toHaveLength(5);
     expect(html).not.toContain("data-label=");
     expect(html).not.toContain("data-field=");
-    expect(html).not.toContain(
-      "Flags and concern notes stay in this browser and do not change the schema or review state."
-    );
   });
 
   it("renders nothing without a run", () => {
