@@ -13,7 +13,7 @@ export const passkeyReasons = {
   cancelled: "The passkey prompt didn't finish. Try again.",
   failed: "Your device couldn't create or use a passkey.",
   unsupported:
-    "This browser can't use a passkey. Update it to Safari 18.2 or Chrome 140 or later, or use another browser.",
+    "This browser can't use a passkey. Update it, or use another browser.",
   unset: "Signing isn't set up on this device.",
   notAccount: "That passkey isn't this account's. Choose the one you signed up with.",
 } as const;
@@ -28,17 +28,8 @@ export class PasskeyError extends Error {
   }
 }
 
-/**
- * Below Safari 18.2 and Chrome 140, `encodePublicKey` and `keyId` find no
- * `Uint8Array.prototype.toBase64` and throw after the sheet has been answered,
- * so the check runs before the sheet is shown.
- */
 function passkeysSupported(): boolean {
-  return (
-    typeof navigator !== "undefined" &&
-    navigator.credentials !== undefined &&
-    "toBase64" in Uint8Array.prototype
-  );
+  return typeof navigator !== "undefined" && navigator.credentials !== undefined;
 }
 
 /**

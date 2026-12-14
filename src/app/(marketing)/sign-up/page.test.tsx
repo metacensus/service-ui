@@ -107,7 +107,7 @@ describe("signUpNotice", () => {
   it.each([
     ["a cancelled prompt", cancelled, false],
     ["a failed passkey", new PasskeyError("failed"), true],
-    ["a browser below the passkey floor", new PasskeyError("unsupported"), true],
+    ["a browser that can't use a passkey", new PasskeyError("unsupported"), true],
   ])("says %s in the shared words, and whether it is an error", (_, error, isError) => {
     expect(signUpNotice(error)).toEqual({ text: passkeyReasons[error.reason], isError });
   });
@@ -126,12 +126,11 @@ describe("signUpNotice", () => {
     });
   });
 
-  it("says the browser can't use a passkey when it is below the passkey floor", async () => {
+  it("says the browser can't use a passkey when it has no credentials API", async () => {
     const { registerPasskey } = await vi.importActual<typeof import("@/lib/passkey")>("@/lib/passkey");
-    const toBase64 = Object.getOwnPropertyDescriptor(Uint8Array.prototype, "toBase64")!;
-    delete (Uint8Array.prototype as { toBase64?: unknown }).toBase64;
+    vi.stubGlobal("navigator", {});
     const error = await registerPasskey(input).catch((e) => e);
-    Object.defineProperty(Uint8Array.prototype, "toBase64", toBase64);
+    vi.unstubAllGlobals();
 
     expect(error).toMatchObject({ reason: "unsupported" });
     expect(signUpNotice(error)).toEqual({ text: expect.stringContaining("can't use a passkey"), isError: true });
