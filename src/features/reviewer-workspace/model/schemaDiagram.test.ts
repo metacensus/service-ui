@@ -87,6 +87,18 @@ describe("diagram sections", () => {
     ]);
   });
 
+  it("says the labels could not be read, in place of an entry count, when the vocabularies failed", () => {
+    const sections = buildDiagramSections(
+      modelWith(["material"]),
+      { ...batch, vocabularies: ["batch.material", "batch.grade"], labels: [] },
+      true
+    );
+    expect(sections[0].parts?.map((p) => p.title)).toEqual([
+      "batch.material · labels could not be read",
+      "batch.grade · labels could not be read",
+    ]);
+  });
+
   it("claims nothing for a group whose fields name no vocabulary", () => {
     const group = { ...batch, name: "trial", fields: ["phase"], vocabularies: [], labels: [] };
     expect(buildDiagramSections(modelWith(["phase"]), group).map((s) => s.title)).toEqual(["Schema fields"]);
