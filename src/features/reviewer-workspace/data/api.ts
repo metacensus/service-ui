@@ -8,6 +8,7 @@ import {
   type PaperRecord,
   type Result,
   type ResultEvidence,
+  type ResultRow,
   type ResultSummary,
   type Run,
   type UnsignedClient,
@@ -100,8 +101,10 @@ function valueOf(v: Value): unknown {
   switch (v.kind) {
     case Value_Kind.Text:
       return v.text;
-    case Value_Kind.Number:
-      return Number(v.number);
+    case Value_Kind.Number: {
+      const n = Number(v.number);
+      return v.number && Number.isFinite(n) ? n : null;
+    }
     case Value_Kind.Flag:
       return v.flag;
     case Value_Kind.Term:
@@ -132,8 +135,9 @@ export function rowsOf(result: Result): Row[] {
   const parents = new Set(result.rows.map((r) => r.parentKey).filter(Boolean));
   const evidence = new Map(result.evidence.map((e) => [e.key, e]));
   const lineage = (key: string) => {
-    const chain = [];
-    for (let row = byKey.get(key); row; row = byKey.get(row.parentKey)) chain.unshift(row);
+    const chain: ResultRow[] = [];
+    // Stops at a row already seen, so a malformed cycle ends.
+    for (let row = byKey.get(key); row && !chain.includes(row); row = byKey.get(row.parentKey)) chain.unshift(row);
     return chain;
   };
   return result.rows

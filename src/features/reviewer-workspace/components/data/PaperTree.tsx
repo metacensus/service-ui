@@ -106,9 +106,8 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const presentation = demoConfigQuery.data?.schema_presentation;
 
-  const resultId = useQuery({ ...resultsQuery(topicId, runId ?? ""), enabled: Boolean(runId) }).data?.find(
-    (result) => result.paperId === paperId
-  )?.id;
+  const resultsListQuery = useQuery({ ...resultsQuery(topicId, runId ?? ""), enabled: Boolean(runId) });
+  const resultId = resultsListQuery.data?.find((result) => result.paperId === paperId)?.id;
   const rowsQuery = useQuery({ ...resultQuery(topicId, runId ?? "", resultId ?? ""), enabled: Boolean(resultId), select: rowsOf });
   // Where the paper's sources carry highlights, only the findings and result values with one; the fetched rows stay untouched.
   const highlighted = useMemo(() => (rowsQuery.data ?? []).some(hasHighlight), [rowsQuery.data]);
@@ -301,7 +300,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         selectedKey={selectedKeyText}
         onSelect={(next) => select(next)}
       />
-      {rowsQuery.isError && (
+      {(resultsListQuery.isError || rowsQuery.isError) && (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           Could not load rows for the selected paper.
         </div>
@@ -382,7 +381,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
           onOrderChange={setTreeOrder}
         />
       </div>
-      {rowsQuery.isLoading && <LoadingState label="Loading findings" className="mt-6" />}
+      {(resultsListQuery.isLoading || rowsQuery.isLoading) && <LoadingState label="Loading findings" className="mt-6" />}
       <PaperTreeMoreFilters
         fieldGroups={fieldGroups}
         fieldFilter={fieldFilter}
