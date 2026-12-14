@@ -1,6 +1,7 @@
 import { SignPrompt } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
 import { useCanSign } from "@/hooks/useCanSign";
+import { formatDate } from "@/lib/date";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { topicVotesQuery } from "@/hooks/useProps";
 import type { PropRecord } from "@metacensus/library-api";
@@ -18,7 +19,6 @@ import {
   useToast,
 } from "@metacensus/library-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { type FormEvent, useState } from "react";
 import type { PaperRow } from "../data/papers";
 import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
@@ -56,7 +56,7 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
               level={3}
               title={screening.label}
               meta={[
-                prop.recorded && `Proposed ${format(new Date(prop.recorded), "d MMM yyyy")}`,
+                prop.recorded && `Proposed ${formatDate(prop.recorded)}`,
                 votes.data && tallyLine(votes.data, prop.id),
               ]
                 .filter(Boolean)
