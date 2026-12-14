@@ -20,6 +20,7 @@ import { useSearchParams } from "@/lib/next-navigation-compat";
 import {
   parseReviewOrigin,
   unitHrefWithOrigin,
+  withRun,
 } from "@/features/reviewer-workspace/model/returnContext";
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewWorkspaceMenu from "@/features/reviewer-workspace/components/ReviewWorkspaceMenu";
@@ -37,7 +38,7 @@ import {
   type ReviewTaskRow,
 } from "@/features/reviewer-workspace/model/reviewTasks";
 import type { ReviewTaskKind } from "@/features/reviewer-workspace/data/reviewIndex";
-import { useSelectedRun } from "@/features/extraction";
+import { useRunParam, useSelectedRun } from "@/features/extraction";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import {
@@ -70,6 +71,7 @@ const TopicReview = ({ params }: Props) => {
     open: boolean
   ) => setExpansionValue({ ...expansion, [part]: { ...expansion[part], [kind]: open } });
 
+  const runParam = useRunParam();
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
@@ -129,7 +131,7 @@ const TopicReview = ({ params }: Props) => {
   const emptyWorkingSet = landing?.scope.emptyWorkingSet ?? false;
   const listedCount =
     landing?.sections.reduce((n, s) => n + s.ambiguous.length + s.confident.length, 0) ?? 0;
-  const taskHref = (row: ReviewTaskRow) => unitHrefWithOrigin(base, row.task.id, origin);
+  const taskHref = (row: ReviewTaskRow) => unitHrefWithOrigin(base, row.task.id, origin, runParam);
   const decided = useMemo(
     () => (landing ? decidedTaskHistory(landing.rows, actions, reviewSeed) : []),
     [landing, actions, reviewSeed]
@@ -148,7 +150,7 @@ const TopicReview = ({ params }: Props) => {
   );
 
   const startNext = landing?.next ? routerLink(taskHref(landing.next)) : null;
-  const dataTable = routerLink(`${base}/data?mode=table`);
+  const dataTable = routerLink(withRun(`${base}/data?mode=table`, runParam));
 
   return (
     <div>

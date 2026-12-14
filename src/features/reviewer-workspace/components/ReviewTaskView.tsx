@@ -11,6 +11,7 @@ import {
 import { ReviewLayout, type PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useMemo, useState } from "react";
 import { useRouter } from "@/lib/next-navigation-compat";
+import { useRunParam } from "@/features/extraction";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
   ReviewTaskDetail,
@@ -107,6 +108,7 @@ const ReviewTaskView = ({
   addComment,
 }: ReviewTaskViewProps) => {
   const router = useRouter();
+  const runParam = useRunParam();
   const paperId = doc.paper_id;
   const n = detail.questions.length;
   const single = n === 1;
@@ -200,7 +202,7 @@ const ReviewTaskView = ({
     ) {
       const next = nextUndecidedTask(queue, includeNonAmbiguous, detail.id);
       router.push(
-        next ? unitHrefWithOrigin(base, next.task.id, origin) : backHref,
+        next ? unitHrefWithOrigin(base, next.task.id, origin, runParam) : backHref,
       );
     }
   };
