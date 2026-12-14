@@ -26,9 +26,9 @@ export const papersQuery = (topicId: string) =>
     },
   });
 
-/** The publication a DOI or PMID names, stored on first lookup. */
-export const lookUpPublication = (lookup: PublicationCreateRequest) =>
-  apiClient.unsigned.createPublication(lookup);
+/** The publication an identifier resolves to, stored on first lookup. */
+export const lookUpPublication = (request: PublicationCreateRequest) =>
+  apiClient.unsigned.createPublication(request);
 
 export const addPaper = (topicId: string, publicationId: string) =>
   apiClient.createPaper({ topicId, content: { topicId, publicationId } });

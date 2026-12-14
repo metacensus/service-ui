@@ -1,4 +1,4 @@
-import type { Publication } from "@metacensus/library-api";
+import { Identifier_Scheme, type Publication } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -34,7 +34,10 @@ import { Papers } from "./Papers";
 const publication = (id: string, title: string): Publication => ({
   id,
   doi: `10.1/${id}`,
-  identifiers: [],
+  identifiers: [
+    { scheme: Identifier_Scheme.Doi, value: `10.1/${id}` },
+    { scheme: Identifier_Scheme.Pmid, value: "31452104" },
+  ],
   pmid: "31452104",
   title,
   journal: "J Sleep",
@@ -72,6 +75,7 @@ describe("the papers list", () => {
 
     expect(markup).toContain("Cannabis and sleep");
     expect(markup).toContain("Jane Smith");
+    expect(markup).toContain("DOI 10.1/b1 · PMID 31452104");
     expect(markup).toContain("Abstracts Gathered");
   });
 
@@ -90,6 +94,7 @@ describe("add paper", () => {
     const markup = render(new QueryClient(), <AddPaperForm topicId="t1" onDone={() => {}} />);
 
     expect(markup).toContain("Looked-up work");
+    expect(markup).toContain("DOI 10.1/b2 · PMID 31452104");
     expect(markup).toContain("What the trial found.");
     expect(markup).toContain("Add to topic");
   });
