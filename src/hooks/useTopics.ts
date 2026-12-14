@@ -1,18 +1,17 @@
 import { apiClient } from "@/lib/apiClient";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { Member } from "@metacensus/library-api";
-import type { Topic } from "../../types/Topic";
+import type { Member, TopicRecord } from "@metacensus/library-api";
 
 export const topicsQuery = queryOptions({
   queryKey: ["topics"],
-  queryFn: (): Promise<Topic[]> => apiClient.listTopics({}),
+  queryFn: (): Promise<TopicRecord[]> => apiClient.listTopics({}),
 });
 
 /** The topics `memberId` belongs to. */
 export const memberTopicsQuery = (memberId: string | undefined) =>
   queryOptions({
     queryKey: ["topics", "member", memberId],
-    queryFn: (): Promise<Topic[]> => apiClient.listTopics({ memberId }),
+    queryFn: (): Promise<TopicRecord[]> => apiClient.listTopics({ memberId }),
     enabled: !!memberId,
   });
 
@@ -21,7 +20,7 @@ export const useTopics = () => useQuery(topicsQuery);
 export const useTopic = (topicId: string) =>
   useQuery({
     queryKey: [`topic-details-${topicId}`],
-    queryFn: (): Promise<Topic> => apiClient.getTopic({ topicId }),
+    queryFn: (): Promise<TopicRecord> => apiClient.getTopic({ topicId }),
   });
 
 export type NamedMember = Member & { name: string };
