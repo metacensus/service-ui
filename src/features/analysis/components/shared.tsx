@@ -1,7 +1,34 @@
 import { CheckIcon, PlusIcon, ProgressIcon, StatusChip } from "@metacensus/library-ui";
-import { stateLabel, type EvidenceQuestion, type QuestionState } from "../model/evidenceQuestion";
+import { Link } from "@tanstack/react-router";
+import { stateLabel, walkStart, type EvidenceQuestion, type QuestionState } from "../model/evidenceQuestion";
 
 export type Person = { id: string; name: string };
+
+/** The question's text, linked to its walk. */
+export const QuestionLink = ({
+  topicId,
+  question,
+  userId,
+}: {
+  topicId: string;
+  question: EvidenceQuestion;
+  userId: string | undefined;
+}) => {
+  const start = walkStart(question, userId);
+  const params = { topicId, questionId: question.id };
+  return start.to === "paper" ? (
+    <Link
+      to="/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId"
+      params={{ ...params, paperId: start.paperId }}
+    >
+      {question.text}
+    </Link>
+  ) : (
+    <Link to="/topics/$topicId/topic-analysis/questions/$questionId/answer" params={params}>
+      {question.text}
+    </Link>
+  );
+};
 
 export const referenceCount = (n: number) => `${n} ${n === 1 ? "reference" : "references"}`;
 

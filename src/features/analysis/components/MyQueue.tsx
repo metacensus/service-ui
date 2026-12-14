@@ -1,12 +1,12 @@
 import { Card, EmptyState } from "@metacensus/library-ui";
 import { categoryHues } from "../model/colour";
 import { heldBy, type EvidenceQuestion } from "../model/evidenceQuestion";
-import { CategoryMark, referenceCount, StateChip } from "./shared";
+import { CategoryMark, QuestionLink, referenceCount, StateChip } from "./shared";
 
-type Props = { questions: readonly EvidenceQuestion[]; userId: string | undefined };
+type Props = { topicId: string; questions: readonly EvidenceQuestion[]; userId: string | undefined };
 
 /** The signed-in member's questions, open ones first; listed, not dealt. */
-const MyQueue = ({ questions, userId }: Props) => {
+const MyQueue = ({ topicId, questions, userId }: Props) => {
   const hues = categoryHues(questions);
   const { open, answered } = heldBy(questions, userId);
   const queue = [
@@ -23,7 +23,7 @@ const MyQueue = ({ questions, userId }: Props) => {
           <Card
             as="div"
             level={3}
-            title={q.text}
+            title={<QuestionLink topicId={topicId} question={q} userId={userId} />}
             status={<StateChip state={state} />}
             meta={referenceCount(q.paperIds.length)}
             tags={<CategoryMark category={q.category} hue={hues.get(q.category)!} />}

@@ -1,16 +1,13 @@
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
+import type { EvidenceQuestion } from "./evidenceQuestion";
 import type { ExtractionValue, ProtocolElement } from "@/features/extraction";
 
 // The evidence review's records, as
 // https://github.com/metacensus/service-ui-app/issues/111#issuecomment-7686443215 shapes them.
 
 /** The part of a topic's evidence question the review walks: its text and the
- *  papers it rests on, as `ListPapers`'s paper ids, in order. */
-export type ReviewQuestion = {
-  questionId: string;
-  text: string;
-  paperIds: string[];
-};
+ *  papers it rests on, in order. */
+export type ReviewQuestion = Pick<EvidenceQuestion, "id" | "text" | "paperIds">;
 
 /** The protocol's elements a question reads, and one paper's values for
  *  them with the passages each was read from. */

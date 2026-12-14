@@ -2,6 +2,7 @@ import type { Author } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { queryOptions } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
+import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
 import type {
   CriterionAnswer,
   EvidenceGrade,
@@ -21,8 +22,8 @@ const key = (topicId: string, ...rest: string[]) => ["evidence-review", topicId,
 
 export const reviewQuestionQuery = (topicId: string, questionId: string) =>
   queryOptions({
-    queryKey: key(topicId, "question", questionId),
-    queryFn: async (): Promise<ReviewQuestion | null> => null,
+    ...evidenceQuestionsQuery(topicId),
+    select: (questions): ReviewQuestion | null => questions.find((q) => q.id === questionId) ?? null,
   });
 
 export const criteriaQuery = (topicId: string, questionId: string) =>

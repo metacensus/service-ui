@@ -56,6 +56,7 @@ import {
   reviewQuestionQuery,
 } from "../data/review";
 import { choose, type Choices } from "../model/review";
+import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
 import { criteria, data, grades, ordered, question } from "../model/fixtures";
 import { OverallStep, OverallStepPage } from "./OverallStep";
 import { PaperStep, PaperStepPage } from "./PaperStep";
@@ -280,7 +281,7 @@ describe("the review's pages, while no route serves the review", () => {
 
   it("walks a question with the answers it holds", () => {
     const client = new QueryClient();
-    client.setQueryData(reviewQuestionQuery("topc:1", "evq:1").queryKey, question);
+    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
     client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
     client.setQueryData(gradesQuery("topc:1").queryKey, grades);
     const html = renderToStaticMarkup(
@@ -302,7 +303,7 @@ describe("the review's pages, while no route serves the review", () => {
 
   it("goes to the next paper, then the overall answer, once a paper is answered", () => {
     const client = new QueryClient();
-    client.setQueryData(reviewQuestionQuery("topc:1", "evq:1").queryKey, question);
+    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
     client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
     const choices = answered(question.paperIds);
     const walk = (paperId: string) =>

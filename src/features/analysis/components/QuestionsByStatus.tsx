@@ -1,11 +1,16 @@
 import { EmptyState } from "@metacensus/library-ui";
 import { QUESTION_STATES, groupBy, stateLabel, stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
 import { categoryHues } from "../model/colour";
-import { CategoryMark, holderNames, referenceCount, StateChip, type Person } from "./shared";
+import { CategoryMark, holderNames, QuestionLink, referenceCount, StateChip, type Person } from "./shared";
 
-type Props = { questions: readonly EvidenceQuestion[]; people: readonly Person[] };
+type Props = {
+  topicId: string;
+  questions: readonly EvidenceQuestion[];
+  people: readonly Person[];
+  userId: string | undefined;
+};
 
-const QuestionsByStatus = ({ questions, people }: Props) => {
+const QuestionsByStatus = ({ topicId, questions, people, userId }: Props) => {
   const bands = groupBy(questions, QUESTION_STATES, stateOf);
   const hues = categoryHues(questions);
   return (
@@ -22,7 +27,9 @@ const QuestionsByStatus = ({ questions, people }: Props) => {
             <ul className="flex flex-col gap-2">
               {bands[state].map((q) => (
                 <li key={q.id} className="rounded-md border p-3" style={{ borderLeft: `4px solid ${hues.get(q.category)}` }}>
-                  <p>{q.text}</p>
+                  <p>
+                    <QuestionLink topicId={topicId} question={q} userId={userId} />
+                  </p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     <CategoryMark category={q.category} hue={hues.get(q.category)!} />
                     {` · ${referenceCount(q.paperIds.length)}`}

@@ -104,7 +104,7 @@ export function OverallStep({
             <h4 className="font-semibold">
               <Link
                 to="/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId"
-                params={{ topicId, questionId: question.questionId, paperId }}
+                params={{ topicId, questionId: question.id, paperId }}
               >
                 {titleOf(paperId)}
               </Link>

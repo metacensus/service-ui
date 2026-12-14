@@ -1,16 +1,13 @@
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
-import {
-  criteriaInOrder,
-  type EvidenceGrade,
-  type QuestionCriteria,
-  type QuestionData,
-  type ReviewQuestion,
-} from "./review";
+import type { EvidenceQuestion } from "./evidenceQuestion";
+import { criteriaInOrder, type EvidenceGrade, type QuestionCriteria, type QuestionData } from "./review";
 
-export const question: ReviewQuestion = {
-  questionId: "evq:1",
+export const question: EvidenceQuestion = {
+  id: "evq:1",
   text: "Does CYP2C19 genotype change clopidogrel response?",
+  category: "Pharmacogenomics",
   paperIds: ["papr:1", "papr:2"],
+  holders: [],
 };
 
 const levels = [

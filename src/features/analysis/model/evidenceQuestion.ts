@@ -47,6 +47,14 @@ export function heldBy(questions: readonly EvidenceQuestion[], userId: string | 
   };
 }
 
+/** Where a question's walk opens for a member: its first paper, or its overall answer once theirs is in or there is no paper. */
+export type WalkStart = { to: "paper"; paperId: string } | { to: "answer" };
+
+export function walkStart(q: EvidenceQuestion, userId: string | undefined): WalkStart {
+  const [first] = q.paperIds;
+  return first === undefined || stateFor(q, userId) === "answered" ? { to: "answer" } : { to: "paper", paperId: first };
+}
+
 export const categoriesOf = (questions: readonly EvidenceQuestion[]): string[] => [
   ...new Set(questions.map((q) => q.category)),
 ];
