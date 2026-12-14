@@ -128,6 +128,30 @@ describe("apiClient", () => {
   });
 });
 
+describe("apiClient timeout", () => {
+  const limits = () => vi.mocked(AbortSignal.timeout).mock.calls.map(([ms]) => ms);
+
+  it("gives a bodiless read 10 s", async () => {
+    const apiClient = await freshClient();
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 200 }));
+
+    await apiClient.getSelf({});
+
+    expect(limits()).toEqual([10_000]);
+  });
+
+  it("lengthens the limit with the body at 256 KiB/s", async () => {
+    const apiClient = await freshClient();
+    fetchMock.mockImplementation(async () => session("logged-in"));
+
+    await apiClient.login({ email: "a@b.c", password: "x".repeat(256 * 1024 * 30) });
+
+    const [ms] = limits();
+    expect(ms).toBeGreaterThan(40_000);
+    expect(ms).toBeLessThan(40_100);
+  });
+});
+
 describe("apiClient on a 401", () => {
   it("refreshes once and retries with the new token", async () => {
     const apiClient = await loggedInClient();

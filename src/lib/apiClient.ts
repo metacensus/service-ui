@@ -21,8 +21,16 @@ const exempt = new Set(
 export const is4xx = (error: unknown): boolean =>
   error instanceof ApiError && error.status >= 400 && error.status < 500;
 
+/** A request's limit: the base, plus its body at the floor rate, since an upload's bytes travel in the body. */
+const TIMEOUT_BASE_MS = 10_000;
+const TIMEOUT_BYTES_PER_SECOND = 256 * 1024;
+
+const timeoutFor = (body: BodyInit | null | undefined): number =>
+  TIMEOUT_BASE_MS +
+  (typeof body === "string" ? (body.length / TIMEOUT_BYTES_PER_SECOND) * 1000 : 0);
+
 const send: typeof globalThis.fetch = (input, init) =>
-  fetch(input, { ...init, signal: AbortSignal.timeout(10_000) });
+  fetch(input, { ...init, signal: AbortSignal.timeout(timeoutFor(init?.body)) });
 
 /**
  * The seam under the generated Client. A 401 refreshes once and retries with
