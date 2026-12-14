@@ -33,7 +33,6 @@ const lineOf = (screening?: (typeof SCREENINGS)[number]): string =>
 
 export const proposalLine = (prop: PropRecord | undefined): string => lineOf(prop && screeningOf(prop.type));
 
-/** Every line `proposalLine` gives, none proposed first. */
 export const PROPOSAL_LINES = [lineOf(), ...SCREENINGS.map(lineOf)];
 
 /**

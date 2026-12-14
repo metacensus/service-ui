@@ -11,7 +11,6 @@ type PapersProps = {
   onSubmit: () => void;
 };
 
-/** Each paper counted by its latest screening proposal, as the papers list names it. */
 const countByProposal = (papers: readonly PaperRow[], screening: readonly PropRecord[]) => {
   const screenings = byPaper(screening);
   const lines = papers.map((paper) => proposalLine(latestScreening(screenings.get(paper.id) ?? [])));

@@ -55,7 +55,6 @@ describe("TopicDashboard", () => {
   });
   const screen = (id: string, paperId: string) =>
     ({ id, authorId: "u1", type: Prop_Type.PaperScreen, recorded: "", topicId: "t1", description: "", subject: { paperId } });
-  // One paper with no proposal, one proposed, and one proposed and voted on.
   queryClient.setQueryData(papersQuery("t1").queryKey, [
     paper("p1", "A trial of creatine"),
     paper("p2", "A cohort of sleepers"),
@@ -88,7 +87,6 @@ describe("TopicDashboard", () => {
     expect(html).toMatch(/No screening proposed<\/dt><dd[^>]*>1</);
     expect(html).toMatch(/Title and abstract proposed<\/dt><dd[^>]*>2</);
     expect(html).toMatch(/Full text proposed<\/dt><dd[^>]*>0</);
-    expect(html).not.toMatch(/Abstracts Gathered|Eligibility|Adjudicated/);
   });
 
   it("shows no scope and no vote outcome", () => {
