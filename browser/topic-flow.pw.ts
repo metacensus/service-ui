@@ -18,5 +18,6 @@ test("on a phone the step bar keeps one row, scrolls sideways and shows the curr
   expect(last!.y).toBe(first!.y);
   expect(await bar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   await expect(current).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

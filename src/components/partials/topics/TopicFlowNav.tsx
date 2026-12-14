@@ -35,17 +35,20 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
   const onDashboard = pathname === dashboardHref;
   const nav = useRef<HTMLElement>(null);
 
-  // On a narrow screen the bar scrolls sideways; the current step scrolls into it.
+  // On a narrow screen the bar scrolls sideways, and only the bar scrolls to show the current step.
   useEffect(() => {
-    const current = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const bar = nav.current;
+    const current = bar?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!bar || !current) return;
+    const past = current.getBoundingClientRect().right - bar.getBoundingClientRect().right;
+    if (past > 0) bar.scrollLeft += past;
   }, [pathname]);
 
   return (
     <nav
       ref={nav}
       aria-label="Topic stages"
-      className="mt-6 flex items-center gap-3 overflow-x-auto"
+      className="mt-6 flex items-center gap-3 overflow-x-auto py-1"
     >
       <Link
         href={dashboardHref}
