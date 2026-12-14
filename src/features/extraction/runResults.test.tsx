@@ -70,7 +70,7 @@ describe("RunResults", () => {
     useQuery.mockReturnValue({ data: undefined, error: new ApiError("GET", "/topic/t1/run", status, ""), isPending: false, refetch: vi.fn() });
     const markup = view();
     expect(markup).toContain("Run results are not available yet.");
-    expect(markup).not.toContain("Try again");
+    expect(markup).not.toContain("could not be loaded");
   });
 
   it("says the topic has no run", () => {

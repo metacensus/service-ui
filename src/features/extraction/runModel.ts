@@ -26,7 +26,7 @@ export async function readRunResults(
 ): Promise<RunResultsData | undefined> {
   const runs = await reader.listRuns({ topicId });
   const run = runs.reduce<Run | undefined>(
-    (latest, r) => (latest === undefined || (r.recorded ?? "") > (latest.recorded ?? "") ? r : latest),
+    (latest, r) => (latest === undefined || Date.parse(r.recorded ?? "") > Date.parse(latest.recorded ?? "") ? r : latest),
     undefined,
   );
   if (!run) return undefined;

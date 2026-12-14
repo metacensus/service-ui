@@ -107,7 +107,7 @@ export function RunResults({ topicId, paperId, paperTitle, reader = runClient }:
   });
   if (isPending) return <LoadingState label="Loading the run's results" />;
   if (runResultsUnavailable(error))
-    return <EmptyState title="Run results are not available yet.">Check back once the API serves runs.</EmptyState>;
+    return <EmptyState title="Run results are not available yet.">Try again later.</EmptyState>;
   if (error) return <ErrorState onRetry={() => void refetch()}>The run's results could not be loaded.</ErrorState>;
   if (!data) return <EmptyState title="No run yet">This topic has no run to show.</EmptyState>;
   return <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} />;

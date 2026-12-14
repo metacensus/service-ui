@@ -1,5 +1,5 @@
 // The read calls of library-api#312's `UnsignedClient` for the run routes, as its
-// generated `ts/src/client.ts` writes them, over the app's session token. Deleted with
+// generated `ts/src/client.ts` writes them, over the app's session token, without the app's 401 refresh-and-retry that the generated client has. Deleted with
 // `./run.ts` when the app pins the release that holds them.
 import { ApiError, apiPrefix } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
