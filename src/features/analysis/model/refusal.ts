@@ -7,19 +7,35 @@ export type RefusalWords = {
   unavailable: string;
   fallback: string;
   missing?: readonly string[];
+  notMember?: string;
 };
 
 const detail = (error: string) => error.replace(/\.$/, "");
 
-/** A refused write, in words, from its `Failure.code`. */
-export function refusal(error: unknown, { unavailable, fallback, missing = [] }: RefusalWords): string {
+const FINAL = new Set([
+  "not_member",
+  "not_holder",
+  "submitted",
+  "incomplete",
+  "reason_omitted",
+  "guideline_invalid",
+  "invalid_content",
+]);
+
+/** A failure whose code answers the same however often it is asked; the
+ *  server codes its transient failures too (`internal`, `unavailable`). */
+export const isRefusal = (error: unknown) =>
+  error instanceof ApiError && FINAL.has(error.failure?.code ?? "");
+
+/** A refusal, in words, from its `Failure.code`. */
+export function refusal(error: unknown, { unavailable, fallback, missing = [], notMember }: RefusalWords): string {
   const failure = error instanceof ApiError ? error.failure : undefined;
   if (error instanceof ApiError && !failure && error.status === 404) return "This question no longer exists.";
   switch (failure?.code) {
     case "unimplemented":
       return unavailable;
     case "not_member":
-      return "Only the topic's members can answer this question.";
+      return notMember ?? "Only the topic's members can answer this question.";
     case "not_holder":
       return "Hold this question to answer it.";
     case "submitted":

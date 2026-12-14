@@ -1,7 +1,7 @@
 import { ApiError } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { HOLD_WORDS } from "../hooks/useEvidenceQuestions";
-import { refusal } from "./refusal";
+import { isRefusal, refusal } from "./refusal";
 
 const words = { unavailable: "Not available yet.", fallback: "Try again." };
 
@@ -54,5 +54,15 @@ describe("refusal", () => {
   it("words a hold's refusal in the hold's own words", () => {
     expect(refusal(refused(501, "unimplemented"), HOLD_WORDS)).toBe("Claiming is not available yet.");
     expect(refusal(new Error("boom"), HOLD_WORDS)).toBe("We couldn't save that. Try again.");
+  });
+});
+
+describe("isRefusal", () => {
+  it("holds for a final code, and not for a transient or unserved one, or none", () => {
+    expect(isRefusal(refused(403, "not_member"))).toBe(true);
+    expect(isRefusal(refused(500, "internal"))).toBe(false);
+    expect(isRefusal(refused(503, "unavailable"))).toBe(false);
+    expect(isRefusal(refused(501, "unimplemented"))).toBe(false);
+    expect(isRefusal(new ApiError("GET", "/api/topic/t1/question", 404, ""))).toBe(false);
   });
 });
