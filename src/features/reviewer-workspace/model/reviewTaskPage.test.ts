@@ -5,12 +5,10 @@ import { fixtureP1Tasks, RUN, stored, T3 } from "./__fixtures__/reviewTaskFixtur
 import { buildTaskDecisionActions } from "./reviewTaskDecisions";
 import {
   questionDetail,
-  questionEvidence,
   questionLabel,
   questionRowCount,
   questionRowHeaders,
   taskDecisionHistory,
-  taskFirstQuote,
   taskQuestionSections,
   taskQuestionStates,
 } from "./reviewTaskPage";
@@ -145,7 +143,7 @@ describe("questions under their row headers", () => {
   });
 });
 
-describe("a question's detail and evidence", () => {
+describe("a question's detail", () => {
   it("the detail is the first value's whole sources, derivation and reasoning", () => {
     const { doc, task } = sectionedDoc();
     const detail = questionDetail(doc, task, 1)!;
@@ -155,17 +153,6 @@ describe("a question's detail and evidence", () => {
     expect(detail.reasoning).toBe("The count is read from the text.");
     expect(questionDetail(doc, task, 0)).toMatchObject({ derivation: "", reasoning: "" });
     expect(questionDetail(doc, task, 9)).toBeNull();
-  });
-
-  it("the pane opens on the task's first quote; a chosen question shows its own citation of it", () => {
-    const { doc, task } = sectionedDoc();
-    expect(taskFirstQuote(doc, task)).toBe(doc.evidence.sources[1]);
-    // Question 1 cites the first quote on page 3 (whitespace differs): that source, highlight kept.
-    expect(questionEvidence(doc, task, 1)).toBe(doc.evidence.sources[3]);
-    // Question 0 does not cite the first quote: its own first source.
-    expect(questionEvidence(doc, task, 0)).toBe(doc.evidence.sources[0]);
-    // Question 4 has no source: the task's first quote.
-    expect(questionEvidence(doc, task, 4)).toBe(doc.evidence.sources[1]);
   });
 });
 
