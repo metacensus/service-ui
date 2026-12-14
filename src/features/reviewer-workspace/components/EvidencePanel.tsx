@@ -32,8 +32,7 @@ const EvidencePanel = ({
 }: EvidencePanelProps) => {
   const [tab, setTab] = useState<Tab>(pdfAvailable === false ? "source" : "pdf");
   // No URL yet: the caller is still finding the paper's file.
-  const fetched = usePdfFile(pdfAvailable === false ? "" : pdfUrl);
-  const pdf = pdfAvailable === false ? "missing" : fetched;
+  const pdf = usePdfFile(pdfAvailable === false ? "" : pdfUrl || undefined);
   // The reader opens at the cited page at once; the anchor, measured on the
   // file's own pages, follows and moves it to the passage. A measurement
   // counts only for the source and file it was taken on.

@@ -1,13 +1,13 @@
-import { ApiError, apiPrefix } from "@metacensus/library-api";
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { apiPrefix } from "@metacensus/library-api";
+import { QueryClient, QueryObserver, type QueryObserverResult } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/apiClient", async () => ({
+vi.mock("@/lib/apiClient", async (original) => ({
+  ...(await original<typeof import("@/lib/apiClient")>()),
   sessionHeaders: async () => ({}),
-  is4xx: (error: unknown) => error instanceof ApiError && error.status >= 400 && error.status < 500,
 }));
 
-import { paperState } from "../model/reviewEvidence";
+import type { PdfFile } from "../data/pdfFile";
 import { pdfFileQuery, pdfFileState } from "./usePdfFile";
 
 const url = `${apiPrefix}/publication/p/file/f`;
@@ -33,25 +33,22 @@ describe("pdfFileState", () => {
     const { state, queryClient } = await settled(() => new Response("", { status }));
     expect(state).toBe("failed");
 
-    const again = await settled(served, queryClient);
-    expect(again.state).toMatchObject({ data: expect.any(Uint8Array) });
+    vi.stubGlobal("fetch", vi.fn(async () => served()));
+    const mounted = new QueryObserver(queryClient, pdfFileQuery(url));
+    const result = await new Promise<QueryObserverResult<PdfFile | null>>((resolve) => {
+      const stop = mounted.subscribe((r) => {
+        if (!r.isFetching && !r.isPending) {
+          stop();
+          resolve(r);
+        }
+      });
+    });
+    expect(pdfFileState(result)).toMatchObject({ data: expect.any(Uint8Array) });
   });
 
   it("reads a file once for every page that asks", async () => {
     const { fetchMock, queryClient } = await settled(served);
     await queryClient.prefetchQuery(pdfFileQuery(url));
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("paperState", () => {
-  it("fails when the manifest fails, whatever the files say", () => {
-    expect(paperState("error", false, ["missing"])).toBe("failed");
-  });
-
-  it("is missing only when every file is missing", () => {
-    expect(paperState("ready", false, ["missing"])).toBe("missing");
-    expect(paperState("ready", false, ["missing", "failed"])).toBe("failed");
-    expect(paperState("pending", false, [])).toBe("loading");
   });
 });

@@ -16,7 +16,8 @@ export type PdfFileState = PdfFile | "loading" | "missing" | "failed";
 export const pdfFileState = (result: QueryObserverResult<PdfFile | null>): PdfFileState =>
   result.isPending ? "loading" : result.isError ? "failed" : (result.data ?? "missing");
 
-/** The state of the PDF at `url`; `loading` while there is no url yet. */
-export function usePdfFile(url: string): PdfFileState {
-  return pdfFileState(useQuery({ ...pdfFileQuery(url), enabled: !!url }));
+/** The state of the PDF at `url`: `loading` while `url` is undefined, the caller still finding it, and `missing` for "", where it knows there is none. */
+export function usePdfFile(url: string | undefined): PdfFileState {
+  const state = pdfFileState(useQuery({ ...pdfFileQuery(url ?? ""), enabled: !!url }));
+  return url === "" ? "missing" : state;
 }
