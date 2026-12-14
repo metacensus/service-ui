@@ -1,53 +1,44 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { ApiError, type AnalysisSpec } from "@metacensus/library-api";
-import { apiClient } from "@/lib/apiClient";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ApiError } from "@metacensus/library-api";
 import type { AgentReply } from "../chat/seam";
 import type { ChatThread } from "../chat/thread";
-import { SANDBOXES } from "../entry/model";
-import { analysesQuery } from "../entry/useExplorations";
-import { runFailure } from "../run/RunButton";
-import { useSandbox } from "../run/useSandbox";
 import type { Proposed } from "../shell/section";
 import { changesOf } from "../spec/changes";
 import { contentOf, type SpecContent, type SpecPatch } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
-import { linesOf, picked, statusOf, whole, type Marks } from "./model";
+import { changesModel, linesOf, picked, statusOf, whole, type Marks } from "./model";
 import { ProposalBlock } from "./ProposalBlock";
 
 /** How long the controls an Apply wrote flash in the member's colour, in ms. */
 export const FLASH_MS = 1000;
 
+/** What an applied change to the model leaves the member to do. */
+export const CONFIRM_THEN_RUN = "The model changed, so this revision is not confirmed yet. Confirm the studies below, then run it.";
+
 type Proposal = Extract<AgentReply, { kind: "proposal" }>;
 
-type Acted = { status: "applied"; count: number; previous: SpecContent } | { status: "dismissed" };
-
-export const NOT_CONFIRMED = "Applied. Confirm the studies on this revision, then run it.";
-export const NO_SANDBOX = "Applied. Choose a sandbox in the chat's header to run it.";
+type Acted =
+  /** `revision` is the one the Apply wrote; its Undo stands only while that revision is the latest. */
+  | { status: "applied"; count: number; previous: SpecContent; revision: number | undefined; note?: string }
+  | { status: "dismissed" };
 
 const writeFailure = (error: unknown) =>
-  `The proposal was not applied: ${error instanceof ApiError ? (error.failure?.error ?? error.message) : "the write failed"}.`;
+  `The change was not saved: ${error instanceof ApiError ? (error.failure?.error ?? error.message) : "the write failed"}.`;
 
 /** The chat's proposals: which one is live, what each became, and what the
  *  canvas marks for them. Each previews, applies and undoes through the spec hook. */
-export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle): {
+export function useProposals(chat: ChatThread, spec: SpecHandle): {
   /** Draws the proposal at `index` of the thread. */
   block: (reply: Proposal, index: number) => ReactNode;
   marks: Marks;
 } {
-  const queryClient = useQueryClient();
   const { thread } = useSyncExternalStore(chat.subscribe, chat.getState);
   const newest = thread.reduce((last, entry, i) => (entry.from === "agent" && entry.reply.kind === "proposal" ? i : last), -1);
   const [acted, setActed] = useState<ReadonlyMap<number, Acted>>(new Map());
   const [busy, setBusy] = useState<number>();
   const [failure, setFailure] = useState<{ index: number; text: string }>();
   const [applied, setApplied] = useState<Proposed>();
-  const sandbox = useSandbox(topicId, spec.latest?.id ?? "");
-
-  // The spec without a preview, which each proposal is read against.
-  const rest = useRef<SpecContent>(undefined);
-  if (!spec.view?.proposed) rest.current = spec.view?.content;
-  const base = rest.current;
+  const base = spec.content;
 
   useEffect(() => {
     if (!applied) return;
@@ -63,23 +54,11 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
       return map;
     });
 
-  const run = async (saved: AnalysisSpec): Promise<string | undefined> => {
-    const kind = SANDBOXES.find((s) => s.value === sandbox)?.kind;
-    if (saved.confirmation?.revision !== saved.revision) return NOT_CONFIRMED;
-    if (kind === undefined) return NO_SANDBOX;
-    try {
-      const analysis = await apiClient.unsigned.createAnalysis({ topicId, analysisSpecId: saved.id, specRevision: saved.revision, sandbox: kind });
-      queryClient.setQueryData(analysesQuery(topicId).queryKey, (old) => [...(old ?? []), analysis]);
-    } catch (error) {
-      return runFailure(error);
-    }
-  };
-
-  /** Writes a patch over the spec and marks the block `next`, unless a newer
-   *  revision was met first, which the spec hook says. */
-  const write = async (index: number, patch: SpecPatch, next: (previous: SpecContent) => Acted | undefined, andRun = false) => {
-    const previous = base;
-    if (!previous) return;
+  /** Writes a patch over the spec and marks the block with what `next` makes
+   *  of the revision written, unless a newer revision was met first, which the
+   *  spec hook says. */
+  const write = async (index: number, patch: SpecPatch, next: (previous: SpecContent, revision: number | undefined) => Acted | undefined) => {
+    if (!base) return;
     setBusy(index);
     setFailure(undefined);
     spec.preview(undefined);
@@ -87,10 +66,8 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
       const outcome = await spec.write(patch);
       if (outcome.kind === "stale") return;
       const written = outcome.kind === "held" ? outcome.draft : contentOf(outcome.spec);
-      setApplied(changesOf(previous, written));
-      act(index, next(previous));
-      const ran = andRun && outcome.kind !== "held" ? await run(outcome.spec) : undefined;
-      if (ran) setFailure({ index, text: ran });
+      setApplied(changesOf(base, written));
+      act(index, next(base, outcome.kind === "held" ? undefined : outcome.spec.revision));
     } catch (error) {
       setFailure({ index, text: writeFailure(error) });
     } finally {
@@ -100,19 +77,29 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
 
   const block = (reply: Proposal, index: number) => {
     const done = acted.get(index);
+    const undoable = done?.status === "applied" && done.revision === spec.latest?.revision;
     return (
       <ProposalBlock
         effect={reply.effect}
         lines={base ? linesOf(base, reply.patch) : []}
         status={statusOf(index, newest, done?.status)}
         applied={done?.status === "applied" ? done.count : undefined}
+        note={done?.status === "applied" ? done.note : undefined}
         busy={busy === index}
+        saving={spec.saving}
         failure={failure?.index === index ? failure.text : undefined}
         onPreview={(ticked) => spec.preview(ticked && base ? picked(base, reply.patch, ticked) : undefined)}
-        onApply={(ticked, andRun) =>
-          base && void write(index, picked(base, reply.patch, ticked), (previous) => ({ status: "applied", count: ticked.length, previous }), andRun)
+        onApply={(ticked) =>
+          base &&
+          void write(index, picked(base, reply.patch, ticked), (previous, revision) => ({
+            status: "applied",
+            count: ticked.length,
+            previous,
+            revision,
+            note: changesModel(ticked) ? CONFIRM_THEN_RUN : undefined,
+          }))
         }
-        onUndo={() => done?.status === "applied" && void write(index, whole(done.previous), () => undefined)}
+        onUndo={undoable ? () => void write(index, whole(done.previous), () => undefined) : undefined}
         onDismiss={() => act(index, { status: "dismissed" })}
         onRestore={() => act(index, undefined)}
       />

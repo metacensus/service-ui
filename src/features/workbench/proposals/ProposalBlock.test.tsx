@@ -12,6 +12,7 @@ const props = (over: Partial<ProposalBlockProps> = {}): ProposalBlockProps => ({
   ],
   status: "live",
   busy: false,
+  saving: false,
   onPreview: none,
   onApply: none,
   onUndo: none,
@@ -37,11 +38,10 @@ describe("a live proposal", () => {
     expect(html).toMatch(/>Apply</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>Preview</);
     expect(html).toMatch(/>Dismiss</);
-    expect(html).not.toContain("Apply and run");
   });
 
-  it("offers Apply and run when it changes the model", () => {
-    expect(render({ lines: [{ part: Part.Step, key: "s1", kind: Kind.Changed }] })).toContain("Apply and run");
+  it("applies nothing while the spec is saving", () => {
+    expect(render({ saving: true })).toMatch(/disabled="">Apply</);
   });
 });
 
@@ -50,6 +50,12 @@ describe("a proposal no longer live", () => {
     const html = render({ status: "applied", applied: 1 });
     expect(html).toMatch(/Applied 1 change ·.*>Undo</);
     expect(html).not.toContain("checkbox");
+  });
+
+  it("says what an applied change leaves to do, and offers no Undo once a newer revision stands", () => {
+    const html = render({ status: "applied", applied: 1, note: "Confirm the studies below, then run it.", onUndo: undefined });
+    expect(html).toContain("Confirm the studies below, then run it.");
+    expect(html).not.toContain("Undo");
   });
 
   it("folds once dismissed to Restore", () => {

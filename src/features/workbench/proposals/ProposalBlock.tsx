@@ -3,7 +3,7 @@ import type { AnalysisSpec_Change } from "@metacensus/library-api";
 import { Button, Checkbox, Notice } from "@metacensus/library-ui";
 import { ChatBlock } from "../shell/ChatPane";
 import { plural } from "../your-data/model";
-import { changesModel, idOf, lineText, type Status } from "./model";
+import { idOf, lineText, type Status } from "./model";
 
 export type ProposalBlockProps = {
   /** The proposal's effect on the studies that can be pooled and left out, as the agent states it. */
@@ -13,28 +13,46 @@ export type ProposalBlockProps = {
   status: Status;
   /** How many changes its Apply wrote. */
   applied?: number;
+  /** What its Apply leaves the member to do. */
+  note?: string;
   /** A write of this proposal is in flight. */
   busy: boolean;
+  /** A write of the spec is in flight, so nothing applies over it. */
+  saving: boolean;
   failure?: string;
   /** Puts the ticked changes in view on the canvas, or, with undefined, the spec alone. */
   onPreview: (ticked: readonly AnalysisSpec_Change[] | undefined) => void;
-  onApply: (ticked: readonly AnalysisSpec_Change[], run: boolean) => void;
-  onUndo: () => void;
+  onApply: (ticked: readonly AnalysisSpec_Change[]) => void;
+  /** Given while the revision its Apply wrote is still the latest. */
+  onUndo?: () => void;
   onDismiss: () => void;
   onRestore: () => void;
 };
 
 export const titleOf = (lines: readonly unknown[]) => `Proposal · ${plural(lines.length, "change", "changes")}`;
 
-/** A folded block: what became of the proposal, and the one way back. */
-const Folded = ({ text, action, onAction, busy, failure }: { text: string; action: string; onAction: () => void; busy: boolean; failure?: string }) => (
+/** A folded block: what became of the proposal, and the way back while there is one. */
+const Folded = ({ text, action, onAction, disabled, note, failure }: {
+  text: string;
+  action: string;
+  onAction?: () => void;
+  disabled: boolean;
+  note?: string;
+  failure?: string;
+}) => (
   <ChatBlock edge="agent" label="Proposal">
     <p className="flex items-center gap-1">
-      {text} ·
-      <Button variant="text" size="compact" disabled={busy} onClick={onAction}>
-        {action}
-      </Button>
+      {text}
+      {onAction && (
+        <>
+          {" ·"}
+          <Button variant="text" size="compact" disabled={disabled} onClick={onAction}>
+            {action}
+          </Button>
+        </>
+      )}
     </p>
+    {note && <p>{note}</p>}
     {failure && <Notice tone="alert">{failure}</Notice>}
   </ChatBlock>
 );
@@ -42,10 +60,19 @@ const Folded = ({ text, action, onAction, busy, failure }: { text: string; actio
 /** One proposal in the chat: live, it offers its changes; otherwise it says
  *  what became of it. */
 export function ProposalBlock(props: ProposalBlockProps) {
-  const { effect, lines, status, applied = 0, busy, failure, onUndo, onRestore } = props;
+  const { effect, lines, status, applied = 0, note, busy, saving, failure, onUndo, onRestore } = props;
   if (status === "applied")
-    return <Folded text={`Applied ${plural(applied, "change", "changes")}`} action="Undo" onAction={onUndo} busy={busy} failure={failure} />;
-  if (status === "dismissed") return <Folded text="Proposal dismissed" action="Restore" onAction={onRestore} busy={busy} />;
+    return (
+      <Folded
+        text={`Applied ${plural(applied, "change", "changes")}`}
+        action="Undo"
+        onAction={onUndo}
+        disabled={busy || saving}
+        note={note}
+        failure={failure}
+      />
+    );
+  if (status === "dismissed") return <Folded text="Proposal dismissed" action="Restore" onAction={onRestore} disabled={busy} />;
   if (status === "superseded")
     return (
       <ChatBlock edge="agent" label="Proposal">
@@ -60,7 +87,7 @@ export function ProposalBlock(props: ProposalBlockProps) {
 /** The live proposal: its changes, each ticked to apply, and its effect.
  *  Hovering it, focusing it or pressing Preview puts it in view on the
  *  canvas; Enter on the block applies it and Escape unpins it. */
-function Live({ effect, lines, busy, failure, onPreview, onApply, onDismiss }: ProposalBlockProps) {
+function Live({ effect, lines, busy, saving, failure, onPreview, onApply, onDismiss }: ProposalBlockProps) {
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -78,14 +105,15 @@ function Live({ effect, lines, busy, failure, onPreview, onApply, onDismiss }: P
   useEffect(() => () => void (shown.current && onPreview(undefined)), []);
 
   const title = titleOf(lines);
-  const apply = (run: boolean) => ticked.length > 0 && !busy && onApply(ticked, run);
+  const blocked = busy || saving || ticked.length === 0;
+  const apply = () => !blocked && onApply(ticked);
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       setPinned(false);
       setFocused(false);
     } else if (event.key === "Enter" && event.target === event.currentTarget) {
       event.preventDefault();
-      apply(false);
+      apply();
     }
   };
   const blur = (event: FocusEvent<HTMLDivElement>) => {
@@ -128,14 +156,9 @@ function Live({ effect, lines, busy, failure, onPreview, onApply, onDismiss }: P
         </ul>
         <p>{effect}</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="compact" disabled={busy || ticked.length === 0} onClick={() => apply(false)}>
+          <Button size="compact" disabled={blocked} onClick={apply}>
             Apply
           </Button>
-          {changesModel(lines) && (
-            <Button size="compact" variant="secondary" disabled={busy || ticked.length === 0} onClick={() => apply(true)}>
-              Apply and run
-            </Button>
-          )}
           <Button size="compact" variant="secondary" aria-pressed={pinned} onClick={() => setPinned(!pinned)}>
             Preview
           </Button>

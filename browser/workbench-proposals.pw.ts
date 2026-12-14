@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import type { AgentReply } from "../src/features/workbench/chat/seam";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { NOT_CONFIRMED } from "../src/features/workbench/proposals/useProposals";
+import { CONFIRM_THEN_RUN } from "../src/features/workbench/proposals/useProposals";
 import { yourDataFixture } from "../src/features/workbench/your-data/fixtures";
 import { axe, expect, test } from "./app";
 
@@ -150,12 +150,58 @@ test("a newer proposal supersedes the older, and only the newer previews", async
   await expect(yourData).toHaveCSS("opacity", "0.45");
 });
 
-test("a proposal to the model offers Apply and run, which applies it and says why it cannot run yet", async ({ page }) => {
+test("a proposal to the model applies, then leads the member to confirm the studies and run them", async ({ page }) => {
   const { block, latest } = await open(page, [STEP]);
-  await block.getByRole("button", { name: "Apply and run" }).click();
+  await expect(block.getByRole("button", { name: "Apply and run" })).toHaveCount(0);
+  await block.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(block).toContainText("Applied 1 change");
-  await expect(block).toContainText(NOT_CONFIRMED);
+  await expect(block).toContainText(CONFIRM_THEN_RUN);
   expect(latest().plan[0]?.params[0]?.value).toBe("fixed");
+
+  const studies = page.getByRole("region", { name: "Studies" });
+  await expect(studies).toContainText("Not confirmed");
+  await expect(studies.getByRole("button", { name: /^Confirm/ })).toBeVisible();
+});
+
+test("Undo stands only while the revision the Apply wrote is the latest", async ({ page }) => {
+  const { block, yourData, latest } = await open(page);
+  await block.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(block.getByRole("button", { name: "Undo" })).toBeVisible();
+
+  await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
+  await page.getByRole("checkbox", { name: /response/ }).click();
+  await expect(yourData.getByRole("button", { name: /Outcome toxicity, response/ })).toBeVisible();
+  expect(latest().revision).toBe(5);
+  await expect(block).toContainText("Applied 2 changes");
+  await expect(block.getByRole("button", { name: "Undo" })).toHaveCount(0);
+});
+
+test("a previewed step takes the agent fill with one pulse of its ring, and the rest dims over 120ms", async ({ page }) => {
+  const { block, yourData } = await open(page, [STEP]);
+  await block.hover();
+  const step = page.getByRole("region", { name: "Agent's model" }).locator("li[data-proposed]");
+  await expect(step).toHaveCSS("animation-name", "wb-ring");
+  await expect(step).toHaveCSS("animation-iteration-count", "1");
+  await expect(yourData).toHaveCSS("opacity", "0.45");
+  await expect(yourData).toHaveCSS("transition-duration", "0.12s");
+});
+
+test.describe("under reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("a previewed step keeps its fill without the pulse, and an Apply does not flash", async ({ page }) => {
+    const { block, yourData } = await open(page, [STEP, MEASURE]);
+    await block.hover();
+    const step = page.getByRole("region", { name: "Agent's model" }).locator("li[data-proposed]");
+    await expect(step).toHaveCSS("outline-style", "solid");
+    await expect(step).toHaveCSS("animation-name", "none");
+
+    const chat = page.getByRole("complementary", { name: "Stats agent" });
+    await chat.getByRole("textbox", { name: "Message the agent" }).fill("And the measure?");
+    await chat.getByRole("button", { name: "Send" }).click();
+    await block.last().getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(yourData.locator("[data-applied]").first()).toHaveCSS("animation-name", "none");
+  });
 });
 
 test("tabbing to a proposal previews it, Escape unpins it, and Enter on it applies it", async ({ page }) => {

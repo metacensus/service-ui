@@ -21,6 +21,7 @@ describe("the canvas", () => {
     const spec: SpecHandle = {
       view: store.view(),
       latest,
+      content: store.content(),
       write: store.write,
       preview: store.preview,
       saving: false,
@@ -37,8 +38,8 @@ describe("the canvas", () => {
     expect(markup).toMatch(/<h1[^>]*>Risk by dose, adults<\/h1>/);
     expect(markup).toContain("Risk ratio");
     expect(markup).toContain("was Odds ratio");
-    expect(markup.match(/ data-proposed=/g)).toHaveLength(1);
-    expect(markup).toMatch(/ data-proposed=[^>]*>.*Measure/);
+    expect(markup.match(/data-proposed/g)).toHaveLength(1);
+    expect(markup).toMatch(/data-proposed[^>]*>.*Measure/);
   });
 
   it("marks nothing while no proposal is previewed", async () => {
@@ -52,6 +53,6 @@ describe("the canvas", () => {
         <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />
       </QueryClientProvider>,
     );
-    expect(markup).not.toMatch(/ data-proposed=/);
+    expect(markup).not.toContain("data-proposed");
   });
 });

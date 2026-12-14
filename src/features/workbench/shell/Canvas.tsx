@@ -10,7 +10,7 @@ import Shelf from "../shelf/Shelf";
 import { useShelf } from "../shelf/useShelf";
 import Studies from "../studies/Studies";
 import type { Marks } from "../proposals/model";
-import { PREVIEW_CSS } from "../proposals/preview";
+import "../proposals/preview.css";
 import { changesOf } from "../spec/changes";
 import { contentOf } from "../spec/model";
 import { UnusableRun, type SpecHandle } from "../spec/useSpec";
@@ -52,7 +52,6 @@ const Canvas = ({ topicId, spec, chat, marks }: { topicId: string; spec: SpecHan
       data-previewing={proposed ? "" : undefined}
       className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-8 py-6"
     >
-      <style>{PREVIEW_CSS}</style>
       <h1 className="text-2xl font-semibold">{view?.content.question || "New exploration"}</h1>
       {spec.notice && <Notice tone="info">{spec.notice}</Notice>}
       {view ? (

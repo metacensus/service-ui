@@ -43,7 +43,7 @@ const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: Workbench
           onCreated: (spec: AnalysisSpec) => void navigate({ ...specTarget(topicId, spec.id, address), replace: true }),
         };
   const spec = useSpec(source);
-  const proposals = useProposals(topicId, chat, spec);
+  const proposals = useProposals(chat, spec);
   const analyses = useQuery(analysesQuery(topicId));
   const specId = "analysisSpecId" in at ? at.analysisSpecId : undefined;
   const sandbox = sandboxInView(analyses.data ?? [], specId, address);

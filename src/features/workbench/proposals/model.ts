@@ -49,7 +49,7 @@ export const lineText = ({ part, key, kind }: AnalysisSpec_Change) => `${VERBS[k
 /** What a proposal changes from `base`, one change per line. */
 export const linesOf = (base: SpecContent, patch: SpecPatch) => changesOf(base, applyPatch(base, patch));
 
-/** Whether a proposal changes the model, and so can run once applied. */
+/** Whether changes reach the model, which leaves the revision to confirm and run. */
 export const changesModel = (lines: readonly AnalysisSpec_Change[]) => lines.some((line) => line.part === Part.Step);
 
 /** A patch that writes `content` back whole: every clause of the selection is
