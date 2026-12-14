@@ -12,10 +12,7 @@ import { toSections } from "../model/protocol";
 const status = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
 
 /** Every protocol route answers 501 or 503 while the API's store holds no protocols. */
-export const unavailable = (error: unknown) => {
-  const code = status(error);
-  return code === 501 || code === 503;
-};
+export const unavailable = (error: unknown) => [501, 503].includes(status(error) ?? 0);
 
 /** A topic's protocol, or `null` when it has none. */
 export const protocolQuery = (topicId: string) =>
@@ -54,6 +51,7 @@ export function useSaveProtocol(topicId: string) {
 /** Why a save failed, in words. */
 export function saveError(error: unknown): string {
   switch (status(error)) {
+    case 501:
     case 503:
       return "Saving protocols is not available yet.";
     case 409:

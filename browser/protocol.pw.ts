@@ -129,7 +129,7 @@ async function signUpAndOpen(page: Page) {
 const section = (page: Page, n: number) =>
   page
     .locator("section")
-    .filter({ has: page.getByRole("heading", { name: new RegExp(`^Section ${n}( · |$)`) }) })
+    .filter({ has: page.getByRole("heading", { name: new RegExp(`^Section ${n} · `) }) })
     // The innermost: the shell's own sections hold this one.
     .last();
 
@@ -140,8 +140,10 @@ test("a protocol is built to two sections and saved unsigned, keeping the ids it
   await page.getByRole("button", { name: "Edit Protocol" }).click();
   const drawer = page.getByRole("dialog");
   await expect(section(page, 1).getByLabel("Section title")).toHaveValue("Participants");
+  await expect(page.getByRole("heading", { name: "Section 1 · Participants", exact: true })).toBeVisible();
 
   await drawer.getByRole("button", { name: "Add section" }).click();
+  await expect(page.getByRole("heading", { name: "Section 2 · Untitled", exact: true })).toBeVisible();
   await drawer.getByRole("button", { name: "Save protocol" }).click();
   await expect(drawer.getByRole("alert").filter({ hasText: "Section 2 needs a title." })).toBeVisible();
 

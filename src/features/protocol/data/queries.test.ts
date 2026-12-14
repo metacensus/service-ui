@@ -6,10 +6,11 @@ import { saveError, unavailable } from "./queries";
 const answered = (status: number) => new ApiError("POST", "/topic/t1/protocol", status, "");
 
 describe("a protocol route's answer", () => {
-  it("of 503 reads as not available yet", () => {
+  it("of 501 or 503 reads as not available yet", () => {
     expect(unavailable(answered(503))).toBe(true);
     expect(unavailable(answered(501))).toBe(true);
     expect(unavailable(answered(500))).toBe(false);
+    expect(saveError(answered(501))).toBe("Saving protocols is not available yet.");
     expect(saveError(answered(503))).toBe("Saving protocols is not available yet.");
   });
 
