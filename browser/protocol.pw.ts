@@ -88,10 +88,9 @@ test.beforeEach(async ({ context, page }) => {
   await answer("/topic", { items: [topic] });
   await answer("/topic/t1/member", { items: [] });
   await answer("/topic/t1/prop", { items: [] });
-  await answer("/topic/t1/my-votes", []);
   await answer("/topic/t1/vote", { items: [] });
   await answer("/topic/t1/member/u1", { id: "u1", joined: "2026-01-01T00:00:00Z" });
-  await answer("/paper", []);
+  await answer("/topic/t1/paper", { items: [] });
   await answer("/topic/t1", topic);
   // C2 reads what the server holds; C3 and C4 replace it with the answer.
   await page.route(new RegExp(`${api}/topic/t1/protocol(/[^/]+)?$`), (route) => {
