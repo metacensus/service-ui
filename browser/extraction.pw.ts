@@ -138,7 +138,7 @@ test("Extraction's section nav links to the latest run's results", async ({ page
       }),
     ),
   );
-  await page.route(`**${api}/topic/t1/run/r1/result?*`, (route) =>
+  await page.route(`**${api}/topic/t1/run/r1/result`, (route) =>
     route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 1 }] })),
   );
   await page.goto("/topics/t1/topic-review/schema");
