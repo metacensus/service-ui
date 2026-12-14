@@ -1,38 +1,40 @@
-import { REVIEW_TASK_KINDS, type ReviewTaskKind } from "../data/reviewIndex";
+import type { ReviewTaskKind } from "../data/reviewIndex";
 import type { Manifest, StoredReviewAction } from "../types";
 import type { ReviewSeed } from "./rowStatus";
 import { reviewTaskRows, type ReviewTask } from "./reviewTasks";
-import { shortPaperId } from "./unitMeta";
+import { kindsOf, shortPaperId } from "./unitMeta";
 
 export type Progress = { made: number; total: number };
 
 export type ExtractionHeatmapPaper = {
   paperId: string;
   label: string;
-  byKind: Record<ReviewTaskKind, Progress>;
+  /** Only the kinds the paper holds. */
+  byKind: Partial<Record<ReviewTaskKind, Progress>>;
   overall: Progress;
 };
 
 /** What the topic dashboard's extraction card shows: the size of what was
  *  extracted, and how far review of it has got. */
 export type ExtractionSummary = {
+  /** The kinds the tasks hold, in section order. */
+  kinds: ReviewTaskKind[];
   paperCount: number;
   /** Null when the snapshot manifest is not loaded. */
   rowCount: number | null;
   identityColumnCount: number | null;
   /** Every review task, confident ones included. */
   tasks: Progress;
-  /** Ambiguous tasks only: the decisions analysis waits on. */
+  /** Every task but the clean ones: the decisions analysis waits on. */
   ambiguousTasks: Progress;
   papersAdjudicated: number;
   heatmap: ExtractionHeatmapPaper[];
 };
 
-const emptyByKind = () =>
-  Object.fromEntries(REVIEW_TASK_KINDS.map((k) => [k, { made: 0, total: 0 }])) as Record<
-    ReviewTaskKind,
-    Progress
-  >;
+const NONE: Progress = { made: 0, total: 0 };
+
+export const byKindOf = (paper: ExtractionHeatmapPaper, kind: ReviewTaskKind): Progress =>
+  paper.byKind[kind] ?? NONE;
 
 export function buildExtractionSummary(input: {
   manifest: Manifest | null;
@@ -59,7 +61,7 @@ export function buildExtractionSummary(input: {
       {
         paperId,
         label: shortPaperId(paperId),
-        byKind: emptyByKind(),
+        byKind: {},
         overall: { made: 0, total: 0 },
       },
     ])
@@ -76,11 +78,12 @@ export function buildExtractionSummary(input: {
   for (const { task, progress } of rows) {
     const paper = papers.get(task.paperId)!;
     const made = progress.cleared ? 1 : 0;
-    for (const p of [paper.byKind[task.kind], paper.overall, all]) {
+    const ofKind = (paper.byKind[task.kind] ??= { made: 0, total: 0 });
+    for (const p of [ofKind, paper.overall, all]) {
       p.total += 1;
       p.made += made;
     }
-    if (task.level === "ambiguous") {
+    if (task.level !== "clean") {
       ambiguous.total += 1;
       ambiguous.made += made;
     }
@@ -91,6 +94,7 @@ export function buildExtractionSummary(input: {
   );
 
   return {
+    kinds: kindsOf(tasks),
     paperCount: paperIds.length,
     rowCount: manifest ? manifest.papers.reduce((n, p) => n + (p.row_count ?? 0), 0) : null,
     identityColumnCount: manifest?.identity_dimensions?.length ?? null,

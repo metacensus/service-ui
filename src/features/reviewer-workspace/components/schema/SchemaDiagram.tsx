@@ -8,17 +8,14 @@ import {
   type KeyboardEvent,
 } from "react";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
-import { useQuery } from "@tanstack/react-query";
 import * as Popover from "@radix-ui/react-popover";
 import { Button } from "@metacensus/library-ui";
 import { cn } from "@/lib/utils";
 import {
-  fetchNormalizationManifest,
   SCHEMA_DIAGRAM_GROUPS,
   type NormalizationManifest,
   type SchemaDiagramGroup,
 } from "../../model/schemaNormalization";
-import { reviewerWorkspaceQueryKeys } from "../../hooks/useRunSnapshot";
 import {
   buildDiagramSections,
   buildFieldStatsView,
@@ -39,15 +36,10 @@ export function SchemaDiagram({
   model: SchemaExplorerModel;
   runId: string | null;
 }) {
-  const queryRunId = runId ?? "unresolved";
-  const { data: manifest } = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.normalizationManifest(queryRunId),
-    queryFn: () => fetchNormalizationManifest(queryRunId),
-    enabled: runId !== null,
-  });
   if (!runId) return null;
+  // The API serves no normalization manifest: the diagram shows the stored values.
   return (
-    <SchemaDiagramBody key={runId} manifest={manifest} model={model} runId={runId} />
+    <SchemaDiagramBody key={runId} manifest={null} model={model} runId={runId} />
   );
 }
 

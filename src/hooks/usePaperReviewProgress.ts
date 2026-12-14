@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { resolveRunId } from "@/features/reviewer-workspace/data/runResolver";
+import { useSelectedRun } from "@/features/extraction";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import type { ReviewSeed } from "@/features/reviewer-workspace/model/rowStatus";
@@ -37,8 +37,8 @@ export function papersReviewStatus(gate: {
 
 /** Review task progress per stored paper, from the shared index cache and Review store. */
 export function usePaperReviewProgress(topicId: string): PapersReview {
-  const runId = resolveRunId(topicId);
-  const { query: indexQuery, index, tasks } = useReviewIndex(runId);
+  const runId = useSelectedRun(topicId).data?.id ?? null;
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const { actions, actionsQuery, reviewSeed, reviewSeedPending } = useReviewState(topicId, runId);
 
   const status = papersReviewStatus({

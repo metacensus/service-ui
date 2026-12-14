@@ -44,7 +44,7 @@ import {
   type ReviewTaskRow,
 } from "../model/reviewTasks";
 import { stateTone, type ReviewSeed } from "../model/rowStatus";
-import { REVIEW_TASK_KIND_HEADINGS } from "../model/unitMeta";
+import { kindHeading } from "../model/unitMeta";
 import type {
   CorrectedPayload,
   NewReviewComment,
@@ -60,6 +60,7 @@ import ReviewValueDetail from "./ReviewValueDetail";
 import SourceText from "./SourceText";
 
 type ReviewTaskViewProps = {
+  topicId: string;
   runId: string;
   base: string;
   origin: ReviewOrigin | null;
@@ -85,6 +86,7 @@ type ReviewTaskViewProps = {
 
 // Mount with `key` = task id, so a new task starts with its undecided questions checked.
 const ReviewTaskView = ({
+  topicId,
   runId,
   base,
   origin,
@@ -140,6 +142,7 @@ const ReviewTaskView = ({
   };
   const [singleRowsOpen, setSingleRowsOpen] = useState(false);
   const { evidence, paper } = useReviewEvidence(
+    topicId,
     runId,
     doc,
     detail,
@@ -391,7 +394,7 @@ const ReviewTaskView = ({
           description={
             <>
               <span data-testid="task-header-kind" className="block font-bold">
-                {REVIEW_TASK_KIND_HEADINGS[detail.kind]}
+                {kindHeading(detail.kind)}
               </span>
               {detail.source_line && (
                 <span
@@ -451,11 +454,7 @@ const ReviewTaskView = ({
         }
         asideLabel="Source text"
         aside={(landing) => (
-          <SourceText
-            runId={runId}
-            paperId={paperId}
-            source={placeSource(doc, landing?.place)}
-          />
+          <SourceText source={placeSource(doc, landing?.place)} />
         )}
       >
         {work}

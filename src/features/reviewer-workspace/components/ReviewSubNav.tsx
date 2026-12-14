@@ -4,7 +4,7 @@ import { Tabs, type NavLink } from "@metacensus/library-ui";
 import { usePathname, useSearchParams } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
 import type { DataMode } from "@/features/reviewer-workspace/model/dataMode";
-import { useRunResultsPaper } from "@/features/extraction";
+import { runSearch, useResultsPapers, useRunParam } from "@/features/extraction";
 import { reviewSearchFromData } from "@/features/reviewer-workspace/model/returnContext";
 
 type ReviewSubNavProps = {
@@ -18,12 +18,14 @@ const ReviewSubNav = ({ topicId, dataMode }: ReviewSubNavProps) => {
   const routerLink = useRouterLink();
   const base = `/topics/${topicId}/topic-review`;
   const reviewSearch = reviewSearchFromData(dataMode, searchParams);
-  const resultsPaper = useRunResultsPaper(topicId).data;
+  const hasResults = (useResultsPapers(topicId).data?.length ?? 0) > 0;
+  const run = runSearch(useRunParam());
+  const withRun = (search: string) => (search && run ? `${search}&${run.slice(1)}` : search || run);
   const sections = [
-    { label: "Schema", path: `${base}/schema`, search: "" },
-    { label: "Data", path: `${base}/data`, search: "" },
-    { label: "Review", path: base, search: reviewSearch },
-    ...(resultsPaper ? [{ label: "Results", path: `/topics/${topicId}/topic-extraction/${resultsPaper}`, search: "" }] : []),
+    { label: "Schema", path: `${base}/schema`, search: run },
+    { label: "Data", path: `${base}/data`, search: run },
+    { label: "Review", path: base, search: withRun(reviewSearch) },
+    ...(hasResults ? [{ label: "Results", path: `/topics/${topicId}/topic-extraction`, search: run }] : []),
   ];
 
   const activePath = sections

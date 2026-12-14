@@ -16,6 +16,11 @@ export type Status = "live" | "superseded" | "applied" | "dismissed";
 export const statusOf = (index: number, newest: number, acted: Status | undefined): Status =>
   acted ?? (index === newest ? "live" : "superseded");
 
+/** An Apply's Undo stands only while the revision it wrote is the latest; an
+ *  Apply on an unsaved spec wrote none, so it offers no Undo. */
+export const undoable = (written: number | undefined, latest: number | undefined) =>
+  written !== undefined && written === latest;
+
 /** A change's identity within a proposal, for its tick. */
 export const idOf = ({ part, key }: AnalysisSpec_Change) => `${part}:${key}`;
 

@@ -14,7 +14,6 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { Prose } from "@metacensus/library-ui";
 import EvidencePanel from "@/features/reviewer-workspace/components/EvidencePanel";
-import { pdfUrl } from "@/features/reviewer-workspace/data/snapshot";
 import {
   dataWorkspaceFieldValue,
   dataWorkspaceValueText,
@@ -162,7 +161,6 @@ function SourceCard({
 }
 
 export default function CleanEvidence({
-  runId,
   paper,
   selection,
   rowsByIndex,
@@ -172,7 +170,6 @@ export default function CleanEvidence({
   onSourceSelect,
   onClose,
 }: {
-  runId: string;
   paper: PaperMeta;
   selection: Selection;
   rowsByIndex: Map<number, Row>;
@@ -357,9 +354,7 @@ export default function CleanEvidence({
 
       <div className="min-h-[620px] xl:h-[calc(100vh-8rem)]">
         <EvidencePanel
-          runId={runId}
-          paperId={paper.paper_id}
-          pdfUrl={pdfUrl(runId, paper.pdf)}
+          pdfUrl={paper.pdf}
           source={shown}
           pdfAvailable={paper.pdf_available}
         />

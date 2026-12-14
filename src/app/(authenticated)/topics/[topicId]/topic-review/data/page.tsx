@@ -3,7 +3,8 @@
 import DataModeShell from "@/features/reviewer-workspace/components/DataModeShell";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
-import { resolveRunId } from "@/features/reviewer-workspace/data/runResolver";
+import { useSelectedRun } from "@/features/extraction";
+import { LoadingState } from "@metacensus/library-ui";
 import { useSearchParams } from "@/lib/next-navigation-compat";
 import {
   parseDataMode,
@@ -22,12 +23,15 @@ const TopicReviewData = ({ params }: Props) => {
     readLastDataMode(localStorage)
   );
 
-  const runId = resolveRunId(params.topicId);
+  const run = useSelectedRun(params.topicId);
+  const runId = run.data?.id;
 
   return (
     <div>
       <ReviewSubNav topicId={params.topicId} dataMode={mode} />
-      {runId ? (
+      {run.isPending ? (
+        <LoadingState label="Loading the run" className="mt-6" />
+      ) : runId ? (
         <DataModeShell topicId={params.topicId} runId={runId} mode={mode} />
       ) : (
         <NoExtraction topicId={params.topicId} />

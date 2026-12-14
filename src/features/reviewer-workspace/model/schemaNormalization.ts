@@ -81,24 +81,3 @@ export function parseNormalizationManifest(
   const groups = (value as NormalizationManifest).groups;
   return { run_id: runId, groups };
 }
-
-function normalizationAssetRoot(): string {
-  const configured = import.meta.env.VITE_REVIEWER_NORMALIZATION_BASE_URL
-    ?.trim()
-    .replace(/\/+$/, "");
-  return configured || "/reviewer-snapshots/normalization";
-}
-
-export function normalizationAssetUrl(runId: string, path: string): string {
-  return `${normalizationAssetRoot()}/${encodeURIComponent(runId)}/${path}`;
-}
-
-export async function fetchNormalizationManifest(
-  runId: string
-): Promise<NormalizationManifest | null> {
-  const res = await fetch(normalizationAssetUrl(runId, "manifest.json"), {
-    headers: { Accept: "application/json" },
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  return parseNormalizationManifest(await res.json().catch(() => null), runId);
-}
