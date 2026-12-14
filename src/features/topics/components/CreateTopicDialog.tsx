@@ -1,4 +1,4 @@
-import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { Button, Dialog, Field, Input, Label, Notice, Textarea } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -59,7 +59,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
         )}
         <SignPrompt signing={create.isPending ? (created ? "its question" : "the topic") : undefined} />
         <div>
-          <Button signs type="submit" disabled={create.isPending || !canSign}>
+          <Button signs type="submit" disabled={create.isPending} {...signsProps(canSign)}>
             {create.isPending ? "Creating" : created ? "Propose question" : "Create topic"}
           </Button>
         </div>

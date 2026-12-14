@@ -1,9 +1,10 @@
 import { ApiError, type PropRecord, Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { byPaper, proposeError, stageOf, tallyLine } from "./screening";
+import { byPaper, latestScreening, proposalLine, proposeError, tallyLine } from "./screening";
 
-const prop = (id: string, type: Prop_Type, paperId?: string): PropRecord => ({
+const prop = (id: string, type: Prop_Type, paperId?: string, recorded?: string): PropRecord => ({
   id,
+  recorded,
   topicId: "t1",
   type,
   description: "",
@@ -20,11 +21,21 @@ const vote = (propId: string, position: Vote_Position): VoteRecord => ({
   citations: [],
 });
 
-describe("stageOf", () => {
-  it("is the furthest screening proposed on the paper", () => {
-    expect(stageOf([])).toBe("Abstracts Gathered");
-    expect(stageOf([prop("a", Prop_Type.PaperScreen)])).toBe("Screening");
-    expect(stageOf([prop("b", Prop_Type.PaperEligible), prop("a", Prop_Type.PaperScreen)])).toBe("Eligibility");
+describe("latestScreening", () => {
+  it("is the screening prop recorded last, whichever type it is", () => {
+    const screen = prop("a", Prop_Type.PaperScreen, "p1", "2026-03-02T00:00:00Z");
+    const eligible = prop("b", Prop_Type.PaperEligible, "p1", "2026-03-01T00:00:00Z");
+
+    expect(latestScreening([eligible, screen])).toBe(screen);
+    expect(latestScreening([prop("c", Prop_Type.PaperExtractionComplete, "p1", "2026-03-03T00:00:00Z")])).toBeUndefined();
+    expect(latestScreening([])).toBeUndefined();
+  });
+});
+
+describe("proposalLine", () => {
+  it("says what the prop proposes, or that none is proposed", () => {
+    expect(proposalLine(prop("a", Prop_Type.PaperEligible))).toBe("Full text proposed");
+    expect(proposalLine(undefined)).toBe("No screening proposed");
   });
 });
 
@@ -45,7 +56,7 @@ describe("byPaper", () => {
 });
 
 describe("tallyLine", () => {
-  it("counts one prop's votes by position", () => {
+  it("counts one prop's votes by each position taken", () => {
     const votes = [
       vote("a", Vote_Position.For),
       vote("a", Vote_Position.For),
@@ -53,7 +64,8 @@ describe("tallyLine", () => {
       vote("b", Vote_Position.Against),
     ];
 
-    expect(tallyLine(votes, "a")).toBe("For 2 · Against 0 · Abstain 1");
+    expect(tallyLine(votes, "a")).toBe("2 for · 1 abstain");
+    expect(tallyLine(votes, "c")).toBe("no votes");
   });
 });
 

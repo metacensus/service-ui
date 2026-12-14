@@ -4,9 +4,7 @@ import {
   EmptyState,
   ErrorState,
   Excerpt,
-  LoadingState,
   Menu,
-  RadioGroup,
   SplitView,
   StickyBar,
 } from "@metacensus/library-ui";
@@ -15,24 +13,25 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, type MouseEvent } from "react";
 import {
-  criteriaQuery,
+  paperHeadingQuery,
   pdfSourceQuery,
   questionDataQuery,
-  reviewQuestionQuery,
-  paperHeadingQuery,
   type PaperHeading,
 } from "../data/review";
 import {
-  choiceOf,
+  draftOf,
   firstOpen,
   next,
+  paperCriteria,
+  type Asked,
   type Choices,
-  type Criterion,
+  type Draft,
   type QuestionData,
-  type ReviewQuestion,
   type Step,
+  type WalkQuestion,
 } from "../model/review";
-import { useReview } from "./QuestionReview";
+import { CriterionAnswer } from "./Criterion";
+import { Saving, Submitted, useReview, useWalk, type SaveState } from "./QuestionReview";
 
 const nextLabel = (step: Step | undefined) =>
   step?.to === "paper" ? "Next paper" : step?.to === "overall" ? "Answer the question overall" : "Next";
@@ -91,14 +90,18 @@ function DataElements({
 }
 
 type PaperStepProps = {
-  question: ReviewQuestion | null;
+  question: WalkQuestion;
   paperId: string;
   heading?: PaperHeading;
-  criteria: Criterion[] | null;
+  /** The methodology's criteria for each paper, in order. */
+  criteria: Asked[];
   choices: Choices;
   /** The criterion under way, an index into `criteria`. */
   index: number;
-  onChoose: (criterionId: string, value: string) => void;
+  /** When the review was submitted; once it is, the answers show and no longer change. */
+  submitted?: string;
+  saving?: SaveState;
+  onChoose: (criterionId: string, change: Partial<Draft>, save: boolean) => void;
   onJump: (index: number) => void;
   onStep: (step: Step) => void;
   data: QuestionData | null;
@@ -118,6 +121,8 @@ export function PaperStep({
   criteria,
   choices,
   index,
+  submitted,
+  saving,
   onChoose,
   onJump,
   onStep,
@@ -128,10 +133,10 @@ export function PaperStep({
 }: PaperStepProps) {
   const marks = useMemo(() => marksOf(data), [data]);
 
-  const paperIds = question?.paperIds ?? [];
+  const paperIds = question.paperIds;
   const at = paperIds.indexOf(paperId);
-  const criterion = criteria?.[index];
-  const step = criteria ? next(criteria, choices, paperIds, paperId, index) : undefined;
+  const asked = criteria[index];
+  const step = next(criteria, choices, paperIds, paperId, index);
 
   // A form's implicit submission clicks its default button, so Enter and a
   // click both arrive here.
@@ -153,35 +158,41 @@ export function PaperStep({
           <p className="text-sm">{[heading.authors, heading.year].filter(Boolean).join(" · ")}</p>
         )}
       </header>
-      {question && <p className="font-semibold">{question.text}</p>}
-      {question && at === -1 ? (
+      <p className="font-semibold">{question.text}</p>
+      <Submitted submitted={submitted} />
+      {at === -1 ? (
         <EmptyState>This paper is not among the question&rsquo;s papers.</EmptyState>
-      ) : !criteria || !criterion ? (
-        <EmptyState>This question&rsquo;s criteria are not set yet.</EmptyState>
+      ) : !asked ? (
+        <EmptyState>This question&rsquo;s methodology asks nothing of its papers.</EmptyState>
       ) : (
         <form className="flex flex-col gap-4" onSubmit={(event) => event.preventDefault()}>
           <Menu
-            trigger={`Question ${index + 1} of ${criteria.length}`}
+            trigger={`Criterion ${index + 1} of ${criteria.length}`}
             variant="text"
-            items={criteria.map((c, i) => ({
+            items={criteria.map(({ criterion }, i) => ({
               id: String(i),
-              label: `${i + 1}. ${c.text}${choiceOf(choices, paperId, c.criterionId) ? "" : " (unanswered)"}`,
+              label: `${i + 1}. ${criterion.label}${draftOf(choices, paperId, criterion.criterionId).value ? "" : " (unanswered)"}`,
             }))}
             onAction={(id) => onJump(Number(id))}
           />
-          <RadioGroup
-            key={criterion.criterionId}
-            label={criterion.text}
-            name={criterion.criterionId}
-            options={criterion.options}
-            value={choiceOf(choices, paperId, criterion.criterionId) ?? null}
-            onChange={(value) => onChoose(criterion.criterionId, value)}
+          <p className="text-sm text-muted-foreground">
+            {[asked.group.title, asked.criterion.subgroup].filter(Boolean).join(" · ")}
+          </p>
+          <CriterionAnswer
+            key={asked.criterion.criterionId}
+            name={asked.criterion.criterionId}
+            criterion={asked.criterion}
+            options={asked.options}
+            draft={draftOf(choices, paperId, asked.criterion.criterionId)}
+            disabled={submitted !== undefined}
+            onChange={(change, save) => onChoose(asked.criterion.criterionId, change, save)}
           />
-          <StickyBar side="bottom" className="flex items-center gap-3">
+          <StickyBar side="bottom" className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={!step} onClick={go}>
               {nextLabel(step)}
             </Button>
-            {!step && <span>Answer this question to go on.</span>}
+            {!step && <span>Answer this criterion to go on.</span>}
+            <Saving saving={saving} />
           </StickyBar>
         </form>
       )}
@@ -216,31 +227,33 @@ export function PaperStep({
 }
 
 export function PaperStepPage({ paperId }: { paperId: string }) {
-  const { topicId, questionId, choices, setChoice } = useReview();
+  const { topicId, questionId, choices, setChoice, submitted, saving } = useReview();
   const navigate = useNavigate();
   const heading = useQuery(paperHeadingQuery(topicId, paperId));
-  const question = useQuery(reviewQuestionQuery(topicId, questionId));
-  const criteria = useQuery(criteriaQuery(topicId, questionId));
+  const walk = useWalk(topicId, questionId);
   const data = useQuery(questionDataQuery(topicId, questionId, paperId));
   const source = useQuery(pdfSourceQuery(topicId, paperId));
   const [index, setIndex] = useState<number>();
   const [shown, setShown] = useState<{ mark: string; jump: number }>();
 
+  if (walk.gate !== null) return walk.gate;
   if (heading.isError)
     return (
       <ErrorState onRetry={() => void heading.refetch()}>The paper could not be loaded.</ErrorState>
     );
-  if (question.isPending || criteria.isPending) return <LoadingState label="Loading the question" />;
+  const criteria = paperCriteria(walk.methodology);
 
   return (
     <PaperStep
-      question={question.data ?? null}
+      question={walk.question}
       paperId={paperId}
       heading={heading.data}
-      criteria={criteria.data ?? null}
+      criteria={criteria}
       choices={choices}
-      index={index ?? (criteria.data ? firstOpen(criteria.data, choices, paperId) : 0)}
-      onChoose={(criterionId, value) => setChoice(paperId, criterionId, value)}
+      index={index ?? firstOpen(criteria, choices, paperId)}
+      submitted={submitted}
+      saving={saving}
+      onChoose={(criterionId, change, save) => setChoice(paperId, criterionId, change, save)}
       onJump={setIndex}
       onStep={(step) => {
         if (step.to === "criterion") return setIndex(step.index);

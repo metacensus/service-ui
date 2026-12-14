@@ -1,45 +1,122 @@
-import { ProtocolElement_Type, type Question } from "@metacensus/library-api";
+import {
+  MethodologyCriterion_Reason,
+  MethodologyGroup_Scope,
+  ProtocolElement_Type,
+  type Methodology,
+  type MethodologyCriterion,
+} from "@metacensus/library-api";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
-import { criteriaInOrder, type EvidenceGrade, type QuestionCriteria, type QuestionData } from "./review";
+import { paperCriteria, type QuestionData, type WalkQuestion } from "./review";
 
-export const question: Question = {
+export const question: WalkQuestion = {
   id: "evq:1",
-  topicId: "topc:1",
-  methodologyId: "meth:1",
   text: "Does CYP2C19 genotype change clopidogrel response?",
-  category: "Pharmacogenomics",
   paperIds: ["papr:1", "papr:2"],
-  holders: [],
+  methodologyId: "mthd:1",
 };
 
-const levels = [
-  { value: "low", label: "Low" },
-  { value: "high", label: "High" },
-];
+const criterion = (
+  criterionId: string,
+  label: string,
+  prompt: string,
+  scaleId: string,
+  more: Partial<MethodologyCriterion> = {},
+): MethodologyCriterion => ({
+  criterionId,
+  name: criterionId.slice(5),
+  label,
+  prompt,
+  source: "",
+  subgroup: "",
+  scaleId,
+  required: false,
+  reason: MethodologyCriterion_Reason.Omitted,
+  guidance: "",
+  ...more,
+});
 
-export const criteria: QuestionCriteria = {
-  questionId: "evq:1",
-  priors: [
-    { criterionId: "crit:bias", text: "Risk of selection bias", required: false, options: levels },
-    { criterionId: "crit:size", text: "Sample size adequate", required: false, options: levels },
+/** Two `Paper` groups, the second's criterion required with a required reason;
+ *  one `Question` group; a grade whose reason is required. */
+export const methodology: Methodology = {
+  id: "mthd:1",
+  name: "Evidence review",
+  version: "1",
+  sourceUrl: "",
+  unit: "major finding",
+  strengthScaleId: "",
+  scales: [
+    {
+      scaleId: "scal:level",
+      name: "level",
+      options: [
+        { value: "low", label: "Low", definition: "", notApplicable: false },
+        { value: "high", label: "High", definition: "", notApplicable: false },
+        { value: "na", label: "Not applicable", definition: "", notApplicable: true },
+      ],
+    },
+    {
+      scaleId: "scal:yesno",
+      name: "yesno",
+      options: [
+        { value: "yes", label: "Yes", definition: "", notApplicable: false },
+        { value: "no", label: "No", definition: "", notApplicable: false },
+      ],
+    },
+    {
+      scaleId: "scal:grade",
+      name: "grade",
+      options: [
+        { value: "strong", label: "Strong", definition: "Consistent results from well-designed studies.", notApplicable: false },
+        { value: "weak", label: "Weak", definition: "Few or inconsistent studies.", notApplicable: false },
+      ],
+    },
   ],
-  subQuestion: {
-    criterionId: "crit:own",
-    text: "Does the paper report a changed response?",
+  groups: [
+    {
+      groupId: "mgrp:bias",
+      title: "Risk of bias",
+      scope: MethodologyGroup_Scope.Paper,
+      source: "",
+      criteria: [
+        criterion("crit:bias", "Selection bias", "Risk of selection bias", "scal:level", {
+          subgroup: "Selection",
+          guidance: "Judge how the patients were chosen.",
+        }),
+        criterion("crit:size", "Sample size", "Sample size adequate", "scal:level"),
+      ],
+    },
+    {
+      groupId: "mgrp:finding",
+      title: "The finding",
+      scope: MethodologyGroup_Scope.Paper,
+      source: "",
+      criteria: [
+        criterion("crit:own", "Changed response", "Does the paper report a changed response?", "scal:yesno", {
+          required: true,
+          reason: MethodologyCriterion_Reason.Required,
+        }),
+      ],
+    },
+    {
+      groupId: "mgrp:across",
+      title: "Across the papers",
+      scope: MethodologyGroup_Scope.Question,
+      source: "",
+      criteria: [
+        criterion("crit:consistent", "Consistency", "Do the papers agree?", "scal:yesno", {
+          required: true,
+          subgroup: "Agreement",
+        }),
+      ],
+    },
+  ],
+  grade: criterion("crit:grade", "Evidence level", "The evidence level", "scal:grade", {
     required: true,
-    options: [
-      { value: "yes", label: "Yes" },
-      { value: "no", label: "No" },
-    ],
-  },
+    reason: MethodologyCriterion_Reason.Required,
+  }),
 };
 
-export const ordered = criteriaInOrder(criteria);
-
-export const grades: EvidenceGrade[] = [
-  { gradeId: "grade:strong", label: "Strong", description: "Consistent results from well-designed studies." },
-  { gradeId: "grade:weak", label: "Weak", description: "Few or inconsistent studies." },
-];
+export const ordered = paperCriteria(methodology);
 
 const anchor: PdfAnchor = {
   "@context": "http://www.w3.org/ns/anno.jsonld",

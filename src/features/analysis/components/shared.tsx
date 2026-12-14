@@ -1,7 +1,8 @@
 import type { Question } from "@metacensus/library-api";
 import { Button, CheckIcon, PlusIcon, ProgressIcon, StatusChip } from "@metacensus/library-ui";
 import { Link } from "@tanstack/react-router";
-import { holdError, useSetHold } from "../hooks/useEvidenceQuestions";
+import { HOLD_WORDS, useSetHold } from "../hooks/useEvidenceQuestions";
+import { refusal } from "../model/refusal";
 import { holdOf, holdsOf, stateLabel, stateOf, type QuestionState } from "../model/evidenceQuestion";
 
 export type Person = { id: string; name: string };
@@ -53,7 +54,7 @@ export const HoldButton = ({ topicId, question, userId }: { topicId: string; que
       >
         {label}
       </Button>
-      {setHold.isError && <span role="alert">{holdError(setHold.error)}</span>}
+      {setHold.isError && <span role="alert">{refusal(setHold.error, HOLD_WORDS)}</span>}
     </span>
   );
 };
@@ -82,7 +83,7 @@ export const ClaimSection = ({
       >
         Claim all
       </Button>
-      {setHold.isError && <span role="alert">{holdError(setHold.error)}</span>}
+      {setHold.isError && <span role="alert">{refusal(setHold.error, HOLD_WORDS)}</span>}
     </span>
   );
 };
