@@ -1,4 +1,4 @@
-import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { SignPrompt } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useGetUserId } from "@/hooks/useGetUserId";
@@ -22,7 +22,7 @@ import { format } from "date-fns";
 import { type FormEvent, useState } from "react";
 import type { PaperRow } from "../data/papers";
 import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
-import { SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
+import { proposeError, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
 
 /** One paper's screening: the props proposed on it, voted on and counted, and a form to propose another. */
 export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
@@ -134,7 +134,7 @@ function ProposeScreening({ topicId, paper }: { topicId: string; paper: PaperRow
         {propose.isPending
           ? "Proposing the screening…"
           : propose.isError
-            ? `The screening was not proposed: ${signedWriteError(propose.error)}`
+            ? proposeError(propose.error)
             : "Members vote on it once it is proposed."}
       </StatusLine>
       <div className="flex flex-col gap-2">

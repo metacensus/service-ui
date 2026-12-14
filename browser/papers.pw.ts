@@ -13,7 +13,7 @@ import {
 import type { BrowserContext, Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
-test.use({ tolerated: [`${api}/publication-version/v1/file`] });
+test.use({ tolerated: [`${api}/publication-version/v1/file`, `${api}/topic/t1/prop`] });
 
 const publication: Publication = {
   id: "pub1",
@@ -222,4 +222,31 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   await expect(drawer.getByRole("button", { name: "Change your vote" })).toBeVisible();
   expect(votes).toHaveLength(1);
   expect(votes[0].content).toMatchObject({ propId: "s1", position: "For" });
+});
+
+test("a screening the server refuses with a 422 says the paper isn't the topic's", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  const paper: PaperSigned = {
+    id: "p1",
+    recorded: "2026-01-02T00:00:00Z",
+    content: { topicId: "t1", publicationId: "pub1" },
+    publication,
+  };
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
+  await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
+  const proposed: unknown[] = [];
+  await page.route(`**${api}/topic/t1/prop`, (route) => {
+    proposed.push(route.request().postDataJSON().content);
+    return route.fulfill({ status: 422, contentType: "text/plain", body: "subject is not a paper of the topic" });
+  });
+
+  await signUp(page);
+  await page.goto("/topics/t1/topic-papers");
+  await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
+  const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+  await drawer.getByRole("button", { name: "Propose" }).click();
+
+  await expect(drawer.getByText("This paper isn't part of this topic.")).toBeVisible();
+  expect(proposed).toMatchObject([{ type: Prop_Type.PaperScreen, subject: { paperId: "p1" } }]);
 });
