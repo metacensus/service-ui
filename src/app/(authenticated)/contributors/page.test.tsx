@@ -13,10 +13,12 @@ describe("Contributors", () => {
     state.users = { isPending: false, isError: false, data: [ada], refetch: vi.fn() };
   });
 
-  it("lists each user's name, email and country", () => {
+  it("lists each user's name and country, and never an email", () => {
+    state.users = { ...state.users, data: [ada, { id: "u2", name: "", email: "bo@example.org", country: "FR" }] };
     const markup = renderToStaticMarkup(<Contributors />);
     expect(markup).toContain("Contributors");
-    for (const text of ["Ada", "ada@example.org", "GB"]) expect(markup).toContain(text);
+    for (const text of ["Ada", "GB", "u2", "FR"]) expect(markup).toContain(text);
+    expect(markup).not.toMatch(/@example\.org|Email/);
   });
 
   it("offers a retry when the users did not load", () => {
