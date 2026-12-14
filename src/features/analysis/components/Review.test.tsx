@@ -62,7 +62,6 @@ import {
   answersQuery,
   gradesQuery,
   methodologyQuery,
-  saveError,
   walkQuestionQuery,
 } from "../data/review";
 import { ACROSS, choose, type Choices } from "../model/review";
@@ -544,13 +543,4 @@ describe("saving", () => {
     expect(api.unsigned.setGrade).not.toHaveBeenCalled();
   });
 
-  it("says why a save was refused, in plain words", () => {
-    expect(saveError(refusal(403, "not_holder"))).toBe("Hold this question to answer it.");
-    expect(saveError(refusal(409, "submitted"))).toContain("no longer changes");
-    expect(saveError(refusal(400, "incomplete"), ["Consistency"])).toBe(
-      "It can't be submitted yet. Still to give: Consistency.",
-    );
-    expect(saveError(refusal(400, "reason_omitted"))).toContain("takes no reason");
-    expect(saveError(refusal(501, "unimplemented"))).toBe("Saving reviews is not available yet.");
-  });
 });

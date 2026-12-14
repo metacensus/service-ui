@@ -23,11 +23,8 @@ export function useSetHold(topicId: string) {
   });
 }
 
-export function holdError(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.status === 501) return "Claiming is not available yet.";
-    if (error.status === 403) return "Only the topic's members can claim questions.";
-    if (error.status === 409) return "You have submitted this question, so you cannot leave it.";
-  }
-  return "We couldn't save that. Try again.";
-}
+/** How a refused hold reads. */
+export const HOLD_WORDS = {
+  unavailable: "Claiming is not available yet.",
+  fallback: "We couldn't save that. Try again.",
+};

@@ -1,9 +1,7 @@
 import {
-  ApiError,
   type Answer,
   type AnswerSetRequest,
   type Author,
-  type Failure,
   type Grade,
   type GradeSetRequest,
 } from "@metacensus/library-api";
@@ -17,18 +15,6 @@ import type { QuestionData } from "../model/review";
 // and nothing else.
 
 const key = (topicId: string, ...rest: string[]) => ["evidence-review", topicId, ...rest];
-
-const status = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
-
-/** A refusal's `Failure.code`, which tells refusals of one status apart. */
-const code = (error: unknown) => {
-  if (!(error instanceof ApiError)) return undefined;
-  try {
-    return (JSON.parse(error.body) as Partial<Failure>).code;
-  } catch {
-    return undefined;
-  }
-};
 
 export const walkQuestionQuery = (topicId: string, questionId: string) =>
   queryOptions({
@@ -136,29 +122,8 @@ export const paperHeadingQuery = (topicId: string, paperId: string) =>
     },
   });
 
-/** Why a save failed, in words; `missing` names what a submission lacks. */
-export function saveError(error: unknown, missing: readonly string[] = []): string {
-  switch (code(error)) {
-    case "not_holder":
-      return "Hold this question to answer it.";
-    case "not_member":
-      return "Only the topic's members answer its questions.";
-    case "submitted":
-      return "You have submitted your review of this question, so it no longer changes.";
-    case "incomplete":
-      return missing.length > 0
-        ? `It can't be submitted yet. Still to give: ${missing.join(", ")}.`
-        : "It can't be submitted yet: it lacks the grade, a required answer or a required reason.";
-    case "reason_omitted":
-      return "This answer takes no reason. Clear it and save again.";
-    case "invalid_content":
-      return "The question's methodology doesn't hold that answer. Reload and try again.";
-  }
-  switch (status(error)) {
-    case 501:
-      return "Saving reviews is not available yet.";
-    case 404:
-      return "This question no longer exists.";
-  }
-  return "We couldn't save your answer. Try again.";
-}
+/** How a refused save of the walk reads. */
+export const SAVE_WORDS = {
+  unavailable: "Saving reviews is not available yet.",
+  fallback: "We couldn't save your answer. Try again.",
+};

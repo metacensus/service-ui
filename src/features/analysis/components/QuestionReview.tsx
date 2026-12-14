@@ -5,7 +5,7 @@ import {
   answersQuery,
   gradesQuery,
   methodologyQuery,
-  saveError,
+  SAVE_WORDS,
   saveKey,
   useSave,
   walkQuestionQuery,
@@ -13,6 +13,7 @@ import {
 } from "../data/review";
 import { notServed } from "../hooks/useEvidenceQuestions";
 import { useGetUserId } from "@/hooks/useGetUserId";
+import { refusal } from "../model/refusal";
 import type { Answer, Grade, Methodology, Question } from "@metacensus/library-api";
 import {
   choicesOf,
@@ -188,7 +189,7 @@ export function Saving({ saving, missing }: { saving?: SaveState; missing?: read
   if (!saving || saving.state === "idle") return null;
   return (
     <StatusLine state={saving.state}>
-      {saving.state === "busy" ? "Saving…" : saving.state === "done" ? "Saved." : saveError(saving.error, missing)}
+      {saving.state === "busy" ? "Saving…" : saving.state === "done" ? "Saved." : refusal(saving.error, { ...SAVE_WORDS, missing })}
     </StatusLine>
   );
 }

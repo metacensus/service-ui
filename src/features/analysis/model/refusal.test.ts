@@ -1,0 +1,46 @@
+import { ApiError } from "@metacensus/library-api";
+import { describe, expect, it } from "vitest";
+import { refusal } from "./refusal";
+
+const words = { unavailable: "Not available yet.", fallback: "Try again." };
+
+const refused = (status: number, code: string, error = "") =>
+  new ApiError("POST", "/api/topic/t1/question/q1/grade", status, JSON.stringify({ error, code }));
+
+describe("refusal", () => {
+  it.each([
+    [refused(501, "unimplemented"), "Not available yet."],
+    [refused(403, "not_member"), "Only the topic's members can answer this question."],
+    [refused(403, "not_holder"), "Hold this question to answer it."],
+    [refused(409, "submitted"), "You have submitted your review of this question, so it no longer changes."],
+    [refused(400, "guideline_invalid"), "The guideline can't be saved as it is. Check its fields and try again."],
+    [refused(422, "invalid_content"), "The question's methodology doesn't hold that answer. Reload and try again."],
+  ])("words %s", (error, expected) => {
+    expect(refusal(error, words)).toBe(expected);
+  });
+
+  it("names what an incomplete submission lacks: as the route says, else as the walk works it out", () => {
+    expect(refusal(refused(400, "incomplete", "the grade has no reason."), words)).toBe(
+      "It can't be submitted yet: the grade has no reason.",
+    );
+    expect(refusal(refused(400, "incomplete"), { ...words, missing: ["Consistency"] })).toBe(
+      "It can't be submitted yet. Still to give: Consistency.",
+    );
+    expect(refusal(refused(400, "incomplete"), words)).toBe(
+      "It can't be submitted yet: it lacks the grade, a required answer or a required reason.",
+    );
+  });
+
+  it("names the reason an answer omits, as the route says, else plainly", () => {
+    expect(refusal(refused(400, "reason_omitted", "Sample size asks no reason"), words)).toBe(
+      "This answer takes no reason: Sample size asks no reason.",
+    );
+    expect(refusal(refused(400, "reason_omitted"), words)).toBe("This answer takes no reason. Clear it and save again.");
+  });
+
+  it("falls back for an unknown code, a refusal with no failure, and any other error", () => {
+    expect(refusal(refused(400, "something_new"), words)).toBe("Try again.");
+    expect(refusal(new ApiError("POST", "/api/x", 404, "404 page not found"), words)).toBe("Try again.");
+    expect(refusal(new Error("boom"), words)).toBe("Try again.");
+  });
+});
