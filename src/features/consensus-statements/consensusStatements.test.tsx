@@ -37,7 +37,7 @@ const vote = (userId: string, position: Vote_Position, extra: Partial<VoteRecord
 const noop = () => {};
 
 /** Markup without the generated ids that differ per render. */
-const bare = (html: string) => bare(html);
+const bare = (html: string) => html.replace(/ ?(id|aria-labelledby)="[^"]*"/g, "");
 const metersOf = (votes: readonly VoteRecord[]) => bare(renderToStaticMarkup(<VoteMeters votes={votes} />));
 
 
