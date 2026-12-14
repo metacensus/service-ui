@@ -15,7 +15,7 @@ const positions = [
   { position: Vote_Position.Abstain, label: "Abstain", tone: "neutral" },
 ] as const;
 
-/** A prop's standing votes as one meter per position, each out of them all; none with no votes. */
+/** Withdrawn votes do not stand. */
 export function voteMeters(votes: readonly VoteRecord[]) {
   const standing = votes.filter((vote) => !vote.removal);
   return standing.length === 0

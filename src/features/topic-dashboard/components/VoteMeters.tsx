@@ -2,7 +2,6 @@ import { Meter } from "@metacensus/library-ui";
 import type { VoteRecord } from "@metacensus/library-api";
 import { voteMeters } from "../model";
 
-/** How a prop's votes split. */
 const VoteMeters = ({ votes }: { votes: readonly VoteRecord[] }) => {
   const meters = voteMeters(votes);
   return meters.length === 0 ? (

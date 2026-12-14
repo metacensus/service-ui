@@ -5,8 +5,7 @@ import { failed, loaded, pending } from "../queryFixtures";
 import Statements from "./Statements";
 
 vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).routerLinkStub());
-// The seeded topic's shape: five statements and 31 votes, 7 on each of the first three and 5 on each of the rest.
-const votesOn: Record<string, string[]> = {
+const seededVotesOn: Record<string, string[]> = {
   s1: [...Array(5).fill("For"), "Against", "Abstain"],
   s2: [...Array(3).fill("For"), ...Array(4).fill("Against")],
   s3: Array(7).fill("For"),
@@ -15,7 +14,7 @@ const votesOn: Record<string, string[]> = {
 };
 vi.mock("@/hooks/useProps", async () => {
   const { loaded } = await import("../queryFixtures");
-  return { useVotes: (_: string, propId: string) => loaded(votesOn[propId].map((position) => ({ propId, position }))) };
+  return { useVotes: (_: string, propId: string) => loaded(seededVotesOn[propId].map((position) => ({ propId, position }))) };
 });
 
 const statementAt = (n: number): PropRecord => ({

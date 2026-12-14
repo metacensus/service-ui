@@ -29,7 +29,6 @@ const screening: PropList = {
   ],
 };
 const votes: VoteList = { items: [] };
-// Others' votes on each prop, so each card draws its meters.
 const propVotes: VoteList = {
   items: [Vote_Position.For, Vote_Position.For, Vote_Position.Against].map((position, i) => ({
     recorded,
