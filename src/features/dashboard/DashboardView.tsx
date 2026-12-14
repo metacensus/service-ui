@@ -40,14 +40,11 @@ export function DashboardView({
       key: "name",
       header: "Topic",
       sortable: true,
-      render: (row) => {
-        const { href, linkProps } = link(topicPath(row.id));
-        return (
-          <a href={href} {...linkProps}>
-            {row.name}
-          </a>
-        );
-      },
+      render: (row) => (
+        <EntityRef kind="Topic" {...link(topicPath(row.id))}>
+          {row.name}
+        </EntityRef>
+      ),
     },
     {
       key: "awaiting",

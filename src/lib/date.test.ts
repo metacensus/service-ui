@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const zone = process.env.TZ;
 afterEach(() => {
-  process.env.TZ = zone;
+  vi.unstubAllEnvs();
   vi.resetModules();
 });
 
 const load = async (tz: string) => {
-  process.env.TZ = tz;
+  vi.stubEnv("TZ", tz);
   vi.resetModules();
   return import("./date");
 };

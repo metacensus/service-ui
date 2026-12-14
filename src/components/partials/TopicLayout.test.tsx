@@ -19,14 +19,14 @@ vi.mock("@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic", () => 
 
 const render = () =>
   renderToStaticMarkup(
-    <TopicLayout topicId="topc:nope">
+    <TopicLayout topicId="topc:1">
       <main>page</main>
     </TopicLayout>
   );
 
 describe("TopicLayout", () => {
   it("wraps the page with the header and step bar and records the visit", () => {
-    state.data = { id: "topc:nope" };
+    state.data = { id: "topc:1" };
     state.error = undefined;
     const html = render();
     expect(html).toContain("header");

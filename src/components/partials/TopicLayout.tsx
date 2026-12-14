@@ -7,7 +7,6 @@ import { useTopic } from "@/hooks/useTopics";
 import { useRouterLink } from "@/lib/routerLink";
 import TopicHeader from "./TopicHeader";
 
-/** Wraps a topic's pages with its header and step bar; a topic that does not exist gets a message in their place. */
 const TopicLayout = ({ topicId, children }: { topicId: string; children: ReactNode }) => {
   const { data, error } = useTopic(topicId);
   const link = useRouterLink();
