@@ -120,7 +120,7 @@ async function answerMembers(page: Page, members: { id: string }[] = [{ id: "u1"
   await page.route(`**${api}/user`, (route) =>
     route.fulfill(
       json({
-        items: members.map(({ id }) => ({
+        items: [...new Set(["u1", ...members.map(({ id }) => id)])].map((id) => ({
           id,
           recorded: "2026-01-01T00:00:00Z",
           content: { name: "Test User" },
@@ -236,7 +236,7 @@ test("a publication whose file routes answer unavailable says files are not avai
   await expect(page.getByText("Files are not available yet.")).toBeVisible();
   await expect(card(page, "Version of record")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Upload a file" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^PDF/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Smith 2021\.pdf/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -300,12 +300,12 @@ test.describe("uploading", () => {
     await form.getByRole("button", { name: "Upload" }).click();
 
     await expect(
-      card(page, "Accepted manuscript").getByRole("button", { name: "PDF · Jan 5, 2026, 12:00 AM" })
+      card(page, "Accepted manuscript").getByRole("button", { name: "sleep.pdf · Test User · Jan 5, 2026, 12:00 AM" })
     ).toBeVisible();
     await expect(form.getByLabel("Version")).toHaveValue("v1");
     expect(named).toEqual([{ publicationId: "pub1", stage: "AcceptedManuscript", identifiers: [], published: "2021 Jan" }]);
     expect(posted).toHaveLength(1);
-    expect(posted[0].content).toEqual({ publicationVersionId: "v3", sha256 });
+    expect(posted[0].content).toEqual({ publicationVersionId: "v3", sha256, name: "sleep.pdf" });
     expect(Buffer.from(posted[0].bytes, "base64").equals(pdf)).toBe(true);
     expect(posted[0].userSignature).toBeTruthy();
   });

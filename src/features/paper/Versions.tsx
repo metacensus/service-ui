@@ -28,12 +28,12 @@ import { Upload } from "./Upload";
 /** A file's upload name, its uploader and its date, each left out when empty; a missing name reads "PDF". */
 const fileLabel = (
   { name, authorId, recorded }: PublicationFileRecord,
-  users: readonly UserRecord[] | undefined
+  users: { data?: readonly UserRecord[]; isPending: boolean }
 ) => {
-  const user = users?.find((candidate) => candidate.id === authorId);
+  const user = users.data?.find((candidate) => candidate.id === authorId);
   return [
     name || "PDF",
-    authorId && memberName({ id: authorId, user, userPending: !users }),
+    authorId && memberName({ id: authorId, user, userPending: users.isPending }),
     recorded && formatDateTime(recorded),
   ]
     .filter(Boolean)
@@ -45,7 +45,7 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
   const heading = useId();
   const self = useSelf().data?.id;
   const members = useTopicMembers(topicId).members;
-  const users = useUsers().data;
+  const users = useUsers();
   const canUpload = !!self && !!members && isMember(members, self);
   const versions = useQuery(versionsQuery(publicationId));
   const files = useQuery(filesQuery(publicationId));
