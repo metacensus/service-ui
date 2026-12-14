@@ -26,10 +26,10 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 import { canSignQuery } from "@/hooks/useCanSign";
+import { topicVotesQuery } from "@/hooks/useProps";
 import appQueryClient from "@/lib/queryClient";
 import { papersQuery } from "../data/papers";
 import { paperScreeningQuery, screeningQuery } from "../data/screening";
-import { topicVotesQuery } from "@/hooks/useProps";
 import { AddPaperForm } from "./AddPaper";
 import { Papers } from "./Papers";
 import { Screening } from "./Screening";

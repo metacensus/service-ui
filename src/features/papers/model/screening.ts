@@ -27,7 +27,7 @@ const GATHERED = "Abstracts Gathered";
 export const stageOf = (props: readonly PropRecord[]): string =>
   [...SCREENINGS].reverse().find(({ type }) => props.some((prop) => prop.type === type))?.stage ?? GATHERED;
 
-/** A paper's latest screening prop, by when it was recorded, or none. */
+/** A paper's latest screening prop, by when it was recorded, the later listed of a tie, or none. */
 export const latestScreening = (props: readonly PropRecord[]): PropRecord | undefined =>
   props
     .filter((prop) => screeningOf(prop.type))
@@ -37,8 +37,10 @@ export const latestScreening = (props: readonly PropRecord[]): PropRecord | unde
     );
 
 /** What a screening prop proposes, "Full text proposed", or that none is. */
-export const proposalLine = (prop: PropRecord | undefined): string =>
-  prop ? `${screeningOf(prop.type)?.label} proposed` : "No screening proposed";
+export const proposalLine = (prop: PropRecord | undefined): string => {
+  const screening = prop && screeningOf(prop.type);
+  return screening ? `${screening.label} proposed` : "No screening proposed";
+};
 
 /**
  * Props by the paper their subject names. The server stores a subject

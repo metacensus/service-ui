@@ -211,7 +211,7 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
   await expect(drawer.getByText("It fits the topic's criteria.")).toBeVisible();
   await expect(drawer.getByText("About another paper.")).toHaveCount(0);
-  await expect(drawer.getByText("no votes", { exact: false })).toBeVisible();
+  await expect(drawer.getByText(/· no votes$/)).toBeVisible();
 
   await drawer.getByRole("button", { name: "Vote", exact: true }).click();
   const vote = page.getByRole("dialog", { name: "Vote on the screening" });
@@ -219,7 +219,7 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   await vote.getByRole("button", { name: "Cast vote" }).click();
 
   await expect(vote).toHaveCount(0);
-  await expect(drawer.getByText("1 for", { exact: false })).toBeVisible();
+  await expect(drawer.getByText(/· 1 for$/)).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Change your vote" })).toBeVisible();
   expect(votes).toHaveLength(1);
   expect(votes[0].content).toMatchObject({ propId: "s1", position: "For" });
