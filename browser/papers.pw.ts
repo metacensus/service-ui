@@ -38,6 +38,8 @@ const json = (body: unknown) => ({ contentType: "application/json", body: JSON.s
 /** The papers page's reads and Add paper's lookup, answered; each write is logged in `writes`. */
 async function answerPapers(page: Page, fileStatus: () => number) {
   const writes: string[] = [];
+  // The list's stage reads the topic's screening props.
+  await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/paper`, (route) => {
     if (route.request().method() !== "POST") return route.fulfill(json({ items: [] }));
     writes.push("paper");
