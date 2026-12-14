@@ -23,7 +23,7 @@ const RESULT_READS = 6;
 let reading = 0;
 const waiting: (() => void)[] = [];
 async function limited<T>(read: () => Promise<T>): Promise<T> {
-  if (reading >= RESULT_READS) await new Promise<void>((go) => waiting.push(go));
+  while (reading >= RESULT_READS) await new Promise<void>((go) => waiting.push(go));
   reading += 1;
   try {
     return await read();
@@ -44,7 +44,7 @@ const paperResultQuery = (topicId: string, runId: string, paperId: string) =>
 type Status = { isPending: boolean; isError: boolean };
 
 /** Stable, so useQueries keeps its result between renders. */
-const combineResults = (reads: { isPending: boolean; isError: boolean; data?: Result | null }[]) => ({
+const combineResults = (reads: (Status & { data?: Result | null })[]) => ({
   isPending: reads.some((r) => r.isPending),
   isError: reads.some((r) => r.isError),
   data: reads.flatMap((r) => (r.data ? [[r.data.paperId, r.data] as const] : [])),

@@ -10,13 +10,8 @@ import type {
   ReviewTasksDocument,
 } from "./reviewIndex";
 
-// Review's tasks, built from the run's review sets and each paper's result.
-//
-// Every item is a task, `selected` or not: `selected` is only which items a
-// certificate chose, and a run without one leaves every item unselected. A
-// task's members are the cells of the paper it covers, or else the cells that
-// cite its evidence; an item reaching no cell of the paper is no task there.
-// A run-wide item is a task in each paper it covers. Rows are indexed as
+// Review's tasks, from the run's review sets and each paper's result. Every
+// item is a task, `selected` or not, and no task is empty. Rows are indexed as
 // `rowsOf` in ./api indexes them, so a decision here is one on the Data page.
 
 type SetReader = Pick<UnsignedClient, "listReviewSets">;
@@ -55,7 +50,6 @@ function leavesOf(result: Result) {
       for (let row = byKey.get(leaf.key); row; row = byKey.get(row.parentKey)) chain.push(row);
       return chain;
     });
-  /** The leaves showing a row's cells. */
   const under = new Map<string, number[]>();
   lineages.forEach((chain, i) => {
     for (const row of chain) under.set(row.key, [...(under.get(row.key) ?? []), i]);
@@ -63,7 +57,6 @@ function leavesOf(result: Result) {
   return {
     count: lineages.length,
     under: (rowKey: string) => under.get(rowKey) ?? [],
-    /** A leaf's own cell for the field, or its nearest ancestor's. */
     cell: (leaf: number, field: string) =>
       lineages[leaf]?.flatMap((row) => row.cells).find((c) => c.field === field),
   };
@@ -84,7 +77,7 @@ function paperTasks(paperId: string, sets: readonly ReviewSet[], result: Result)
     const covered = item.covers.flatMap(({ rowKey, field }) =>
       leaves.under(rowKey).map((i): Member => [i, field])
     );
-    const members = unique(
+    const members = ordered(
       covered.length > 0 ? covered : item.evidenceKeys.flatMap((key) => citing.get(key) ?? [])
     );
     const id = reviewTaskId(paperId, item.key);
@@ -95,7 +88,7 @@ function paperTasks(paperId: string, sets: readonly ReviewSet[], result: Result)
 }
 
 /** Question by question in first-seen field order, rows ascending. */
-function unique(members: Member[]): Member[] {
+function ordered(members: Member[]): Member[] {
   const fields = [...new Set(members.map(([, field]) => field))];
   const keyed = new Map(members.map((m) => [`${m[0]} ${m[1]}`, m]));
   return [...keyed.values()].sort(

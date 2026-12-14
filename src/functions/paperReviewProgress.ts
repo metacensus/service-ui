@@ -2,6 +2,7 @@ import { pmidOf } from "@/features/papers";
 import type { ReviewSeed } from "@/features/reviewer-workspace/model/rowStatus";
 import {
   decidedTaskHistory,
+  isQueued,
   reviewTaskRows,
   type ReviewTask,
   type ReviewTaskRow,
@@ -64,7 +65,7 @@ export function computePaperReviewProgress(
       byPaper.set(paperId, paper);
     }
     const cleared = row.progress.cleared;
-    const ambiguous = row.task.level === "ambiguous";
+    const ambiguous = isQueued(row.task, false);
     const tier = paper.tiers[tierOf(row)];
     paper.rows.push(row);
     paper.total += 1;
