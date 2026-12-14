@@ -1,0 +1,166 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  ResultEvidence_Kind,
+  Value_Kind,
+  type Result,
+  type ReviewItem,
+  type ReviewSet,
+  type Value,
+} from "@metacensus/library-api";
+import {
+  fetchReviewSets,
+  reviewIndexFromSets,
+  reviewTaskId,
+  reviewTasksFromSets,
+} from "./api-units";
+
+// Synthetic: two papers, P1 with rows r1 and r2, P2 with row s1.
+
+const text = (t: string): Value => ({ kind: Value_Kind.Text, text: t, number: "", flag: false, missing: "" });
+
+const result = (paperId: string, rows: Result["rows"], evidence: Result["evidence"] = []): Result => ({
+  id: `result-${paperId}`,
+  topicId: "T",
+  runId: "R",
+  paperId,
+  schemaVersion: "1",
+  evidence,
+  rows,
+});
+
+const P1 = result(
+  "P1",
+  [
+    { entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: ["e1"] }] },
+    {
+      entity: "arm",
+      key: "r2",
+      parentKey: "",
+      cells: [
+        { field: "dose", values: [text("5")], evidenceKeys: ["e1"] },
+        { field: "arm", values: [text("A")], evidenceKeys: ["e2"] },
+      ],
+    },
+  ],
+  [
+    { key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "q1" },
+    { key: "e2", kind: ResultEvidence_Kind.Table, ref: "Table 2", at: "row 1", text: "q2" },
+  ]
+);
+
+const P2 = result("P2", [
+  { entity: "arm", key: "s1", parentKey: "", cells: [{ field: "dose", values: [text("9")], evidenceKeys: [] }] },
+]);
+
+const item = (key: string, over: Partial<ReviewItem> = {}): ReviewItem => ({
+  key,
+  kind: "value",
+  selected: false,
+  contentSha256: "",
+  mandatory: false,
+  tier: "",
+  seconds: 0,
+  summary: `judge ${key}`,
+  evidenceKeys: [],
+  covers: [],
+  ...over,
+});
+
+const set = (paperId: string, reviewItems: ReviewItem[]): ReviewSet => ({
+  id: `set-${paperId || "run"}`,
+  topicId: "T",
+  runId: "R",
+  paperId,
+  reviewItems,
+});
+
+const SETS = [
+  set("P1", [
+    item("v", { covers: [{ rowKey: "r2", field: "dose" }, { rowKey: "r1", field: "dose" }], evidenceKeys: ["e1"] }),
+    item("a", { kind: "atom", evidenceKeys: ["e2"] }),
+    item("lost", { kind: "atom", evidenceKeys: ["nowhere"] }),
+  ]),
+  set("P2", [item("w", { covers: [{ rowKey: "s1", field: "dose" }] })]),
+  set("", [
+    item("rule", { kind: "rule", covers: [{ rowKey: "r1", field: "dose" }, { rowKey: "s1", field: "dose" }] }),
+  ]),
+];
+
+const RESULTS = new Map([
+  ["P1", P1],
+  ["P2", P2],
+]);
+
+describe("reviewIndexFromSets", () => {
+  const index = reviewIndexFromSets("R", SETS, RESULTS);
+  const p1 = index.papers.find((p) => p.paper_id === "P1")!;
+
+  it("makes every unselected item a task, under its engine kind and with no certainty", () => {
+    expect(p1.task_list.map((t) => [t.id, t.kind, t.certainty])).toEqual([
+      [reviewTaskId("P1", "v"), "value", undefined],
+      [reviewTaskId("P1", "a"), "atom", undefined],
+      [reviewTaskId("P1", "rule"), "rule", undefined],
+    ]);
+  });
+
+  it("drops an item reaching no cell of the paper, so no task is empty", () => {
+    expect(index.papers.flatMap((p) => p.task_list).every((t) => t.members.length > 0)).toBe(true);
+  });
+
+  it("maps covered cells to row indexes, rows ascending", () => {
+    const v = p1.task_list[0];
+    expect(v.members.map(([row, fi]) => [row, p1.fields[fi]])).toEqual([
+      [0, "dose"],
+      [1, "dose"],
+    ]);
+    expect(v.question_count).toBe(1);
+    expect(v.source_line).toBe("Methods");
+  });
+
+  it("takes an uncovering item's members from the cells citing its evidence", () => {
+    const a = p1.task_list[1];
+    expect(a.members.map(([row, fi]) => [row, p1.fields[fi]])).toEqual([[1, "arm"]]);
+  });
+
+  it("makes a run-wide item a task in each paper it covers, on that paper's rows only", () => {
+    const p2 = index.papers.find((p) => p.paper_id === "P2")!;
+    expect(p2.task_list.map((t) => t.id)).toEqual([reviewTaskId("P2", "w"), reviewTaskId("P2", "rule")]);
+    expect(p1.task_list[2].members).toEqual([[0, 0]]);
+  });
+
+  it("leaves out a paper whose result is not read", () => {
+    expect(reviewIndexFromSets("R", SETS, new Map([["P2", P2]])).papers.map((p) => p.paper_id)).toEqual(["P2"]);
+  });
+});
+
+describe("reviewTasksFromSets", () => {
+  const doc = reviewTasksFromSets("P1", SETS, P1);
+
+  it("holds a task for each task of the index, by the same ids", () => {
+    const index = reviewIndexFromSets("R", SETS, RESULTS);
+    expect(doc.tasks.map((t) => t.id)).toEqual(index.papers[0].task_list.map((t) => t.id));
+  });
+
+  it("asks a question per field, with the cells' values and evidence", () => {
+    const [question] = doc.tasks[0].questions;
+    expect(question).toEqual({
+      field: "dose",
+      value_text: "5",
+      values: [{ field: "dose", value: "5", sources: [0], rows: [0, 1] }],
+    });
+    expect(doc.tasks[0].citations.map((c) => [c.label, c.quote, c.source])).toEqual([["Quote", "q1", 0]]);
+  });
+
+  it("keeps each row's key and each piece of evidence as a source", () => {
+    expect(doc.rows).toEqual({ "0": { key: "r1" }, "1": { key: "r2" } });
+    expect(doc.evidence.sources[1]).toEqual({ quote: "q2", location: "Table 2, row 1", page: 0 });
+  });
+});
+
+describe("fetchReviewSets", () => {
+  it("reads every set of the run", async () => {
+    const listReviewSets = vi.fn().mockResolvedValue(SETS);
+    await expect(fetchReviewSets("T", "R", { listReviewSets })).resolves.toBe(SETS);
+    expect(listReviewSets).toHaveBeenCalledWith({ topicId: "T", runId: "R" });
+  });
+});

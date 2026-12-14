@@ -1,8 +1,10 @@
 import type { Identity, ProvSource } from "../types";
 
-export type ReviewTaskKind = "inferred" | "derived" | "verbatim";
+/** The engine's word for what a task judges, which names its section. */
+export type ReviewTaskKind = string;
 export type ReviewTaskLevel = "ambiguous" | "clean";
 
+/** The snapshot builder's kinds, in the order their sections come first. */
 export const REVIEW_TASK_KINDS: readonly ReviewTaskKind[] = [
   "inferred",
   "derived",
@@ -16,7 +18,8 @@ export const REVIEW_TASK_LEVELS: readonly ReviewTaskLevel[] = [
 export type ReviewIndexTask = {
   id: string;
   kind: ReviewTaskKind;
-  certainty: ReviewTaskLevel;
+  /** Absent where the engine gives none: the task shows neutral, and is queued. */
+  certainty?: ReviewTaskLevel;
   title: string;
   source_line: string;
   question_count: number;
@@ -86,7 +89,8 @@ export type ReviewTaskValue = {
 export type ReviewTaskDetail = {
   id: string;
   kind: ReviewTaskKind;
-  certainty: ReviewTaskLevel;
+  /** As `ReviewIndexTask.certainty`. */
+  certainty?: ReviewTaskLevel;
   title: string;
   source_line: string;
   headers: [header: number, rows: number][];

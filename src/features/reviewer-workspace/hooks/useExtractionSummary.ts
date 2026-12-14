@@ -19,7 +19,7 @@ export function useExtractionSummary(topicId: string) {
     queryFn: () => fetchManifest(runId!),
     enabled: runId !== null,
   });
-  const { query: indexQuery, tasks } = useReviewIndex(runId);
+  const { query: indexQuery, tasks } = useReviewIndex(topicId, runId);
   const { actions, reviewSeed, reviewSeedPending } = useReviewState(topicId, runId);
 
   const summary = useMemo(

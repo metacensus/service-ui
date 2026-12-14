@@ -41,7 +41,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   const backLink = useRouterLink()(backHref);
 
   const runId = resolveRunId(topicId);
-  const { query: indexQuery, index, tasks } = useReviewIndex(runId);
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const workingSet = useWorkingSet(topicId, runId);
   const [workingSetOn] = useReviewSessionFlag("useWorkingSet");
   const [includeNonAmbiguous] = useReviewSessionFlag("includeNonAmbiguous");
@@ -68,7 +68,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   );
   const task = useMemo(() => tasks?.find((t) => t.id === taskId) ?? null, [tasks, taskId]);
   const inScope = task && scope?.paperIds.includes(task.paperId) ? task : null;
-  const docQuery = useReviewTasksDocument(runId, inScope?.paperId ?? null);
+  const docQuery = useReviewTasksDocument(topicId, runId, inScope?.paperId ?? null);
   const detail = useMemo(
     () => docQuery.data?.tasks.find((t) => t.id === taskId) ?? null,
     [docQuery.data, taskId]

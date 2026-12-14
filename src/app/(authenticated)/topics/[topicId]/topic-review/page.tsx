@@ -71,7 +71,7 @@ const TopicReview = ({ params }: Props) => {
   ) => setExpansionValue({ ...expansion, [part]: { ...expansion[part], [kind]: open } });
 
   const runId = resolveRunId(topicId);
-  const { query: indexQuery, index, tasks } = useReviewIndex(runId);
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const workingSet = useWorkingSet(topicId, runId);
   const {
     actions,

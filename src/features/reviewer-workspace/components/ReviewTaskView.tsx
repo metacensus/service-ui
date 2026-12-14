@@ -44,7 +44,7 @@ import {
   type ReviewTaskRow,
 } from "../model/reviewTasks";
 import { stateTone, type ReviewSeed } from "../model/rowStatus";
-import { REVIEW_TASK_KIND_HEADINGS } from "../model/unitMeta";
+import { kindHeading } from "../model/unitMeta";
 import type {
   CorrectedPayload,
   NewReviewComment,
@@ -391,7 +391,7 @@ const ReviewTaskView = ({
           description={
             <>
               <span data-testid="task-header-kind" className="block font-bold">
-                {REVIEW_TASK_KIND_HEADINGS[detail.kind]}
+                {kindHeading(detail.kind)}
               </span>
               {detail.source_line && (
                 <span

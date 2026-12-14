@@ -1,11 +1,11 @@
-import { REVIEW_TASK_KINDS } from "@/features/reviewer-workspace/data/reviewIndex";
 import {
+  byKindOf,
   heatCellTone,
   type ExtractionSummary,
   type HeatCellTone,
   type Progress,
 } from "@/features/reviewer-workspace/model/extractionSummary";
-import { REVIEW_TASK_KIND_HEADINGS } from "@/features/reviewer-workspace/model/unitMeta";
+import { kindHeading } from "@/features/reviewer-workspace/model/unitMeta";
 import { useRouterLink } from "@/lib/routerLink";
 import { cn } from "@/lib/utils";
 import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
@@ -41,10 +41,10 @@ export const ExtractionHeatmap = ({ summary }: { summary: ExtractionSummary }) =
       className="grid gap-y-1"
       style={{ gridTemplateColumns: "4.5rem 1fr" }}
     >
-      {REVIEW_TASK_KINDS.map((kind) => (
+      {summary.kinds.map((kind) => (
         <div key={kind} className="contents">
           <span className="self-center text-[11px] font-semibold text-muted-foreground">
-            {REVIEW_TASK_KIND_HEADINGS[kind]}
+            {kindHeading(kind)}
           </span>
           <div
             className="grid gap-px rounded-sm bg-gray-100 p-px"
@@ -55,8 +55,8 @@ export const ExtractionHeatmap = ({ summary }: { summary: ExtractionSummary }) =
             {summary.heatmap.map((paper) => (
               <div
                 key={paper.paperId}
-                title={cellTitle(paper.label, REVIEW_TASK_KIND_HEADINGS[kind], paper.byKind[kind])}
-                className={cn("h-4", TONE_CLASSES[heatCellTone(paper.byKind[kind])])}
+                title={cellTitle(paper.label, kindHeading(kind), byKindOf(paper, kind))}
+                className={cn("h-4", TONE_CLASSES[heatCellTone(byKindOf(paper, kind))])}
               />
             ))}
           </div>
