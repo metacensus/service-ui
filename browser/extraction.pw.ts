@@ -9,7 +9,13 @@ import { axe, expect, test } from "./app";
 
 test.use({
   signedIn: true,
-  tolerated: [`${api}/topic/t1/paper/missing`, `${api}/topic/t1/run`],
+  // The review pages read the demo's review seed for the chosen run, which these specs leave unserved.
+  tolerated: [
+    `${api}/topic/t1/paper/missing`,
+    `${api}/topic/t1/run`,
+    "/metacensus/demo/review-seed/r1.json",
+    "/metacensus/demo/review-seed/r2.json",
+  ],
 });
 
 const paper: PaperSigned = {
@@ -43,6 +49,9 @@ const stubPaper = async (page: Page) => {
   );
   await page.route(`**${api}/publication/pub1`, (route) =>
     route.fulfill(json(publication)),
+  );
+  await page.route(`**${api}/topic/t1/paper`, (route) =>
+    route.fulfill(json({ items: [{ ...paper, publication }] })),
   );
 };
 
@@ -80,12 +89,12 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
     route.fulfill(
       json({
         items: [
-          { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [] },
+          { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] },
         ],
       }),
     ),
   );
-  await page.route(`**${api}/topic/t1/run/r1/result?*`, (route) =>
+  await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
     route.fulfill(
       json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 1 }] }),
     ),
@@ -130,22 +139,63 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("Extraction's section nav links to the latest run's results", async ({ page }) => {
-  await page.route(`**${api}/topic/t1/run`, (route) =>
+test("Extraction's Results tab lists every paper with results, and each paper's page moves between them", async ({ page }) => {
+  const runs = [
+    { id: "r1", recorded: "2026-11-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] },
+    { id: "r2", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-2", papers: [], frames: [] },
+  ];
+  const summary = (paperId: string) => ({ id: `res-${paperId}`, paperId, schemaVersion: "s1", rows: 0 });
+  const results: Record<string, string[]> = { r1: ["p1"], r2: ["p1", "p2"] };
+  const second: Publication = { ...publication, id: "pub2", title: "Dreams and recall" };
+  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: runs })));
+  await page.route(`**${api}/topic/t1/run/*/result*`, (route) => {
+    const url = new URL(route.request().url());
+    const runId = url.pathname.split("/").at(-2)!;
+    const only = url.searchParams.get("paperId");
+    return route.fulfill(json({ items: results[runId].filter((p) => !only || p === only).map(summary) }));
+  });
+  await page.route(`**${api}/topic/t1/run/*/result/*`, (route) =>
+    route.fulfill(json({ id: "res", paperId: "p2", evidence: [], rows: [] })),
+  );
+  await page.route(`**${api}/topic/t1/run/*/review-set`, (route) => route.fulfill(json({ items: [] })));
+  // The Schema page reads the run's vocabularies.
+  await page.route(`**${api}/topic/t1/run/*/vocabulary`, (route) => route.fulfill(json({ items: [] })));
+  await stubPaper(page);
+  await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill(
       json({
-        items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [] }],
+        items: [
+          { ...paper, publication },
+          { ...paper, id: "p2", content: { topicId: "t1", publicationId: "pub2" }, publication: second },
+        ],
       }),
     ),
   );
-  await page.route(`**${api}/topic/t1/run/r1/result`, (route) =>
-    route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 1 }] })),
+  await page.route(`**${api}/topic/t1/paper/p2`, (route) =>
+    route.fulfill(json({ ...paper, id: "p2", content: { topicId: "t1", publicationId: "pub2" } })),
   );
+  await page.route(`**${api}/publication/pub2`, (route) => route.fulfill(json(second)));
+
   await page.goto("/topics/t1/topic-review/schema");
-  await expect(page.getByRole("link", { name: "Results" })).toHaveAttribute(
-    "href",
-    "/topics/t1/topic-extraction/p1",
-  );
+  await page.getByRole("link", { name: "Results" }).click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-extraction$/);
+  await expect(page.getByRole("link", { name: "Dreams and recall" })).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.getByRole("link", { name: "Dreams and recall" }).click();
+  await expect(page.getByRole("heading", { name: "Dreams and recall", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Results", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Previous: Sleep and memory" }).click();
+  await expect(page.getByRole("heading", { name: "Sleep and memory", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Next: Dreams and recall" })).toBeVisible();
+
+  await page.getByLabel("Run", { exact: true }).selectOption("r1");
+  await expect(page).toHaveURL(/\?run=r1$/);
+  await expect(page.getByRole("link", { name: "Next: Dreams and recall" })).toHaveCount(0);
+  await page.getByRole("link", { name: "All papers with results" }).click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-extraction\?run=r1$/);
+  await expect(page.getByRole("link", { name: "Dreams and recall" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sleep and memory" })).toBeVisible();
 });
 
 test("Extraction's section nav has no Results tab for a topic without runs", async ({ page }) => {

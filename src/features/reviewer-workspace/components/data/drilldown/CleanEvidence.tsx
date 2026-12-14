@@ -128,12 +128,10 @@ function SourceCard({
   // (`Source i of N · {location} · article page {page}`); a single source
   // keeps the mock-up's caption. The rest (resolution words, cell, note) is
   // unchanged.
-  // A source the API gives has no page (0): its location stands for it.
-  const page = source.page ? `article page ${source.page}` : null;
   const where = [
     total > 1
-      ? [`Source ${index + 1} of ${total}`, source.location, page].filter(Boolean).join(" · ")
-      : source.page ? `Page ${source.page}` : source.location,
+      ? `Source ${index + 1} of ${total} · ${source.location} · article page ${source.page}`
+      : `Page ${source.page}`,
     RESOLUTION_WORDS[source.resolution ?? ""] ?? source.resolution,
     source.cell ? `cell ${source.cell.row} × ${source.cell.column}` : null,
     note,

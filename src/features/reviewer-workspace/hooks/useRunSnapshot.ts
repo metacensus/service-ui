@@ -3,22 +3,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSelectedRun } from "@/features/extraction";
 import { fetchManifest, fetchRunLabels } from "../data/api";
-import { fetchDemoConfig, fetchSchemaSummary } from "../data/snapshot";
+import { fetchDemoConfig } from "../data/snapshot";
 
 export const reviewerWorkspaceQueryKeys = {
   run: (runId: string) => ["reviewer-workspace", runId] as const,
   manifest: (runId: string) =>
     ["reviewer-workspace", runId, "manifest"] as const,
-  schemaSummary: (runId: string) =>
-    ["reviewer-workspace", runId, "schema-summary"] as const,
   demoConfig: (runId: string) =>
     ["reviewer-workspace", runId, "demo-config"] as const,
   runLabels: (runId: string) =>
     ["reviewer-workspace", runId, "labels"] as const,
-  normalizationManifest: (runId: string) =>
-    ["reviewer-workspace", runId, "normalization"] as const,
-  result: (runId: string, paperId: string) =>
-    ["reviewer-workspace", runId, "result", paperId] as const,
+  paperRows: (runId: string, paperId: string) =>
+    ["reviewer-workspace", runId, "rows", paperId] as const,
   reviewState: (runId: string, topicId: string) =>
     ["reviewer-workspace", runId, "review-state", topicId] as const,
   actions: (runId: string, topicId: string) =>
@@ -56,12 +52,6 @@ export function useRunSnapshot(topicId: string) {
     enabled,
   });
 
-  const schemaSummaryQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.schemaSummary(queryRunId),
-    queryFn: () => fetchSchemaSummary(queryRunId),
-    enabled,
-  });
-
   const demoConfigQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.demoConfig(queryRunId),
     queryFn: () => fetchDemoConfig(queryRunId),
@@ -79,7 +69,6 @@ export function useRunSnapshot(topicId: string) {
   return {
     runId,
     manifestQuery,
-    schemaSummaryQuery,
     demoConfigQuery,
     runLabelsQuery,
   };

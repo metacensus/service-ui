@@ -31,6 +31,7 @@ import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import { ConsensusStatementsPage } from "@/features/consensus-statements";
+import TopicExtractionIndex from "@/app/(authenticated)/topics/[topicId]/topic-extraction/page";
 import TopicExtraction from "@/app/(authenticated)/topics/[topicId]/topic-extraction/[paperId]/page";
 import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
 import TopicReviewUnit from "@/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page";
@@ -245,6 +246,16 @@ const topicConsensusStatementsRoute = createRoute({
   },
 });
 
+const topicExtractionIndexRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-extraction",
+  head: topicHead("Extraction"),
+  component: function TopicExtractionIndexRoute() {
+    const { topicId } = topicExtractionIndexRoute.useParams();
+    return <TopicExtractionIndex params={{ topicId }} />;
+  },
+});
+
 const topicExtractionRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-extraction/$paperId",
@@ -414,6 +425,7 @@ const routeTree = rootRoute.addChildren([
       topicPaperRoute,
       topicContributorsRoute,
       topicConsensusStatementsRoute,
+      topicExtractionIndexRoute,
       topicExtractionRoute,
       topicReviewRoute,
       topicReviewUnitRoute,

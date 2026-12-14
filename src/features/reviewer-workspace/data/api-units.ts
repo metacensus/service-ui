@@ -11,8 +11,8 @@ import type {
 } from "./reviewIndex";
 
 // Review's tasks, from the run's review sets and each paper's result. Every
-// item is a task, `selected` or not, and no task is empty. Rows are indexed as
-// `rowsOf` in ./api indexes them, so a decision here is one on the Data page.
+// item is a task, `selected` or not, and no task is empty. A row is one the
+// Data page shows: a row without children, with its ancestors' cells.
 
 type SetReader = Pick<UnsignedClient, "listReviewSets">;
 

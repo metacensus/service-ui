@@ -1,7 +1,9 @@
 "use client";
 
 import { apiClient } from "@/lib/apiClient";
-import { RunResults } from "@/features/extraction";
+import { useRouterLink } from "@/lib/routerLink";
+import { ResultsPager, RunPicker, RunResults, resultsIndexPath, useRunParam } from "@/features/extraction";
+import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { ApiError } from "@metacensus/library-api";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +13,8 @@ const TopicExtraction = ({
 }: {
   params: { topicId: string; paperId: string };
 }) => {
+  const link = useRouterLink();
+  const runParam = useRunParam();
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ["extraction-paper", topicId, paperId],
     queryFn: async () => {
@@ -19,18 +23,28 @@ const TopicExtraction = ({
     },
   });
 
-  if (isPending) return <LoadingState label="Loading the paper" />;
-  if (error instanceof ApiError && error.status === 404)
-    return <EmptyState title="Paper not found">This topic has no such paper.</EmptyState>;
-  if (error)
+  const body = () => {
+    if (isPending) return <LoadingState label="Loading the paper" />;
+    if (error instanceof ApiError && error.status === 404)
+      return <EmptyState title="Paper not found">This topic has no such paper.</EmptyState>;
+    if (error) return <ErrorState onRetry={() => void refetch()}>The paper could not be loaded.</ErrorState>;
     return (
-      <ErrorState onRetry={() => void refetch()}>The paper could not be loaded.</ErrorState>
+      <>
+        <PageHeader
+          title={data.title}
+          breadcrumb={[{ label: "All papers with results", ...link(resultsIndexPath(topicId, runParam)) }]}
+          actions={<RunPicker topicId={topicId} />}
+        />
+        <ResultsPager topicId={topicId} paperId={paperId} />
+        <RunResults topicId={topicId} paperId={paperId} paperTitle={data.title} />
+      </>
     );
+  };
 
   return (
-    <div className="my-6 flex flex-col gap-6">
-      <PageHeader title={data.title} />
-      <RunResults topicId={topicId} paperId={paperId} paperTitle={data.title} />
+    <div>
+      <ReviewSubNav topicId={topicId} />
+      <div className="my-6 flex flex-col gap-6">{body()}</div>
     </div>
   );
 };

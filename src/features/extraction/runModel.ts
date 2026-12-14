@@ -16,7 +16,7 @@ import {
 const RUN_WIDE = "";
 
 export type RunReader = Pick<Client, "listResults"> & {
-  unsigned: Pick<UnsignedClient, "listRuns" | "getResult" | "listReviewSets">;
+  unsigned: Pick<UnsignedClient, "getResult" | "listReviewSets">;
 };
 
 export type RunResultsData = {
@@ -26,30 +26,34 @@ export type RunResultsData = {
   runWideItems: ReviewItem[];
 };
 
-/** The run recorded last. */
-export const newestRun = (runs: Run[]): Run | undefined =>
-  runs.reduce<Run | undefined>(
-    (latest, r) => (latest === undefined || Date.parse(r.recorded ?? "") > Date.parse(latest.recorded ?? "") ? r : latest),
-    undefined,
+/** The run `runId` names, or without one the most recently recorded; `null` when there is no such run. */
+export function selectRun(runs: Run[], runId?: string): Run | null {
+  if (runId) return runs.find((r) => r.id === runId) ?? null;
+  return runs.reduce<Run | null>(
+    (latest, r) => (latest === null || Date.parse(r.recorded ?? "") > Date.parse(latest.recorded ?? "") ? r : latest),
+    null,
   );
+}
 
-const latestRun = async (reader: RunReader, topicId: string) => newestRun(await reader.unsigned.listRuns({ topicId }));
+/** The papers a run holds results for, once each, in the order it lists them. */
+export async function resultsPapers(reader: RunReader, topicId: string, runId: string): Promise<string[]> {
+  return [...new Set((await reader.listResults({ topicId, runId })).map((r) => r.paperId))];
+}
 
-/** The first paper the topic's latest run holds a result for, where the results view opens. */
-export async function latestResultsPaper(reader: RunReader, topicId: string): Promise<string | undefined> {
-  const run = await latestRun(reader, topicId);
-  if (!run) return undefined;
-  const [first] = await reader.listResults({ topicId, runId: run.id });
-  return first?.paperId;
+export type ResultsEntry = { paperId: string; title: string };
+
+/** Each paper with results, titled by its publication; a paper the topic no longer lists keeps its id. */
+export function resultsIndex(paperIds: string[], papers: { id: string; publication: { title: string } }[]): ResultsEntry[] {
+  const titles = new Map(papers.map((p) => [p.id, p.publication.title]));
+  return paperIds.map((paperId) => ({ paperId, title: titles.get(paperId) ?? paperId }));
 }
 
 export async function readRunResults(
   reader: RunReader,
   topicId: string,
+  run: Run,
   paperId: string,
-): Promise<RunResultsData | undefined> {
-  const run = await latestRun(reader, topicId);
-  if (!run) return undefined;
+): Promise<RunResultsData> {
   const [summaries, sets] = await Promise.all([
     reader.listResults({ topicId, runId: run.id, paperId }),
     reader.unsigned.listReviewSets({ topicId, runId: run.id }),

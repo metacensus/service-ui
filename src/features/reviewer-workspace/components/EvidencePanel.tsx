@@ -105,7 +105,7 @@ const EvidencePanel = ({
                 ? ` · article page ${source.page}`
                 : ""}
             </span>
-          ) : source?.page ? (
+          ) : source?.page != null ? (
             <span>page {source.page}</span>
           ) : null}
           {evidence && (

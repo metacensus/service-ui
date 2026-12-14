@@ -1,106 +1,81 @@
 "use client";
 
 import { useMemo } from "react";
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import type { Result } from "@metacensus/library-api";
-import { fetchPaperResult } from "../data/api";
+import { resultQuery, resultsQuery } from "@/features/workbench";
+import { openReads } from "../data/api-schema";
 import { fetchReviewSets, reviewIndexFromSets, reviewTasksFromSets } from "../data/api-units";
 import { reviewTasksFromIndex } from "../model/reviewTasks";
-import { reviewerWorkspaceQueryKeys } from "./useRunSnapshot";
-
-/** A run's sets and results never change once it completes. */
-const stored = { staleTime: Infinity, retry: false } as const;
 
 const reviewSetsQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["reviewer-workspace", runId, "review-sets"],
     queryFn: () => fetchReviewSets(topicId, runId),
-    ...stored,
-  });
-
-/** About six reads at once, the browser's own limit per origin. */
-const RESULT_READS = 6;
-let reading = 0;
-const waiting: (() => void)[] = [];
-async function limited<T>(read: () => Promise<T>): Promise<T> {
-  while (reading >= RESULT_READS) await new Promise<void>((go) => waiting.push(go));
-  reading += 1;
-  try {
-    return await read();
-  } finally {
-    reading -= 1;
-    waiting.shift()?.();
-  }
-}
-
-const paperResultQuery = (topicId: string, runId: string, paperId: string) =>
-  queryOptions({
-    /** The Data page's key, so the two share a paper's read. */
-    queryKey: reviewerWorkspaceQueryKeys.result(runId, paperId),
-    queryFn: () => limited(() => fetchPaperResult(topicId, runId, paperId)),
-    ...stored,
+    staleTime: Infinity,
+    retry: false,
   });
 
 type Status = { isPending: boolean; isError: boolean };
 
 /** Stable, so useQueries keeps its result between renders. */
-const combineResults = (reads: (Status & { data?: Result | null })[]) => ({
+const combineResults = (reads: UseQueryResult<Result>[]) => ({
   isPending: reads.some((r) => r.isPending),
   isError: reads.some((r) => r.isError),
   data: reads.flatMap((r) => (r.data ? [[r.data.paperId, r.data] as const] : [])),
 });
 
-/** The run's review index, built once its sets and every paper's result are read. */
+/**
+ * The run's review index, built once its sets and every paper's result are
+ * read, the results through the cache the Schema page fills and as many at once.
+ */
 export function useReviewIndex(topicId: string, runId: string | null) {
-  const sets = useQuery({
-    ...reviewSetsQuery(topicId, runId ?? "unresolved"),
-    enabled: runId !== null,
-  });
-  const paperIds = useMemo(
-    () => [...new Set((sets.data ?? []).map((s) => s.paperId).filter(Boolean))],
-    [sets.data]
+  const queryClient = useQueryClient();
+  const enabled = runId !== null;
+  const id = runId ?? "";
+  const sets = useQuery({ ...reviewSetsQuery(topicId, id), enabled });
+  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled });
+  const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
+  const open = openReads(
+    reads.map((options) => {
+      const status = queryClient.getQueryState(options.queryKey)?.status;
+      return status === "success" || status === "error";
+    })
   );
   const results = useQueries({
-    queries: paperIds.map((paperId) => paperResultQuery(topicId, runId ?? "", paperId)),
+    queries: reads.map((options, i) => ({ ...options, enabled: open[i] })),
     combine: combineResults,
   });
   const index = useMemo(
     () =>
-      runId && sets.data && !results.isPending
+      runId && sets.data && summaries.data && !results.isPending
         ? reviewIndexFromSets(runId, sets.data, new Map(results.data))
         : null,
-    [runId, sets.data, results.isPending, results.data]
+    [runId, sets.data, summaries.data, results.isPending, results.data]
   );
   const tasks = useMemo(() => (index ? reviewTasksFromIndex(index) : null), [index]);
   const query: Status = {
-    isPending: sets.isPending || results.isPending,
-    isError: sets.isError || results.isError,
+    isPending: sets.isPending || summaries.isPending || results.isPending,
+    isError: sets.isError || summaries.isError || results.isError,
   };
   return { query, index, tasks };
 }
 
 /** One paper's task document, from the same cached sets and result. */
-export function useReviewTasksDocument(
-  topicId: string,
-  runId: string | null,
-  paperId: string | null
-) {
+export function useReviewTasksDocument(topicId: string, runId: string | null, paperId: string | null) {
   const enabled = runId !== null && paperId !== null;
-  const sets = useQuery({ ...reviewSetsQuery(topicId, runId ?? "unresolved"), enabled });
-  const result = useQuery({
-    ...paperResultQuery(topicId, runId ?? "", paperId ?? "none"),
-    enabled,
-  });
+  const id = runId ?? "";
+  const sets = useQuery({ ...reviewSetsQuery(topicId, id), enabled });
+  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled });
+  const summary = summaries.data?.find((s) => s.paperId === paperId);
+  const result = useQuery({ ...resultQuery(topicId, id, summary?.id ?? ""), enabled: summary !== undefined });
   const data = useMemo(
-    () =>
-      paperId && sets.data && result.data
-        ? reviewTasksFromSets(paperId, sets.data, result.data)
-        : undefined,
+    () => (paperId && sets.data && result.data ? reviewTasksFromSets(paperId, sets.data, result.data) : undefined),
     [paperId, sets.data, result.data]
   );
   return {
     data,
-    isPending: sets.isPending || result.isPending,
-    isError: sets.isError || result.isError,
+    isPending: sets.isPending || summaries.isPending || (summary !== undefined && result.isPending),
+    isError: sets.isError || summaries.isError || result.isError,
   };
 }

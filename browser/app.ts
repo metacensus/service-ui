@@ -57,6 +57,8 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
     };
     return route.fulfill({ status: 200, ...json(topic) });
   });
+  // No topic has a run unless a spec serves one.
+  await respond("/topic/*/run", 200, { items: [] });
   await respond("/user", 200, users);
   await respond("/logout", 200, loggedOut);
   await page.route(`${origin}${api}/signup`, (route) => {
