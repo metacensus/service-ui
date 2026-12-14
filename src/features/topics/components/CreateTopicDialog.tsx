@@ -59,7 +59,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
         )}
         <SignPrompt signing={create.isPending ? (created ? "its question" : "the topic") : undefined} />
         <div>
-          <Button type="submit" disabled={create.isPending || !canSign}>
+          <Button signs type="submit" disabled={create.isPending || !canSign}>
             {create.isPending ? "Creating" : created ? "Propose question" : "Create topic"}
           </Button>
         </div>

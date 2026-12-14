@@ -221,11 +221,11 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
           <div className="flex flex-col gap-2">
             <div>
               {add.isSuccess ? (
-                <Button onClick={() => pdf && upload.mutate({ publication, file: pdf })} disabled={busy || !pdf || !canSign}>
+                <Button signs onClick={() => pdf && upload.mutate({ publication, file: pdf })} disabled={busy || !pdf || !canSign}>
                   Upload the PDF
                 </Button>
               ) : (
-                <Button onClick={() => add.mutate(publication)} disabled={busy || !!fileError || !canSign}>
+                <Button signs onClick={() => add.mutate(publication)} disabled={busy || !!fileError || !canSign}>
                   Add to topic
                 </Button>
               )}

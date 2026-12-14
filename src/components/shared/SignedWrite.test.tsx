@@ -11,10 +11,7 @@ import { canSignQuery } from "@/hooks/useCanSign";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
-import { SignPrompt, SigningUnsetNotice, signedWriteError } from "./SignedWrite";
-
-/** As the markup escapes it. */
-const READ_ONLY = "Signing isn&#x27;t set up on this device.";
+import { KeyStatus, SignPrompt, signedWriteError } from "./SignedWrite";
 
 /** Renders `node` once the device's signing has been read as `canSign`, or while it is still loading. */
 function renderOn(canSign: boolean | undefined, node: ReactNode): string {
@@ -26,23 +23,12 @@ function renderOn(canSign: boolean | undefined, node: ReactNode): string {
 const submitDisabled = (html: string) => /<button[^>]*type="submit"[^>]*disabled=""/.test(html);
 
 describe("SignPrompt", () => {
-  it.each([
-    ["can sign", true],
-    ["is still being read", undefined],
-  ])("names the record its prompt signs when the device %s", (_, canSign) => {
-    const html = renderOn(canSign, <SignPrompt signing="the topic" />);
-    expect(html).toContain("Signing the topic.");
-    expect(html).not.toContain(READ_ONLY);
+  it("names the record its prompt signs", () => {
+    expect(renderOn(false, <SignPrompt signing="the topic" />)).toContain("Signing the topic.");
   });
 
   it("says nothing while no prompt is up", () => {
-    expect(renderOn(true, <SignPrompt />)).toMatch(/^<p role="status"[^>]*><\/p>$/);
-  });
-
-  it("says signing isn't set up when the device can't sign", () => {
-    const html = renderOn(false, <SignPrompt signing="the topic" />);
-    expect(html).toContain(READ_ONLY);
-    expect(html).not.toContain("Signing the topic");
+    expect(renderOn(false, <SignPrompt />)).toMatch(/^<p role="status"[^>]*><\/p>$/);
   });
 });
 
@@ -70,18 +56,16 @@ describe("signed write controls", () => {
   });
 });
 
-describe("SigningUnsetNotice", () => {
-  it("says signing isn't set up, and the way out, when the device can't sign", () => {
-    const html = renderOn(false, <SigningUnsetNotice />);
-    expect(html).toContain(READ_ONLY);
-    expect(html).toContain("Use a passkey");
+describe("KeyStatus", () => {
+  it("is unset when the device can't sign", () => {
+    expect(renderOn(false, <KeyStatus />)).toContain('data-state="unset"');
   });
 
   it.each([
     ["can sign", true],
     ["is still being read", undefined],
-  ])("renders nothing when the device %s", (_, canSign) => {
-    expect(renderOn(canSign, <SigningUnsetNotice />)).toBe("");
+  ])("says the key is set up when the device %s", (_, canSign) => {
+    expect(renderOn(canSign, <KeyStatus />)).toContain('data-state="ready"');
   });
 });
 

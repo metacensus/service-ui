@@ -173,7 +173,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
 
       <div className="flex flex-col gap-2">
         <div>
-          <Button type="submit" disabled={!position || !userId || cast.isPending || !canSign}>
+          <Button signs type="submit" disabled={!position || !userId || cast.isPending || !canSign}>
             Cast vote
           </Button>
         </div>
