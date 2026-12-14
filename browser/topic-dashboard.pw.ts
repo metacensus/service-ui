@@ -8,6 +8,7 @@ import {
   type TopicSigned,
   type UserSigned,
   type VoteList,
+  Vote_Position,
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
@@ -28,6 +29,13 @@ const screening: PropList = {
   ],
 };
 const votes: VoteList = { items: [] };
+// Others' votes on each prop, so each card draws its meters.
+const propVotes: VoteList = {
+  items: [Vote_Position.For, Vote_Position.For, Vote_Position.Against].map((position, i) => ({
+    recorded,
+    content: { topicId: "t1", propId: "q", userId: `u${i + 2}`, position, explanation: "", citations: [] },
+  })),
+};
 const members: MemberList = { items: [{ id: "u1" }] };
 const member: UserSigned = { id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } };
 const protocol: Protocol = {
@@ -70,7 +78,7 @@ async function stubTopic(page: Page, origin: string) {
   await answer("/topic/t1/prop", `type=${Prop_Type.PaperEligible}`, { items: [] });
   await respond("/topic/t1", topic);
   await respond("/topic/t1/prop", props);
-  await respond("/topic/t1/prop/*/vote", votes);
+  await respond("/topic/t1/prop/*/vote", propVotes);
   await answer("/topic/t1/vote", "userId=u1", votes);
   await respond("/topic/t1/member", members);
   await respond("/user/u1", member);
@@ -88,6 +96,8 @@ test("the topic dashboard leads with action items and passes axe", async ({ page
   expect(titles.filter((title) => cards.includes(title))).toEqual(cards);
   await expect(page.getByText("Does creatine improve memory?")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit protocol" })).toBeVisible();
+  const question = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Scientific question", level: 2 }) });
+  await expect(question.getByRole("meter", { name: "For" })).toHaveAttribute("aria-valuetext", "2 of 3 votes");
 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

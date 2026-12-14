@@ -5,12 +5,28 @@ import { failed, loaded, pending } from "../queryFixtures";
 import Statements from "./Statements";
 
 vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).routerLinkStub());
+// The seeded topic's shape: five statements and 31 votes, 7 on each of the first three and 5 on each of the rest.
+const votesOn: Record<string, string[]> = {
+  s1: [...Array(5).fill("For"), "Against", "Abstain"],
+  s2: [...Array(3).fill("For"), ...Array(4).fill("Against")],
+  s3: Array(7).fill("For"),
+  s4: Array(5).fill("Against"),
+  s5: Array(5).fill("Abstain"),
+};
 vi.mock("@/hooks/useProps", async () => {
   const { loaded } = await import("../queryFixtures");
-  return { useVotes: () => loaded([{ position: "Against" }]) };
+  return { useVotes: (_: string, propId: string) => loaded(votesOn[propId].map((position) => ({ propId, position }))) };
 });
 
-const statement: PropRecord = { id: "s1", authorId: "u1", type: Prop_Type.Statement, recorded: "", topicId: "t1", description: "Dose matters" };
+const statementAt = (n: number): PropRecord => ({
+  id: `s${n}`,
+  authorId: "u1",
+  type: Prop_Type.Statement,
+  recorded: `2026-01-0${n}T00:00:00Z`,
+  topicId: "t1",
+  description: n === 1 ? "Dose matters" : `Statement ${n}`,
+});
+const statement = statementAt(1);
 const render = (query = loaded([statement])) => renderToStaticMarkup(<Statements topicId="t1" propsQuery={query} />);
 
 describe("Statements", () => {
@@ -28,10 +44,12 @@ describe("Statements", () => {
     expect(render(loaded([]))).toContain("No consensus statements have been made");
   });
 
-  it("shows each statement with its tally, and no outcome", () => {
-    const html = render();
+  it("shows the first three of the seeded five statements, each with a meter per position out of its votes, and no outcome", () => {
+    const html = render(loaded([1, 2, 3, 4, 5].map(statementAt)));
     expect(html).toContain("Dose matters");
-    expect(html).toContain("1 against");
+    expect(html).not.toContain("Statement 4");
+    expect(html.match(/role="meter"/g)).toHaveLength(9);
+    for (const text of ["5 of 7 votes", "1 of 7 votes", "4 of 7 votes", "7 of 7 votes", "0 of 7 votes"]) expect(html).toContain(text);
     expect(html).not.toMatch(/passed|failed/i);
     expect(html).toContain('href="/topics/t1/topic-consensus-statements"');
   });

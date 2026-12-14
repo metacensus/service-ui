@@ -1,10 +1,35 @@
 import type { PaperRow } from "@/features/papers/data/papers";
 import { byPaper, screeningOf } from "@/features/papers/model/screening";
-import { Prop_Type, type PropRecord, type VoteRecord } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type PropRecord, type VoteRecord } from "@metacensus/library-api";
+import type { Meter } from "@metacensus/library-ui";
+import type { ComponentProps } from "react";
 
 /** The topic's scientific question: the one prop that frames it. */
 export function questionOf(props: readonly PropRecord[]): PropRecord | null {
   return props.find((p) => p.type === Prop_Type.TopicQuestion) ?? null;
+}
+
+const positions = [
+  { position: Vote_Position.For, label: "For", tone: "positive" },
+  { position: Vote_Position.Against, label: "Against", tone: "problem" },
+  { position: Vote_Position.Abstain, label: "Abstain", tone: "neutral" },
+] as const;
+
+/** A prop's standing votes as one meter per position, each out of them all; none with no votes. */
+export function voteMeters(votes: readonly VoteRecord[]) {
+  const standing = votes.filter((vote) => !vote.removal);
+  return standing.length === 0
+    ? []
+    : positions.map(({ position, label, tone }) => {
+        const value = standing.filter((vote) => vote.position === position).length;
+        return {
+          label,
+          value,
+          max: standing.length,
+          valueText: `${value} of ${standing.length} votes`,
+          tone,
+        } satisfies ComponentProps<typeof Meter>;
+      });
 }
 
 /** How many statements the dashboard previews. */
