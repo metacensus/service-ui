@@ -1,10 +1,9 @@
 import AsyncSection from "@/components/shared/AsyncSection";
 import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
-import type { UseQueryResult } from "@tanstack/react-query";
-import type { Protocol as ProtocolRecord } from "../../../../types/Protocol";
+import { useProtocol } from "@/features/protocol";
 
 type ProtocolProps = {
-  protocolQuery: UseQueryResult<ProtocolRecord | null, Error>;
+  protocolQuery: ReturnType<typeof useProtocol>;
   onCreate: () => void;
   onView: () => void;
   onEdit: () => void;
@@ -39,7 +38,11 @@ const Protocol = ({ protocolQuery, onCreate, onView, onEdit }: ProtocolProps) =>
       loading={<LoadingState label="Loading the protocol" />}
       error={<ErrorState onRetry={() => void protocolQuery.refetch()}>Could not load the protocol.</ErrorState>}
     >
-      {(protocol) => <p className="text-sm">{protocol?.title}</p>}
+      {(protocol) => <ul className="text-sm">
+          {protocol?.sections.map((section) => (
+            <li key={section.sectionId}>{section.title}</li>
+          ))}
+        </ul>}
     </AsyncSection>
   </Card>
 );

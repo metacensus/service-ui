@@ -106,7 +106,9 @@ async function signUpAndOpen(page: Page) {
 const section = (page: Page, n: number) =>
   page
     .locator("section")
-    .filter({ has: page.getByRole("heading", { name: `Section ${n}`, exact: true }) });
+    .filter({ has: page.getByRole("heading", { name: `Section ${n}`, exact: true }) })
+    // The innermost: the shell's own sections hold this one.
+    .last();
 
 test("a protocol is built to two sections and saved signed, keeping the ids it read", async ({
   page,

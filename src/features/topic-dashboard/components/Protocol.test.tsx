@@ -1,26 +1,28 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Protocol as ProtocolRecord } from "../../../../types/Protocol";
+import type { useProtocol } from "@/features/protocol";
 import { failed, loaded, pending } from "../queryFixtures";
 import Protocol from "./Protocol";
 
 const noop = () => {};
-const render = (query = loaded<ProtocolRecord | null>({ id: 1, title: "PICO", protocolSections: [] })) =>
+type Query = ReturnType<typeof useProtocol>;
+const saved = { protocolId: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] };
+const render = (query: Query = loaded(saved) as Query) =>
   renderToStaticMarkup(<Protocol protocolQuery={query} onCreate={noop} onView={noop} onEdit={noop} />);
 
 describe("Protocol", () => {
   it("is loading while the protocol is pending", () => {
-    expect(render(pending())).toContain("Loading the protocol");
+    expect(render(pending() as Query)).toContain("Loading the protocol");
   });
 
   it("offers a retry when the protocol fails", () => {
-    const html = render(failed());
+    const html = render(failed() as Query);
     expect(html).toContain("Could not load the protocol.");
     expect(html).toContain("Try again");
   });
 
   it("offers to create one when there is none", () => {
-    const html = render(loaded(null));
+    const html = render(loaded(null) as Query);
     expect(html).toContain("Create protocol");
     expect(html).not.toContain("Edit protocol");
   });

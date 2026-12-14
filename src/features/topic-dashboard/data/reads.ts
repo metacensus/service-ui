@@ -4,13 +4,8 @@ import { useFetchData } from "@/hooks/useFetchData";
 import { routes } from "@/lib/routes";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Paper } from "../../../../types/Paper";
-import type { Protocol } from "../../../../types/Protocol";
 
 // The reads the generated Client does not serve yet. Each goes when the contract declares its route.
-
-/** The topic's protocol, or null when it has none; keyed as `TopicProtocolView` keys it, so they share one request. */
-export const useProtocol = (topicId: string) =>
-  useFetchData<undefined, Protocol | null>(routes.api.topicProtocol(topicId), [`topic-protocol-${topicId}`]);
 
 /** The topic's papers with their stage and inclusion votes. */
 export const usePapers = (topicId: string) => {
