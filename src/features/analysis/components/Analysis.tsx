@@ -15,7 +15,8 @@ const Analysis = ({ topicId }: { topicId: string }) => {
   const question = data ? questionOf(data) : undefined;
   const questions = useEvidenceQuestions(topicId);
   const { members } = useTopicMembers(topicId);
-  const self = useSelf().data;
+  const selfQuery = useSelf();
+  const self = selfQuery.data;
   const people = (members ?? []).map((m) => ({ id: m.id, name: memberName(m) }));
 
   return (
@@ -62,9 +63,20 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <h2 id="analysis-queue" className="text-lg font-bold">
           My queue
         </h2>
-        {questions.data ? (
+        {questions.isPending || selfQuery.isPending ? (
+          <LoadingState label="Loading your queue" lines={2} />
+        ) : questions.isError || selfQuery.isError ? (
+          <ErrorState
+            onRetry={() => {
+              void questions.refetch();
+              void selfQuery.refetch();
+            }}
+          >
+            Your queue could not be loaded.
+          </ErrorState>
+        ) : (
           <MyQueue questions={questions.data} userId={self?.id} />
-        ) : null}
+        )}
       </section>
       <section aria-labelledby="analysis-found">
         <h2 id="analysis-found" className="text-lg font-bold">

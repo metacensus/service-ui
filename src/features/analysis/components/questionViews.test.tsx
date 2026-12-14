@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CATEGORY_HUES, categoryHues, stateTone } from "../model/colour";
-import { stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
+import { CATEGORY_HUES, categoryHues } from "../model/colour";
+import { QUESTION_STATES, stateLabel, stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
 import AllQuestions from "./AllQuestions";
+import { StateChip } from "./shared";
 import MyQueue from "./MyQueue";
 import QuestionsByCategory from "./QuestionsByCategory";
 import QuestionsByPerson from "./QuestionsByPerson";
@@ -32,12 +33,20 @@ describe("state and colour", () => {
     expect(questions.map(stateOf)).toEqual(["unclaimed", "held", "answered"]);
   });
 
-  it("gives each state a tone and each category a hue that is none of the tones", () => {
-    expect(Object.values(stateTone)).toEqual(["neutral", "progress", "positive"]);
+  it("draws every state as a neutral chip with no hue", () => {
+    for (const state of QUESTION_STATES) {
+      const markup = renderToStaticMarkup(<StateChip state={state} />);
+      expect(markup).toContain("mc-status-chip-neutral");
+      expect(markup).toContain(stateLabel[state]);
+      expect(markup).not.toMatch(/mc-status-chip-(positive|progress|caution|problem)|--mc-series/);
+    }
+  });
+
+  it("gives each category a series hue, repeating past the scale", () => {
     const hues = categoryHues(["Methods", "Outcomes", "Risk", "Fourth"]);
     expect(hues.get("Methods")).toBe(CATEGORY_HUES[0]);
+    expect(hues.get("Outcomes")).toBe(CATEGORY_HUES[1]);
     expect(hues.get("Fourth")).toBe(CATEGORY_HUES[0]);
-    for (const hue of hues.values()) expect(Object.values<string>(stateTone)).not.toContain(hue);
   });
 });
 
@@ -50,6 +59,8 @@ describe("QuestionsByCategory", () => {
     expect(markup).toContain("Is blinding stated?");
     expect(markup).toContain("Claiming opens when the review&#x27;s routes are served.");
     expect(markup).toContain('type="checkbox"');
+    expect(markup.match(/aria-disabled="true"/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Claim Methods/);
   });
 });
 

@@ -25,7 +25,7 @@ const MyQueue = ({ questions, userId }: Props) => {
             level={3}
             title={q.text}
             status={<StateChip state={stateFor(q, userId)!} />}
-            meta={`${referenceCount(q.paperIds.length)}`}
+            meta={referenceCount(q.paperIds.length)}
             tags={<CategoryMark category={q.category} hue={hues.get(q.category)!} />}
           />
         </li>

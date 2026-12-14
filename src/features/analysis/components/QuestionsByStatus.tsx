@@ -14,10 +14,10 @@ const QuestionsByStatus = ({ questions, people }: Props) => {
     <div className="grid gap-4 md:grid-cols-3">
       {QUESTION_STATES.map((state) => (
         <section key={state} aria-label={stateLabel[state]} className="flex flex-col gap-2">
-          <h4 className="flex items-center gap-2 font-bold">
+          <h3 className="flex items-center gap-2 font-bold">
             <StateChip state={state} />
             <span className="text-sm text-muted-foreground">{bands[state].length}</span>
-          </h4>
+          </h3>
           {bands[state].length === 0 ? (
             <EmptyState>{`No ${stateLabel[state].toLowerCase()} questions.`}</EmptyState>
           ) : (

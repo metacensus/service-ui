@@ -36,9 +36,9 @@ const QuestionsByCategory = ({ questions, people }: Props) => {
         return (
           <section key={category} aria-label={category} className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="font-bold">
+              <h3 className="font-bold">
                 <CategoryMark category={category} hue={hues.get(category)!} />
-              </h4>
+              </h3>
               <div className="flex gap-2">
                 <Button variant="secondary" aria-disabled aria-describedby={reason}>
                   {`Claim ${category}`}

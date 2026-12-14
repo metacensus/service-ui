@@ -31,7 +31,7 @@ const QuestionsByPerson = ({ questions, people }: Props) => {
         );
         return (
           <section key={person.id} aria-label={person.name} className="flex min-w-72 flex-1 flex-col gap-2">
-            <h4 className="font-bold">{person.name}</h4>
+            <h3 className="font-bold">{person.name}</h3>
             <div className="flex flex-1 items-end gap-2">
               {lane("open", open)}
               {lane("answered", answered)}
