@@ -63,10 +63,7 @@ const addError = (error: unknown): string =>
     ? "This paper is already in the topic."
     : `The paper was not added: ${signedWriteError(error)}`;
 
-/**
- * One DOI or PMID, looked up, then added to the topic by a signed write; a PDF,
- * when one is given, is uploaded after as a file of the publication.
- */
+/** One DOI or PMID, looked up, then added to the topic by a signed write, with an optional PDF uploaded after. */
 export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -106,9 +103,11 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
     },
   });
 
-  // The dialog stays open from the paper's write through its PDF's.
   const busy = add.isPending || upload.isPending;
-  useEffect(() => onBusy?.(busy), [busy, onBusy]);
+  useEffect(() => {
+    onBusy?.(busy);
+    return () => onBusy?.(false);
+  }, [busy, onBusy]);
 
   const choose = (chosen: FileList | null | undefined) => {
     setFiles(Array.from(chosen ?? []));
