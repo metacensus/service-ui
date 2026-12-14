@@ -1,7 +1,12 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
-import { ApiError, type Publication } from "@metacensus/library-api";
+import { stageLabels, uploadError, uploadFile } from "@/features/paper/files";
+import {
+  ApiError,
+  type Publication,
+  PublicationVersion_Stage as Stage,
+} from "@metacensus/library-api";
 import {
   Button,
   DescriptionList,
@@ -9,11 +14,13 @@ import {
   Field,
   Input,
   Label,
+  Select,
   StatusLine,
 } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ComponentProps, type FormEvent, useState } from "react";
+import { type ComponentProps, type DragEvent, type FormEvent, useRef, useState } from "react";
 import { addPaper, lookUpPublication, papersQuery } from "../data/papers";
+import { pdfError } from "../model/pdf";
 import { authorsLine, identifiersLine, requestOf, resolveError } from "../model/publication";
 
 type AddPaperDialogProps = {
@@ -50,7 +57,10 @@ const addError = (error: unknown): string =>
     ? "This paper is already in the topic."
     : `The paper was not added: ${signedWriteError(error)}`;
 
-/** One DOI or PMID, looked up, then added to the topic by a signed write. */
+/**
+ * One DOI or PMID, looked up, then added to the topic by a signed write; a PDF,
+ * when one is given, is uploaded after as a file of the publication.
+ */
 export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -58,17 +68,49 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const [entry, setEntry] = useState("");
   const [invalid, setInvalid] = useState(false);
 
+  const input = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [stage, setStage] = useState<Exclude<Stage, Stage.Unspecified>>(Stage.VersionOfRecord);
+  const fileError = pdfError(files);
+  const [pdf] = files;
+
   const lookUp = useMutation({ mutationFn: lookUpPublication });
+  const upload = useMutation({
+    mutationFn: ({ publication, file }: { publication: Publication; file: File }) =>
+      uploadFile(publication.id, { stage, published: publication.published }, file),
+    onMutate: () => onBusy?.(true),
+    onSettled: () => onBusy?.(false),
+    onSuccess: () => {
+      toast({ title: "Paper added with its PDF" });
+      onDone();
+    },
+  });
   const add = useMutation({
     mutationFn: (publication: Publication) => addPaper(topicId, publication.id),
     onMutate: () => onBusy?.(true),
     onSettled: () => onBusy?.(false),
-    onSuccess: async () => {
+    onSuccess: async (_, publication) => {
       await queryClient.invalidateQueries({ queryKey: papersQuery(topicId).queryKey });
-      toast({ title: "Paper added" });
-      onDone();
+      if (pdf) {
+        upload.mutate({ publication, file: pdf });
+      } else {
+        toast({ title: "Paper added" });
+        onDone();
+      }
     },
   });
+
+  const choose = (chosen: FileList | null | undefined) => {
+    setFiles(Array.from(chosen ?? []));
+    upload.reset();
+  };
+
+  // A dropped file goes into the input, which then names it as a chosen one would.
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    if (input.current) input.current.files = event.dataTransfer.files;
+    choose(event.dataTransfer.files);
+  };
 
   const onLookUp = (event: FormEvent) => {
     event.preventDefault();
@@ -102,6 +144,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
                 setInvalid(false);
                 lookUp.reset();
                 add.reset();
+                upload.reset();
               }}
               placeholder="10.1000/xyz123 or 31452104"
               autoComplete="off"
@@ -121,24 +164,65 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
       </form>
 
       {publication && (
-        <>
+        <div className="grid gap-4" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
           <DescriptionList items={items} />
-          <StatusLine state={add.isPending ? "busy" : add.isError ? "failed" : "idle"}>
+          <Field error={fileError} description="Optional. One PDF, at most 32 MiB, dropped here or chosen.">
+            <Label>PDF</Label>
+            <Input
+              ref={input}
+              type="file"
+              accept="application/pdf,.pdf"
+              disabled={add.isSuccess}
+              onChange={(event) => choose(event.target.files)}
+            />
+          </Field>
+          {pdf && (
+            <Field>
+              <Label>Version</Label>
+              <Select
+                value={stage}
+                disabled={add.isSuccess}
+                onChange={(event) => setStage(event.target.value as typeof stage)}
+              >
+                {Object.entries(stageLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <StatusLine
+            state={add.isPending || upload.isPending ? "busy" : add.isError || upload.isError ? "failed" : "idle"}
+          >
             {add.isPending
               ? "Adding the paper…"
-              : add.isError
-                ? addError(add.error)
-                : "Adding it puts it in the topic for screening."}
+              : upload.isPending
+                ? "Uploading its PDF…"
+                : add.isError
+                  ? addError(add.error)
+                  : upload.isError
+                    ? `The paper was added; its PDF was not. ${uploadError(upload.error)}`
+                    : "Adding it puts it in the topic for screening."}
           </StatusLine>
           <div className="flex flex-col gap-2">
             <div>
-              <Button onClick={() => add.mutate(publication)} disabled={add.isPending || !canSign}>
-                Add to topic
-              </Button>
+              {upload.isError ? (
+                <Button onClick={() => pdf && upload.mutate({ publication, file: pdf })} disabled={!canSign}>
+                  Upload the PDF again
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => add.mutate(publication)}
+                  disabled={add.isPending || add.isSuccess || upload.isPending || !canSign || fileError !== undefined}
+                >
+                  Add to topic
+                </Button>
+              )}
             </div>
-            <SignPrompt signing={add.isPending ? "the paper" : undefined} />
+            <SignPrompt signing={add.isPending ? "the paper" : upload.isPending ? "the PDF" : undefined} />
           </div>
-        </>
+        </div>
       )}
     </div>
   );
