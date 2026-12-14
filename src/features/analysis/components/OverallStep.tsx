@@ -2,21 +2,18 @@ import {
   Button,
   ChoiceCards,
   EmptyState,
-  ErrorState,
-  LoadingState,
-  RadioGroup,
   StickyBar,
 } from "@metacensus/library-ui";
 import type { Methodology } from "@metacensus/library-api";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { ComponentProps } from "react";
-import { paperHeadingQuery, useWalk, type PaperHeading } from "../data/review";
-import { notServed } from "../hooks/useEvidenceQuestions";
+import { paperHeadingQuery, type PaperHeading } from "../data/review";
 import {
   ACROSS,
+  asksReason,
   draftOf,
   gradeOptions,
+  needsReason,
   paperCriteria,
   questionCriteria,
   toGive,
@@ -26,7 +23,7 @@ import {
   type WalkQuestion,
 } from "../model/review";
 import { choicesFrom, CriterionAnswer, ReasonField } from "./Criterion";
-import { ReviewNotAvailable, Saving, Submitted, useReview, type SaveState } from "./QuestionReview";
+import { Saving, Submitted, useReview, useWalk, type SaveState } from "./QuestionReview";
 
 type OverallStepProps = {
   topicId: string;
@@ -108,22 +105,15 @@ export function OverallStep({
             <ChoiceCards
               label={overall.prompt || overall.label}
               name="grade"
-              options={
-                grades.map(({ value, label, definition }) => ({
-                  value,
-                  label,
-                  description: definition,
-                })) satisfies ComponentProps<typeof ChoiceCards>["options"]
-              }
+              options={choicesFrom(grades)}
               value={grade.grade || null}
               disabled={submitted !== undefined}
               onChange={(value) => onGrade({ ...grade, grade: value }, true)}
             />
             <ReasonField
               id="grade-reason"
-              // A submission always carries the grade.
-              criterion={{ ...overall, required: true }}
-              answer={grade.grade}
+              asks={asksReason(overall)}
+              required={needsReason(overall, true, grade.grade)}
               value={grade.reason}
               disabled={submitted !== undefined}
               onChange={(reason, save) => onGrade({ ...grade, reason }, save)}
@@ -146,14 +136,14 @@ export function OverallStep({
               </Link>
             </h4>
             {perPaper.map(({ criterion, options }) => (
-              <RadioGroup
+              <CriterionAnswer
                 key={criterion.criterionId}
-                label={criterion.prompt}
                 name={`${paperId}:${criterion.criterionId}`}
-                options={choicesFrom(options)}
-                value={draftOf(choices, paperId, criterion.criterionId).value || null}
+                criterion={criterion}
+                options={options}
+                draft={draftOf(choices, paperId, criterion.criterionId)}
                 disabled={submitted !== undefined}
-                onChange={(value) => onChoose(paperId, criterion.criterionId, { value }, true)}
+                onChange={(change, save) => onChoose(paperId, criterion.criterionId, change, save)}
               />
             ))}
           </section>
@@ -174,23 +164,20 @@ export function OverallStep({
 
 export function OverallStepPage() {
   const { topicId, questionId, choices, setChoice, grade, setGrade, submit, submitted, saving } = useReview();
-  const { question, methodology } = useWalk(topicId, questionId);
-  const paperIds = question.data?.paperIds ?? [];
+  const walk = useWalk(topicId, questionId);
+  const paperIds = walk.gate === null ? walk.question.paperIds : [];
   const headings = useQueries({
     queries: paperIds.map((paperId) => paperHeadingQuery(topicId, paperId)),
     combine: (results) => Object.fromEntries(results.map((result, i) => [paperIds[i], result.data])),
   });
 
-  if (notServed(question.error) || notServed(methodology.error)) return <ReviewNotAvailable />;
-  if (question.isError || methodology.isError)
-    return <ErrorState>The question could not be loaded.</ErrorState>;
-  if (question.isPending || methodology.isPending) return <LoadingState label="Loading the question" />;
+  if (walk.gate !== null) return walk.gate;
 
   return (
     <OverallStep
       topicId={topicId}
-      question={question.data}
-      methodology={methodology.data}
+      question={walk.question}
+      methodology={walk.methodology}
       headings={headings}
       choices={choices}
       onChoose={setChoice}

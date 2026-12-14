@@ -4,7 +4,6 @@ import {
   EmptyState,
   ErrorState,
   Excerpt,
-  LoadingState,
   Menu,
   SplitView,
   StickyBar,
@@ -17,10 +16,8 @@ import {
   paperHeadingQuery,
   pdfSourceQuery,
   questionDataQuery,
-  useWalk,
   type PaperHeading,
 } from "../data/review";
-import { notServed } from "../hooks/useEvidenceQuestions";
 import {
   draftOf,
   firstOpen,
@@ -34,7 +31,7 @@ import {
   type WalkQuestion,
 } from "../model/review";
 import { CriterionAnswer } from "./Criterion";
-import { ReviewNotAvailable, Saving, Submitted, useReview, type SaveState } from "./QuestionReview";
+import { Saving, Submitted, useReview, useWalk, type SaveState } from "./QuestionReview";
 
 const nextLabel = (step: Step | undefined) =>
   step?.to === "paper" ? "Next paper" : step?.to === "overall" ? "Answer the question overall" : "Next";
@@ -233,25 +230,22 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
   const { topicId, questionId, choices, setChoice, submitted, saving } = useReview();
   const navigate = useNavigate();
   const heading = useQuery(paperHeadingQuery(topicId, paperId));
-  const { question, methodology } = useWalk(topicId, questionId);
+  const walk = useWalk(topicId, questionId);
   const data = useQuery(questionDataQuery(topicId, questionId, paperId));
   const source = useQuery(pdfSourceQuery(topicId, paperId));
-  const criteria = useMemo(() => methodology.data && paperCriteria(methodology.data), [methodology.data]);
   const [index, setIndex] = useState<number>();
   const [shown, setShown] = useState<{ mark: string; jump: number }>();
 
-  if (notServed(question.error) || notServed(methodology.error)) return <ReviewNotAvailable />;
+  if (walk.gate !== null) return walk.gate;
   if (heading.isError)
     return (
       <ErrorState onRetry={() => void heading.refetch()}>The paper could not be loaded.</ErrorState>
     );
-  if (question.isError || methodology.isError)
-    return <ErrorState>The question could not be loaded.</ErrorState>;
-  if (question.isPending || !criteria) return <LoadingState label="Loading the question" />;
+  const criteria = paperCriteria(walk.methodology);
 
   return (
     <PaperStep
-      question={question.data}
+      question={walk.question}
       paperId={paperId}
       heading={heading.data}
       criteria={criteria}

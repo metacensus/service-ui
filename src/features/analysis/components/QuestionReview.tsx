@@ -1,11 +1,31 @@
 import { ErrorState, LoadingState, Notice, StatusLine } from "@metacensus/library-ui";
 import { useIsMutating, useQuery } from "@tanstack/react-query";
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { answersQuery, gradesQuery, saveError, saveKey, useSave, type Save } from "../data/review";
+import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
+import {
+  answersQuery,
+  gradesQuery,
+  methodologyQuery,
+  saveError,
+  saveKey,
+  useSave,
+  walkQuestionQuery,
+  type Save,
+} from "../data/review";
 import { notServed } from "../hooks/useEvidenceQuestions";
 import { useGetUserId } from "@/hooks/useGetUserId";
-import type { Answer, Grade } from "@metacensus/library-api";
-import { choicesOf, draftOf, gradeFor, over, settle, type Choices, type Draft, type GradeDraft } from "../model/review";
+import type { Answer, Grade, Methodology, Question } from "@metacensus/library-api";
+import {
+  choicesOf,
+  draftOf,
+  gradeFor,
+  over,
+  saveState,
+  settle,
+  type Choices,
+  type Draft,
+  type GradeDraft,
+  type SaveState as WalkSaveState,
+} from "../model/review";
 
 type Review = {
   topicId: string;
@@ -22,8 +42,7 @@ type Review = {
   saving: SaveState;
 };
 
-/** How the walk's last save went. */
-export type SaveState = { state: "idle" | "busy" | "done" | "failed"; error: unknown };
+export type SaveState = { state: WalkSaveState; error: unknown };
 
 const ReviewContext = createContext<Review | null>(null);
 
@@ -33,10 +52,28 @@ export const useReview = (): Review => {
   return review;
 };
 
-/** Says the review's routes are not served yet. */
 export const ReviewNotAvailable = ({ onRetry }: { onRetry?: () => void }) => (
   <ErrorState onRetry={onRetry}>Reviews are not available yet.</ErrorState>
 );
+
+/** A walk's question and its methodology once both are read; until then, the
+ *  gate a step shows in their place. */
+export function useWalk(
+  topicId: string,
+  questionId: string,
+): { gate: ReactElement } | { gate: null; question: Question; methodology: Methodology } {
+  const question = useQuery(walkQuestionQuery(topicId, questionId));
+  const methodologyId = question.data?.methodologyId;
+  const methodology = useQuery({
+    ...methodologyQuery(methodologyId ?? ""),
+    enabled: methodologyId !== undefined,
+  });
+  if (notServed(question.error) || notServed(methodology.error)) return { gate: <ReviewNotAvailable /> };
+  if (question.isError || methodology.isError)
+    return { gate: <ErrorState>The question could not be loaded.</ErrorState> };
+  if (!question.data || !methodology.data) return { gate: <LoadingState label="Loading the question" /> };
+  return { gate: null, question: question.data, methodology: methodology.data };
+}
 
 /** Holds the member's answers to one question across its papers and its
  *  overall step, from their own stored answers and grade. */
@@ -133,17 +170,13 @@ export function Held({
     },
     submit: () => send({ grade: { ...grade, submit: true } }),
     submitted,
-    // Once submitted, the notice says so in place of the last save.
     saving: {
-      state: submitted
-        ? "idle"
-        : failure
-          ? "failed"
-          : pending > 0
-            ? "busy"
-            : save.isSuccess
-              ? "done"
-              : "idle",
+      state: saveState({
+        submitted: submitted !== undefined,
+        failed: failure !== null,
+        pending: pending > 0,
+        saved: save.isSuccess,
+      }),
       error: failure?.error,
     },
   };
@@ -160,7 +193,6 @@ export function Saving({ saving, missing }: { saving?: SaveState; missing?: read
   );
 }
 
-/** Says the review is submitted and no longer changes. */
 export function Submitted({ submitted }: { submitted?: string }) {
   if (!submitted) return null;
   return (

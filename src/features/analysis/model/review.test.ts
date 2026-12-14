@@ -11,6 +11,7 @@ import {
   next,
   over,
   questionCriteria,
+  saveState,
   settle,
   toGive,
   type Choices,
@@ -136,5 +137,17 @@ describe("over and settle", () => {
   it("keeps a change made again while an earlier save was in flight", () => {
     const changes = choose({}, "papr:1", "crit:bias", { value: "na" });
     expect(settle(changes, "papr:1", "crit:bias", { value: "high", reason: "" })).toBe(changes);
+  });
+});
+
+describe("saveState", () => {
+  const none = { submitted: false, failed: false, pending: false, saved: false };
+
+  it("names a refusal over a save under way, and nothing once submitted", () => {
+    expect(saveState({ ...none, failed: true, pending: true })).toBe("failed");
+    expect(saveState({ ...none, pending: true, saved: true })).toBe("busy");
+    expect(saveState({ ...none, saved: true })).toBe("done");
+    expect(saveState({ ...none, submitted: true, failed: true })).toBe("idle");
+    expect(saveState(none)).toBe("idle");
   });
 });

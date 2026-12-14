@@ -16,23 +16,23 @@ export const choicesFrom = (options: readonly MethodologyOption[]) =>
  *  only where a submission needs it. */
 export function ReasonField({
   id,
-  criterion,
-  answer,
+  asks,
+  required,
   value,
   disabled,
   onChange,
 }: {
   id: string;
-  criterion: MethodologyCriterion;
-  /** The answer's value the reason is for. */
-  answer: string;
+  /** The methodology asks a reason. */
+  asks: boolean;
+  /** A submission needs it. */
+  required: boolean;
   value: string;
   disabled?: boolean;
   onChange: (reason: string, save: boolean) => void;
 }) {
   const [edited, setEdited] = useState(false);
-  if (!asksReason(criterion)) return null;
-  const required = needsReason(criterion, answer);
+  if (!asks) return null;
   return (
     <Field>
       <Label htmlFor={id}>{required ? "Its reason" : "Its reason (optional)"}</Label>
@@ -85,8 +85,8 @@ export function CriterionAnswer({
       />
       <ReasonField
         id={`${name}:reason`}
-        criterion={criterion}
-        answer={draft.value}
+        asks={asksReason(criterion)}
+        required={needsReason(criterion, criterion.required, draft.value)}
         value={draft.reason}
         disabled={disabled}
         onChange={(reason, save) => onChange({ reason }, save)}

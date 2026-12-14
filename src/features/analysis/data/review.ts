@@ -8,7 +8,7 @@ import {
   type GradeSetRequest,
 } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
 import type { QuestionData } from "../model/review";
 
@@ -30,7 +30,6 @@ const code = (error: unknown) => {
   }
 };
 
-/** The question a walk reviews. */
 export const walkQuestionQuery = (topicId: string, questionId: string) =>
   queryOptions({
     queryKey: key(topicId, "question", questionId),
@@ -44,17 +43,6 @@ export const methodologyQuery = (methodologyId: string) =>
     queryFn: () => apiClient.unsigned.getMethodology({ methodologyId }),
     staleTime: Infinity,
   });
-
-/** A walk's question and the methodology its criteria come from. */
-export function useWalk(topicId: string, questionId: string) {
-  const question = useQuery(walkQuestionQuery(topicId, questionId));
-  const methodologyId = question.data?.methodologyId;
-  const methodology = useQuery({
-    ...methodologyQuery(methodologyId ?? ""),
-    enabled: methodologyId !== undefined,
-  });
-  return { question, methodology };
-}
 
 /** The caller's answers to a question's criteria, on every paper and across them. */
 export const answersQuery = (topicId: string, questionId: string, userId: string) =>

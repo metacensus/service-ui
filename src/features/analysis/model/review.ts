@@ -71,7 +71,6 @@ export const choicesOf = (answers: readonly Answer[], userId: string): Choices =
   return choices;
 };
 
-/** The caller's own grade, whatever else the route returns. */
 export const gradeFor = (grades: readonly Grade[], userId: string): Grade | null =>
   grades.find((grade) => grade.userId === userId) ?? null;
 
@@ -104,19 +103,18 @@ export const settle = (changes: Choices, paperId: string, criterionId: string, s
   return { ...changes, [paperId]: rest };
 };
 
-/** Whether the criterion asks for a reason at all. */
 export const asksReason = (criterion: MethodologyCriterion) =>
   criterion.reason === MethodologyCriterion_Reason.Optional ||
   criterion.reason === MethodologyCriterion_Reason.Required;
 
 /** Whether a submission needs the answer's reason: the criterion requires one,
- *  and the answer has a value or the criterion is required. */
-export const needsReason = (criterion: MethodologyCriterion, value: string) =>
-  criterion.reason === MethodologyCriterion_Reason.Required && (criterion.required || value !== "");
+ *  and the answer has a value or is required; a submission always carries the grade. */
+export const needsReason = (criterion: MethodologyCriterion, required: boolean, value: string) =>
+  criterion.reason === MethodologyCriterion_Reason.Required && (required || value !== "");
 
 /** What a submission refuses: a required criterion left blank, or a reason it needs left empty. */
 export const lacking = (criterion: MethodologyCriterion, { value, reason }: Pick<Draft, "value" | "reason">) =>
-  (criterion.required && value === "") || (needsReason(criterion, value) && reason === "");
+  (criterion.required && value === "") || (needsReason(criterion, criterion.required, value) && reason === "");
 
 const lacks = ({ criterion }: Asked, choices: Choices, paperId: string) =>
   lacking(criterion, draftOf(choices, paperId, criterion.criterionId));
@@ -187,3 +185,19 @@ export const toGive = (
       : []),
   ];
 };
+
+/** How the walk's saves stand: a refusal outranks a save under way; once
+ *  submitted, the notice says so in place of any. */
+export type SaveState = "idle" | "busy" | "done" | "failed";
+
+export const saveState = ({
+  submitted,
+  failed,
+  pending,
+  saved,
+}: {
+  submitted: boolean;
+  failed: boolean;
+  pending: boolean;
+  saved: boolean;
+}): SaveState => (submitted ? "idle" : failed ? "failed" : pending ? "busy" : saved ? "done" : "idle");
