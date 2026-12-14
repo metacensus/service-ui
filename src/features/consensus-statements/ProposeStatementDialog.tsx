@@ -92,7 +92,7 @@ function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
             Propose
           </Button>
         </div>
-        <SignPrompt action="Proposing a statement" />
+        <SignPrompt signing={propose.isPending ? "the statement" : undefined} />
       </div>
     </form>
   );

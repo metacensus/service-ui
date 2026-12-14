@@ -1,7 +1,7 @@
-import { Vote_Position, type PropCitation, type VoteRecord } from "@metacensus/library-api";
+import type { PropCitation, VoteRecord } from "@metacensus/library-api";
 
 /**
- * Against-vote spans over a statement. Ranges are half-open [start, end) and may start at index 0.
+ * Votes' spans over a statement. Ranges are half-open [start, end) and may start at index 0.
  */
 export function parseStatementCitation(
   value: unknown
@@ -28,7 +28,6 @@ export function parseStatementCitation(
 
 export function citationsFromVotes(votes: readonly VoteRecord[]): PropCitation[] {
   return votes
-    .filter((vote) => vote.position === Vote_Position.Against)
     .flatMap((vote) => vote.citations ?? [])
     .flatMap((citation) => {
       const parsed = parseStatementCitation(citation);
@@ -36,31 +35,35 @@ export function citationsFromVotes(votes: readonly VoteRecord[]): PropCitation[]
     });
 }
 
-/** Character offsets of the current selection within the element's text content. */
+/**
+ * Character offsets of the current selection within the element's text
+ * content, clipped to the element: a drag often runs past its edge.
+ */
 export function selectionOffsetsWithin({
   element,
 }: {
   element: HTMLElement;
 }): PropCitation | undefined {
   const selection = window.getSelection();
-  if (!selection || selection.rangeCount === 0 || !selection.toString()) {
-    return undefined;
+  if (!selection || selection.rangeCount === 0) return undefined;
+
+  const selected = selection.getRangeAt(0);
+  if (!selected.intersectsNode(element)) return undefined;
+
+  const within = document.createRange();
+  within.selectNodeContents(element);
+  if (selected.compareBoundaryPoints(Range.START_TO_START, within) > 0) {
+    within.setStart(selected.startContainer, selected.startOffset);
+  }
+  if (selected.compareBoundaryPoints(Range.END_TO_END, within) < 0) {
+    within.setEnd(selected.endContainer, selected.endOffset);
   }
 
-  const selectedRange = selection.getRangeAt(0);
-  if (!element.contains(selectedRange.commonAncestorContainer)) {
-    return undefined;
-  }
-
-  const precedingRange = document.createRange();
-  precedingRange.selectNodeContents(element);
-  precedingRange.setEnd(
-    selectedRange.startContainer,
-    selectedRange.startOffset
-  );
-  const start = precedingRange.toString().length;
-  const end = start + selectedRange.toString().length;
-  return parseStatementCitation({ start, end });
+  const preceding = document.createRange();
+  preceding.selectNodeContents(element);
+  preceding.setEnd(within.startContainer, within.startOffset);
+  const start = preceding.toString().length;
+  return parseStatementCitation({ start, end: start + within.toString().length });
 }
 
 export function excerptForCitation({
