@@ -40,8 +40,9 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
     const bar = nav.current;
     const current = bar?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!bar || !current) return;
-    const past = current.getBoundingClientRect().right - bar.getBoundingClientRect().right;
-    if (past > 0) bar.scrollLeft += past;
+    const c = current.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    bar.scrollLeft += c.left < b.left ? c.left - b.left : Math.max(c.right - b.right, 0);
   }, [pathname]);
 
   return (
