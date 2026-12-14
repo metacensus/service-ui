@@ -58,7 +58,7 @@ import {
   questionDataQuery,
   reviewQuestionQuery,
 } from "../data/review";
-import { choose, type Choices } from "../model/review";
+import { choose, type Choices, type QuestionCriteria } from "../model/review";
 import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
 import { criteria, data, grades, ordered, question } from "../model/fixtures";
 import { OpenWalkPage } from "./OpenWalk";
@@ -336,10 +336,10 @@ describe("the review's pages, while no route serves the review", () => {
 });
 
 describe("OpenWalkPage", () => {
-  const opens = (choices: Choices) => {
+  const opens = (choices: Choices, served: QuestionCriteria | null = criteria) => {
     const client = new QueryClient();
     client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
-    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
+    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, served);
     return renderToStaticMarkup(
       <QueryClientProvider client={client}>
         <Held topicId="topc:1" questionId="evq:1" initialChoices={choices} initialOverall={{ gradeId: null, reason: "" }}>
@@ -360,16 +360,7 @@ describe("OpenWalkPage", () => {
   });
 
   it("says the criteria are not set while none are served", () => {
-    const client = new QueryClient();
-    client.setQueryData(evidenceQuestionsQuery("topc:1").queryKey, [question]);
-    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, null);
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={client}>
-        <Held topicId="topc:1" questionId="evq:1" initialChoices={{}} initialOverall={{ gradeId: null, reason: "" }}>
-          <OpenWalkPage />
-        </Held>
-      </QueryClientProvider>,
-    );
+    const html = opens({}, null);
     expect(html).toContain("criteria are not set yet.");
     expect(html).not.toContain("data-navigate");
   });

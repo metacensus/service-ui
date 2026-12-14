@@ -14,7 +14,8 @@ export function OpenWalkPage() {
   if (question.isError || criteria.isError)
     return <ErrorState>The question could not be loaded.</ErrorState>;
   if (question.isPending || criteria.isPending) return <LoadingState label="Loading the question" />;
-  if (!question.data || !criteria.data)
+  if (!question.data) return <EmptyState>The question could not be found.</EmptyState>;
+  if (!criteria.data)
     return <EmptyState>This question&rsquo;s criteria are not set yet.</EmptyState>;
 
   const paperId = firstOpenPaper(criteria.data, choices, question.data.paperIds);

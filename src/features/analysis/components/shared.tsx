@@ -4,7 +4,6 @@ import { stateLabel, type EvidenceQuestion, type QuestionState } from "../model/
 
 export type Person = { id: string; name: string };
 
-/** The question's text, linked to its walk. */
 export const QuestionLink = ({ topicId, question }: { topicId: string; question: EvidenceQuestion }) => (
   <Link to="/topics/$topicId/topic-analysis/questions/$questionId" params={{ topicId, questionId: question.id }}>
     {question.text}

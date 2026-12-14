@@ -101,7 +101,6 @@ export const firstOpen = (criteria: readonly Criterion[], choices: Choices, pape
 export const paperDone = (criteria: readonly Criterion[], choices: Choices, paperId: string) =>
   criteria.every((c) => !!choiceOf(choices, paperId, c.criterionId));
 
-/** The first of a question's papers with a criterion still open; none once every paper is done. */
 export const firstOpenPaper = (criteria: readonly Criterion[], choices: Choices, paperIds: readonly string[]) =>
   paperIds.find((paperId) => !paperDone(criteria, choices, paperId));
 
