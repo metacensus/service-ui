@@ -4,7 +4,6 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { answersQuery, overallAnswerQuery } from "../data/review";
 import { choicesOf, choose, type Choices } from "../model/review";
 
-/** The overall answer as it is being given. */
 export type OverallDraft = { gradeId: string | null; reason: string };
 
 type Review = {
@@ -25,8 +24,7 @@ export const useReview = (): Review => {
 };
 
 /** Holds the member's answers to one question across its papers and its
- *  overall step, from their own stored answers. No route stores an answer
- *  yet, so what the member gives lives here while they walk. */
+ *  overall step, from their own stored answers. */
 export function QuestionReview({
   topicId,
   questionId,

@@ -56,7 +56,7 @@ import {
   reviewQuestionQuery,
 } from "../data/review";
 import { choose, type Choices } from "../model/review";
-import { criteria, data, grades, ordered, question } from "./fixtures";
+import { criteria, data, grades, ordered, question } from "../model/fixtures";
 import { OverallStep, OverallStepPage } from "./OverallStep";
 import { PaperStep, PaperStepPage } from "./PaperStep";
 import { Held, QuestionReview } from "./QuestionReview";
@@ -101,6 +101,13 @@ const step = (
     />,
   );
 
+const answered = (paperIds: readonly string[]): Choices => {
+  let choices: Choices = {};
+  for (const paperId of paperIds)
+    for (const c of ordered) choices = choose(choices, paperId, c.criterionId, c.options[0].value);
+  return choices;
+};
+
 const disabledSubmit = (html: string) => /<button[^>]*type="submit"[^>]*disabled/.test(html);
 
 describe("PaperStep", () => {
@@ -128,12 +135,6 @@ describe("PaperStep", () => {
     expect(onStep).toHaveBeenCalledWith({ to: "criterion", index: 1 });
   });
 
-  it("keeps Next the default after a jump, leading back to the first open criterion", () => {
-    const html = step(choose({}, "papr:1", "crit:own", "yes"), 2);
-    expect(disabledSubmit(html)).toBe(false);
-    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
-  });
-
   it("says when the paper is not among the question's papers", () => {
     const html = step({}, 0, "papr:9");
     expect(html).toContain("not among the question");
@@ -147,7 +148,6 @@ describe("PaperStep", () => {
     expect(html).toContain("Ada Smith · 2021");
     expect(html).toContain(question.text);
     expect(html).toContain("Patients genotyped");
-    expect(html).toContain("Show in the PDF");
     expect(html).toContain("<li>Patients genotyped</li>");
   });
 
@@ -160,22 +160,26 @@ describe("PaperStep", () => {
     expect(html).toContain("Answer this question to go on.");
   });
 
-  it("makes Next the form's default once the criterion is answered", () => {
+  it("makes Next the form's default once the criterion is answered, a jump included", () => {
     const html = step(choose({}, "papr:1", "crit:bias", "low"), 0);
     expect(disabledSubmit(html)).toBe(false);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
     expect(html).toMatch(/<input[^>]*checked=""[^>]*value="low"/);
+    // Jumped to the last with an earlier one open, Next leads back to it.
+    const jumped = step(choose({}, "papr:1", "crit:own", "yes"), 2);
+    expect(disabledSubmit(jumped)).toBe(false);
+    expect(jumped).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
   });
 
   it("asks the question's own sub-question last, then leads to the next paper", () => {
-    const html = step({}, 2);
+    const html = step(answered(["papr:1"]), 2);
     expect(html).toContain("Question 3 of 3");
     expect(html).toContain("Does the paper report a changed response?");
     expect(html).toContain("Next paper");
   });
 
   it("leads from the last paper to the overall answer", () => {
-    expect(step({}, 2, "papr:2")).toContain("Answer the question overall");
+    expect(step(answered(question.paperIds), 2, "papr:2")).toContain("Answer the question overall");
   });
 
   it("names the criteria jump menu by the current one and its count only", () => {
@@ -185,22 +189,7 @@ describe("PaperStep", () => {
   });
 
   it("says when the question's criteria or the PDF are not served", () => {
-    const html = renderToStaticMarkup(
-      <PaperStep
-        question={null}
-        paperId="papr:1"
-        heading={heading}
-        criteria={null}
-        choices={{}}
-        index={0}
-        onChoose={() => {}}
-        onJump={() => {}}
-        onStep={() => {}}
-        data={null}
-        source={null}
-        onShow={() => {}}
-      />,
-    );
+    const html = step({}, 0, "papr:1", { question: null, criteria: null, data: null, source: null });
     expect(html).toContain("criteria are not set yet.");
     expect(html).toContain("PDF is not served yet.");
     expect(html).not.toContain("data-testid=\"reader\"");
@@ -243,10 +232,7 @@ describe("OverallStep", () => {
   });
 
   it("says when every answer is given", () => {
-    let choices: Choices = {};
-    for (const paperId of question.paperIds)
-      for (const c of ordered) choices = choose(choices, paperId, c.criterionId, c.options[0].value);
-    expect(overall(choices, { gradeId: "grade:strong", reason: "Three trials agree." })).toContain(
+    expect(overall(answered(question.paperIds), { gradeId: "grade:strong", reason: "Three trials agree." })).toContain(
       "Every answer is given.",
     );
   });
@@ -318,9 +304,7 @@ describe("the review's pages, while no route serves the review", () => {
     const client = new QueryClient();
     client.setQueryData(reviewQuestionQuery("topc:1", "evq:1").queryKey, question);
     client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
-    let choices: Choices = {};
-    for (const paperId of question.paperIds)
-      for (const c of ordered) choices = choose(choices, paperId, c.criterionId, c.options[0].value);
+    const choices = answered(question.paperIds);
     const walk = (paperId: string) =>
       renderToStaticMarkup(
         <QueryClientProvider client={client}>

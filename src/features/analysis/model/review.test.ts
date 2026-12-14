@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { criteria, ordered } from "../components/fixtures";
+import { criteria, ordered } from "./fixtures";
 import { choicesOf, choose, criteriaInOrder, firstOpen, next, type Choices } from "./review";
 
 const papers = ["papr:1", "papr:2"];
 
-/** Every criterion answered on `paperId`. */
 const done = (choices: Choices, paperId: string) =>
   ordered.reduce((c, { criterionId, options }) => choose(c, paperId, criterionId, options[0].value), choices);
 

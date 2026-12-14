@@ -1,9 +1,8 @@
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
 import type { ExtractionValue, ProtocolElement } from "@/features/extraction";
 
-// These shapes follow the evidence review's records
-// (https://github.com/metacensus/service-ui-app/issues/111#issuecomment-7686443215)
-// until a route serves them; the contract's types replace them then.
+// The evidence review's records, as
+// https://github.com/metacensus/service-ui-app/issues/111#issuecomment-7686443215 shapes them.
 
 /** The part of a topic's evidence question the review walks: its text and the
  *  papers it rests on, as `ListPapers`'s paper ids, in order. */
@@ -20,7 +19,6 @@ export type QuestionData = {
   values: ExtractionValue[];
 };
 
-/** One answer a criterion offers. */
 export type CriterionOption = {
   value: string;
   label: string;
@@ -53,7 +51,6 @@ export type CriterionAnswer = {
   evidence: PdfAnchor[];
 };
 
-/** One grade of the methodology's evidence levels. */
 export type EvidenceGrade = {
   gradeId: string;
   label: string;

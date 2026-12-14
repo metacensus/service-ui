@@ -10,7 +10,6 @@ import {
 } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useMemo } from "react";
 import {
   criteriaQuery,
   gradesQuery,
@@ -20,7 +19,6 @@ import {
 } from "../data/review";
 import {
   choiceOf,
-  criteriaInOrder,
   paperDone,
   type Choices,
   type Criterion,
@@ -135,7 +133,6 @@ export function OverallStep({
   );
 }
 
-/** The route's page: the overall answer, read through the review's queries. */
 export function OverallStepPage() {
   const { topicId, questionId, choices, setChoice, overall, setOverall } = useReview();
   const question = useQuery(reviewQuestionQuery(topicId, questionId));
@@ -147,18 +144,17 @@ export function OverallStepPage() {
     combine: (results) =>
       Object.fromEntries(results.map((result, i) => [paperIds[i], result.data])),
   });
-  const ordered = useMemo(() => (criteria.data ? criteriaInOrder(criteria.data) : null), [criteria.data]);
 
   if (question.isPending || criteria.isPending || grades.isPending)
     return <LoadingState label="Loading the question" />;
-  if (!question.data || !ordered)
+  if (!question.data || !criteria.data)
     return <EmptyState>This question&rsquo;s criteria are not set yet.</EmptyState>;
 
   return (
     <OverallStep
       topicId={topicId}
       question={question.data}
-      criteria={ordered}
+      criteria={criteria.data}
       grades={grades.data ?? []}
       headings={headings}
       choices={choices}

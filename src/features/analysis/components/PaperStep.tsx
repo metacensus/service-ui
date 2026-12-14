@@ -19,12 +19,11 @@ import {
   pdfSourceQuery,
   questionDataQuery,
   reviewQuestionQuery,
-  usePaperHeading,
+  paperHeadingQuery,
   type PaperHeading,
 } from "../data/review";
 import {
   choiceOf,
-  criteriaInOrder,
   firstOpen,
   next,
   type Choices,
@@ -35,18 +34,29 @@ import {
 } from "../model/review";
 import { useReview } from "./QuestionReview";
 
-// Names where Next leads: where the step goes, else, unanswered, where an
-// answer would lead from this position.
-const nextLabel = (step: Step | undefined, index: number, count: number, at: number, papers: number) => {
-  const to = step?.to ?? (index < count - 1 ? "criterion" : at < papers - 1 ? "paper" : "overall");
-  return to === "criterion" ? "Next" : to === "paper" ? "Next paper" : "Answer the question overall";
-};
+const nextLabel = (step: Step | undefined) =>
+  step?.to === "paper" ? "Next paper" : step?.to === "overall" ? "Answer the question overall" : "Next";
 
-const markId = (elementId: string, index: number) => `${elementId}#${index}`;
+/** Each data element's evidence as the PDF's marks, by element. */
+const marksOf = (data: QuestionData | null): Map<string, PdfMark[]> =>
+  new Map(
+    (data?.elements ?? []).map((element) => [
+      element.elementId,
+      (data?.values.find((v) => v.elementId === element.elementId)?.evidence ?? []).map(
+        (anchor, i): PdfMark => ({ id: `${element.elementId}#${i}`, anchor, label: element.label }),
+      ),
+    ]),
+  );
 
-/** A question's data elements on one paper, each value's passages shown in
- *  the PDF on request. */
-function DataElements({ data, onShow }: { data: QuestionData; onShow: (mark: string) => void }) {
+function DataElements({
+  data,
+  marks,
+  onShow,
+}: {
+  data: QuestionData;
+  marks: Map<string, PdfMark[]>;
+  onShow: (mark: string) => void;
+}) {
   if (data.elements.length === 0) return null;
   return (
     <section aria-labelledby="review-data" className="flex flex-col gap-3">
@@ -63,18 +73,15 @@ function DataElements({ data, onShow }: { data: QuestionData; onShow: (mark: str
             <div key={element.elementId} className="flex flex-col gap-1">
               <dt className="text-sm text-muted-foreground">{element.label}</dt>
               <dd>{named.length > 0 ? named.join(", ") : "No value"}</dd>
-              {(value?.evidence ?? []).map((anchor, index) => {
-                const id = markId(element.elementId, index);
-                return (
-                  <dd key={id}>
-                    <Excerpt place={{ id, source: anchor.target.source.sha256, anchor }}>
-                      <Button type="button" variant="text" onClick={() => onShow(id)}>
-                        Show in the PDF
-                      </Button>
-                    </Excerpt>
-                  </dd>
-                );
-              })}
+              {(marks.get(element.elementId) ?? []).map(({ id, anchor }) => (
+                <dd key={id}>
+                  <Excerpt place={{ id, source: anchor.target.source.sha256, anchor }}>
+                    <Button type="button" variant="text" onClick={() => onShow(id)}>
+                      Show in the PDF
+                    </Button>
+                  </Excerpt>
+                </dd>
+              ))}
             </div>
           );
         })}
@@ -100,7 +107,6 @@ type PaperStepProps = {
    *  again for the same mark scrolls back to it. */
   shown?: { mark: string; jump: number };
   onShow: (mark: string) => void;
-  className?: string;
 };
 
 /** One question on one paper: its criteria one at a time on the left, every
@@ -119,22 +125,8 @@ export function PaperStep({
   source,
   shown,
   onShow,
-  className,
 }: PaperStepProps) {
-
-  const marks = useMemo(
-    () =>
-      (data?.elements ?? []).flatMap((element) =>
-        (data?.values.find((v) => v.elementId === element.elementId)?.evidence ?? []).map(
-          (anchor, i): PdfMark => ({
-            id: markId(element.elementId, i),
-            anchor,
-            label: element.label,
-          }),
-        ),
-      ),
-    [data],
-  );
+  const marks = useMemo(() => marksOf(data), [data]);
 
   const paperIds = question?.paperIds ?? [];
   const at = paperIds.indexOf(paperId);
@@ -187,25 +179,25 @@ export function PaperStep({
           />
           <StickyBar side="bottom" className="flex items-center gap-3">
             <Button type="submit" disabled={!step} onClick={go}>
-              {nextLabel(step, index, criteria.length, at, paperIds.length)}
+              {nextLabel(step)}
             </Button>
             {!step && <span>Answer this question to go on.</span>}
           </StickyBar>
         </form>
       )}
-      {data && <DataElements data={data} onShow={onShow} />}
+      {data && <DataElements data={data} marks={marks} onShow={onShow} />}
     </div>
   );
 
   return (
     <SplitView
-      className={className}
+      className="my-6 h-[80vh]"
       start={start}
       end={
         source ? (
           <PdfReader
             source={source}
-            marks={marks}
+            marks={[...marks.values()].flat()}
             current={shown?.mark}
             target={shown ? { mark: shown.mark } : undefined}
             jump={shown?.jump}
@@ -223,20 +215,16 @@ export function PaperStep({
   );
 }
 
-/** The route's page: one question on one paper, read through the Client and
- *  the review's queries. */
 export function PaperStepPage({ paperId }: { paperId: string }) {
   const { topicId, questionId, choices, setChoice } = useReview();
   const navigate = useNavigate();
-  const heading = usePaperHeading(topicId, paperId);
+  const heading = useQuery(paperHeadingQuery(topicId, paperId));
   const question = useQuery(reviewQuestionQuery(topicId, questionId));
   const criteria = useQuery(criteriaQuery(topicId, questionId));
   const data = useQuery(questionDataQuery(topicId, questionId, paperId));
   const source = useQuery(pdfSourceQuery(topicId, paperId));
   const [index, setIndex] = useState<number>();
   const [shown, setShown] = useState<{ mark: string; jump: number }>();
-
-  const ordered = useMemo(() => (criteria.data ? criteriaInOrder(criteria.data) : null), [criteria.data]);
 
   if (heading.isError)
     return (
@@ -246,13 +234,12 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
 
   return (
     <PaperStep
-      className="my-6 h-[80vh]"
       question={question.data ?? null}
       paperId={paperId}
       heading={heading.data}
-      criteria={ordered}
+      criteria={criteria.data ?? null}
       choices={choices}
-      index={index ?? (ordered ? firstOpen(ordered, choices, paperId) : 0)}
+      index={index ?? (criteria.data ? firstOpen(criteria.data, choices, paperId) : 0)}
       onChoose={(criterionId, value) => setChoice(paperId, criterionId, value)}
       onJump={setIndex}
       onStep={(step) => {

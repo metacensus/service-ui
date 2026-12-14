@@ -5,9 +5,7 @@ import {
   type QuestionCriteria,
   type QuestionData,
   type ReviewQuestion,
-} from "../model/review";
-
-// Test data only: no page reads it.
+} from "./review";
 
 export const question: ReviewQuestion = {
   questionId: "evq:1",
