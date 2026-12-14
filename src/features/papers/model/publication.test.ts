@@ -1,8 +1,12 @@
-import type { Author } from "@metacensus/library-api";
+import { ApiError, type Author, Identifier_Scheme, type Publication } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { authorsLine, lookupOf } from "./publication";
+import { authorsLine, identifierOf, identifiersLine, requestOf, resolveError } from "./publication";
 
 const person = (given: string, family: string): Author => ({ given, family, literal: "", orcid: "" });
+
+const doi = { scheme: Identifier_Scheme.Doi, value: "10.1000/xyz123" };
+const pmid = { scheme: Identifier_Scheme.Pmid, value: "31452104" };
+const pmcid = { scheme: Identifier_Scheme.Pmcid, value: "PMC6712345" };
 
 describe("authorsLine", () => {
   it("lists up to three authors, then et al.", () => {
@@ -13,18 +17,45 @@ describe("authorsLine", () => {
   });
 });
 
-describe("lookupOf", () => {
+describe("identifiersLine", () => {
+  it("names each identifier by its scheme", () => {
+    expect(identifiersLine([doi, pmid, pmcid])).toBe("DOI 10.1000/xyz123 · PMID 31452104 · PMCID PMC6712345");
+  });
+});
+
+describe("identifierOf", () => {
+  const of = (identifiers: Publication["identifiers"]) => identifierOf({ identifiers } as Publication);
+
+  it("takes the PMID, else the DOI", () => {
+    expect(of([doi, pmcid, pmid])).toEqual(pmid);
+    expect(of([pmcid, doi])).toEqual(doi);
+    expect(of([pmcid])).toBeUndefined();
+  });
+});
+
+describe("requestOf", () => {
   it.each([
-    ["31452104", { doi: "", pmid: "31452104" }],
-    ["PMID: 31452104", { doi: "", pmid: "31452104" }],
-    ["10.1000/xyz123", { doi: "10.1000/xyz123", pmid: "" }],
-    ["doi:10.1000/xyz123", { doi: "10.1000/xyz123", pmid: "" }],
-    [" https://doi.org/10.1000/xyz123 ", { doi: "10.1000/xyz123", pmid: "" }],
-  ])("reads %j", (entry, lookup) => {
-    expect(lookupOf(entry)).toEqual(lookup);
+    ["31452104", pmid],
+    ["PMID: 31452104", pmid],
+    ["10.1000/xyz123", doi],
+    [" https://doi.org/10.1000/xyz123 ", { scheme: Identifier_Scheme.Doi, value: "https://doi.org/10.1000/xyz123" }],
+  ])("reads %j", (entry, identifier) => {
+    expect(requestOf(entry)).toEqual({ doi: "", pmid: "", identifier });
   });
 
   it("asks for nothing when empty", () => {
-    expect(lookupOf("  ")).toBeNull();
+    expect(requestOf("  ")).toBeNull();
+  });
+});
+
+describe("resolveError", () => {
+  const status = (code: number) => resolveError(new ApiError("POST", "/publication", code, ""));
+
+  it("says each status as itself", () => {
+    expect(status(400)).toBe("That is not a DOI or PMID.");
+    expect(status(404)).toBe("No paper with that identifier.");
+    expect(status(503)).toBe("The resolver can't be reached. Try again.");
+    expect(status(500)).toBeUndefined();
+    expect(resolveError(new Error("offline"))).toBeUndefined();
   });
 });

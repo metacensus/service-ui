@@ -14,7 +14,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type FormEvent, useState } from "react";
 import { addPaper, lookUpPublication, papersQuery } from "../data/papers";
-import { authorsLine, lookupOf } from "../model/publication";
+import { authorsLine, identifiersLine, requestOf, resolveError } from "../model/publication";
 
 type AddPaperDialogProps = {
   open: boolean;
@@ -45,11 +45,6 @@ type AddPaperFormProps = {
   onBusy?: (busy: boolean) => void;
 };
 
-const lookupError = (error: unknown): string =>
-  error instanceof ApiError && (error.status === 404 || error.status === 400)
-    ? "PubMed knows no work by that DOI or PMID."
-    : "The lookup failed. Try again.";
-
 const addError = (error: unknown): string =>
   error instanceof ApiError && error.status === 409
     ? "This paper is already in the topic."
@@ -77,15 +72,16 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
 
   const onLookUp = (event: FormEvent) => {
     event.preventDefault();
-    const lookup = lookupOf(entry);
-    setInvalid(lookup === null);
-    if (lookup) lookUp.mutate(lookup);
+    const request = requestOf(entry);
+    setInvalid(request === null);
+    if (request) lookUp.mutate(request);
   };
 
   const publication = lookUp.data;
   const items = publication
     ? ([
         { label: "Title", value: publication.title },
+        { label: "Identifiers", value: identifiersLine(publication.identifiers) },
         { label: "Authors", value: authorsLine(publication.authors, Infinity) },
         { label: "Journal", value: publication.journal },
         { label: "Published", value: publication.published },
@@ -119,8 +115,8 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
           {lookUp.isPending
             ? "Looking it up…"
             : lookUp.isError
-              ? lookupError(lookUp.error)
-              : "Look up fills in the paper from PubMed."}
+              ? (resolveError(lookUp.error) ?? "The lookup failed. Try again.")
+              : "Look up fills in the paper from its DOI or PMID."}
         </StatusLine>
       </form>
 
