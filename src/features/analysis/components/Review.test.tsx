@@ -7,14 +7,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type ButtonProps = ComponentProps<"button">;
 type MenuProps = { trigger: ReactNode; onAction?: (id: string) => void };
 
-const { getPaper, getPublication, navigate, seen } = vi.hoisted(() => ({
+const { getPaper, navigate, seen } = vi.hoisted(() => ({
   getPaper: vi.fn(),
-  getPublication: vi.fn(),
   navigate: vi.fn(),
   // A server render runs no handler: the elements' props are kept to call.
   seen: { buttons: [] as ButtonProps[], menus: [] as MenuProps[] },
 }));
-vi.mock("@/lib/apiClient", () => ({ apiClient: { getPaper, unsigned: { getPublication } } }));
+vi.mock("@/lib/apiClient", () => ({ apiClient: { getPaper } }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
@@ -251,8 +250,11 @@ describe("OverallStep", () => {
 describe("the review's pages, while no route serves the review", () => {
   // Each query runs its own queryFn, as the page would.
   const filled = async () => {
-    getPaper.mockResolvedValue({ topicId: "topc:1", publicationId: "pub:1" });
-    getPublication.mockResolvedValue({ title: "Clopidogrel and CYP2C19", authors: [], published: "2021" });
+    getPaper.mockResolvedValue({
+      topicId: "topc:1",
+      publicationId: "pub:1",
+      publication: { title: "Clopidogrel and CYP2C19", authors: [], published: "2021" },
+    });
     const client = new QueryClient();
     client.setQueryData(["user-self"], { id: "u1" });
     await Promise.all([

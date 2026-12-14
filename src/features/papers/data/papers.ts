@@ -4,26 +4,16 @@ import { apiClient } from "@/lib/apiClient";
 import type { PaperRecord, Publication, PublicationCreateRequest } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 
-/** A topic's paper beside the publication it takes up. */
 export type PaperRow = PaperRecord & { publication: Publication };
 
-/**
- * A topic's papers, each with its publication. The one place that fetches a
- * publication per paper, until the contract answers a paper with its
- * publication (library-api#135).
- */
+/** A topic's papers, each answered with its publication; a removed paper names none. */
 export const papersQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["papers", topicId],
-    queryFn: async (): Promise<PaperRow[]> => {
-      const papers = await apiClient.listPapers({ topicId });
-      return Promise.all(
-        papers.map(async (paper) => ({
-          ...paper,
-          publication: await apiClient.unsigned.getPublication({ publicationId: paper.publicationId }),
-        }))
-      );
-    },
+    queryFn: async (): Promise<PaperRow[]> =>
+      (await apiClient.listPapers({ topicId })).filter(
+        (paper): paper is PaperRow => paper.publication !== undefined,
+      ),
   });
 
 /** The publication an identifier resolves to, stored on first lookup. */
