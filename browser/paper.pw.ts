@@ -19,6 +19,7 @@ const publication: Publication = {
   id: "pub1",
   recorded: "2026-01-01T00:00:00Z",
   doi: "10.1000/xyz",
+  identifiers: [],
   pmid: "12345",
   title: "Sleep and memory",
   journal: "Journal of Sleep",
