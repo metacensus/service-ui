@@ -582,7 +582,7 @@ export default function SchemaSelect({
                 </Button>
               </MembershipEditor>
             )}
-            {workingSet.status !== "loading" && (
+            {workingSet.status !== "loading" && !workingSet.unserved && (
               <Chip family="grey" className="tabular-nums">
                 {workingSet.status === "ready" ? `Working set ${workingSet.active.size}` : "Working set unavailable"}
               </Chip>
