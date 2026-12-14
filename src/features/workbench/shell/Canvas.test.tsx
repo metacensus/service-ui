@@ -1,4 +1,5 @@
 import { AnalysisMeasure_Kind, UnsignedClient } from "@metacensus/library-api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { createFake } from "../fake/fake";
@@ -26,7 +27,11 @@ describe("the canvas", () => {
       error: null,
       refetch: () => {},
     };
-    const markup = renderToStaticMarkup(<Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />);
+    const markup = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />
+      </QueryClientProvider>,
+    );
     expect(markup).toMatch(/<h1[^>]*>Risk by dose, adults<\/h1>/);
     expect(markup).toContain("Risk ratio");
     expect(markup).not.toContain("Odds ratio");
@@ -40,7 +45,11 @@ describe("the canvas", () => {
     const store = new SpecStore(api, TOPIC);
     store.read({ spec: latest });
     const spec = { view: store.view(), latest, isPending: false, error: null } as unknown as SpecHandle;
-    const markup = renderToStaticMarkup(<Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />);
+    const markup = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />
+      </QueryClientProvider>,
+    );
     expect(markup).not.toContain("data-proposed");
   });
 });
