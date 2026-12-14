@@ -1,13 +1,11 @@
 import type { StoredReviewAction, UnitMember } from "../types";
 import {
-  REVIEW_TASK_KINDS,
-  REVIEW_TASK_LEVELS,
   type ReviewIndex,
   type ReviewTaskKind,
   type ReviewTaskLevel,
 } from "../data/reviewIndex";
 import { resolveReview, type ReviewSeed } from "./rowStatus";
-import { REVIEW_TASK_KIND_HEADINGS, shortPaperId } from "./unitMeta";
+import { compareKinds, kindHeading, kindsOf, shortPaperId } from "./unitMeta";
 import {
   clearedMembersFor,
   computeUnitProgress,
@@ -20,7 +18,8 @@ export type ReviewTask = {
   paperId: string;
   paperLabel: string;
   kind: ReviewTaskKind;
-  level: ReviewTaskLevel;
+  /** As `ReviewIndexTask.certainty`. */
+  level?: ReviewTaskLevel;
   title: string;
   sourceLine: string;
   fieldCount: number;
@@ -28,14 +27,19 @@ export type ReviewTask = {
   unit: DecisionUnit;
 };
 
-const KIND_RANK = new Map(REVIEW_TASK_KINDS.map((kind, i) => [kind, i]));
-const LEVEL_RANK = new Map(REVIEW_TASK_LEVELS.map((level, i) => [level, i]));
+/** Ambiguous first, then tasks the engine gives no certainty, then clean. */
+const levelRank = (level: ReviewTaskLevel | undefined) =>
+  level === "ambiguous" ? 0 : level === undefined ? 1 : 2;
+
+/** A task is queued unless it is clean and clean tasks are left out. */
+export const isQueued = (task: ReviewTask, includeNonAmbiguous: boolean): boolean =>
+  includeNonAmbiguous || task.level !== "clean";
 
 /** The builder orders each paper this way; this orders across papers. */
 function compareReviewTasks(a: ReviewTask, b: ReviewTask): number {
   return (
-    KIND_RANK.get(a.kind)! - KIND_RANK.get(b.kind)! ||
-    LEVEL_RANK.get(a.level)! - LEVEL_RANK.get(b.level)! ||
+    compareKinds(a.kind, b.kind) ||
+    levelRank(a.level) - levelRank(b.level) ||
     b.questionCount - a.questionCount ||
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
@@ -150,18 +154,20 @@ export type ReviewKindSection = {
   confident: ReviewTaskRow[];
 };
 
+/** A section per kind of `kinds`, the run's, so a filter empties a section rather than removing it. */
 export function reviewKindSections(
   rows: readonly ReviewTaskRow[],
-  includeNonAmbiguous: boolean
+  includeNonAmbiguous: boolean,
+  kinds: readonly ReviewTaskKind[] = kindsOf(rows.map((row) => row.task))
 ): ReviewKindSection[] {
-  return REVIEW_TASK_KINDS.map((kind) => {
+  return kinds.map((kind) => {
     const ofKind = rows.filter((row) => row.task.kind === kind);
-    const ambiguous = ofKind.filter((row) => row.task.level === "ambiguous");
-    const confident = ofKind.filter((row) => row.task.level === "clean");
+    const ambiguous = ofKind.filter((row) => isQueued(row.task, false));
+    const confident = ofKind.filter((row) => !isQueued(row.task, false));
     const counted = includeNonAmbiguous ? ofKind : ambiguous;
     return {
       kind,
-      heading: REVIEW_TASK_KIND_HEADINGS[kind],
+      heading: kindHeading(kind),
       decided: counted.filter((row) => row.progress.cleared).length,
       total: counted.length,
       ambiguous,
@@ -185,7 +191,7 @@ export function nextUndecidedTask(
       .slice(start)
       .find(
         (row) =>
-          !row.progress.cleared && (includeNonAmbiguous || row.task.level === "ambiguous")
+          !row.progress.cleared && isQueued(row.task, includeNonAmbiguous)
       ) ?? null
   );
 }
@@ -204,16 +210,17 @@ export type ReviewPanelStats = {
 export function computeReviewPanelStats(
   rows: readonly ReviewTaskRow[],
   scope: ReviewScope,
-  includeNonAmbiguous: boolean
+  includeNonAmbiguous: boolean,
+  kinds: readonly ReviewTaskKind[] = kindsOf(rows.map((row) => row.task))
 ): ReviewPanelStats {
-  const byKind = Object.fromEntries(
-    REVIEW_TASK_KINDS.map((kind) => [kind, { made: 0, total: 0 }])
-  ) as Record<ReviewTaskKind, { made: number; total: number }>;
+  const byKind: Record<ReviewTaskKind, { made: number; total: number }> = Object.fromEntries(
+    kinds.map((kind) => [kind, { made: 0, total: 0 }])
+  );
   let made = 0;
   let total = 0;
   for (const row of rows) {
     const { task } = row;
-    if (!includeNonAmbiguous && task.level !== "ambiguous") continue;
+    if (!isQueued(task, includeNonAmbiguous)) continue;
     total += 1;
     byKind[task.kind].total += 1;
     if (row.progress.cleared) {
@@ -287,6 +294,7 @@ export function buildReviewLanding(input: {
   seed?: ReviewSeed | null;
 }): ReviewLanding {
   const rows = reviewTaskRows(input.tasks, input.scope, input.actions, input.seed);
+  const kinds = kindsOf(input.tasks);
   const paperOptions = input.scope.paperIds.map((paperId) => ({
     value: paperId,
     label: shortPaperId(paperId),
@@ -297,9 +305,10 @@ export function buildReviewLanding(input: {
     rows,
     sections: reviewKindSections(
       filterReviewTaskRows(rows, input.filters),
-      input.includeNonAmbiguous
+      input.includeNonAmbiguous,
+      kinds
     ),
-    panel: computeReviewPanelStats(rows, input.scope, input.includeNonAmbiguous),
+    panel: computeReviewPanelStats(rows, input.scope, input.includeNonAmbiguous, kinds),
     next: nextUndecidedTask(rows, input.includeNonAmbiguous),
     paperOptions,
   };

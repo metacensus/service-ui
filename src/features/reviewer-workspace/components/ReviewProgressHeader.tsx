@@ -1,10 +1,9 @@
 "use client";
 
 import { Card, Checkbox, StatusChip } from "@metacensus/library-ui";
-import { REVIEW_TASK_KINDS } from "../data/reviewIndex";
 import { fmt } from "../model/display";
 import type { ReviewPanelStats } from "../model/reviewTasks";
-import { KIND_ACCENTS, REVIEW_TASK_KIND_HEADINGS } from "../model/unitMeta";
+import { kindAccent, kindHeading } from "../model/unitMeta";
 
 type ReviewProgressHeaderProps = {
   panel: ReviewPanelStats;
@@ -43,9 +42,8 @@ const ReviewProgressHeader = ({
     >
       <div>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {REVIEW_TASK_KINDS.map((kind) => {
-            const progress = panel.byKind[kind];
-            const accent = KIND_ACCENTS[kind];
+          {Object.entries(panel.byKind).map(([kind, progress]) => {
+            const accent = kindAccent(kind);
             const pct = progress.total
               ? Math.round((progress.made / progress.total) * 100)
               : 0;
@@ -53,7 +51,7 @@ const ReviewProgressHeader = ({
               <div key={kind}>
                 <div className="flex items-baseline justify-between text-xs">
                   <span className={`font-bold ${accent.text}`}>
-                    {REVIEW_TASK_KIND_HEADINGS[kind]}
+                    {kindHeading(kind)}
                   </span>
                   <span className="text-muted-foreground">
                     {fmt(progress.made)}/{fmt(progress.total)}

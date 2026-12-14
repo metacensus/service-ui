@@ -18,6 +18,7 @@ import {
   workingSetOf,
 } from "./__fixtures__/reviewTaskFixtures";
 import { buildActions } from "./actionBuilders";
+import { kindsOf } from "./unitMeta";
 import {
   buildReviewLanding,
   computeReviewPanelStats,
@@ -203,8 +204,8 @@ describe("the panel counts ambiguous tasks unless non-ambiguous are included", (
     const listed = filterReviewTaskRows(rows, { paperId: "P1", status: "decided" });
     expect(listed).toEqual([]);
     expect(computeReviewPanelStats(rows, all, false).total).toBe(3);
-    expect(reviewKindSections(listed, false).map((s) => s.total)).toEqual([0, 0, 0]);
-    expect(reviewKindSections(listed, true).map((s) => s.total)).toEqual([0, 0, 0]);
+    expect(reviewKindSections(listed, false, kindsOf(tasks)).map((s) => s.total)).toEqual([0, 0, 0]);
+    expect(reviewKindSections(listed, true, kindsOf(tasks)).map((s) => s.total)).toEqual([0, 0, 0]);
   });
 });
 

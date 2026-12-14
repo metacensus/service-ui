@@ -72,7 +72,7 @@ const TopicReview = ({ params }: Props) => {
 
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
-  const { query: indexQuery, index, tasks } = useReviewIndex(runId);
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const workingSet = useWorkingSet(topicId, runId);
   const {
     actions,

@@ -8,6 +8,7 @@ vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).route
 
 const empty = { made: 0, total: 0 };
 const summary = {
+  kinds: ["inferred", "derived", "verbatim"],
   paperCount: 2,
   rowCount: 40,
   identityColumnCount: 3,

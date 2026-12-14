@@ -1,43 +1,81 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ReviewIndexNotFoundError, type ReviewIndex, type ReviewTasksDocument } from "../data/reviewIndex";
+import { queryOptions, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import type { Result } from "@metacensus/library-api";
+import { resultQuery, resultsQuery } from "@/features/workbench";
+import { openReads } from "../data/api-schema";
+import { fetchReviewSets, reviewIndexFromSets, reviewTasksFromSets } from "../data/api-units";
 import { reviewTasksFromIndex } from "../model/reviewTasks";
 
-// The API serves no review tasks yet: the index is empty and a paper's tasks are not found, so the pages show their empty state.
-const emptyIndex = async (runId: string): Promise<ReviewIndex> => ({ run_id: runId, papers: [] });
-const noTasks = async (runId: string, paperId: string): Promise<ReviewTasksDocument> => {
-  throw new ReviewIndexNotFoundError(`review-tasks of ${paperId} in ${runId}`, 404, "Not Found");
-};
-
-const staticSeedFile = { staleTime: Infinity, retry: false } as const;
-
-const reviewIndexQueryKey = (runId: string) =>
-  ["reviewer-workspace", runId, "review-index"] as const;
-
-const reviewTasksQueryKey = (runId: string, paperId: string) =>
-  ["reviewer-workspace", runId, "review-tasks", paperId] as const;
-
-export function useReviewIndex(runId: string | null) {
-  const query = useQuery({
-    queryKey: reviewIndexQueryKey(runId ?? "unresolved"),
-    queryFn: () => emptyIndex(runId!),
-    enabled: runId !== null,
-    ...staticSeedFile,
+const reviewSetsQuery = (topicId: string, runId: string) =>
+  queryOptions({
+    queryKey: ["reviewer-workspace", runId, "review-sets"],
+    queryFn: () => fetchReviewSets(topicId, runId),
+    staleTime: Infinity,
+    retry: false,
   });
-  const tasks = useMemo(
-    () => (query.data ? reviewTasksFromIndex(query.data) : null),
-    [query.data]
+
+type Status = { isPending: boolean; isError: boolean };
+
+/** Stable, so useQueries keeps its result between renders. */
+const combineResults = (reads: UseQueryResult<Result>[]) => ({
+  isPending: reads.some((r) => r.isPending),
+  isError: reads.some((r) => r.isError),
+  data: reads.flatMap((r) => (r.data ? [[r.data.paperId, r.data] as const] : [])),
+});
+
+/**
+ * The run's review index, built once its sets and every paper's result are
+ * read, the results through the cache the Schema page fills and as many at once.
+ */
+export function useReviewIndex(topicId: string, runId: string | null) {
+  const queryClient = useQueryClient();
+  const enabled = runId !== null;
+  const id = runId ?? "";
+  const sets = useQuery({ ...reviewSetsQuery(topicId, id), enabled });
+  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled });
+  const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
+  const open = openReads(
+    reads.map((options) => {
+      const status = queryClient.getQueryState(options.queryKey)?.status;
+      return status === "success" || status === "error";
+    })
   );
-  return { query, index: query.data ?? null, tasks };
+  const results = useQueries({
+    queries: reads.map((options, i) => ({ ...options, enabled: open[i] })),
+    combine: combineResults,
+  });
+  const index = useMemo(
+    () =>
+      runId && sets.data && summaries.data && !results.isPending
+        ? reviewIndexFromSets(runId, sets.data, new Map(results.data))
+        : null,
+    [runId, sets.data, summaries.data, results.isPending, results.data]
+  );
+  const tasks = useMemo(() => (index ? reviewTasksFromIndex(index) : null), [index]);
+  const query: Status = {
+    isPending: sets.isPending || summaries.isPending || results.isPending,
+    isError: sets.isError || summaries.isError || results.isError,
+  };
+  return { query, index, tasks };
 }
 
-export function useReviewTasksDocument(runId: string | null, paperId: string | null) {
-  return useQuery({
-    queryKey: reviewTasksQueryKey(runId ?? "unresolved", paperId ?? "none"),
-    queryFn: () => noTasks(runId!, paperId!),
-    enabled: runId !== null && paperId !== null,
-    ...staticSeedFile,
-  });
+/** One paper's task document, from the same cached sets and result. */
+export function useReviewTasksDocument(topicId: string, runId: string | null, paperId: string | null) {
+  const enabled = runId !== null && paperId !== null;
+  const id = runId ?? "";
+  const sets = useQuery({ ...reviewSetsQuery(topicId, id), enabled });
+  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled });
+  const summary = summaries.data?.find((s) => s.paperId === paperId);
+  const result = useQuery({ ...resultQuery(topicId, id, summary?.id ?? ""), enabled: summary !== undefined });
+  const data = useMemo(
+    () => (paperId && sets.data && result.data ? reviewTasksFromSets(paperId, sets.data, result.data) : undefined),
+    [paperId, sets.data, result.data]
+  );
+  return {
+    data,
+    isPending: sets.isPending || summaries.isPending || (summary !== undefined && result.isPending),
+    isError: sets.isError || summaries.isError || result.isError,
+  };
 }

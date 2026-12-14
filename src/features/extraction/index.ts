@@ -3,3 +3,4 @@ export { ResultsIndex, ResultsPager, RunPicker, resultsIndexPath } from "./Resul
 export { runSearch, useResultsPapers, useRunParam, useSelectedRun } from "./runQueries";
 export { ExtractionWorkspace } from "./ExtractionWorkspace";
 export type { ExtractionValue } from "./model";
+export { cellText } from "./runModel";
