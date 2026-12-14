@@ -1,63 +1,66 @@
 import {
+  Button,
   ChoiceCards,
   EmptyState,
-  Field,
-  Label,
-  LoadingState,
-  RadioGroup,
   StickyBar,
-  Textarea,
 } from "@metacensus/library-ui";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import type { Methodology } from "@metacensus/library-api";
+import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { paperHeadingQuery, type PaperHeading } from "../data/review";
 import {
-  criteriaQuery,
-  gradesQuery,
-  paperHeadingQuery,
-  reviewQuestionQuery,
-  type PaperHeading,
-} from "../data/review";
-import {
-  choiceOf,
-  paperDone,
+  ACROSS,
+  asksReason,
+  draftOf,
+  gradeOptions,
+  needsReason,
+  paperCriteria,
+  questionCriteria,
+  toGive,
   type Choices,
-  type Criterion,
-  type EvidenceGrade,
-  type ReviewQuestion,
+  type Draft,
+  type GradeDraft,
+  type WalkQuestion,
 } from "../model/review";
-import { useReview, type OverallDraft } from "./QuestionReview";
+import { choicesFrom, CriterionAnswer, ReasonField } from "./Criterion";
+import { Saving, Submitted, useReview, useWalk, type SaveState } from "./QuestionReview";
 
 type OverallStepProps = {
   topicId: string;
-  question: ReviewQuestion;
-  criteria: Criterion[];
-  grades: EvidenceGrade[];
+  question: WalkQuestion;
+  methodology: Methodology;
   headings: Record<string, PaperHeading | undefined>;
   choices: Choices;
-  onChoose: (paperId: string, criterionId: string, value: string) => void;
-  overall: OverallDraft;
-  onOverall: (overall: OverallDraft) => void;
+  onChoose: (paperId: string, criterionId: string, change: Partial<Draft>, save: boolean) => void;
+  grade: GradeDraft;
+  onGrade: (grade: GradeDraft, save: boolean) => void;
+  onSubmit: () => void;
+  /** When the review was submitted; once it is, it shows and no longer changes. */
+  submitted?: string;
+  saving?: SaveState;
 };
 
-/** A question answered from all its papers: an evidence level and its reason,
- *  beside the member's own answers on each paper, each open to revision. */
+/** A question answered across its papers: the methodology's own criteria for
+ *  the question, then its grade and the grade's reason, beside the member's
+ *  answers on each paper, each open to revision until submitted. */
 export function OverallStep({
   topicId,
   question,
-  criteria,
-  grades,
+  methodology,
   headings,
   choices,
   onChoose,
-  overall,
-  onOverall,
+  grade,
+  onGrade,
+  onSubmit,
+  submitted,
+  saving,
 }: OverallStepProps) {
-  const open = question.paperIds.filter((paperId) => !paperDone(criteria, choices, paperId));
-  const missing = [
-    open.length > 0 && `answers on ${open.length} ${open.length === 1 ? "paper" : "papers"}`,
-    !overall.gradeId && "an evidence level",
-    !overall.reason.trim() && "its reason",
-  ].filter(Boolean);
+  const across = questionCriteria(methodology);
+  const perPaper = paperCriteria(methodology);
+  const overall = methodology.grade;
+  const grades = gradeOptions(methodology);
+  const missing = toGive(methodology, question.paperIds, choices, grade);
   const titleOf = (paperId: string) => headings[paperId]?.title ?? paperId;
 
   return (
@@ -66,34 +69,57 @@ export function OverallStep({
         <p className="text-sm text-muted-foreground">The overall answer</p>
         <h2 className="text-lg font-bold">{question.text}</h2>
       </header>
-      <section aria-labelledby="overall-level" className="flex max-w-2xl flex-col gap-4">
-        <h3 id="overall-level" className="font-bold">
+      <Submitted submitted={submitted} />
+      {methodology.groups
+        .filter((group) => across.some((asked) => asked.group === group))
+        .map((group) => (
+          <section key={group.groupId} aria-label={group.title} className="flex max-w-2xl flex-col gap-4">
+            <h3 className="font-bold">{group.title}</h3>
+            {across
+              .filter((asked) => asked.group === group)
+              .map(({ criterion, options }, i, all) => (
+                <div key={criterion.criterionId} className="flex flex-col gap-2">
+                  {criterion.subgroup && criterion.subgroup !== all[i - 1]?.criterion.subgroup && (
+                    <h4 className="font-semibold">{criterion.subgroup}</h4>
+                  )}
+                  <CriterionAnswer
+                    name={criterion.criterionId}
+                    criterion={criterion}
+                    options={options}
+                    draft={draftOf(choices, ACROSS, criterion.criterionId)}
+                    disabled={submitted !== undefined}
+                    onChange={(change, save) => onChoose(ACROSS, criterion.criterionId, change, save)}
+                  />
+                </div>
+              ))}
+          </section>
+        ))}
+      <section aria-labelledby="overall-grade" className="flex max-w-2xl flex-col gap-4">
+        <h3 id="overall-grade" className="font-bold">
           From all its papers
         </h3>
-        {grades.length === 0 ? (
-          <EmptyState>The methodology&rsquo;s evidence levels are not set yet.</EmptyState>
+        {!overall || grades.length === 0 ? (
+          <EmptyState>The methodology&rsquo;s grades are not set.</EmptyState>
         ) : (
-          <ChoiceCards
-            label="Evidence level"
-            name="evidence-level"
-            options={grades.map(({ gradeId, label, description }) => ({
-              value: gradeId,
-              label,
-              description,
-            }))}
-            value={overall.gradeId}
-            onChange={(gradeId) => onOverall({ ...overall, gradeId })}
-          />
+          <>
+            <ChoiceCards
+              label={overall.prompt || overall.label}
+              name="grade"
+              options={choicesFrom(grades)}
+              value={grade.grade || null}
+              disabled={submitted !== undefined}
+              onChange={(value) => onGrade({ ...grade, grade: value }, true)}
+            />
+            <ReasonField
+              id="grade-reason"
+              asks={asksReason(overall)}
+              required={needsReason(overall, true, grade.grade)}
+              value={grade.reason}
+              disabled={submitted !== undefined}
+              onChange={(reason, save) => onGrade({ ...grade, reason }, save)}
+            />
+          </>
         )}
-        <Field>
-          <Label htmlFor="overall-reason">Its reason</Label>
-          <Textarea
-            id="overall-reason"
-            required
-            value={overall.reason}
-            onChange={(event) => onOverall({ ...overall, reason: event.target.value })}
-          />
-        </Field>
       </section>
       <section aria-labelledby="overall-papers" className="flex flex-col gap-6">
         <h3 id="overall-papers" className="font-bold">
@@ -109,58 +135,57 @@ export function OverallStep({
                 {titleOf(paperId)}
               </Link>
             </h4>
-            {criteria.map((criterion) => (
-              <RadioGroup
+            {perPaper.map(({ criterion, options }) => (
+              <CriterionAnswer
                 key={criterion.criterionId}
-                label={criterion.text}
                 name={`${paperId}:${criterion.criterionId}`}
-                options={criterion.options}
-                value={choiceOf(choices, paperId, criterion.criterionId) ?? null}
-                onChange={(value) => onChoose(paperId, criterion.criterionId, value)}
+                criterion={criterion}
+                options={options}
+                draft={draftOf(choices, paperId, criterion.criterionId)}
+                disabled={submitted !== undefined}
+                onChange={(change, save) => onChoose(paperId, criterion.criterionId, change, save)}
               />
             ))}
           </section>
         ))}
       </section>
-      <StickyBar side="bottom">
-        <p>
-          {missing.length === 0
-            ? "Ready to submit."
-            : `Still to give: ${missing.join(", ")}.`}
-        </p>
-      </StickyBar>
+      {submitted === undefined && (
+        <StickyBar side="bottom" className="flex flex-wrap items-center gap-3">
+          <Button type="button" disabled={missing.length > 0} onClick={onSubmit}>
+            Submit your review
+          </Button>
+          <p>{missing.length === 0 ? "Ready to submit." : `Still to give: ${missing.join(", ")}.`}</p>
+          <Saving saving={saving} missing={missing} />
+        </StickyBar>
+      )}
     </article>
   );
 }
 
 export function OverallStepPage() {
-  const { topicId, questionId, choices, setChoice, overall, setOverall } = useReview();
-  const question = useQuery(reviewQuestionQuery(topicId, questionId));
-  const criteria = useQuery(criteriaQuery(topicId, questionId));
-  const grades = useQuery(gradesQuery(topicId));
-  const paperIds = question.data?.paperIds ?? [];
+  const { topicId, questionId, choices, setChoice, grade, setGrade, submit, submitted, saving } = useReview();
+  const walk = useWalk(topicId, questionId);
+  const paperIds = walk.gate === null ? walk.question.paperIds : [];
   const headings = useQueries({
     queries: paperIds.map((paperId) => paperHeadingQuery(topicId, paperId)),
-    combine: (results) =>
-      Object.fromEntries(results.map((result, i) => [paperIds[i], result.data])),
+    combine: (results) => Object.fromEntries(results.map((result, i) => [paperIds[i], result.data])),
   });
 
-  if (question.isPending || criteria.isPending || grades.isPending)
-    return <LoadingState label="Loading the question" />;
-  if (!question.data || !criteria.data)
-    return <EmptyState>This question&rsquo;s criteria are not set yet.</EmptyState>;
+  if (walk.gate !== null) return walk.gate;
 
   return (
     <OverallStep
       topicId={topicId}
-      question={question.data}
-      criteria={criteria.data}
-      grades={grades.data ?? []}
+      question={walk.question}
+      methodology={walk.methodology}
       headings={headings}
       choices={choices}
       onChoose={setChoice}
-      overall={overall}
-      onOverall={setOverall}
+      grade={grade}
+      onGrade={setGrade}
+      onSubmit={submit}
+      submitted={submitted}
+      saving={saving}
     />
   );
 }
