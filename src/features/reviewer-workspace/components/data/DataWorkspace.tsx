@@ -6,14 +6,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LoadingState } from "@metacensus/library-ui";
 import { NO_LABELS } from "@/features/reviewer-workspace/data/snapshot";
-import { fetchSchemaIndex } from "@/features/reviewer-workspace/data/schemaIndex";
+import { fetchSchemaIndex } from "@/features/reviewer-workspace/data/api";
 import {
   reviewerWorkspaceQueryKeys,
   useRunSnapshot,
 } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import { useWorkingSet } from "@/features/reviewer-workspace/hooks/useWorkingSet";
 import { featuredPapers } from "@/features/reviewer-workspace/model/drilldown/demoLabels";
-import { fetchNormalizationManifest } from "@/features/reviewer-workspace/model/schemaNormalization";
 import type { PaperMeta } from "@/features/reviewer-workspace/types";
 import {
   type TableState,
@@ -35,6 +34,9 @@ import SchemaSelect, {
   type SelectState,
 } from "./SchemaSelect";
 
+// field:id → curated label: the API carries none, so the run's labels show.
+const curated = new Map<string, string>();
+
 type DataWorkspaceProps = {
   topicId: string;
   initialTable?: TableState;
@@ -52,19 +54,9 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
 
   const indexQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.schemaIndex(runId ?? "unresolved"),
-    queryFn: () => fetchSchemaIndex(runId!),
+    queryFn: () => fetchSchemaIndex(topicId, runId!),
     enabled: Boolean(runId),
   });
-  const labelsQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.normalizationManifest(runId ?? "unresolved"),
-    queryFn: () => fetchNormalizationManifest(runId!),
-    enabled: Boolean(runId),
-  });
-  // field:id → curated label; the stored labels show when the run has no manifest.
-  const curated = useMemo(
-    () => new Map((labelsQuery.data?.groups ?? []).map((group) => [`${group.field}:${group.id}`, group.label])),
-    [labelsQuery.data]
-  );
   const workingSet = useWorkingSet(topicId, runId);
 
   const index = indexQuery.data;

@@ -9,7 +9,7 @@ import remarkGfm from "remark-gfm";
 import { fetchData } from "@/hooks/useFetchData";
 import { routes } from "@/lib/routes";
 import EvidencePanel from "../EvidencePanel";
-import { fetchManifest, pdfUrl } from "../../data/snapshot";
+import { fetchManifest } from "../../data/api";
 import { useReviewState } from "../../hooks/useReviewState";
 import { reviewerWorkspaceQueryKeys } from "../../hooks/useRunSnapshot";
 import { useWorkingSet } from "../../hooks/useWorkingSet";
@@ -349,7 +349,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
   const workingSet = useWorkingSet(topicId, runId);
   const manifestQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
-    queryFn: () => fetchManifest(runId),
+    queryFn: () => fetchManifest(topicId, runId),
   });
   const titles = useMemo(
     () => new Map((manifestQuery.data?.papers ?? []).map((paper) => [paper.paper_id, displayTitle(paper.title)])),
@@ -620,7 +620,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
               <div className="flex h-full flex-col">
                 <div className="mb-3 flex items-center justify-between gap-3 px-1"><div className="min-w-0"><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground"><Quote className="h-3.5 w-3.5" /> Source lens</div><div className="mt-1 flex flex-wrap items-center gap-2"><span className="max-w-md truncate text-sm font-bold text-foreground">{displayTitle(active.title)}</span><MembershipBubble paperId={active.paper_id} title={displayTitle(active.title)} /></div></div>{active.pdf_page && <div className="shrink-0 text-xs text-muted-foreground">PDF page {active.pdf_page}</div>}</div>
                 {lensNote && <p data-lens-note className="mb-3 rounded-md border border-orange-300 bg-orange-50 px-3 py-1.5 text-xs text-orange-900">{lensNote}</p>}
-                <div className="min-h-0 flex-1"><EvidencePanel runId={runId} paperId={active.paper_id} pdfUrl={pdfUrl(runId, active.pdf_path)} source={source} pdfAvailable={active.pdf_available} /></div>
+                <div className="min-h-0 flex-1"><EvidencePanel pdfUrl="" source={source} pdfAvailable={false} /></div>
               </div>
             ) : (
               <div className="flex h-full min-h-[500px] items-center justify-center rounded-md border border-dashed bg-white p-8 text-center"><div><FileSearch className="mx-auto h-8 w-8 text-mc-ink-secondary" /><h2 className="mt-4 font-bold text-foreground">Source evidence appears here</h2><p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Select an underlined claim in the answer to open its PDF at the supporting passage.</p></div></div>

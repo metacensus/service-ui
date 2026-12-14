@@ -5,8 +5,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { Result } from "@metacensus/library-api";
 import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
-import { fetchPaperRows } from "@/features/reviewer-workspace/data/snapshot";
+import { fetchPaperResult, rowsOf } from "@/features/reviewer-workspace/data/api";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import {
   reviewerWorkspaceQueryKeys,
@@ -31,6 +32,7 @@ import {
   hiddenResultFields,
   hideUnhighlightedValues,
 } from "@/features/reviewer-workspace/model/drilldown/textHighlight";
+import { hasTextHighlight } from "@/features/reviewer-workspace/model/highlight";
 import { reviewStateFor } from "@/features/reviewer-workspace/model/rowStatus";
 import type {
   PaperMeta,
@@ -61,6 +63,10 @@ type PaperTreeProps = {
   initialState?: PaperTreeState;
   onStateChange?: (state: PaperTreeState) => void;
 };
+
+const rowsOfResult = (result: Result | null) => (result ? rowsOf(result) : []);
+const hasHighlight = (row: Row) =>
+  Object.values(row.provenance).some((entry) => entry.sources.some(hasTextHighlight));
 
 const NO_ACTIONS: Parameters<typeof reviewStateFor>[0] = [];
 
@@ -104,12 +110,17 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const presentation = demoConfigQuery.data?.schema_presentation;
 
   const rowsQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.paperRows(runId ?? "unresolved", paperId),
-    queryFn: () => fetchPaperRows(runId!, paperId),
+    queryKey: reviewerWorkspaceQueryKeys.result(runId ?? "unresolved", paperId),
+    queryFn: () => fetchPaperResult(topicId, runId!, paperId),
     enabled: Boolean(runId),
+    select: rowsOfResult,
   });
-  // Only the findings and result values with a text highlight; the fetched rows stay untouched.
-  const rows = useMemo(() => hideUnhighlightedValues(rowsQuery.data ?? []), [rowsQuery.data]);
+  // Where the paper's sources carry highlights, only the findings and result values with one; the fetched rows stay untouched.
+  const highlighted = useMemo(() => (rowsQuery.data ?? []).some(hasHighlight), [rowsQuery.data]);
+  const rows = useMemo(
+    () => (highlighted ? hideUnhighlightedValues(rowsQuery.data ?? []) : (rowsQuery.data ?? [])),
+    [highlighted, rowsQuery.data]
+  );
   const rowsByIndex = useMemo(
     () => new Map(rows.map((row) => [row.row_index, row])),
     [rows]
@@ -120,7 +131,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   );
   const hiddenFieldsOf = (rowIndex: number) => {
     const fetched = fetchedByIndex.get(rowIndex);
-    return fetched ? hiddenResultFields(fetched) : [];
+    return fetched && highlighted ? hiddenResultFields(fetched) : [];
   };
   // Once the rows are in, a selection of a finding or value the rule hides opens nothing.
   const selectionHidden =
@@ -347,7 +358,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         </div>
       )}
       <CleanEvidence
-        runId={runId}
         paper={paper}
         selection={shownSelection}
         rowsByIndex={rowsByIndex}

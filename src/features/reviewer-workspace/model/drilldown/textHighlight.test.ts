@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { demoJson, demoReachable, EXPORT_RUN, exportJson, loadExportRows } from "../../data/loadExportRows.testutil";
-import { schemaIndexUrl } from "../../data/schemaIndex";
+import { demoJson, demoReachable, EXPORT_RUN, exportJson, loadExportRows, schemaIndexUrl } from "../../data/loadExportRows.testutil";
 import { NO_LABELS } from "../../data/snapshot";
 import type { Manifest, Row, SchemaPresentation } from "../../types";
 import { hasTextHighlight } from "../highlight";

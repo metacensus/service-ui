@@ -26,13 +26,14 @@ export type RunResultsData = {
   runWideItems: ReviewItem[];
 };
 
-async function latestRun(reader: RunReader, topicId: string): Promise<Run | undefined> {
-  const runs = await reader.unsigned.listRuns({ topicId });
-  return runs.reduce<Run | undefined>(
+/** The run recorded last. */
+export const newestRun = (runs: Run[]): Run | undefined =>
+  runs.reduce<Run | undefined>(
     (latest, r) => (latest === undefined || Date.parse(r.recorded ?? "") > Date.parse(latest.recorded ?? "") ? r : latest),
     undefined,
   );
-}
+
+const latestRun = async (reader: RunReader, topicId: string) => newestRun(await reader.unsigned.listRuns({ topicId }));
 
 /** The first paper the topic's latest run holds a result for, where the results view opens. */
 export async function latestResultsPaper(reader: RunReader, topicId: string): Promise<string | undefined> {

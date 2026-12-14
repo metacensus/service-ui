@@ -16,7 +16,7 @@ import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction"
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { fetchSchemaSummary } from "@/features/reviewer-workspace/data/snapshot";
-import { resolveRunId } from "@/features/reviewer-workspace/data/runResolver";
+import { useSelectedRun } from "@/features/extraction";
 import { resolveReviewScope, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
   useReviewIndex,
@@ -40,7 +40,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   const backLabel = reviewBackLabel(origin);
   const backLink = useRouterLink()(backHref);
 
-  const runId = resolveRunId(topicId);
+  const runId = useSelectedRun(topicId).data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(runId);
   const workingSet = useWorkingSet(topicId, runId);
   const [workingSetOn] = useReviewSessionFlag("useWorkingSet");
@@ -151,6 +151,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   return frame(
     <ReviewTaskView
       key={detail.id}
+      topicId={topicId}
       runId={runId}
       base={base}
       origin={origin}
