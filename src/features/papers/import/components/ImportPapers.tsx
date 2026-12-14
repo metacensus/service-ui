@@ -1,6 +1,5 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
 import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
-import type { Author } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -17,6 +16,7 @@ import {
 } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { authorsLine, identifiersLine } from "../../model/publication";
 import { type HitRow, hitKey, hitsQuery, importHit } from "../data/hits";
 import {
   dateClause,
@@ -30,16 +30,6 @@ import {
 
 /** PubMed takes a term of at most 2000 bytes. */
 const MAX_TERM = 2000;
-
-const authorName = ({ literal, given, family }: Author) =>
-  literal || [given, family].filter(Boolean).join(" ");
-
-const authorsLine = (authors: Author[]) => {
-  const names = authors.map(authorName).filter(Boolean);
-  return names.length > 3
-    ? `${names.slice(0, 3).join(", ")}, et al.`
-    : names.join(", ");
-};
 
 const columns = (open: (hit: HitRow) => void) =>
   [
@@ -74,7 +64,11 @@ const columns = (open: (hit: HitRow) => void) =>
       header: "Published",
       value: (hit) => hit.publication.published,
     },
-    { key: "pmid", header: "PMID", value: (hit) => hit.publication.pmid },
+    {
+      key: "identifiers",
+      header: "Identifiers",
+      value: (hit) => identifiersLine(hit.publication.identifiers),
+    },
     {
       key: "abstract",
       header: "Abstract",

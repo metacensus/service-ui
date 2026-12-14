@@ -14,7 +14,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { useState } from "react";
 import { type PaperRow, papersQuery } from "../data/papers";
-import { authorsLine } from "../model/publication";
+import { authorsLine, identifiersLine } from "../model/publication";
 import { AddPaperDialog } from "./AddPaper";
 
 /**
@@ -28,7 +28,7 @@ const columns = [
   { key: "authors", header: "Authors", value: (row) => authorsLine(row.publication.authors) },
   { key: "journal", header: "Journal", value: (row) => row.publication.journal, sortable: true },
   { key: "published", header: "Published", value: (row) => row.publication.published },
-  { key: "pmid", header: "PMID", value: (row) => row.publication.pmid },
+  { key: "identifiers", header: "Identifiers", value: (row) => identifiersLine(row.publication.identifiers) },
   { key: "stage", header: "Stage", value: () => GATHERED, facet: true },
   {
     key: "added",

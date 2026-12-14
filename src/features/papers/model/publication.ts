@@ -1,4 +1,11 @@
-import type { Author, PublicationCreateRequest } from "@metacensus/library-api";
+import {
+  ApiError,
+  type Author,
+  type Identifier,
+  Identifier_Scheme,
+  type Publication,
+  type PublicationCreateRequest,
+} from "@metacensus/library-api";
 
 const authorName = ({ literal, given, family }: Author): string =>
   literal || [given, family].filter(Boolean).join(" ");
@@ -8,15 +15,52 @@ export function authorsLine(authors: Author[], max = 3): string {
   return names.length > max ? `${names.slice(0, max).join(", ")}, et al.` : names.join(", ");
 }
 
+/** Each scheme as a reader knows it. */
+const SCHEME_LABELS: Record<Identifier_Scheme, string> = {
+  [Identifier_Scheme.Unspecified]: "",
+  [Identifier_Scheme.Doi]: "DOI",
+  [Identifier_Scheme.Pmid]: "PMID",
+  [Identifier_Scheme.Pmcid]: "PMCID",
+  [Identifier_Scheme.Arxiv]: "arXiv",
+  [Identifier_Scheme.Isbn]: "ISBN",
+  [Identifier_Scheme.Handle]: "Handle",
+};
+
+/** A work's identifiers on one line: "PMID 31452104 · DOI 10.1000/xyz123". */
+export const identifiersLine = (identifiers: Identifier[]): string =>
+  identifiers.map(({ scheme, value }) => `${SCHEME_LABELS[scheme]} ${value}`.trim()).join(" · ");
+
+/** The identifier a work is resolved and keyed by: its PMID, else its DOI. */
+export const identifierOf = ({ identifiers }: Publication): Identifier | undefined =>
+  identifiers.find(({ scheme }) => scheme === Identifier_Scheme.Pmid) ??
+  identifiers.find(({ scheme }) => scheme === Identifier_Scheme.Doi);
+
 /**
- * The lookup a "DOI or PMID" entry asks for: digits, or `PMID` and digits, are a PMID;
- * anything else is a DOI, without a `doi:` or resolver prefix. Null when empty.
+ * The request a "DOI or PMID" entry makes: digits, or `PMID` and digits, are a
+ * PMID; anything else is a DOI, as typed, which the server normalizes. Null
+ * when empty.
  */
-export function lookupOf(entry: string): PublicationCreateRequest | null {
+export function requestOf(entry: string): PublicationCreateRequest | null {
   const text = entry.trim();
   if (!text) return null;
   const pmid = /^(?:pmid:?\s*)?(\d+)$/i.exec(text);
-  if (pmid) return { doi: "", pmid: pmid[1] };
-  const doi = text.replace(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)/i, "");
-  return { doi, pmid: "" };
+  const identifier = pmid
+    ? { scheme: Identifier_Scheme.Pmid, value: pmid[1] }
+    : { scheme: Identifier_Scheme.Doi, value: text };
+  return { doi: "", pmid: "", identifier };
+}
+
+/** Why `CreatePublication` resolved nothing, as its status says. */
+export function resolveError(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  switch (error.status) {
+    case 400:
+      return "That is not a DOI or PMID.";
+    case 404:
+      return "No paper with that identifier.";
+    case 503:
+      return "The resolver can't be reached. Try again.";
+    default:
+      return undefined;
+  }
 }
