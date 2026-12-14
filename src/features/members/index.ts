@@ -1,10 +1,2 @@
 export { useTopicMembers, useUsers } from "./hooks";
-export {
-  joinMembers,
-  memberListQuery,
-  memberName,
-  memberQuery,
-  userQuery,
-  usersQuery,
-  type TopicMember,
-} from "./queries";
+export { memberName, type TopicMember } from "./queries";

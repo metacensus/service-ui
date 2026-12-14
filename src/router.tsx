@@ -26,8 +26,8 @@ import NotFoundPage from "@/app/(marketing)/not-found/page";
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
 import Contributors from "@/app/(authenticated)/contributors/page";
-import TopicDashboard from "@/app/(authenticated)/topics/[topicId]/topic-dashboard/page";
-import TopicPapers from "@/app/(authenticated)/topics/[topicId]/topic-papers/page";
+import { TopicDashboard } from "@/features/topic-dashboard";
+import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import TopicContributors from "@/app/(authenticated)/topics/[topicId]/topic-contributors/page";
 import { ConsensusStatementsPage } from "@/features/consensus-statements";
@@ -193,7 +193,7 @@ const topicDashboardRoute = createRoute({
   head: topicHead("Dashboard"),
   component: function TopicDashboardRoute() {
     const { topicId } = topicDashboardRoute.useParams();
-    return <TopicDashboard params={{ topicId }} />;
+    return <TopicDashboard topicId={topicId} />;
   },
 });
 
@@ -213,7 +213,7 @@ const topicPapersRoute = createRoute({
   head: topicHead("Papers"),
   component: function TopicPapersRoute() {
     const { topicId } = topicPapersRoute.useParams();
-    return <TopicPapers params={{ topicId }} />;
+    return <Papers topicId={topicId} />;
   },
 });
 

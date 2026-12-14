@@ -1,5 +1,5 @@
 import formatIsoDate from "@/functions/formatIsoDate";
-import { useUsers } from "@/hooks/useUsers";
+import { useUsers } from "@/features/members";
 import { sameEntityId } from "@/lib/entityId";
 import type { UserRecord, VoteRecord } from "@metacensus/library-api";
 import { Chip, Drawer } from "@metacensus/library-ui";
@@ -14,7 +14,6 @@ type VoteListProps = {
   users: readonly Pick<UserRecord, "id" | "name">[] | undefined;
 };
 
-/** Each vote: its voter named, a Chip of their position, their explanation and the words they cite. */
 export function VoteList({ statement, votes, users }: VoteListProps) {
   return (
     <ul className="grid gap-4">
@@ -34,7 +33,7 @@ export function VoteList({ statement, votes, users }: VoteListProps) {
             {vote.explanation && <p>{vote.explanation}</p>}
             {excerpt && <q className="text-sm italic">{excerpt}</q>}
             {vote.recorded && (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-mc-ink-secondary">
                 {formatIsoDate(vote.recorded)}
               </span>
             )}
