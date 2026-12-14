@@ -12,6 +12,7 @@ import {
 import { Button, Chip, Notice, StatusChip, type DataTableColumn } from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
+import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
@@ -28,6 +29,7 @@ import {
   reportedOrDerived,
   standing,
   studyRows,
+  touches,
   type StudyRow,
 } from "./model";
 import { useStudyData } from "./useStudyData";
@@ -43,10 +45,11 @@ const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-const AgentDot = () => (
+/** The 8px agent dot: an agent's choice, or a proposal that touches the study. */
+const AgentDot = ({ label = "Agent's choice" }: { label?: string }) => (
   <span
     role="img"
-    aria-label="Agent's choice"
+    aria-label={label}
     className="mt-1.5 inline-block size-2 shrink-0 rounded-full"
     style={{ background: "var(--wb-agent)" }}
   />
@@ -63,6 +66,8 @@ export type StudiesViewProps = {
   run: Run | undefined;
   results: ReadonlyMap<string, Result>;
   source?: SourceSlot;
+  /** At rest, the studies the live proposal touches and those an Apply just wrote. */
+  marks?: Marks;
   /** The list is folded to one line of names. */
   folded: boolean;
   onReopen: () => void;
@@ -143,10 +148,15 @@ export function StudiesView(view: StudiesViewProps) {
       header: "Study",
       value: (row) => name(row.paperId),
       render: (row) => (
-        <span className="flex flex-col gap-0.5" data-proposed={row.proposed ? "" : undefined}>
+        <span
+          className="flex flex-col gap-0.5"
+          data-proposed={row.proposed ? "" : undefined}
+          data-applied={touches(view.marks?.applied, row.paperId) ? "" : undefined}
+        >
           <span className="flex items-start gap-2 font-medium">
             {row.agent && <AgentDot />}
             {name(row.paperId)}
+            {!row.proposed && touches(view.marks?.pending, row.paperId) && <AgentDot label="A proposal is pending" />}
           </span>
           {row.agent && row.state === "used" && row.why && <span className="text-sm font-normal text-(--mc-ink-secondary)">{row.why}</span>}
           {row.proposed && (
@@ -154,6 +164,7 @@ export function StudiesView(view: StudiesViewProps) {
               {row.proposed}
             </Chip>
           )}
+          {row.was && <span className="text-xs">was {row.was}</span>}
         </span>
       ),
     },
@@ -260,6 +271,7 @@ export function StudiesView(view: StudiesViewProps) {
 
 /** The section's props, and what its foot hands on once the studies are confirmed. */
 export type StudiesProps = SectionProps & {
+  marks?: Marks;
   footer?: (confirmation: AnalysisConfirmation | undefined) => ReactNode;
 };
 
@@ -269,7 +281,7 @@ const Unsaved = () => (
   </Section>
 );
 
-const Saved = ({ latest, view, spec, proposed, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
+const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
   const queryClient = useQueryClient();
   const self = useSelf();
   const [reopened, setReopened] = useState(false);
@@ -321,6 +333,7 @@ const Saved = ({ latest, view, spec, proposed, source, footer }: StudiesProps & 
       run={data.run}
       results={data.results}
       source={source}
+      marks={marks}
       folded={Boolean(confirmation) && !reopened}
       onReopen={() => setReopened(true)}
       onLeaveOut={(paperId) => self.data && write(leaveOut(exclusions, paperId, self.data.id))}
@@ -335,7 +348,9 @@ const Saved = ({ latest, view, spec, proposed, source, footer }: StudiesProps & 
 
 /** One list of studies that is also the confirmation: each study with its
  *  estimate, expanding to the data drawn from it, and at its foot the member's
- *  confirmation of the revision as the run's inputs. */
+ *  confirmation of the revision as the run's inputs. A study a proposal
+ *  changes shows the proposed state, and what it was; at rest, `marks` dots
+ *  what the live proposal touches and flashes what an Apply wrote. */
 const Studies = (props: StudiesProps) => {
   const latest = props.spec.latest;
   return latest ? <Saved {...props} latest={latest} /> : <Unsaved />;

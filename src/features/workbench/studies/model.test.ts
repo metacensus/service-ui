@@ -99,6 +99,21 @@ describe("the study rows", () => {
     expect(marked.find((r) => r.paperId === "p4")?.proposed).toBe("Proposed: used");
     expect(marked.find((r) => r.paperId === "p1")?.proposed).toBeUndefined();
   });
+
+  it("says what the saved revision held for a study a proposal changes: its state, or the row or reason replaced", () => {
+    const changed = AnalysisSpec_Change_Kind.Changed;
+    const marked = studyRows(spec.comparability, known, results, [
+      { part: AnalysisSpec_Part.Study, key: "p4", kind: AnalysisSpec_Change_Kind.Added },
+      { part: AnalysisSpec_Part.Study, key: "p1", kind: changed },
+    ]);
+    expect(marked.find((r) => r.paperId === "p4")?.was).toBe("not used");
+    expect(marked.find((r) => r.paperId === "p1")?.was).toBe("row p1-0");
+    expect(marked.find((r) => r.paperId === "p2")?.was).toBeUndefined();
+    const reason = studyRows(spec.comparability, known, results, [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: changed }]);
+    expect(reason.find((r) => r.paperId === "p3")?.was).toBe("Reports the same patients as the second study.");
+    const putBack = studyRows(spec.comparability, known, results, [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed }]);
+    expect(putBack.find((r) => r.paperId === "p3")?.was).toBe("left out");
+  });
 });
 
 describe("leaving out and putting back", () => {

@@ -91,7 +91,21 @@ describe("the studies list", () => {
     ]);
     const html = markup({ rows });
     expect(html).toContain("Proposed: put back");
+    expect(html).toContain("was left out");
     expect(html.match(/data-proposed/g)).toHaveLength(1);
+  });
+
+  it("dots a study the live proposal touches at rest, and not while it shows the proposed state", () => {
+    const pending = [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed }];
+    expect(markup({ marks: { pending } }).match(/A proposal is pending/g)).toHaveLength(1);
+    expect(markup()).not.toContain("A proposal is pending");
+    expect(markup({ rows: studyRows(spec.comparability, known, results, pending), marks: { pending } })).not.toContain("A proposal is pending");
+  });
+
+  it("flashes the study an Apply wrote", () => {
+    const html = markup({ marks: { applied: [{ part: AnalysisSpec_Part.Study, key: "p1", kind: AnalysisSpec_Change_Kind.Changed }] } });
+    expect(html.match(/data-applied/g)).toHaveLength(1);
+    expect(html).toMatch(/data-applied="">.*Nadir toxicity/);
   });
 
   it("closes with the confirmation and its agreement, counting the agent's choices", () => {

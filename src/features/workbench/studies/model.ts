@@ -40,6 +40,8 @@ export type StudyRow = {
   candidates: Candidate[];
   /** What a previewed proposal does to it, in words. */
   proposed?: string;
+  /** What the saved revision held for it, set beside `proposed`. */
+  was?: string;
 };
 
 export const DROP_REASONS: Record<AnalysisDrop_Reason, string> = {
@@ -78,6 +80,24 @@ const proposedState = (proposed: Proposed | undefined, paperId: string): string 
   return undefined;
 };
 
+const stateIn = (comparability: AnalysisComparability | undefined, paperId: string): StudyState =>
+  comparability?.exclusions.some((e) => e.paperId === paperId)
+    ? "left out"
+    : comparability?.studies.some((s) => s.paperId === paperId)
+      ? "used"
+      : "not used";
+
+/** What the saved revision held for a study a proposal changes: the row or
+ *  reason a change replaces, else its state. */
+const wasOf = (proposed: Proposed | undefined, saved: AnalysisComparability | undefined, paperId: string): string => {
+  const changed = (part: AnalysisSpec_Part) => changeOf(proposed, part, paperId)?.kind === AnalysisSpec_Change_Kind.Changed;
+  const exclusion = saved?.exclusions.find((e) => e.paperId === paperId);
+  const study = saved?.studies.find((s) => s.paperId === paperId);
+  if (changed(AnalysisSpec_Part.Exclusion) && exclusion?.why) return exclusion.why;
+  if (changed(AnalysisSpec_Part.Study) && study) return `row ${study.rowId}`;
+  return stateIn(saved, paperId);
+};
+
 /** One row per study the spec in view names: its studies, exclusions and the
  *  candidates the saved revision drops, with those the saved revision names and
  *  a proposal removes kept so a proposal can mark them. `view` is the spec in
@@ -108,10 +128,10 @@ export function studyRows(
         .filter((drop) => drop.rowId !== study?.rowId)
         .map((drop) => ({ rowId: drop.rowId, used: false, reason: drop.reason, row: rowAt(drop.rowId) })),
     ];
-    const state: StudyState = exclusion ? "left out" : study ? "used" : "not used";
+    const proposedText = proposedState(proposed, paperId);
     return {
       paperId,
-      state,
+      state: stateIn(view, paperId),
       reason: exclusion
         ? exclusion.why || "Left out"
         : study
@@ -120,10 +140,15 @@ export function studyRows(
       agent: byAgent(exclusion?.acts) || byAgent(study?.acts),
       why: exclusion ? exclusion.why : (study?.why ?? ""),
       candidates,
-      proposed: proposedState(proposed, paperId),
+      proposed: proposedText,
+      was: proposedText && wasOf(proposed, latest?.comparability, paperId),
     };
   });
 }
+
+/** Whether `changes` touch a study: its row or its exclusion. */
+export const touches = (changes: Proposed | undefined, paperId: string) =>
+  Boolean(changeOf(changes, AnalysisSpec_Part.Study, paperId) || changeOf(changes, AnalysisSpec_Part.Exclusion, paperId));
 
 /** The agent's choices inside the list: the rows whose standing or exclusion an agent made, and each variant and overlap an agent decided. */
 export const agentChoices = (rows: readonly StudyRow[], comparability: AnalysisComparability | undefined) =>
