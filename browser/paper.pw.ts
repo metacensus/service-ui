@@ -91,7 +91,8 @@ const preprint: PublicationVersion = {
 const file: PublicationFileSigned = {
   id: "f1",
   recorded: "2026-01-02T00:00:00Z",
-  content: { publicationVersionId: "v1", sha256 },
+  authorId: "u1",
+  content: { publicationVersionId: "v1", sha256, name: "Smith 2021.pdf" },
 };
 
 /** The publication's versions and files, which the page reads beside it, and the bytes each file serves. */
@@ -116,6 +117,17 @@ async function answerFiles(
 async function answerMembers(page: Page, members: { id: string }[] = [{ id: "u1" }]) {
   const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
   await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: members })));
+  await page.route(`**${api}/user`, (route) =>
+    route.fulfill(
+      json({
+        items: [...new Set(["u1", ...members.map(({ id }) => id)])].map((id) => ({
+          id,
+          recorded: "2026-01-01T00:00:00Z",
+          content: { name: "Test User" },
+        })),
+      })
+    )
+  );
   await page.route(`**${api}/user/*`, (route) => {
     const id = route.request().url().split("/").pop()!;
     return route.fulfill(json({ id, recorded: "2026-01-01T00:00:00Z", content: { name: "Test User" } }));
@@ -194,7 +206,7 @@ test("the paper page lists its versions, and opens a file in the reader with the
   await expect(original.getByText("arXiv 2101.00001v2")).toBeVisible();
   await expect(original.getByText("No file of this version yet.")).toBeVisible();
 
-  await ofRecord.getByRole("button", { name: "PDF · Jan 2, 2026, 12:00 AM" }).click();
+  await ofRecord.getByRole("button", { name: "Smith 2021.pdf · Test User · Jan 2, 2026, 12:00 AM" }).click();
   expect((await fetched).headers().authorization).toBe("Bearer t");
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Find in this paper" })).toBeVisible();
@@ -224,7 +236,7 @@ test("a publication whose file routes answer unavailable says files are not avai
   await expect(page.getByText("Files are not available yet.")).toBeVisible();
   await expect(card(page, "Version of record")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Upload a file" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^PDF/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Smith 2021\.pdf/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -233,7 +245,7 @@ test("a caller who is not a member is offered no upload", async ({ page }) => {
   await answerPaper(page);
   await page.goto("/topics/t1/topic-papers/p1");
 
-  await expect(card(page, "Version of record").getByRole("button", { name: "PDF · Jan 2, 2026, 12:00 AM" })).toBeVisible();
+  await expect(card(page, "Version of record").getByRole("button", { name: "Smith 2021.pdf · Test User · Jan 2, 2026, 12:00 AM" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Upload a file" })).toHaveCount(0);
 });
 
@@ -266,7 +278,12 @@ test.describe("uploading", () => {
     await page.route(`**${api}/publication-version/v3/file`, (route) => {
       const body = route.request().postDataJSON();
       posted.push(body);
-      const created: PublicationFileSigned = { id: "f2", recorded: "2026-01-05T00:00:00Z", content: body.content };
+      const created: PublicationFileSigned = {
+        id: "f2",
+        recorded: "2026-01-05T00:00:00Z",
+        authorId: "u1",
+        content: body.content,
+      };
       held.files = [created];
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(created) });
     });
@@ -283,12 +300,12 @@ test.describe("uploading", () => {
     await form.getByRole("button", { name: "Upload" }).click();
 
     await expect(
-      card(page, "Accepted manuscript").getByRole("button", { name: "PDF · Jan 5, 2026, 12:00 AM" })
+      card(page, "Accepted manuscript").getByRole("button", { name: "sleep.pdf · Test User · Jan 5, 2026, 12:00 AM" })
     ).toBeVisible();
     await expect(form.getByLabel("Version")).toHaveValue("v1");
     expect(named).toEqual([{ publicationId: "pub1", stage: "AcceptedManuscript", identifiers: [], published: "2021 Jan" }]);
     expect(posted).toHaveLength(1);
-    expect(posted[0].content).toEqual({ publicationVersionId: "v3", sha256 });
+    expect(posted[0].content).toEqual({ publicationVersionId: "v3", sha256, name: "sleep.pdf" });
     expect(Buffer.from(posted[0].bytes, "base64").equals(pdf)).toBe(true);
     expect(posted[0].userSignature).toBeTruthy();
   });
