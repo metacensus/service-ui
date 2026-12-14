@@ -140,7 +140,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
                 Add to topic
               </Button>
             </div>
-            <SignPrompt action="Adding a paper" />
+            <SignPrompt signing={add.isPending ? "the paper" : undefined} />
           </div>
         </>
       )}

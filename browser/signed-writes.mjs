@@ -138,8 +138,7 @@ export async function checkWrites(browser, origin, api) {
     return stored;
   }
 
-  async function submitSignedRecord({ path, notice, button, content }) {
-    await dialog.getByText(notice, { exact: true }).waitFor();
+  async function submitSignedRecord({ path, button, content }) {
     const before = await credential();
     const [created] = await Promise.all([
       page.waitForResponse(posted(new URL(path, origin).href)),
@@ -155,13 +154,18 @@ export async function checkWrites(browser, origin, api) {
     return stored;
   }
 
-  // One submit signs the topic, then proposes its question.
+  // One submit signs the topic, then proposes its question. Each POST is held
+  // until the dialog's notice names the record its prompt signed.
   const topicPath = `${apiPrefix}/topic`;
-  await dialog
-    .getByText("Creating a topic and proposing its question asks your device for Face ID, Touch ID or your PIN.", { exact: true })
-    .waitFor();
   const before = await credential();
   const topicURL = new URL(topicPath, origin).href;
+  const isQuestion = (url) => url.href.startsWith(`${topicURL}/`) && url.href.endsWith("/prop");
+  for (const [matches, notice] of [[(url) => url.href === topicURL, "Signing the topic."], [isQuestion, "Signing its question."]]) {
+    await page.route(matches, async (route) => {
+      if (route.request().method() === "POST") await dialog.getByText(notice, { exact: true }).waitFor();
+      await route.continue();
+    });
+  }
   const [createdTopic, createdQuestion] = await Promise.all([
     page.waitForResponse(posted(topicURL)),
     page.waitForResponse((response) =>
@@ -180,6 +184,7 @@ export async function checkWrites(browser, origin, api) {
   assert.equal(after.signCount - before.signCount, 2, "creating a topic must produce exactly two passkey assertions");
   assert.equal(signedCount(topic), before.signCount + 1, "the topic's signature must be the first assertion");
   assert.equal(signedCount(topicQuestion), after.signCount, "the question's signature must be the second assertion");
+  await page.unrouteAll();
   console.log(`POST ${topicPath} and its question signed twice (${before.signCount} → ${after.signCount}) and verified by GET`);
 
   const topicID = encodeURIComponent(topic.id);
@@ -188,7 +193,7 @@ export async function checkWrites(browser, origin, api) {
   const statement = "Review the evidence for this topic.";
   await dialog.getByLabel("Statement", { exact: true }).fill(statement);
   const proposal = await submitSignedRecord({
-    path: `${topicPath}/${topicID}/prop`, notice: "Proposing a statement asks your device for Face ID, Touch ID or your PIN.",
+    path: `${topicPath}/${topicID}/prop`,
     button: "Propose", content: { topicId: topic.id, type: "Statement", description: statement },
   });
 
@@ -199,7 +204,6 @@ export async function checkWrites(browser, origin, api) {
   await dialog.getByLabel("Explanation", { exact: true }).fill(explanation);
   await submitSignedRecord({
     path: `${topicPath}/${topicID}/prop/${encodeURIComponent(proposal.id)}/vote`,
-    notice: "Casting a vote asks your device for Face ID, Touch ID or your PIN.",
     button: "Cast vote",
     content: { topicId: topic.id, propId: proposal.id, userId, position: "For", explanation },
   });

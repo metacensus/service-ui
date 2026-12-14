@@ -82,7 +82,7 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
       <Button type="submit" variant="primary" disabled={isSubmitting || !canSign}>
         {isSubmitting ? "Submitting..." : "Submit"}
       </Button>
-      <SignPrompt action="Proposing a question" />
+      <SignPrompt signing={isSubmitting ? "the question" : undefined} />
     </form>
   );
 };

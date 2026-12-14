@@ -16,4 +16,12 @@ describe("signed write controls", () => {
       .map(({ file }) => file);
     expect(unguarded, "render <SignPrompt> without calling useCanSign(): disable the submit with it").toEqual([]);
   });
+
+  // `VoteDialog` and `ProposeStatementDialog` pass `signing` with #105.
+  it("each name the record they sign wherever they render SignPrompt", () => {
+    const unnamed = sources
+      .filter(({ file, text }) => /<SignPrompt\b(?![^>]*\bsigning=)/.test(text) && !file.includes("consensus-statements"))
+      .map(({ file }) => file);
+    expect(unnamed, "render <SignPrompt> without signing=: name the record its prompt signs").toEqual([]);
+  });
 });

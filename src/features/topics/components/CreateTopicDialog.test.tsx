@@ -99,14 +99,13 @@ describe("creating a topic", () => {
     expect(onCreated).toHaveBeenCalledOnce();
   });
 
-  it("holds the name, description and question fields and the passkey prompt", () => {
+  it("holds the name, description and question fields", () => {
     const html = render();
 
     expect(html).toContain("Create a topic");
     expect(html).toMatch(/<label[^>]*>Name<\/label>/);
     expect(html).toMatch(/<label[^>]*>Description<\/label>/);
     expect(html).toMatch(/<label[^>]*>Question<\/label>/);
-    expect(html).toContain("Creating a topic and proposing its question asks your device");
   });
 
   it("says why a create failed, in an alert", () => {
