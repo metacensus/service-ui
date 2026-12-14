@@ -15,7 +15,12 @@ const MyQueue = ({ topicId, questions, userId }: Props) => {
     ...answered.map((q) => ({ q, state: "answered" as const })),
   ];
   if (queue.length === 0) {
-    return <EmptyState>Nothing is waiting for you. Claim a question in All questions to answer it paper by paper.</EmptyState>;
+    return (
+      <EmptyState>
+        Nothing is waiting for you. Claim a question in <a href="#analysis-all">All questions</a> to answer it paper by
+        paper.
+      </EmptyState>
+    );
   }
   return (
     <ul className="mt-2 flex flex-col gap-2">

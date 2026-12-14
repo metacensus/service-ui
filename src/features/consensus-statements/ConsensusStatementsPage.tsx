@@ -1,5 +1,5 @@
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { useUsers } from "@/features/members";
+import { isMember, useTopicMembers, useUsers } from "@/features/members";
 import { useProps, useTopicVotes } from "@/hooks/useProps";
 import { sameEntityId } from "@/lib/entityId";
 import { useTopic } from "@/hooks/useTopics";
@@ -15,15 +15,19 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
   const users = useUsers();
   const topic = useTopic(topicId);
   const { userId } = useGetUserId();
+  const { members } = useTopicMembers(topicId);
+  const member = !!members && !!userId && isMember(members, userId);
   const [proposing, setProposing] = useState(false);
 
   const statements = props.data ? statementsOf(props.data) : [];
 
   return (
     <div className="mt-6 grid gap-4">
-      <div className="flex justify-end">
-        <Button onClick={() => setProposing(true)}>Propose a statement</Button>
-      </div>
+      {member && (
+        <div className="flex justify-end">
+          <Button onClick={() => setProposing(true)}>Propose a statement</Button>
+        </div>
+      )}
 
       {props.isPending ? (
         <LoadingState label="Loading statements" />
@@ -33,7 +37,9 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
         </ErrorState>
       ) : statements.length === 0 ? (
         <EmptyState title="No statements yet">
-          Propose a statement for the topic&apos;s members to vote on.
+          {member
+            ? "Propose a statement for the topic's members to vote on."
+            : "The topic's members propose statements to vote on."}
         </EmptyState>
       ) : (
         <ul className="grid gap-4">

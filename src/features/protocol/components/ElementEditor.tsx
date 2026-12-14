@@ -59,7 +59,7 @@ export function ElementEditor({
             onChange={(event) => onChange(relabel(element, event.target.value))}
           />
         </Field>
-        <Field description="What this answer is called in the results. It follows the label unless you change it.">
+        <Field className="sm:col-span-2" description="What this answer is called in the results. It follows the label unless you change it.">
           <Label>Name</Label>
           <Input
             autoComplete="off"
