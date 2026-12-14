@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, rateLimitMessage } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
@@ -82,6 +82,8 @@ export function signUpNotice(error: unknown): { text: string; isError: boolean; 
   if (error instanceof PasskeyError) {
     return { text: passkeyReasons[error.reason], isError: error.reason !== "cancelled" };
   }
+  const limited = rateLimitMessage(error, "sign up");
+  if (limited) return { text: limited, isError: true };
   if (error instanceof ApiError && error.status === 409) {
     return { text: "An account with this email already exists.", isError: true, logIn: true };
   }

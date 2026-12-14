@@ -6,19 +6,13 @@ function rowWith(provenance: Record<string, unknown>) {
 }
 
 describe("reviewer snapshot provenance contract", () => {
-  it("accepts the frozen abstention shape with an omitted provenance type", () => {
-    expect(
+  it("rejects an entry with no provenance type", () => {
+    expect(() =>
       validatePaperRows(
-        rowWith({
-          hwe_p_value: {
-            extraction_certainty: "abstained",
-            reasoning: "The supplement is unavailable.",
-            sources: [],
-          },
-        }),
+        rowWith({ hwe_p_value: { extraction_certainty: "abstained", sources: [] } }),
         "Lee"
       )
-    ).toHaveLength(1);
+    ).toThrow("missing provenance type");
   });
 
   it("rejects unsupported vocabulary instead of flattening it", () => {
