@@ -1,4 +1,4 @@
-import type { PaperRow } from "@/features/papers/data/papers";
+import type { PaperRow } from "@/features/papers";
 import { Prop_Type, Vote_Position, type Member, type PropRecord, type UserRecord, type VoteRecord } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
