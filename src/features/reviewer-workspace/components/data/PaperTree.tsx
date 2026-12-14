@@ -270,18 +270,23 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
       document.body.style.overflow = previous;
     };
   }, [overlay]);
-  // Opening or closing the split remounts the tree: focus returns to the selected node.
+  // Opening or closing the split remounts the findings: focus returns to the
+  // treeitem or value last focused among them, by its place.
   const root = useRef<HTMLDivElement>(null);
+  const lastFocused = useRef(-1);
+  const focusables = () => [
+    ...(root.current?.querySelector("[data-findings]")?.querySelectorAll<HTMLElement>('[role="treeitem"], button') ?? []),
+  ];
   useEffect(() => {
-    if (document.activeElement !== document.body) return;
-    root.current?.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]')?.focus();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    focusables()[lastFocused.current]?.focus();
   }, [sideBySide]);
 
   const queryActive = query.trim().length > 0;
   const filterOnly = fieldFilter !== "all" || statusFilter !== "all";
 
   const findings = (
-    <div className="min-w-0">
+    <div data-findings className="min-w-0">
       <PaperLine
         paper={paper}
         rows={rows}
@@ -356,7 +361,14 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   );
 
   return (
-    <div ref={root} className="px-3 pb-4 md:px-4">
+    <div
+      ref={root}
+      className="px-3 pb-4 md:px-4"
+      onFocus={(event) => {
+        const at = focusables().indexOf(event.target as HTMLElement);
+        if (at >= 0) lastFocused.current = at;
+      }}
+    >
       <div className="pt-3">
         <CleanControls
           query={query}
@@ -388,7 +400,9 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         <>
           {findings}
           {aside && (
-            <div className="fixed inset-0 z-40 overflow-y-auto bg-background px-4 pb-10 pt-2 md:px-6">{aside}</div>
+            <aside aria-label="Evidence" className="fixed inset-0 z-40 overflow-y-auto bg-background px-4 pb-10 pt-2 md:px-6">
+              {aside}
+            </aside>
           )}
         </>
       )}

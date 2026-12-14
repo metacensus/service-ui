@@ -1,6 +1,6 @@
 // Data → Table selection: scope, group, category and item pickers over papers as rows; each row opens its study tree.
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Info, Search } from "lucide-react";
 import { Chip, Combobox } from "@metacensus/library-ui";
 import { MembershipEditor, type MembershipEditorOutcome } from "@/features/reviewer-workspace/components/MembershipEditor";
@@ -900,9 +900,11 @@ function PaperPicker({
   onToggle: (paperId: string) => void;
   badgeOf: (paperId: string) => string | undefined;
 }) {
+  const input = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-col gap-2">
       <Combobox<PaperIndex>
+        ref={input}
         aria-label="Add a paper"
         items={papers.filter((paper) => !picked.includes(paper.paper_id))}
         itemKey={(paper) => paper.paper_id}
@@ -927,7 +929,15 @@ function PaperPicker({
           {picked.map((id) => {
             const paper = papers.find((entry) => entry.paper_id === id);
             return (
-              <TermChip key={id} color={colorFor(id)} onRemove={() => onToggle(id)}>
+              <TermChip
+                key={id}
+                color={colorFor(id)}
+                onRemove={() => {
+                  onToggle(id);
+                  // The last pick's removal leaves no Chip to take focus.
+                  if (picked.length === 1) input.current?.focus();
+                }}
+              >
                 {paper ? paperName(paper) : id}
               </TermChip>
             );
