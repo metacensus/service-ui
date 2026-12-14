@@ -9,7 +9,7 @@ import {
 import { Footer, FooterColumn } from "@/components/Footer";
 import Navbar, { APP_LINKS } from "@/components/Navbar";
 import { Toaster } from "@/components/ui/toaster";
-import { KEY_STRIP, KeyStatus } from "@/components/shared/SignedWrite";
+import { KeyStatus } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
 import Providers from "@/app/providers";
 import { DocumentHead } from "@/components/DocumentHead";
@@ -85,12 +85,9 @@ const authenticatedLayoutRoute = createRoute({
         <Outlet />
       </div>
       <KeyStatus />
-      {/* The key strip is fixed over the bottom of the viewport: the footer ends above it. */}
-      <div style={{ paddingBottom: KEY_STRIP }}>
-        <Footer>
-          <FooterColumn title="App" links={APP_LINKS} />
-        </Footer>
-      </div>
+      <Footer>
+        <FooterColumn title="App" links={APP_LINKS} />
+      </Footer>
     </>
   ),
 });

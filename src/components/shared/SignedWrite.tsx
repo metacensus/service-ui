@@ -58,7 +58,7 @@ export function KeyStatus() {
       <div
         data-key-strip
         aria-hidden
-        className="fixed inset-x-0 bottom-0 border-t border-border bg-background"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background"
         style={{ height: KEY_STRIP }}
       />
       {canSign ? (
