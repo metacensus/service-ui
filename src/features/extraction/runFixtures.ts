@@ -33,7 +33,7 @@ export const run: Run = {
   frames: [],
 };
 
-export const result: Result = {
+const result: Result = {
   id: "res-1",
   topicId: "t1",
   runId: "run-1",
@@ -62,7 +62,7 @@ export const result: Result = {
   ],
 };
 
-export const reviewSet: ReviewSet = {
+const reviewSet: ReviewSet = {
   id: "rs-1",
   topicId: "t1",
   runId: "run-1",
@@ -73,7 +73,6 @@ export const reviewSet: ReviewSet = {
   ],
 };
 
-/** A fake run reader serving one run, one paper's result and one review set. */
 export const fakeReader = (runs: Run[] = [run]): RunReader => ({
   listRuns: async () => runs,
   listResults: async (req) => (req.paperId === "p1" ? [result] : []),

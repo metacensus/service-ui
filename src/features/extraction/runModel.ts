@@ -5,6 +5,7 @@ import {
   ResultEvidence_Kind,
   Value_Kind,
   type Result,
+  type ResultCell,
   type ReviewItem,
   type Run,
   type Value,
@@ -37,7 +38,6 @@ export async function readRunResults(
   return {
     run,
     result: results[0],
-    // An item with no paper spans papers, and bears on every one.
     items: sets.flatMap((s) => s.reviewItems).filter((i) => i.paperId === paperId || i.paperId === ""),
   };
 }
@@ -46,7 +46,6 @@ export async function readRunResults(
 export const runResultsUnavailable = (error: unknown) =>
   error instanceof ApiError && (error.status === 501 || error.status === 503);
 
-/** A value as a reader says it. */
 export function valueText(v: Value): string {
   switch (v.kind) {
     case Value_Kind.Text:
@@ -66,15 +65,11 @@ export function valueText(v: Value): string {
   }
 }
 
+export const cellText = (c: ResultCell) => c.values.map(valueText).join(", ");
 export const cellSubject = (rowKey: string, field: string) => `cell:${rowKey}:${field}`;
 export const itemSubject = (key: string) => `item:${key}`;
 
-/**
- * The paper's evidence as library-ui's `Evidence`, built at read time: one Place per
- * result evidence, one Subject per cell and per review item, linked by evidence key. The
- * run's text is the engine's rendering of the paper, so a place holds its quote and no
- * anchor.
- */
+/** The run's text is the engine's rendering of the paper, so a place holds its quote and no anchor. */
 export function runEvidence(
   data: RunResultsData,
   paper: { id: string; title: string },
@@ -98,7 +93,7 @@ export function runEvidence(
   };
   for (const row of data.result?.rows ?? [])
     for (const cell of row.cells)
-      add(cellSubject(row.key, cell.field), cell.values.map(valueText).join(", "), cell.field, cell.evidenceKeys);
+      add(cellSubject(row.key, cell.field), cellText(cell), cell.field, cell.evidenceKeys);
   for (const item of data.items) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
   return evidence;
 }

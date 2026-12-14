@@ -1,6 +1,5 @@
-// The read calls of library-api#312's `UnsignedClient` for the run routes, as its
-// generated `ts/src/client.ts` writes them, over the app's session token, without the app's 401 refresh-and-retry that the generated client has. Deleted with
-// `./run.ts` when the app pins the release that holds them.
+// library-api#312's UnsignedClient run reads, without the generated client's 401 refresh-and-retry.
+// Deleted with ./run.ts at repin.
 import { ApiError, apiPrefix } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import type {
@@ -17,7 +16,7 @@ import type {
 
 const param = (v: string) => encodeURIComponent(v);
 
-/** The run routes' reads, which `RunResults` takes so a test can stand a fake in. */
+/** The run routes' reads. */
 export interface RunReader {
   listRuns(req: RunListRequest): Promise<Run[]>;
   listResults(
@@ -26,7 +25,6 @@ export interface RunReader {
   listReviewSets(req: ReviewSetListRequest): Promise<ReviewSet[]>;
 }
 
-/** The run routes, with the session's current token. */
 export const runClient: RunReader = {
   listRuns: (req) => call<RunList>(`/topic/${param(req.topicId)}/run`).then((r) => r.items),
   listResults: (req) =>

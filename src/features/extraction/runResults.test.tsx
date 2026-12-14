@@ -64,7 +64,7 @@ describe("RunResultsView", () => {
 
 describe("RunResults", () => {
   beforeEach(() => vi.clearAllMocks());
-  const view = () => renderToStaticMarkup(<RunResults topicId="t1" paperId="p1" paperTitle="A trial" reader={fakeReader()} />);
+  const view = () => renderToStaticMarkup(<RunResults topicId="t1" paperId="p1" paperTitle="A trial" />);
 
   it.each([501, 503])("says run results are not available yet when the routes answer %i", (status) => {
     useQuery.mockReturnValue({ data: undefined, error: new ApiError("GET", "/topic/t1/run", status, ""), isPending: false, refetch: vi.fn() });

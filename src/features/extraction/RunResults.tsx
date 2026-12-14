@@ -9,7 +9,7 @@ import {
   type Evidence,
 } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
-import { runClient, type RunReader } from "./runApi/client";
+import { runClient } from "./runApi/client";
 import type { ResultRow, ReviewItem } from "./runApi/run";
 import {
   cellSubject,
@@ -17,7 +17,7 @@ import {
   readRunResults,
   runEvidence,
   runResultsUnavailable,
-  valueText,
+  cellText,
   type RunResultsData,
 } from "./runModel";
 
@@ -25,8 +25,6 @@ type RunResultsProps = {
   topicId: string;
   paperId: string;
   paperTitle: string;
-  /** The run routes' reads; the generated client's once the app pins its release. */
-  reader?: RunReader;
 };
 
 function Row({ row, evidence }: { row: ResultRow; evidence: Evidence }) {
@@ -42,7 +40,7 @@ function Row({ row, evidence }: { row: ResultRow; evidence: Evidence }) {
             label: cell.field,
             value: (
               <SourceRef evidence={evidence} subject={cellSubject(row.key, cell.field)}>
-                {cell.values.map(valueText).join(", ")}
+                {cellText(cell)}
               </SourceRef>
             ),
           }))}
@@ -99,10 +97,10 @@ export function RunResultsView({ data, paperId, paperTitle }: { data: RunResults
 }
 
 /** A Comparanda run's results for one paper, read-only: its rows with their quoted evidence, and the run's review set. */
-export function RunResults({ topicId, paperId, paperTitle, reader = runClient }: RunResultsProps) {
+export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ["run-results", topicId, paperId],
-    queryFn: () => readRunResults(reader, topicId, paperId),
+    queryFn: () => readRunResults(runClient, topicId, paperId),
     retry: (count, e) => !runResultsUnavailable(e) && count < 2,
   });
   if (isPending) return <LoadingState label="Loading the run's results" />;
