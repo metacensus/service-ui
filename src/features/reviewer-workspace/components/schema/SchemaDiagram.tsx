@@ -10,7 +10,7 @@ import {
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import { useQuery } from "@tanstack/react-query";
 import * as Popover from "@radix-ui/react-popover";
-import { Button } from "@/components/ui/button";
+import { Button } from "@metacensus/library-ui";
 import { cn } from "@/lib/utils";
 import {
   fetchNormalizationManifest,
@@ -499,7 +499,7 @@ function SchemaDiagramBody({
                           />
                           <div className="mt-1.5 flex flex-wrap gap-2">
                             <Button
-                              size="xs"
+                              size="compact"
                               variant="primary"
                               type="button"
                               onClick={saveConcern}
@@ -507,7 +507,7 @@ function SchemaDiagramBody({
                               Save concern
                             </Button>
                             <Button
-                              size="xs"
+                              size="compact"
                               variant="secondary"
                               type="button"
                               onClick={() => setOpenFlag(null)}
@@ -516,7 +516,7 @@ function SchemaDiagramBody({
                             </Button>
                             {saved && (
                               <Button
-                                size="xs"
+                                size="compact"
                                 variant="secondary"
                                 type="button"
                                 onClick={removeConcern}

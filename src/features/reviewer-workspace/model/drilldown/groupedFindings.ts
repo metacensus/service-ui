@@ -128,14 +128,6 @@ export function normalizedOf(
   return partner && partner.role === "standardized" ? partner.field : null;
 }
 
-/** True for a field that has a printed counterpart (the normalized half). */
-export function isNormalizedField(
-  field: string,
-  presentation?: SchemaPresentation
-): boolean {
-  return partnerField(field, presentation)?.role === "as printed";
-}
-
 /** Priority lists name printed fields; the normalized half ranks just before. */
 function withNormalized(priority: string[], presentation?: SchemaPresentation): string[] {
   return priority.flatMap((field) => {
