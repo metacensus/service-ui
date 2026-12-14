@@ -1,0 +1,180 @@
+import {
+  ApiError,
+  Identifier_Scheme,
+  PublicationVersion_Stage as Stage,
+  type PublicationVersion,
+} from "@metacensus/library-api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createHash } from "node:crypto";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const client = vi.hoisted(() => ({
+  token: "the-token",
+  resume: vi.fn(),
+  listPublicationFiles: vi.fn(),
+  createPublicationFile: vi.fn(),
+  getPublicationFile: vi.fn(),
+  unsigned: { listPublicationVersions: vi.fn(), createPublicationVersion: vi.fn() },
+}));
+vi.mock("@/lib/apiClient", () => ({ apiClient: client, is4xx: () => false }));
+
+import { type FileRecord, fileSource, filesQuery, uploadError, uploadFile, versionsQuery } from "./files";
+import { Versions } from "./Versions";
+
+const versions: PublicationVersion[] = [
+  { id: "v1", publicationId: "pub1", stage: Stage.VersionOfRecord, identifiers: [], published: "2021 Mar 4" },
+  {
+    id: "v2",
+    publicationId: "pub1",
+    stage: Stage.AuthorsOriginal,
+    identifiers: [{ scheme: Identifier_Scheme.Arxiv, value: "2101.00001v2" }],
+    published: "2020 Dec 1",
+  },
+];
+const files: FileRecord[] = [
+  { id: "f1", recorded: "2026-01-02T00:00:00Z", publicationVersionId: "v1", sha256: "ab" },
+  {
+    id: "f2",
+    recorded: "2026-01-03T00:00:00Z",
+    publicationVersionId: "v1",
+    sha256: "cd",
+    removal: { userId: "u1", recorded: "2026-01-04T00:00:00Z" },
+  },
+];
+
+const render = (queryClient: QueryClient) =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={queryClient}>
+      <Versions publicationId="pub1" />
+    </QueryClientProvider>
+  );
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("the versions section", () => {
+  it("lists each version with its files beneath it", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
+    queryClient.setQueryData(filesQuery("pub1").queryKey, files);
+
+    const markup = render(queryClient);
+
+    // Each version's card, holding its own files.
+    const [record, original] = markup.split('<article class="mc-card">').slice(1);
+    expect(record).toContain("Version of record");
+    expect(record).toContain("Published 2021 Mar 4");
+    expect(record).toContain("Open the file uploaded Jan 2, 2026");
+    expect(record).toContain("A file uploaded Jan 3, 2026, since removed");
+    expect(record).not.toContain("Open the file uploaded Jan 3, 2026");
+    expect(original).toContain("Author&#x27;s original");
+    expect(original).toContain("arXiv 2101.00001v2");
+    expect(original).toContain("No file of this version yet.");
+    expect(markup).toContain("Upload a file");
+  });
+
+  it("says files are not available yet when the file routes answer 501, and offers no upload", async () => {
+    // A mount would read again what failed; a server render shows the failure instead.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
+    queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
+    client.listPublicationFiles.mockRejectedValue(new ApiError("GET", "/publication/pub1/file", 501, ""));
+    await queryClient.prefetchQuery(filesQuery("pub1"));
+
+    const markup = render(queryClient);
+
+    expect(client.listPublicationFiles).toHaveBeenCalledTimes(1);
+    expect(markup).toContain("Files are not available yet.");
+    expect(markup).toContain("Version of record");
+    expect(markup).not.toContain("Upload a file");
+    expect(markup).not.toContain("Open the file");
+  });
+
+  it("says when the publication has no versions", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(versionsQuery("pub1").queryKey, []);
+    queryClient.setQueryData(filesQuery("pub1").queryKey, []);
+
+    expect(render(queryClient)).toContain("No version of this publication has been named yet.");
+  });
+});
+
+describe("uploadFile", () => {
+  const pdf = new Blob(["%PDF-1.4"]);
+
+  beforeEach(() => client.createPublicationFile.mockResolvedValue({}));
+
+  it("posts the bytes as a file of the version picked, named by their lowercase hex digest", async () => {
+    await uploadFile("pub1", { id: "v1" }, pdf);
+
+    expect(client.unsigned.createPublicationVersion).not.toHaveBeenCalled();
+    const [{ publicationVersionId, content, bytes }] = client.createPublicationFile.mock.calls[0];
+    expect(publicationVersionId).toBe("v1");
+    expect(content).toEqual({
+      publicationVersionId: "v1",
+      sha256: createHash("sha256").update("%PDF-1.4").digest("hex"),
+    });
+    expect(new TextDecoder().decode(bytes)).toBe("%PDF-1.4");
+  });
+
+  it("finds or creates the version named by stage and date first", async () => {
+    client.unsigned.createPublicationVersion.mockResolvedValue({ id: "v3" });
+
+    await uploadFile("pub1", { stage: Stage.AcceptedManuscript, published: "2021 Jan" }, pdf);
+
+    expect(client.unsigned.createPublicationVersion).toHaveBeenCalledWith({
+      publicationId: "pub1",
+      stage: Stage.AcceptedManuscript,
+      identifiers: [],
+      published: "2021 Jan",
+    });
+    expect(client.createPublicationFile.mock.calls[0][0].publicationVersionId).toBe("v3");
+  });
+});
+
+describe("uploadError", () => {
+  const failed = (status: number) => new ApiError("POST", "/publication-version/v1/file", status, "");
+
+  it.each([
+    [400, "it is not a PDF"],
+    [404, "That version is no longer there."],
+    [413, "larger than 32 MiB"],
+    [501, "not available yet"],
+  ])("says what a %i means", (status, text) => {
+    expect(uploadError(failed(status))).toContain(text);
+  });
+
+  it("tells an unknown publication from an unknown version", () => {
+    expect(uploadError(new ApiError("POST", "/api/publication/pub1/version", 404, ""))).toBe(
+      "This publication is no longer there."
+    );
+  });
+
+  it("falls back to the signed write's reason", () => {
+    expect(uploadError(failed(500))).toContain("The file was not uploaded:");
+  });
+});
+
+describe("fileSource", () => {
+  it("reads the file's URL and sends the session's token, resumed first", async () => {
+    client.getPublicationFile.mockReturnValue("/api/publication/pub1/file/f1");
+    client.resume.mockResolvedValue(true);
+
+    const source = fileSource("pub1", "f1", "ab");
+
+    expect(client.getPublicationFile).toHaveBeenCalledWith({ publicationId: "pub1", publicationFileId: "f1" });
+    expect(source).toMatchObject({ url: "/api/publication/pub1/file/f1", sha256: "ab" });
+    await expect(source.headers()).resolves.toEqual({ Authorization: "Bearer the-token" });
+    expect(client.resume).toHaveBeenCalled();
+  });
+
+  it("sends a session that can't be resumed to log in", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { assign } });
+    client.resume.mockResolvedValue(false);
+
+    await fileSource("pub1", "f1", "ab").headers();
+
+    expect(assign).toHaveBeenCalledWith("/log-in");
+    vi.unstubAllGlobals();
+  });
+});

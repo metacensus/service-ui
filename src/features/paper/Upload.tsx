@@ -1,0 +1,157 @@
+import { SignPrompt } from "@/components/shared/SignedWrite";
+import { useCanSign } from "@/hooks/useCanSign";
+import { useToast } from "@/hooks/use-toast";
+import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
+import { Button, Field, Input, Label, Select, StatusLine } from "@metacensus/library-ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type DragEvent, type FormEvent, useId, useRef, useState } from "react";
+import {
+  filesQuery,
+  maxBytes,
+  stageLabels,
+  uploadError,
+  uploadFile,
+  versionLabel,
+  versionsQuery,
+  type VersionChoice,
+} from "./files";
+
+/** The version select's value for a version not yet named. */
+const another = "";
+
+const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+
+/** One PDF, uploaded as a file of a version the publication holds or of one named here. */
+export function Upload({
+  publicationId,
+  versions,
+}: {
+  publicationId: string;
+  versions: PublicationVersion[];
+}) {
+  const heading = useId();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const canSign = useCanSign();
+  const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File>();
+  const [versionId, setVersionId] = useState(versions[0]?.id ?? another);
+  const [stage, setStage] = useState<Stage>(Stage.Unspecified);
+  const [published, setPublished] = useState("");
+  const [tried, setTried] = useState(false);
+
+  const upload = useMutation({
+    mutationFn: ({ version, file }: { version: VersionChoice; file: File }) =>
+      uploadFile(publicationId, version, file),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: filesQuery(publicationId).queryKey }),
+        queryClient.invalidateQueries({ queryKey: versionsQuery(publicationId).queryKey }),
+      ]);
+      toast({ title: "File uploaded" });
+      if (input.current) input.current.value = "";
+      setFile(undefined);
+      setTried(false);
+    },
+  });
+
+  const fileError = !file
+    ? "Choose a PDF."
+    : !isPdf(file)
+      ? "The file must be a PDF."
+      : file.size > maxBytes
+        ? "The file is larger than 32 MiB."
+        : undefined;
+  const stageError =
+    versionId === another && stage === Stage.Unspecified ? "Choose the version's stage." : undefined;
+
+  const choose = (chosen: File | undefined) => {
+    setFile(chosen);
+    upload.reset();
+  };
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (fileError || stageError || !file) return;
+    upload.mutate({
+      version: versionId === another ? { stage, published: published.trim() } : { id: versionId },
+      file,
+    });
+  };
+
+  // A dropped file goes into the input, which then names it as a chosen one would.
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    if (input.current) input.current.files = event.dataTransfer.files;
+    choose(event.dataTransfer.files[0]);
+  };
+
+  return (
+    <form
+      aria-labelledby={heading}
+      className="grid gap-3"
+      onSubmit={onSubmit}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={onDrop}
+    >
+      <h3 id={heading} className="font-semibold">
+        Upload a file
+      </h3>
+      <Field error={tried ? fileError : undefined} description="One PDF, at most 32 MiB.">
+        <Label>PDF</Label>
+        <Input
+          ref={input}
+          type="file"
+          accept="application/pdf,.pdf"
+          onChange={(event) => choose(event.target.files?.[0])}
+        />
+      </Field>
+      <Field>
+        <Label>Version</Label>
+        <Select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+          {versions.map((version) => (
+            <option key={version.id} value={version.id}>
+              {versionLabel(version)}
+            </option>
+          ))}
+          <option value={another}>Another version</option>
+        </Select>
+      </Field>
+      {versionId === another && (
+        <>
+          <Field error={tried ? stageError : undefined}>
+            <Label>Stage</Label>
+            <Select value={stage} onChange={(event) => setStage(event.target.value as Stage)}>
+              <option value={Stage.Unspecified}>Choose a stage</option>
+              {Object.entries(stageLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field description="As its publisher or repository dates it, like 2021 Mar 4.">
+            <Label>Published</Label>
+            <Input value={published} onChange={(event) => setPublished(event.target.value)} />
+          </Field>
+        </>
+      )}
+      <StatusLine state={upload.isPending ? "busy" : upload.isError ? "failed" : "idle"}>
+        {upload.isPending
+          ? "Uploading the file…"
+          : upload.isError
+            ? uploadError(upload.error)
+            : "Uploading signs the file as a copy of the version."}
+      </StatusLine>
+      <div className="flex flex-col gap-2">
+        <div>
+          <Button type="submit" disabled={upload.isPending || !canSign}>
+            Upload
+          </Button>
+        </div>
+        <SignPrompt signing={upload.isPending ? "the file" : undefined} />
+      </div>
+    </form>
+  );
+}
