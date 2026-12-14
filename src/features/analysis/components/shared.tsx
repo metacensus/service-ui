@@ -34,8 +34,12 @@ export const CategoryMark = ({ category, hue }: { category: string; hue: string 
   </span>
 );
 
+/** A member by name, or by id while the name is not at hand. */
+export const personName = (people: readonly Person[], userId: string): string =>
+  people.find((p) => p.id === userId)?.name ?? userId;
+
 export const holderNames = (q: Question, people: readonly Person[]): string =>
-  holdsOf(q).map((h) => people.find((p) => p.id === h.userId)?.name ?? h.userId).join(", ");
+  holdsOf(q).map((h) => personName(people, h.userId)).join(", ");
 
 /** A member who has submitted cannot leave, so it offers nothing then. */
 export const HoldButton = ({ topicId, question, userId }: { topicId: string; question: Question; userId: string | undefined }) => {

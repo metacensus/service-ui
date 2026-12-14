@@ -373,8 +373,8 @@ describe("the walk's pages", () => {
     expect(api.unsigned.getMethodology).toHaveBeenCalledWith({ methodologyId: "mthd:1" });
   });
 
-  it("says reviews are not available yet while the methodology's route answers 501", async () => {
-    api.unsigned.getMethodology.mockRejectedValue(refusal(501, "unimplemented"));
+  it("says reviews are not available yet while the methodology's route answers unavailable", async () => {
+    api.unsigned.getMethodology.mockRejectedValue(refusal(503, "unavailable"));
     const client = served();
     client.removeQueries({ queryKey: methodologyQuery("mthd:1").queryKey });
     await client.prefetchQuery(methodologyQuery("mthd:1"));
@@ -463,8 +463,8 @@ describe("QuestionReview", () => {
     expect(html).not.toContain("Submit your review");
   });
 
-  it("says reviews are not available yet while the answers' route answers 501", async () => {
-    api.unsigned.listAnswers.mockRejectedValue(refusal(501, "unimplemented"));
+  it("says reviews are not available yet while the answers' route answers unavailable", async () => {
+    api.unsigned.listAnswers.mockRejectedValue(refusal(503, "unavailable"));
     api.unsigned.listGrades.mockResolvedValue([]);
     const client = served();
     await client.prefetchQuery(answersQuery("topc:1", "evq:1", "u1"));
@@ -476,6 +476,23 @@ describe("QuestionReview", () => {
       </QuestionReview>,
     );
     expect(html).toContain("Reviews are not available yet.");
+    expect(html).not.toContain("Try again");
+  });
+
+  it("keeps Try again when the answers' route fails transiently", async () => {
+    api.unsigned.listAnswers.mockRejectedValue(refusal(500, "internal"));
+    api.unsigned.listGrades.mockResolvedValue([]);
+    const client = served();
+    await client.prefetchQuery(answersQuery("topc:1", "evq:1", "u1"));
+    await client.prefetchQuery(gradesQuery("topc:1", "evq:1", "u1"));
+    const html = render(
+      client,
+      <QuestionReview topicId="topc:1" questionId="evq:1">
+        <PaperStepPage paperId="papr:1" />
+      </QuestionReview>,
+    );
+    expect(html).toContain("Your answers could not be loaded.");
+    expect(html).toContain("Try again");
   });
 });
 

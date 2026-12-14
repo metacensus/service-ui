@@ -86,7 +86,9 @@ test.beforeEach(async ({ context, page }) => {
       route.fulfill({ contentType: "application/json", body: JSON.stringify(body) })
     );
   await answer("/topic", { items: [topic] });
-  await answer("/topic/t1/member", { items: [] });
+  // The protocol's author is a member: only members create or edit it.
+  await answer("/topic/t1/member", { items: [{ id: "u1" }] });
+  await answer("/user/u1", { id: "u1", name: "Ada Lovelace" });
   await answer("/topic/t1/prop", { items: [] });
   await answer("/topic/t1/vote", { items: [] });
   await answer("/topic/t1/member/u1", { id: "u1", joined: "2026-01-01T00:00:00Z" });
@@ -114,7 +116,6 @@ async function signUpAndOpen(page: Page) {
   await page.getByLabel("Country").selectOption("GB");
   await page.getByLabel("Password", { exact: true }).fill("Correct-horse-9-battery");
   await page.getByLabel("Re-enter password").fill("Correct-horse-9-battery");
-  await page.getByLabel("I confirm that I have read and understood the information.").check();
   await page.getByRole("button", { name: "Register" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   // Signed up, the session refreshes across the document load below.
