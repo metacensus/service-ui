@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/date";
 import { Prop_Type, Vote_Position } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,13 +60,13 @@ describe("MembersPage", () => {
 
   it("lists each member's name and joined date, naming one whose user failed by its id, and never an email", () => {
     const markup = render();
-    for (const text of ["Ada", "Mar 4, 2026", "u2"]) expect(markup).toContain(text);
+    for (const text of ["Ada", formatDate("2026-03-04T00:00:00Z"), "u2"]) expect(markup).toContain(text);
     expect(markup).not.toMatch(/@example\.org|Email/);
   });
 
   it("lists a pending admission by the user it names and its author, with its votes", () => {
     const markup = render();
-    for (const text of ["Cy", "Cy screens papers.", "Mar 5, 2026", "1 for, 0 against", "Admit"])
+    for (const text of ["Cy", "Cy screens papers.", formatDate("2026-03-05T00:00:00Z"), "1 for, 0 against", "Admit"])
       expect(markup).toContain(text);
   });
 
