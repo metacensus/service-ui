@@ -34,14 +34,15 @@ describe("Papers", () => {
       loaded([paper("p1"), paper("p2"), paper("p3"), paper("p4")]),
       loaded([
         screening(Prop_Type.PaperScreen, "p2"),
-        screening(Prop_Type.PaperScreen, "p3", "2026-01-01T00:00:00Z"),
-        screening(Prop_Type.PaperEligible, "p3", "2026-01-02T00:00:00Z"),
+        // p3's latest is its title and abstract proposal, though full text was proposed first.
+        screening(Prop_Type.PaperEligible, "p3", "2026-01-01T00:00:00Z"),
+        screening(Prop_Type.PaperScreen, "p3", "2026-01-02T00:00:00Z"),
         screening(Prop_Type.PaperScreen, "p4"),
       ])
     );
     expect(html).toMatch(/No screening proposed<\/dt><dd[^>]*>1</);
-    expect(html).toMatch(/Title and abstract proposed<\/dt><dd[^>]*>2</);
-    expect(html).toMatch(/Full text proposed<\/dt><dd[^>]*>1</);
+    expect(html).toMatch(/Title and abstract proposed<\/dt><dd[^>]*>3</);
+    expect(html).toMatch(/Full text proposed<\/dt><dd[^>]*>0</);
     expect(html).toContain("Import from PubMed");
     expect(html).toContain("Add paper");
   });
