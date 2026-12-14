@@ -7,11 +7,11 @@ import { canSignQuery } from "@/hooks/useCanSign";
 import { passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
+import { VoteDialog } from ".";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { POSITIONS, positionOf, statementsOf, votesOfProp } from "./positions";
 import { StatementCardView } from "./StatementCard";
 import { StatementHeatmap } from "./StatementHeatmap";
-import { VoteDialog } from "./VoteDialog";
 import { VoteList } from "./VotesDrawer";
 
 const prop = (id: string, type: Prop_Type, recorded: string): Prop => ({
@@ -223,7 +223,7 @@ describe("vote dialog subject", () => {
 
   it.each([
     [Prop_Type.PaperScreen, "Vote on the screening", "in the screening above"],
-    [Prop_Type.PaperEligible, "Vote on the eligibility", "in the eligibility assessment above"],
+    [Prop_Type.PaperEligible, "Vote on the eligibility assessment", "in the eligibility assessment above"],
   ])("words a %s prop as itself, with no statement", (type, title, help) => {
     const html = render(prop("p1", type, "2026-01-01"));
     expect(html).toContain(title);
