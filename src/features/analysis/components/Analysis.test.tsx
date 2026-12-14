@@ -48,16 +48,16 @@ describe("Analysis", () => {
     expect(markup).toContain("Does X reduce Y?");
     expect(markup).not.toContain("Other prop");
     expect(markup).not.toContain("<form");
-    expect(markup).toContain("stored for this topic yet.");
+    expect(markup).toContain("Results appear here once the papers are extracted.");
   });
 
   it("says there are no evidence questions in All questions and My queue", () => {
     useProps.mockReturnValue(loaded([]));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
     expect(markup).toContain("All questions");
-    expect(markup).toContain("No evidence questions are stored for this topic yet.");
+    expect(markup).toContain("No evidence questions yet.");
     expect(markup).toContain("My queue");
-    expect(markup).toContain("No evidence questions are in your queue.");
+    expect(markup).toContain("Nothing is waiting for you.");
   });
 
   it("shows the question form in place when there is no question", () => {

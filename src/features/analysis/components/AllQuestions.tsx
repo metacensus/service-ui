@@ -23,7 +23,7 @@ type Props = {
 const AllQuestions = ({ topicId, questions, people, initialView = "category" }: Props) => {
   const [view, setView] = useState<View>(initialView);
   if (questions.length === 0) {
-    return <EmptyState>No evidence questions are stored for this topic yet.</EmptyState>;
+    return <EmptyState>No evidence questions yet.</EmptyState>;
   }
   return (
     <div className="mt-2 flex flex-col gap-4">

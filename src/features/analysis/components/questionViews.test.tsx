@@ -97,7 +97,7 @@ describe("AllQuestions", () => {
 
   it("says there are none when the list is empty", () => {
     const markup = renderToStaticMarkup(<AllQuestions topicId="t1" questions={[]} people={people} />);
-    expect(markup).toContain("No evidence questions are stored for this topic yet.");
+    expect(markup).toContain("No evidence questions yet.");
   });
 });
 
@@ -110,7 +110,7 @@ describe("MyQueue", () => {
 
   it("says the queue is empty when the member holds none", () => {
     const markup = renderToStaticMarkup(<MyQueue topicId="t1" questions={questions} userId="nobody" />);
-    expect(markup).toContain("No evidence questions are in your queue.");
+    expect(markup).toContain("Nothing is waiting for you.");
   });
 });
 

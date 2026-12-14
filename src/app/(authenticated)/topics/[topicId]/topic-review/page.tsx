@@ -12,6 +12,7 @@ import {
 import { useRouterLink } from "@/lib/routerLink";
 import ReviewDecidedHistory from "@/features/reviewer-workspace/components/ReviewDecidedHistory";
 import ReviewKindSection from "@/features/reviewer-workspace/components/ReviewKindSection";
+import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewLandingFilters from "@/features/reviewer-workspace/components/ReviewLandingFilters";
 import ReviewProgressHeader from "@/features/reviewer-workspace/components/ReviewProgressHeader";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
@@ -186,11 +187,7 @@ const TopicReview = ({ params }: Props) => {
         }
       />
 
-      {!runId && (
-        <EmptyState className="mt-6">
-          No Comparanda extraction run is linked to this topic yet.
-        </EmptyState>
-      )}
+      {!runId && <NoExtraction topicId={topicId} />}
 
       {loading && <LoadingState className="mt-6" label="Loading the review" />}
 

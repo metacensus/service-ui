@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
+import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import { Skeleton } from "@/components/ui/skeleton";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { SchemaDiagram } from "@/features/reviewer-workspace/components/schema/SchemaDiagram";
+import { resolveRunId } from "@/features/reviewer-workspace/data/runResolver";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import { buildSchemaExplorerModel } from "@/features/reviewer-workspace/model/schemaView";
 
@@ -31,6 +33,8 @@ const TopicReviewSchema = ({ params }: Props) => {
   return (
     <div>
       <ReviewSubNav topicId={topicId} />
+      {!resolveRunId(topicId) && <NoExtraction topicId={topicId} />}
+
       {isLoading && <Skeleton className="mt-6 h-64 w-full" />}
 
       {hasError && (

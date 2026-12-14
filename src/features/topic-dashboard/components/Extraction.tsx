@@ -76,7 +76,7 @@ export const ExtractionHeatmap = ({ summary }: { summary: ExtractionSummary }) =
 );
 
 const body = ({ runId, summary, isPending, isError, refetch }: ExtractionRead) => {
-  if (!runId) return <EmptyState>No Comparanda extraction run is linked to this topic yet.</EmptyState>;
+  if (!runId) return <EmptyState>No extraction yet. Once the papers are extracted, their progress appears here.</EmptyState>;
   if (isPending) return <LoadingState label="Loading the extraction" />;
   if (isError || !summary)
     return <ErrorState onRetry={() => void refetch()}>Could not load the extraction for this topic.</ErrorState>;
@@ -115,14 +115,16 @@ const Extraction = ({ topicId, extraction }: { topicId: string; extraction: Extr
       title="Paper extraction"
       level={2}
       actions={
-        <>
+        extraction.runId && (
+          <>
           <Button variant="secondary" href={review.href} {...review.linkProps}>
             Review
           </Button>
           <Button variant="text" href={explore.href} {...explore.linkProps}>
             Explore
           </Button>
-        </>
+          </>
+        )
       }
     >
       {body(extraction)}
