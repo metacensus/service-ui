@@ -1,21 +1,36 @@
 import { useSelf } from "@/hooks/useGetUserId";
-import { useProps } from "@/hooks/useProps";
+import { useProps, useTopicVotes } from "@/hooks/useProps";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { pendingAdmissions } from "./admissions";
-import { isMember, joinMembers, memberListQuery, userQuery, usersQuery } from "./queries";
+import type { Member } from "@metacensus/library-api";
+import { contributors, isMember, joinMembers, memberListQuery, userQuery, usersQuery } from "./queries";
 
 export const useUsers = () => useQuery(usersQuery());
 
-/** A topic's members, each joined to its user. Every `GetUser` is its own
- *  query and fails alone; `isPending` and `isError` speak for the member list. */
+/** Each person joined to its user. Every `GetUser` is its own query and fails alone. */
+const useJoined = <M extends Member>(people: readonly M[] | undefined) => {
+  const users = useQueries({ queries: (people ?? []).map((person) => userQuery(person.id)) });
+  return people && joinMembers(people, users);
+};
+
+/** A topic's members, each joined to its user; `isPending` and `isError` speak for the member list. */
 export const useTopicMembers = (topicId: string) => {
   const list = useQuery(memberListQuery(topicId));
-  const users = useQueries({
-    queries: (list.data ?? []).map((member) => userQuery(member.id)),
-  });
+  return { ...list, members: useJoined(list.data) };
+};
+
+/** `isPending` and `isError` speak for the three reads the contributors are drawn from. */
+export const useContributors = (topicId: string) => {
+  const list = useQuery(memberListQuery(topicId));
+  const props = useProps(topicId);
+  const votes = useTopicVotes(topicId);
+  const people = list.data && props.data && votes.data ? contributors(list.data, props.data, votes.data) : undefined;
+  const reads = [list, props, votes];
   return {
-    ...list,
-    members: list.data ? joinMembers(list.data, users) : undefined,
+    contributors: useJoined(people),
+    isPending: reads.some((read) => read.isPending),
+    isError: reads.some((read) => read.isError),
+    refetch: () => void Promise.all(reads.map((read) => read.refetch())),
   };
 };
 

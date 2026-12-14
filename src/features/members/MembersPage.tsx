@@ -5,14 +5,20 @@ import { Button, DataTable, ErrorState, PlusIcon, type DataTableColumn } from "@
 import { useState } from "react";
 import { AdmissionVoteDialog, positionLabel } from "./AdmissionVoteDialog";
 import { admissionCandidates, type Admission } from "./admissions";
-import { useAdmissions, useTopicMembers, useUsers } from "./hooks";
+import { useAdmissions, useContributors, useUsers } from "./hooks";
 import { ProposeAdmissionDialog } from "./ProposeAdmissionDialog";
-import { memberName, type TopicMember } from "./queries";
+import { memberName, type Contributor, type TopicMember } from "./queries";
 
 const day = (iso: string | undefined) => (iso ? formatDate(iso) : "");
 
-const memberColumns: DataTableColumn<TopicMember>[] = [
+const contributorColumns: DataTableColumn<Contributor & TopicMember>[] = [
   { key: "name", header: "Name", value: memberName, sortable: true },
+  {
+    key: "member",
+    header: "Member",
+    value: (person) => (person.member ? "Member" : "Not a member"),
+    sortable: true,
+  },
   {
     key: "joined",
     header: "Joined",
@@ -22,24 +28,25 @@ const memberColumns: DataTableColumn<TopicMember>[] = [
   },
 ];
 
-/** A topic's members, and the admissions they vote on. */
+/** A topic's contributors, and the admissions its members vote on. */
 export function MembersPage({ topicId }: { topicId: string }) {
-  const { members, isPending, isError, refetch } = useTopicMembers(topicId);
+  const { contributors, isPending, isError, refetch } = useContributors(topicId);
 
   return (
     <div className="mt-6 flex w-full flex-col gap-8">
-      {isError && !members ? (
+      {isError && !contributors ? (
         <ErrorState onRetry={() => void refetch()}>The contributors did not load.</ErrorState>
       ) : (
         <DataTable
           label="Contributors"
           filterLabel="Filter contributors"
-          rows={members ?? []}
-          columns={memberColumns}
-          rowKey={(member) => member.id}
-          defaultSort={{ column: "joined", direction: "ascending" }}
+          rows={contributors ?? []}
+          columns={contributorColumns}
+          rowKey={(person) => person.id}
+          // "Member" sorts before "Not a member", so members come first.
+          defaultSort={{ column: "member", direction: "ascending" }}
           loading={isPending}
-          empty="No one has joined this topic yet."
+          empty="No one has proposed or voted on this topic yet."
         />
       )}
       <Admissions topicId={topicId} />

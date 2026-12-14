@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/apiClient";
-import type { Member, UserRecord } from "@metacensus/library-api";
+import type { Member, PropRecord, UserRecord, VoteRecord } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 
 export const usersQuery = () =>
@@ -33,11 +33,31 @@ export const isMember = (members: readonly Member[], userId: string): boolean =>
 
 export type TopicMember = Member & { user?: UserRecord; userPending?: boolean };
 
-/** A member whose user is still loading or failed stays in the list, without a user. */
-export const joinMembers = (
+export type Contributor = Member & { member: boolean };
+
+/** The topic's members, then each other author of its standing props and votes, once each. */
+export const contributors = (
   members: readonly Member[],
+  props: readonly PropRecord[],
+  votes: readonly VoteRecord[]
+): Contributor[] => {
+  const others = new Set(
+    [
+      ...props.filter((prop) => !prop.removal).map((prop) => prop.authorId),
+      ...votes.filter((vote) => !vote.removal).map((vote) => vote.userId),
+    ].filter((id) => id && !isMember(members, id))
+  );
+  return [
+    ...members.map((member) => ({ ...member, member: true })),
+    ...[...others].map((id) => ({ id, member: false })),
+  ];
+};
+
+/** A person whose user is still loading or failed stays in the list, without a user. */
+export const joinMembers = <M extends Member>(
+  members: readonly M[],
   users: readonly { data?: UserRecord; isPending?: boolean }[]
-): TopicMember[] =>
+): (M & TopicMember)[] =>
   members.map((member, i) => ({
     ...member,
     user: users[i]?.data,
