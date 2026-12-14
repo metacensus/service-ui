@@ -97,9 +97,13 @@ describe("standardized labels", () => {
     expect(sections.map((s) => s.title)).toEqual(["Schema fields"]);
   });
 
-  it("claims nothing while the labels are unread, or for a group outside the label families", () => {
-    const model = modelWith(["entity_locus_type", "n_events"]);
+  it("claims nothing while the labels are unread", () => {
+    const model = modelWith(["entity_locus_type"]);
     expect(buildDiagramSections(model, undefined, "Variants").labelsAvailable).toBe(true);
+  });
+
+  it("claims nothing for a group outside the label families", () => {
+    const model = modelWith(["n_events"]);
     expect(buildDiagramSections(model, {}, "Results").labelsAvailable).toBe(true);
   });
 

@@ -16,7 +16,6 @@ import {
 } from "../../model/schemaView";
 import type { RunLabels } from "../../types";
 
-/** The run's schema by group; `idLabels` is the run's labels by field, undefined while unread. */
 export function SchemaDiagram({
   idLabels,
   model,

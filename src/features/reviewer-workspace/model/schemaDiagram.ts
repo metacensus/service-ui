@@ -5,7 +5,6 @@ import {
   type SchemaFieldView,
 } from "./schemaView";
 
-/** The diagram's groups, in display order. */
 export const SCHEMA_DIAGRAM_GROUPS = [
   "Variants",
   "Study context",
@@ -23,7 +22,6 @@ const LABEL_FIELDS: Partial<Record<SchemaDiagramGroup, string>> = {
   Outcomes: "outcome_id",
 };
 
-/** One entry of the vocabulary a field of the run holds. */
 type SchemaDiagramLabelNode = {
   kind: "label";
   key: string;
@@ -153,10 +151,9 @@ const fieldNode = (view: SchemaFieldView): SchemaDiagramNode => ({
 });
 
 /**
- * A group's sections, each with at least one node. Its Standardized labels are
- * the entries of the vocabularies its fields hold, from `idLabels`, the run's
- * labels by field; `labelsAvailable` is false only for a label-family group
- * whose fields hold no vocabulary, and true while the labels are unread.
+ * A group's Standardized labels are the entries of the vocabularies its fields
+ * hold. `idLabels` is undefined while unread; `labelsAvailable` is false only
+ * for a label-family group whose fields hold no vocabulary once read.
  */
 export function buildDiagramSections(
   model: SchemaExplorerModel,
