@@ -6,6 +6,7 @@ import {
   type PublicationVersion,
 } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { formatDateTime } from "@/lib/date";
 import { createHash } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +35,8 @@ const versions: PublicationVersion[] = [
   },
 ];
 const files: PublicationFileRecord[] = [
-  { id: "f1", recorded: "2026-01-02T00:00:00Z", publicationVersionId: "v1", sha256: "ab" },
+  { id: "f1", recorded: "2026-01-02T09:00:00Z", publicationVersionId: "v1", sha256: "ab" },
+  { id: "f3", recorded: "2026-01-02T15:30:00Z", publicationVersionId: "v1", sha256: "ef" },
   {
     id: "f2",
     recorded: "2026-01-03T00:00:00Z",
@@ -65,9 +67,11 @@ describe("the versions section", () => {
     const [record, original] = markup.split('<article class="mc-card">').slice(1);
     expect(record).toContain("Version of record");
     expect(record).toContain("Published 2021 Mar 4");
-    expect(record).toContain("Open the file uploaded Jan 2, 2026");
-    expect(record).toContain("A file uploaded Jan 3, 2026, since removed");
-    expect(record).not.toContain("Open the file uploaded Jan 3, 2026");
+    // Two files uploaded on one day read apart by their time.
+    expect(record).toContain(`Open the file uploaded ${formatDateTime("2026-01-02T09:00:00Z")}`);
+    expect(record).toContain(`Open the file uploaded ${formatDateTime("2026-01-02T15:30:00Z")}`);
+    expect(record).toContain(`A file uploaded ${formatDateTime("2026-01-03T00:00:00Z")}, since removed`);
+    expect(record).not.toContain(`Open the file uploaded ${formatDateTime("2026-01-03T00:00:00Z")}`);
     expect(original).toContain("Author&#x27;s original");
     expect(original).toContain("arXiv 2101.00001v2");
     expect(original).toContain("No file of this version yet.");
@@ -103,6 +107,22 @@ describe("the versions section", () => {
 
     expect(markup).toContain("The files could not be loaded.");
     expect(markup).not.toContain("not available yet");
+  });
+
+  it("picks the version of record for an upload, wherever it is listed", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(versionsQuery("pub1").queryKey, [...versions].reverse());
+    queryClient.setQueryData(filesQuery("pub1").queryKey, []);
+
+    expect(render(queryClient)).toContain('<option value="v1" selected="">');
+  });
+
+  it("picks the first version for an upload when none is the version of record", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(versionsQuery("pub1").queryKey, versions.slice(1));
+    queryClient.setQueryData(filesQuery("pub1").queryKey, []);
+
+    expect(render(queryClient)).toContain('<option value="v2" selected="">');
   });
 
   it("says when the publication has no versions", () => {

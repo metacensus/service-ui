@@ -13,6 +13,8 @@ import { axe, expect, test } from "./app";
 
 test.use({
   signedIn: true,
+  // Files read by their local upload time; UTC holds the names below.
+  timezoneId: "UTC",
   tolerated: [
     `${api}/topic/t1/paper/missing`,
     `${api}/topic/t1/paper/broken`,
@@ -179,7 +181,7 @@ test("the paper page lists its versions, and opens a file in the reader with the
   await expect(original.getByText("arXiv 2101.00001v2")).toBeVisible();
   await expect(original.getByText("No file of this version yet.")).toBeVisible();
 
-  await ofRecord.getByRole("button", { name: "Open the file uploaded Jan 2, 2026" }).click();
+  await ofRecord.getByRole("button", { name: "Open the file uploaded Jan 2, 2026, 12:00 AM" }).click();
   expect((await fetched).headers().authorization).toBe("Bearer t");
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Find in this paper" })).toBeVisible();
@@ -279,6 +281,7 @@ test.describe("uploading", () => {
 
     const form = page.getByRole("form", { name: "Upload a file" });
     await form.getByLabel("PDF").setInputFiles({ name: "sleep.pdf", mimeType: "application/pdf", buffer: pdf });
+    await expect(form.getByLabel("Version")).toHaveValue("v1");
     await form.getByLabel("Version").selectOption("Another version");
     await form.getByLabel("Stage").selectOption("Accepted manuscript");
     await form.getByLabel("Published").fill("2021 Jan");
@@ -286,8 +289,10 @@ test.describe("uploading", () => {
     await form.getByRole("button", { name: "Upload" }).click();
 
     await expect(
-      card(page, "Accepted manuscript").getByRole("button", { name: "Open the file uploaded Jan 5, 2026" })
+      card(page, "Accepted manuscript").getByRole("button", { name: "Open the file uploaded Jan 5, 2026, 12:00 AM" })
     ).toBeVisible();
+    // The next file goes to the version of record again unless another is picked.
+    await expect(form.getByLabel("Version")).toHaveValue("v1");
     expect(named).toEqual([{ publicationId: "pub1", stage: "AcceptedManuscript", identifiers: [], published: "2021 Jan" }]);
     expect(posted).toHaveLength(1);
     expect(posted[0].content).toEqual({ publicationVersionId: "v3", sha256 });

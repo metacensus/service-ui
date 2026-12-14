@@ -19,6 +19,10 @@ import {
 /** The version select's value for a version not yet named. */
 const another = "";
 
+/** The version a file goes to unless another is picked: the version of record, else the first. */
+const preferred = (versions: PublicationVersion[]) =>
+  (versions.find((version) => version.stage === Stage.VersionOfRecord) ?? versions[0])?.id ?? another;
+
 const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
 /** One PDF, uploaded as a file of a version the publication holds or of one named here. */
@@ -35,7 +39,8 @@ export function Upload({
   const canSign = useCanSign();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
-  const [versionId, setVersionId] = useState(versions[0]?.id ?? another);
+  const [picked, setPicked] = useState<string>();
+  const versionId = picked ?? preferred(versions);
   const [stage, setStage] = useState<Stage>(Stage.Unspecified);
   const [published, setPublished] = useState("");
   const [tried, setTried] = useState(false);
@@ -51,6 +56,7 @@ export function Upload({
       toast({ title: "File uploaded" });
       if (input.current) input.current.value = "";
       setFile(undefined);
+      setPicked(undefined);
       setTried(false);
     },
   });
@@ -109,7 +115,7 @@ export function Upload({
       </Field>
       <Field>
         <Label>Version</Label>
-        <Select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+        <Select value={versionId} onChange={(event) => setPicked(event.target.value)}>
           {versions.map((version) => (
             <option key={version.id} value={version.id}>
               {versionLabel(version)}
