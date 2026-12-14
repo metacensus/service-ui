@@ -1,6 +1,10 @@
-import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { SignPrompt } from "@/components/shared/SignedWrite";
+import { VoteDialog } from "@/features/consensus-statements";
 import { useCanSign } from "@/hooks/useCanSign";
+import { formatDate } from "@/lib/date";
+import { useGetUserId } from "@/hooks/useGetUserId";
 import { topicVotesQuery } from "@/hooks/useProps";
+import type { PropRecord } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -15,16 +19,18 @@ import {
   useToast,
 } from "@metacensus/library-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { type FormEvent, useState } from "react";
 import type { PaperRow } from "../data/papers";
 import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
-import { SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
+import { proposeError, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
 
-/** One paper's screening: the props proposed on it, with their votes, and a form to propose another. */
+/** One paper's screening: the props proposed on it, voted on and counted, and a form to propose another. */
 export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
   const props = useQuery(paperScreeningQuery(topicId, paper.id));
   const votes = useQuery(topicVotesQuery(topicId));
+  const { userId } = useGetUserId();
+  const [voting, setVoting] = useState<PropRecord>();
+  const mine = (propId: string) => votes.data?.find((vote) => vote.propId === propId && vote.userId === userId);
   const screenings = (props.data ?? []).flatMap((prop) => {
     const screening = screeningOf(prop.type);
     return screening ? [{ prop, screening }] : [];
@@ -50,16 +56,31 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
               level={3}
               title={screening.label}
               meta={[
-                prop.recorded && `Proposed ${format(new Date(prop.recorded), "d MMM yyyy")}`,
+                prop.recorded && `Proposed ${formatDate(prop.recorded)}`,
                 votes.data && tallyLine(votes.data, prop.id),
               ]
                 .filter(Boolean)
                 .join(" · ")}
+              actions={
+                <Button variant="secondary" onClick={() => setVoting(prop)} disabled={!userId}>
+                  {mine(prop.id) ? "Change your vote" : "Vote"}
+                </Button>
+              }
             >
               <p>{prop.description}</p>
             </Card>
           ))}
         </div>
+      )}
+      {voting && (
+        <VoteDialog
+          open
+          onClose={() => setVoting(undefined)}
+          topicId={topicId}
+          statement={voting}
+          userId={userId}
+          mine={mine(voting.id)}
+        />
       )}
       <ProposeScreening topicId={topicId} paper={paper} />
     </div>
@@ -113,7 +134,7 @@ function ProposeScreening({ topicId, paper }: { topicId: string; paper: PaperRow
         {propose.isPending
           ? "Proposing the screening…"
           : propose.isError
-            ? `The screening was not proposed: ${signedWriteError(propose.error)}`
+            ? proposeError(propose.error)
             : "Members vote on it once it is proposed."}
       </StatusLine>
       <div className="flex flex-col gap-2">
