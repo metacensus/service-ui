@@ -2,9 +2,9 @@ import type { Evidence, Place, Source } from "@metacensus/library-ui";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useQueries, useQuery, type QueryObserverResult } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { fetchPdfFile, type PdfFile } from "../data/pdfFile";
+import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
-import { fetchManifest, pdfUrl } from "../data/snapshot";
+import { fetchManifest } from "../data/api";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { displayValue } from "./display";
 import { citedAnchor, citedPage, declaredResolution } from "./pdfEvidence";
@@ -103,6 +103,7 @@ const fileStates = (results: QueryObserverResult<PdfFile | null>[]): FileState[]
  * loading, known missing, or failed to load.
  */
 export function useReviewEvidence(
+  topicId: string,
   runId: string,
   doc: ReviewTasksDocument,
   detail: ReviewTaskDetail,
@@ -112,7 +113,8 @@ export function useReviewEvidence(
   const states = useQueries({
     queries: paths.map((path) => ({
       queryKey: [...reviewerWorkspaceQueryKeys.run(runId), "pdf-file", path],
-      queryFn: () => fetchPdfFile(pdfUrl(runId, path)),
+      // The API serves no task PDFs yet: each file reads as missing.
+      queryFn: async (): Promise<PdfFile | null> => null,
       staleTime: Infinity,
     })),
     combine: fileStates,
@@ -157,7 +159,7 @@ export function useReviewEvidence(
 
   const manifest = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
-    queryFn: () => fetchManifest(runId),
+    queryFn: () => fetchManifest(topicId, runId),
   });
   const title = manifest.data?.papers.find((p) => p.paper_id === doc.paper_id)?.title ?? "";
 

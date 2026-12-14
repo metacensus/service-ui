@@ -1,9 +1,5 @@
-import { describe, expect, it, vi, afterEach } from "vitest";
-import {
-  fetchNormalizationManifest,
-  normalizationAssetUrl,
-  parseNormalizationManifest,
-} from "./schemaNormalization";
+import { describe, expect, it } from "vitest";
+import { parseNormalizationManifest } from "./schemaNormalization";
 
 const RUN = "run-fixture";
 
@@ -53,10 +49,6 @@ function validBody() {
     ],
   };
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("parseNormalizationManifest", () => {
   it("parses a valid manifest", () => {
@@ -109,43 +101,5 @@ describe("parseNormalizationManifest", () => {
     const parsed = parseNormalizationManifest(validBody(), RUN);
     const forms = parsed?.groups[1].forms;
     expect(forms).toEqual([]);
-  });
-});
-
-describe("normalization URLs", () => {
-  it("encodes the run id and respects the base", () => {
-    expect(normalizationAssetUrl("a/b run", "manifest.json")).toBe(
-      "/reviewer-snapshots/normalization/a%2Fb%20run/manifest.json"
-    );
-  });
-
-  it("honors a configured base", () => {
-    vi.stubEnv("VITE_REVIEWER_NORMALIZATION_BASE_URL", "/x/");
-    expect(normalizationAssetUrl(RUN, "manifest.json")).toBe(
-      `/x/${RUN}/manifest.json`
-    );
-    vi.unstubAllEnvs();
-  });
-});
-
-describe("fetchNormalizationManifest", () => {
-  it("returns null on a 404", async () => {
-    const fetchMock = vi.fn(async () =>
-      new Response("not found", { status: 404 })
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(fetchNormalizationManifest(RUN)).resolves.toBeNull();
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(init.headers).toEqual({ Accept: "application/json" });
-  });
-
-  it("returns null on a mismatched run_id body", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        Response.json({ run_id: "another_run", groups: [] })
-      )
-    );
-    await expect(fetchNormalizationManifest(RUN)).resolves.toBeNull();
   });
 });

@@ -9,7 +9,13 @@ import { axe, expect, test } from "./app";
 
 test.use({
   signedIn: true,
-  tolerated: [`${api}/topic/t1/paper/missing`, `${api}/topic/t1/run`],
+  // The review pages read the demo's review seed for the chosen run, which these specs leave unserved.
+  tolerated: [
+    `${api}/topic/t1/paper/missing`,
+    `${api}/topic/t1/run`,
+    "/metacensus/demo/review-seed/r1.json",
+    "/metacensus/demo/review-seed/r2.json",
+  ],
 });
 
 const paper: PaperSigned = {
@@ -83,7 +89,7 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
     route.fulfill(
       json({
         items: [
-          { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [] },
+          { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] },
         ],
       }),
     ),
@@ -135,8 +141,8 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
 
 test("Extraction's Results tab lists every paper with results, and each paper's page moves between them", async ({ page }) => {
   const runs = [
-    { id: "r1", recorded: "2026-11-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [] },
-    { id: "r2", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-2", papers: [] },
+    { id: "r1", recorded: "2026-11-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] },
+    { id: "r2", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-2", papers: [], frames: [] },
   ];
   const summary = (paperId: string) => ({ id: `res-${paperId}`, paperId, schemaVersion: "s1", rows: 0 });
   const results: Record<string, string[]> = { r1: ["p1"], r2: ["p1", "p2"] };
@@ -152,6 +158,8 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
     route.fulfill(json({ id: "res", paperId: "p2", evidence: [], rows: [] })),
   );
   await page.route(`**${api}/topic/t1/run/*/review-set`, (route) => route.fulfill(json({ items: [] })));
+  // The Schema page reads the run's vocabularies.
+  await page.route(`**${api}/topic/t1/run/*/vocabulary`, (route) => route.fulfill(json({ items: [] })));
   await stubPaper(page);
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill(
