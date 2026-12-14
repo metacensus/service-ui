@@ -3,8 +3,6 @@ import { apiClient, is4xx } from "@/lib/apiClient";
 import { LOGIN_PATH } from "@/lib/session";
 import {
   ApiError,
-  type Identifier,
-  Identifier_Scheme,
   PublicationVersion_Stage as Stage,
   type PublicationVersion,
 } from "@metacensus/library-api";
@@ -45,19 +43,6 @@ export const stageLabels: Record<Exclude<Stage, Stage.Unspecified>, string> = {
 
 export const stageLabel = (stage: Stage): string =>
   stage === Stage.Unspecified ? "Unknown stage" : stageLabels[stage];
-
-const schemeLabels: Record<Identifier_Scheme, string> = {
-  [Identifier_Scheme.Unspecified]: "",
-  [Identifier_Scheme.Doi]: "DOI",
-  [Identifier_Scheme.Pmid]: "PMID",
-  [Identifier_Scheme.Pmcid]: "PMCID",
-  [Identifier_Scheme.Arxiv]: "arXiv",
-  [Identifier_Scheme.Isbn]: "ISBN",
-  [Identifier_Scheme.Handle]: "Handle",
-};
-
-export const identifierLabel = ({ scheme, value }: Identifier): string =>
-  [schemeLabels[scheme], value].filter(Boolean).join(" ");
 
 /** A version as one line: its stage, then its date when it has one. */
 export const versionLabel = ({ stage, published }: PublicationVersion): string =>
