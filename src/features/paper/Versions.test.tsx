@@ -7,6 +7,7 @@ import {
 } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { formatDateTime } from "@/lib/date";
+import { codedFailure } from "@/test/codedFailure";
 import { createHash } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,7 +56,7 @@ const asMember = (queryClient: QueryClient, member = true) => {
 
 /** The API's 503 for a route with no store behind it. */
 const unavailable = (method: string, url: string) =>
-  new ApiError(method, url, 503, JSON.stringify({ error: "no file store", code: "unavailable" }));
+  codedFailure(method, url, 503, "unavailable", "no file store");
 
 const render = (queryClient: QueryClient, member = true) => {
   asMember(queryClient, member);

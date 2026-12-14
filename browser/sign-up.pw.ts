@@ -1,19 +1,8 @@
 import { apiPrefix as api } from "@metacensus/library-api";
-import { axe, expect, test } from "./app";
+import { axe, expect, registerPasskey, test } from "./app";
 
 test.beforeEach(async ({ context, page }) => {
-  const cdp = await context.newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
+  await registerPasskey(context, page);
 });
 
 async function fill(page: import("@playwright/test").Page) {

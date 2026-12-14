@@ -1,5 +1,4 @@
-import { papersQuery } from "@/features/papers/data/papers";
-import { screeningQuery } from "@/features/papers/data/screening";
+import { papersQuery, screeningQuery } from "@/features/papers";
 import { topicVotesQuery } from "@/hooks/useProps";
 import { Prop_Type, Vote_Position } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
