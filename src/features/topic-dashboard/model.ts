@@ -1,5 +1,6 @@
-import { Prop_Type, type PropRecord } from "@metacensus/library-api";
-import type { Paper } from "../../../types/Paper";
+import type { PaperRow } from "@/features/papers/data/papers";
+import { byPaper, screeningOf } from "@/features/papers/model/screening";
+import { Prop_Type, type PropRecord, type VoteRecord } from "@metacensus/library-api";
 
 /** The topic's scientific question: the one prop that frames it. */
 export function questionOf(props: readonly PropRecord[]): PropRecord | null {
@@ -19,8 +20,10 @@ export function dashboardStatements(props: readonly PropRecord[], limit = STATEM
 
 export type ActionItem = {
   kind: "Statement" | "Paper";
+  /** The prop the item asks a vote on. */
   id: string;
   label: string;
+  to: string;
 };
 
 export type ActionGroup = {
@@ -28,37 +31,35 @@ export type ActionGroup = {
   items: ActionItem[];
 };
 
-/** What the user can act on in the topic, by category, in the order the card lists them; a category with nothing in it is left out. */
+/** What the user can act on in the topic, given the user's own votes, by category, in the order the card lists them; a category with nothing in it is left out. */
 export function actionItems(
+  topicId: string,
   props: readonly PropRecord[],
-  myVotes: readonly string[],
-  papers: readonly Paper[],
-  userId: string | undefined
+  myVotes: readonly VoteRecord[],
+  papers: readonly PaperRow[],
+  screening: readonly PropRecord[]
 ): ActionGroup[] {
-  if (!userId) return [];
-  const voted = new Set(myVotes);
-  const paper = (p: Paper): ActionItem => ({ kind: "Paper", id: String(p.id), label: p.title });
+  const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.propId));
+  const open = (prop: PropRecord) => !prop.removal && !voted.has(prop.id);
+  const screenings = byPaper(screening);
 
   const groups: ActionGroup[] = [
     {
       category: "Vote on consensus statements",
       items: props
-        .filter((p) => p.type === Prop_Type.Statement && !voted.has(p.id))
-        .map((p) => ({ kind: "Statement", id: p.id, label: p.description })),
+        .filter((p) => p.type === Prop_Type.Statement && open(p))
+        .map((p) => ({ kind: "Statement", id: p.id, label: p.description, to: `/topics/${topicId}/topic-consensus-statements` })),
     },
     {
-      category: "Vote on paper inclusions",
-      items: papers
-        .filter(
-          (p) =>
-            p.status === "Pending Approval" &&
-            !p.paperApprovalsRejections?.some((r) => String(r.user?.id) === userId)
-        )
-        .map(paper),
-    },
-    {
-      category: "Review data extractions",
-      items: papers.filter((p) => p.status === "Pending Review" || p.status === "Being Reviewed").map(paper),
+      category: "Screen papers",
+      items: papers.flatMap((paper) =>
+        (screenings.get(paper.id) ?? []).filter(open).flatMap((prop): ActionItem[] => {
+          const screened = screeningOf(prop.type);
+          return screened
+            ? [{ kind: "Paper", id: prop.id, label: `${screened.label}: ${paper.publication.title}`, to: `/topics/${topicId}/topic-papers/${paper.id}` }]
+            : [];
+        })
+      ),
     },
   ];
   return groups.filter((group) => group.items.length > 0);
