@@ -20,6 +20,13 @@ describe("refusal", () => {
     expect(refusal(error, words)).toBe(expected);
   });
 
+  it("words a route's own not_member, invalid_content and uncoded 404 where it gives them", () => {
+    const own = { ...words, notMember: "Members only.", invalidContent: "Not on the scale.", notFound: "No such topic." };
+    expect(refusal(refused(403, "not_member"), own)).toBe("Members only.");
+    expect(refusal(refused(422, "invalid_content"), own)).toBe("Not on the scale.");
+    expect(refusal(new ApiError("POST", "/api/topic/t1/prop", 404, ""), own)).toBe("No such topic.");
+  });
+
   it("names what an incomplete submission lacks: as the route says, else as the walk works it out", () => {
     expect(refusal(refused(400, "incomplete", "the grade has no reason."), words)).toBe(
       "It can't be submitted yet: the grade has no reason.",
