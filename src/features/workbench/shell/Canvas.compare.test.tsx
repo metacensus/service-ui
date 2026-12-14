@@ -7,9 +7,9 @@ import { draftFor } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 
 const { mounted, shelf } = vi.hoisted(() => ({ mounted: [] as [string, unknown][], shelf: { current: undefined as unknown } }));
-vi.mock("../shelf/useShelf", () => ({ useShelf: () => shelf.current }));
+vi.mock("../shelf/useShelf", () => ({ useShelf: (_topic: string, _spec: string, most: number) => (mounted.push(["useShelf", most]), shelf.current) }));
 vi.mock("../shelf/Shelf", () => ({ default: ({ most }: { most: number }) => (mounted.push(["shelf", most]), null) }));
-vi.mock("../compare/Compare", () => ({ default: ({ most }: { most: number }) => (mounted.push(["compare", most]), null) }));
+vi.mock("../compare/Compare", () => ({ default: () => (mounted.push(["compare", undefined]), null) }));
 vi.mock("../result/Result", () => ({ default: () => (mounted.push(["result", undefined]), null) }));
 
 import Canvas from "./Canvas";
@@ -41,12 +41,12 @@ const render = (chatFolded: boolean) => {
 describe("the canvas while results are compared", () => {
   it("mounts the comparison in the result's place, two at once with the chat open and three with it folded", () => {
     shelf.current = state(analyses.slice(0, 2));
-    expect(render(false)).toEqual([["shelf", 2], ["compare", 2]]);
-    expect(render(true)).toEqual([["shelf", 3], ["compare", 3]]);
+    expect(render(false)).toEqual([["useShelf", 2], ["shelf", 2], ["compare", undefined]]);
+    expect(render(true)).toEqual([["useShelf", 3], ["shelf", 3], ["compare", undefined]]);
   });
 
   it("mounts the result while nothing is compared", () => {
     shelf.current = state(undefined);
-    expect(render(false)).toEqual([["shelf", 2], ["result", undefined]]);
+    expect(render(false)).toEqual([["useShelf", 2], ["shelf", 2], ["result", undefined]]);
   });
 });

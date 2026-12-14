@@ -85,15 +85,15 @@ export function historyRows(
   return numbered.map(({ analysis, number, revision }, i) => {
     const before = numbered[i - 1];
     const changes = before ? between(before.revision, revision) : [];
-    const { pooled, heterogeneity } = findingsOf(analysis.findings);
+    const { pooled, heterogeneity, notPoolable } = findingsOf(analysis.findings);
     const values = valuesOf(analysis);
     return {
       id: analysis.id,
       number: String(number),
       changed: !before ? "First result" : changes ? changeWords(changes, name) : "…",
       headline: valueLine(analysis),
-      k: pooled ? String(pooled.rows.length) : "—",
-      iSquared: heterogeneity ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
+      k: pooled && !notPoolable ? String(pooled.rows.length) : "—",
+      iSquared: heterogeneity && !notPoolable ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
       by: member(analysis.userId),
       when: analysis.recorded ? when(analysis.recorded) : "",
     };

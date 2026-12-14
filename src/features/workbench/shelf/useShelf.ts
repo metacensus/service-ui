@@ -18,8 +18,9 @@ export type ShelfState = {
   select: (id: string) => void;
   /** Puts a just-started analysis on the shelf; it comes into view once it ends. */
   add: (analysis: Analysis) => void;
-  /** The ids ticked to compare, in the order they were ticked. */
+  /** The ids ticked to compare, in the order they were ticked, the first `most` of them. */
   ticked: readonly string[];
+  /** Ticks these ids; with fewer than two, closes any comparison. */
   setTicked: (ids: readonly string[]) => void;
   /** The ticked analyses, oldest first, while two or more are compared. */
   comparing: readonly Analysis[] | undefined;
@@ -32,8 +33,8 @@ export const inView = (analyses: readonly Analysis[], chosen: string | undefined
   analyses.find((a) => a.id === chosen) ?? analyses.filter((a) => !isRunning(a)).at(-1) ?? analyses.at(-1);
 
 /** The shelf's state: `ListAnalyses` filtered to the spec, each running one
- *  polled through `GetAnalysis` until it ends. */
-export function useShelf(topicId: string, analysisSpecId: string | undefined): ShelfState {
+ *  polled through `GetAnalysis` until it ends, and at most `most` ticked. */
+export function useShelf(topicId: string, analysisSpecId: string | undefined, most: number): ShelfState {
   const queryClient = useQueryClient();
   const list = useQuery(analysesQuery(topicId));
   const listed = (list.data ?? []).filter((a) => analysisSpecId !== undefined && a.analysisSpecId === analysisSpecId);
@@ -61,7 +62,8 @@ export function useShelf(topicId: string, analysisSpecId: string | undefined): S
     setPending(undefined);
   }, [pendingEnded, pending]);
 
-  const [ticked, setTicked] = useState<readonly string[]>([]);
+  const [allTicked, setTicked] = useState<readonly string[]>([]);
+  const ticked = allTicked.slice(0, most);
   const [comparing, setComparing] = useState(false);
   const compared = analyses.filter((a) => ticked.includes(a.id));
 
@@ -74,7 +76,10 @@ export function useShelf(topicId: string, analysisSpecId: string | undefined): S
       setComparing(false);
     },
     ticked,
-    setTicked,
+    setTicked: (ids) => {
+      setTicked(ids);
+      if (ids.length < 2) setComparing(false);
+    },
     comparing: comparing && compared.length >= 2 ? compared : undefined,
     compare: setComparing,
     add: (analysis) => {

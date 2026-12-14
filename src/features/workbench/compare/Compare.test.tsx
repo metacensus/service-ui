@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { AnalysisMeasure_Kind } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { CompareView } from "./Compare";
 import { compareFixture, TITLES } from "./fixtures";
@@ -19,17 +20,28 @@ const markup = (compared: readonly Side[]) => renderToStaticMarkup(<CompareView 
 describe("the comparison's figures", () => {
   it("share one row order, every study either pooled, and one scale over both", () => {
     const columns = [columnOf(first, name), columnOf(second, name)];
-    const { order, scale } = shared(columns);
+    const { order, mixed, scale } = shared(columns);
     expect(order).toEqual(["paper-1", "paper-2", "paper-3"]);
-    expect(scale.kind).toBe("log");
-    expect(scale.domain[0]).toBeLessThan(1.1);
-    expect(scale.domain[1]).toBeGreaterThan(3.7);
+    expect(mixed).toBe(false);
+    expect(scale(columns[0]!)).toBe(scale(columns[1]!));
+    expect(scale(columns[0]!).kind).toBe("log");
+    expect(scale(columns[0]!).domain[0]).toBeLessThan(1.1);
+    expect(scale(columns[0]!).domain[1]).toBeGreaterThan(3.7);
     expect(rowsIn(columns[1]!, order, name).at(-1)).toEqual({ key: "paper-3", label: TITLES["paper-3"], leftOut: true });
   });
 
   it("set each column's cells, a not-poolable one's without an estimate", () => {
     expect(columnOf(first, name).cells).toEqual({ estimate: "1.80", interval: "1.30 to 2.40", iSquared: "12.50%", k: "3", model: "random_effects" });
-    expect(columnOf(notPoolable, name).cells).toEqual({ estimate: "Not poolable", interval: "—", iSquared: "—", k: "0", model: "fixed_effects" });
+    expect(columnOf(notPoolable, name).cells).toEqual({ estimate: "Not poolable", interval: "—", iSquared: "—", k: "—", model: "fixed_effects" });
+    expect(columnOf(notPoolable, name).title).toBe("Result 3 · fixed_effects · rev 2 · Ada");
+  });
+
+  it("give each plot its own scale when the measures differ, and say so", () => {
+    const linear = { ...columnOf(second, name), measure: AnalysisMeasure_Kind.Unspecified };
+    const columns = [columnOf(first, name), linear];
+    const { mixed, scale } = shared(columns);
+    expect(mixed).toBe(true);
+    expect([scale(columns[0]!).kind, scale(linear).kind]).toEqual(["log", "linear"]);
   });
 });
 
@@ -66,5 +78,6 @@ describe("the comparison", () => {
     expect(html).toContain("repeat(3, minmax(0, 1fr))");
     expect(html).toContain("Result 3 against Result 1: ");
     expect(html).toMatch(/text-\[32px\][^>]*>Not poolable</);
+    expect(html).not.toContain("each plot keeps a scale of its own");
   });
 });

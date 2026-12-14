@@ -4,7 +4,7 @@ import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
 import { ForestPlot } from "../result/ForestPlot";
 import { Headline } from "../result/Headline";
-import { formatNumber } from "../result/model";
+import { MEASURES, formatNumber } from "../result/model";
 import { Section } from "../shell/section";
 import { between, changeWords } from "../shelf/history";
 import { useRevisions } from "../shelf/revisions";
@@ -32,7 +32,7 @@ type TableRow = { id: string; result: string; column: Column };
  *  table of their figures with what changed from the first in bold. */
 export function CompareView({ sides, name, onClose }: CompareViewProps) {
   const columns = sides.map((side) => columnOf(side, name));
-  const { order, scale } = shared(columns);
+  const { order, mixed, scale } = shared(columns);
   const rows: TableRow[] = columns.map((column) => ({ id: column.side.analysis.id, result: `Result ${column.side.number}`, column }));
   const table: DataTableColumn<TableRow>[] = [
     { key: "result", header: "Result" },
@@ -51,6 +51,7 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
             {differs(sides, name).map((line) => (
               <p key={line}>{line}</p>
             ))}
+            {mixed && <p>Their measures differ, so each plot keeps a scale of its own.</p>}
           </div>
           <Button variant="secondary" size="compact" onClick={onClose}>
             Close comparison
@@ -61,17 +62,17 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
             <div key={column.side.analysis.id} className="flex min-w-0 flex-col gap-3">
               <p className="text-sm font-semibold">{column.title}</p>
               {column.headline ? (
-                <Headline size={32} countKey={column.side.analysis.id} measure={column.measure} {...column.headline} />
+                <Headline size={32} countKey={column.side.analysis.id} measure={MEASURES[column.measure].name} {...column.headline} />
               ) : (
                 <p className="text-[32px] leading-none font-semibold">Not poolable</p>
               )}
               {order.length > 0 && (
                 <ForestPlot
                   label={`Result ${column.side.number}'s forest plot`}
-                  measure={column.measure}
+                  measure={MEASURES[column.measure].name}
                   rows={rowsIn(column, order, name)}
                   pooled={column.pooled}
-                  scale={scale}
+                  scale={scale(column)}
                   order={order}
                   format={formatNumber}
                 />
@@ -85,9 +86,9 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
   );
 }
 
-/** The ticked results compared, at most `most` of them, each with the revision it ran from, its member and the papers' titles. */
-const Compare = ({ topicId, shelf, most }: { topicId: string; shelf: ShelfState; most: number }) => {
-  const analyses = (shelf.comparing ?? []).slice(0, most);
+/** The ticked results compared, each with the revision it ran from, its member and the papers' titles. */
+const Compare = ({ topicId, shelf }: { topicId: string; shelf: ShelfState }) => {
+  const analyses = shelf.comparing ?? [];
   const revision = useRevisions(topicId, analyses);
   const papers = useQuery(papersQuery(topicId));
   const users = useUsers();

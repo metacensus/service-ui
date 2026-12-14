@@ -71,6 +71,28 @@ test("a tab's checkbox shows on hover or focus; two ticked compare side by side,
   await comparison.getByRole("button", { name: "Close comparison" }).click();
   await expect(canvas.getByRole("region", { name: "Comparison" })).toHaveCount(0);
   await expect(canvas.getByRole("region", { name: "Result", exact: true })).toBeVisible();
+
+  // Unticking one leaves nothing to compare, and ticking it again does not compare until Compare is pressed.
+  await compare.click();
+  await picks.getByRole("checkbox", { exact: true, name: "Compare Result 2" }).uncheck();
+  await expect(canvas.getByRole("region", { name: "Comparison" })).toHaveCount(0);
+  await picks.getByRole("checkbox", { exact: true, name: "Compare Result 2" }).check();
+  await expect(canvas.getByRole("region", { name: "Comparison" })).toHaveCount(0);
+});
+
+test("with the chat folded, three results compare side by side, and unfolding it keeps two", async ({ page }) => {
+  const { canvas, picks } = await open(page);
+  await page.getByRole("button", { name: "Fold Stats agent" }).click();
+  for (const n of [1, 2, 3]) await picks.getByRole("checkbox", { exact: true, name: `Compare Result ${n}` }).check();
+  await canvas.getByRole("button", { name: "Compare", exact: true }).click();
+  const comparison = canvas.getByRole("region", { name: "Comparison" });
+  await expect(comparison.getByRole("group", { name: /forest plot/ })).toHaveCount(3);
+  await expect(comparison.getByText(/^Result 3 against Result 1: /)).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.getByRole("button", { name: "Open Stats agent" }).click();
+  await expect(comparison.getByRole("group", { name: /forest plot/ })).toHaveCount(2);
+  await expect(picks.getByRole("checkbox", { checked: true })).toHaveCount(2);
 });
 
 test("All results opens a drawer with a row per result, ticked to compare as the tabs are", async ({ page }) => {
@@ -84,8 +106,9 @@ test("All results opens a drawer with a row per result, ticked to compare as the
   await expect(row("3")).toContainText("Not poolable");
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await row("1").getByRole("checkbox").check({ force: true });
-  await row("3").getByRole("checkbox").check({ force: true });
+  await expect(row("3").getByRole("checkbox")).toBeEnabled();
+  await row("1").getByRole("checkbox").check();
+  await row("3").getByRole("checkbox").check();
   await drawer.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(drawer).toHaveCount(0);
   const comparison = canvas.getByRole("region", { name: "Comparison" });

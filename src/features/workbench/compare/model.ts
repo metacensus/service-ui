@@ -17,7 +17,7 @@ export type Side = {
 export type Column = {
   side: Side;
   title: string;
-  measure: string;
+  measure: AnalysisMeasure_Kind;
   /** The pooled estimate as written, unless the studies are not poolable. */
   headline?: { estimate: string; lower: string; upper: string };
   pooled?: ForestEstimate;
@@ -43,13 +43,12 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
   const values = valuesOf(analysis);
   const { pooled, heterogeneity, notPoolable } = findingsOf(analysis.findings);
   const model = modelIn(side);
-  const measure = MEASURES[pooled?.measure ?? side.revision?.selection?.measure ?? AnalysisMeasure_Kind.Unspecified];
-  const k = pooled?.rows.length ?? 0;
+  const k = pooled && !notPoolable ? String(pooled.rows.length) : undefined;
   const estimate = pooled && !notPoolable ? { estimate: resolve(values, pooled.estimate), lower: resolve(values, pooled.ci95Lower), upper: resolve(values, pooled.ci95Upper) } : undefined;
   return {
     side,
-    title: [`Result ${side.number}`, model, `k = ${k}`, `rev ${analysis.specRevision}`, side.member].filter(Boolean).join(" · "),
-    measure: measure.name,
+    title: [`Result ${side.number}`, model, k && `k = ${k}`, `rev ${analysis.specRevision}`, side.member].filter(Boolean).join(" · "),
+    measure: pooled?.measure ?? side.revision?.selection?.measure ?? AnalysisMeasure_Kind.Unspecified,
     headline: estimate,
     pooled: pooled && !notPoolable ? { label: "Pooled", estimate: number(values, pooled.estimate), lower: number(values, pooled.ci95Lower), upper: number(values, pooled.ci95Upper) } : undefined,
     studies: new Map(
@@ -69,19 +68,27 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
       estimate: estimate?.estimate ?? "Not poolable",
       interval: estimate ? `${estimate.lower} to ${estimate.upper}` : "—",
       iSquared: heterogeneity && !notPoolable ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
-      k: String(k),
+      k: k ?? "—",
       model: model ?? "—",
     },
   };
 }
 
-/** What the columns' plots share: one row order, every study any column pooled in the order first met, and one scale over every interval. */
-export function shared(columns: readonly Column[]): { order: string[]; scale: ForestScale } {
-  const order = [...new Set(columns.flatMap((c) => [...c.studies.keys()]))];
-  const measured = columns.find((c) => c.pooled)?.side.analysis;
-  const kind = measured ? MEASURES[findingsOf(measured.findings).pooled!.measure] : MEASURES[AnalysisMeasure_Kind.OddsRatio];
+const scaleOver = (columns: readonly Column[], measure: AnalysisMeasure_Kind): ForestScale => {
+  const { log, none } = MEASURES[measure];
   const rows = columns.flatMap((c) => [...c.studies.values(), ...(c.pooled ? [{ key: "pooled", ...c.pooled }] : [])]);
-  return { order, scale: forestScale(rows, undefined, kind.log ? "log" : "linear", kind.none) };
+  return forestScale(rows, undefined, log ? "log" : "linear", none);
+};
+
+/** What the columns' plots share: one row order, every study any column pooled
+ *  in the order first met, and one scale over every interval while their
+ *  measures agree; where they differ, each column keeps a scale of its own. */
+export function shared(columns: readonly Column[]): { order: string[]; mixed: boolean; scale: (column: Column) => ForestScale } {
+  const order = [...new Set(columns.flatMap((c) => [...c.studies.keys()]))];
+  const measures = new Set(columns.map((c) => c.measure));
+  const mixed = measures.size > 1;
+  const one = scaleOver(columns, columns[0]?.measure ?? AnalysisMeasure_Kind.OddsRatio);
+  return { order, mixed, scale: (column) => (mixed ? scaleOver([column], column.measure) : one) };
 }
 
 /** A column's plot rows in the shared order, a study it did not pool left out. */

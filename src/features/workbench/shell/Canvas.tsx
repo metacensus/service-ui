@@ -40,8 +40,8 @@ const failure = (error: unknown) =>
 const Canvas = ({ topicId, spec, chat, chatFolded = false }: { topicId: string; spec: SpecHandle; chat: SectionChat; chatFolded?: boolean }) => {
   const { view, latest } = spec;
   const proposed: Proposed | undefined = view?.proposed && latest ? changesOf(contentOf(latest), view.content) : undefined;
-  const shelf = useShelf(topicId, latest?.id);
   const most = chatFolded ? 3 : 2;
+  const shelf = useShelf(topicId, latest?.id, most);
   // The result the plan was opened beside; another result in view folds it again.
   const [planShownFor, setPlanShownFor] = useState<string>();
   const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
@@ -69,7 +69,7 @@ const Canvas = ({ topicId, spec, chat, chatFolded = false }: { topicId: string; 
             footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} onStarted={shelf.add} />}
           />
           {shelf.comparing ? (
-            <Compare topicId={topicId} shelf={shelf} most={most} />
+            <Compare topicId={topicId} shelf={shelf} />
           ) : (
             <Result topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} />
           )}
