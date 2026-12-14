@@ -21,6 +21,43 @@ const exempt = new Set(
 export const is4xx = (error: unknown): boolean =>
   error instanceof ApiError && error.status >= 400 && error.status < 500;
 
+/** The API's refusal for rate: a 429, with `Retry-After` when it says when to try again. */
+export class RateLimitedError extends ApiError {
+  /** Seconds until the limit lifts, when the server says. */
+  readonly retryAfter?: number;
+
+  constructor(method: string, url: string, body: string, retryAfter?: number) {
+    super(method, url, 429, body);
+    this.name = "RateLimitedError";
+    this.retryAfter = retryAfter;
+  }
+}
+
+/** `Retry-After` as seconds: a count of seconds or an HTTP date; anything else is unsaid. */
+const retryAfterSeconds = (value: string | null): number | undefined => {
+  if (!value) return undefined;
+  const seconds = /^\d+$/.test(value) ? Number(value) : (Date.parse(value) - Date.now()) / 1000;
+  return Number.isFinite(seconds) ? Math.max(1, Math.ceil(seconds)) : undefined;
+};
+
+/** When to try again, in words. */
+const afterWords = (seconds: number): string =>
+  seconds < 90
+    ? `${seconds} second${seconds === 1 ? "" : "s"}`
+    : `${Math.ceil(seconds / 60)} minutes`;
+
+/**
+ * What a rate refusal says for the action it stopped, naming the limit and
+ * when to try again if the server said when; undefined for any other error.
+ */
+export const rateLimitMessage = (error: unknown, action: string): string | undefined => {
+  if (!(error instanceof ApiError) || error.status !== 429) return undefined;
+  const when = error instanceof RateLimitedError && error.retryAfter !== undefined
+    ? `Try again in ${afterWords(error.retryAfter)}.`
+    : "Try again in a few minutes.";
+  return `Too many attempts to ${action}: the rate limit is reached. ${when}`;
+};
+
 /** A request's limit: the base, plus its body at the floor rate, since an upload's bytes travel in the body. */
 const TIMEOUT_BASE_MS = 10_000;
 const TIMEOUT_BYTES_PER_SECOND = 256 * 1024;
@@ -41,6 +78,14 @@ const send: typeof globalThis.fetch = (input, init) =>
  */
 const apiTransport: typeof globalThis.fetch = async (input, init) => {
   const response = await send(input, init);
+  // The generated Client reads only the status and body, so the header travels in the error.
+  if (response.status === 429)
+    throw new RateLimitedError(
+      init?.method ?? "GET",
+      String(input),
+      await response.text(),
+      retryAfterSeconds(response.headers.get("Retry-After"))
+    );
   if (response.status !== 401 || exempt.has(String(input))) return response;
   const retried = await apiClient.refresh().then(
     () => {

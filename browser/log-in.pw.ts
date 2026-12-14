@@ -21,6 +21,22 @@ test("signed out, an authenticated route leads to log-in", async ({ page }) => {
   await expect(page).toHaveURL(/\/log-in$/);
 });
 
+test.describe("rate limited", () => {
+  test.use({ tolerated: [`${api}/login`] });
+
+  test("a refused log-in names the limit and when to try again", async ({ page }) => {
+    await page.route(`**${api}/login`, (route) =>
+      route.fulfill({ status: 429, headers: { "Retry-After": "45" }, contentType: "text/plain", body: "rate_limited" })
+    );
+    await page.goto("/log-in");
+    await page.getByLabel("Email").fill("test@example.com");
+    await page.getByLabel("Password").fill("Correct-horse-9-battery");
+    await page.getByRole("button", { name: "Log in" }).click();
+
+    await expect(page.getByRole("alert")).toHaveText(/rate limit.*Try again in 45 seconds/);
+  });
+});
+
 async function passkey() {
   const { privateKey, publicKey } = await crypto.subtle.generateKey(
     { name: "ECDSA", namedCurve: "P-256" },
