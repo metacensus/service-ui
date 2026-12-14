@@ -138,12 +138,19 @@ export async function checkWrites(browser, origin, api) {
     return stored;
   }
 
-  async function submitSignedRecord({ path, button, content }) {
+  /** The POST is held until the dialog's notice names the record its prompt signed. */
+  async function submitSignedRecord({ path, notice, button, content }) {
+    const url = new URL(path, origin).href;
+    await page.route(url, async (route) => {
+      if (route.request().method() === "POST") await dialog.getByText(notice, { exact: true }).waitFor();
+      await route.continue();
+    });
     const before = await credential();
     const [created] = await Promise.all([
-      page.waitForResponse(posted(new URL(path, origin).href)),
+      page.waitForResponse(posted(url)),
       dialog.getByRole("button", { name: button, exact: true }).click(),
     ]);
+    await page.unroute(url);
     const stored = await readBack({ created, path, content });
     await dialog.waitFor({ state: "hidden" });
     const after = await credential();
@@ -193,7 +200,7 @@ export async function checkWrites(browser, origin, api) {
   const statement = "Review the evidence for this topic.";
   await dialog.getByLabel("Statement", { exact: true }).fill(statement);
   const proposal = await submitSignedRecord({
-    path: `${topicPath}/${topicID}/prop`,
+    path: `${topicPath}/${topicID}/prop`, notice: "Signing the statement.",
     button: "Propose", content: { topicId: topic.id, type: "Statement", description: statement },
   });
 
@@ -202,9 +209,25 @@ export async function checkWrites(browser, origin, api) {
   await dialog.getByRole("radio", { name: /^For\b/ }).check();
   const explanation = "I support this statement.";
   await dialog.getByLabel("Explanation", { exact: true }).fill(explanation);
+  // A double click selects the word, and its release cites it.
+  const cited = "evidence";
+  const word = await dialog.getByText(statement, { exact: true }).evaluate((node, word) => {
+    const range = document.createRange();
+    range.setStart(node.firstChild, node.textContent.indexOf(word));
+    range.setEnd(node.firstChild, node.textContent.indexOf(word) + word.length);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  }, cited);
+  await page.mouse.dblclick(word.x, word.y);
+  await dialog.getByText(`Citing “${cited}”`, { exact: true }).waitFor();
+  const start = statement.indexOf(cited);
   await submitSignedRecord({
     path: `${topicPath}/${topicID}/prop/${encodeURIComponent(proposal.id)}/vote`,
+    notice: "Signing the vote.",
     button: "Cast vote",
-    content: { topicId: topic.id, propId: proposal.id, userId, position: "For", explanation },
+    content: {
+      topicId: topic.id, propId: proposal.id, userId, position: "For", explanation,
+      citations: [{ start, end: start + cited.length }],
+    },
   });
 }
