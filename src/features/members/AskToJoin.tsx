@@ -22,6 +22,7 @@ export function AskToJoin({ topicId }: { topicId: string }) {
     <div className="flex flex-col gap-1">
       <div>
         <Button
+          signs
           variant="secondary"
           disabled={ask.isPending || !canSign}
           onClick={() => ask.mutate(selfAdmission(self))}
