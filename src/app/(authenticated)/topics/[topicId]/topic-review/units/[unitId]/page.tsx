@@ -15,7 +15,7 @@ import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction"
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
-import { useSelectedRun } from "@/features/extraction";
+import { useRunParam, useSelectedRun } from "@/features/extraction";
 import { resolveReviewScope, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
   useReviewIndex,
@@ -34,7 +34,8 @@ const TopicReviewUnit = ({ params }: Props) => {
   const base = `/topics/${topicId}/topic-review`;
   const searchParams = useSearchParams();
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
-  const backHref = reviewBackHref(base, origin);
+  const runParam = useRunParam();
+  const backHref = reviewBackHref(base, origin, runParam);
   const backLabel = reviewBackLabel(origin);
   const backLink = useRouterLink()(backHref);
 

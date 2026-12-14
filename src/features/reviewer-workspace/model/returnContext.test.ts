@@ -198,3 +198,21 @@ describe("review navigation hrefs", () => {
     ).toBe("?from=table&paper=p1&q=hapb3&field=gene&status=open&sel=2%3Agene");
   });
 });
+
+describe("run carried through review links", () => {
+  const base = "/topics/t/topic-review";
+
+  it("adds the selected run to unit and back hrefs, with or without an origin", () => {
+    expect(unitHrefWithOrigin(base, "u1", null, "run-2")).toBe(`${base}/units/u1?run=run-2`);
+    expect(unitHrefWithOrigin(base, "u1", { mode: "chat" }, "run-2")).toBe(
+      `${base}/units/u1?from=chat&run=run-2`
+    );
+    expect(reviewBackHref(base, null, "run-2")).toBe(`${base}?run=run-2`);
+    expect(reviewBackHref(base, { mode: "chat" }, "run-2")).toBe(`${base}/data?mode=chat&run=run-2`);
+  });
+
+  it("leaves hrefs unchanged when no run is selected", () => {
+    expect(unitHrefWithOrigin(base, "u1", null)).toBe(`${base}/units/u1`);
+    expect(reviewBackHref(base, null)).toBe(base);
+  });
+});
