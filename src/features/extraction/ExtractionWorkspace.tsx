@@ -49,8 +49,8 @@ export function ExtractionWorkspace({ protocol, source, values, onChange, produc
     const label = new Map(elements.map((element) => [element.elementId, element.label]));
     const citing = new Map<string, string>();
     const marks = values.flatMap(({ elementId, evidence }) =>
-      evidence.map((anchor, index): PdfMark => {
-        const id = citationId(elementId, index);
+      evidence.map((anchor): PdfMark => {
+        const id = citationId(elementId, anchor);
         citing.set(id, elementId);
         return { id, anchor, label: `${label.get(elementId)}: ${quoteOf(anchor) ?? ""}` };
       }),
@@ -90,7 +90,7 @@ export function ExtractionWorkspace({ protocol, source, values, onChange, produc
                   onChange={(strings) => onChange(setValues(values, elementId, strings))}
                 />
                 {value.evidence.map((anchor, index) => {
-                  const id = citationId(elementId, index);
+                  const id = citationId(elementId, anchor);
                   return (
                     <Excerpt key={id} place={{ id, source: anchor.target.source.sha256, anchor }}>
                       <div className="flex gap-2">
@@ -125,7 +125,7 @@ export function ExtractionWorkspace({ protocol, source, values, onChange, produc
             >
               Cite this passage
             </Button>
-            <span>{field ? `for ${field.label}` : "Choose a field to cite it for."}</span>
+            <span>{field ? `for ${field.label}` : "Choose a field, then select the passage that supports it."}</span>
           </div>
         )}
         <p>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { passage, protocol } from "./fixtures";
-import { cite, missing, quoteOf, setValues, uncite, valueOf } from "./model";
+import { citationId, cite, missing, quoteOf, setValues, uncite, valueOf } from "./model";
 
 describe("valueOf", () => {
   it("reads an element with no value as empty", () => {
@@ -19,6 +19,12 @@ describe("setValues", () => {
 
   it("drops a cleared element that cites nothing", () => {
     expect(setValues(setValues([], "pelm:author", ["Smith"]), "pelm:author", [])).toEqual([]);
+  });
+
+  it("keeps a blank value, so a field being typed into shows it", () => {
+    expect(setValues([], "pelm:author", [" "])).toEqual([
+      { elementId: "pelm:author", values: [" "], evidence: [] },
+    ]);
   });
 
   it("keeps a cleared element's evidence", () => {
@@ -56,6 +62,13 @@ describe("uncite", () => {
   it("removes the one citation named", () => {
     const values = cite(cite(setValues([], "pelm:genotyped", ["40"]), "pelm:genotyped", passage("a")), "pelm:genotyped", passage("b"));
     expect(valueOf(uncite(values, "pelm:genotyped", 0), "pelm:genotyped").evidence).toEqual([passage("b")]);
+  });
+
+  it("leaves the other citations' ids as they were", () => {
+    const values = cite(cite([], "pelm:genotyped", passage("a")), "pelm:genotyped", passage("b", 2));
+    const ids = (all: typeof values) =>
+      valueOf(all, "pelm:genotyped").evidence.map((anchor) => citationId("pelm:genotyped", anchor));
+    expect(ids(uncite(values, "pelm:genotyped", 0))).toEqual(ids(values).slice(1));
   });
 
   it("drops an element left with neither a value nor evidence", () => {

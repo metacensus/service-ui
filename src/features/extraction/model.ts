@@ -54,14 +54,15 @@ export const valueOf = (values: ExtractionValue[], elementId: string): Extractio
 const filled = (value: ExtractionValue) => value.values.some((v) => v.trim() !== "");
 
 // Replaces one element's value, dropping it once it holds neither a value nor
-// evidence, so an untouched element and a cleared one read alike.
+// evidence, so an untouched element and a cleared one read alike. A blank
+// value is kept, so a field being typed into keeps what it shows.
 function update(
   values: ExtractionValue[],
   elementId: string,
   change: (value: ExtractionValue) => ExtractionValue,
 ): ExtractionValue[] {
   const next = change(valueOf(values, elementId));
-  const kept = filled(next) || next.evidence.length > 0;
+  const kept = next.values.length > 0 || next.evidence.length > 0;
   if (!values.some((value) => value.elementId === elementId))
     return kept ? [...values, next] : values;
   return values.flatMap((value) =>
@@ -72,8 +73,8 @@ function update(
 export const setValues = (values: ExtractionValue[], elementId: string, strings: string[]) =>
   update(values, elementId, (value) => ({ ...value, values: strings }));
 
-const sameTarget = (a: PdfAnchor, b: PdfAnchor) =>
-  JSON.stringify(a.target) === JSON.stringify(b.target);
+const targetOf = (anchor: PdfAnchor) => JSON.stringify(anchor.target);
+const sameTarget = (a: PdfAnchor, b: PdfAnchor) => targetOf(a) === targetOf(b);
 
 /** Adds a passage to an element's evidence, once. */
 export const cite = (values: ExtractionValue[], elementId: string, anchor: PdfAnchor) =>
@@ -95,8 +96,10 @@ export const missing = (protocol: Protocol, values: ExtractionValue[]): Protocol
     .flatMap((section) => section.elements)
     .filter((element) => element.required && !filled(valueOf(values, element.elementId)));
 
-/** The id of an element's `index`th citation, as a mark and a place. */
-export const citationId = (elementId: string, index: number) => `${elementId}#${index}`;
+/** A citation's id, as a mark and a place: its element and its target, which
+ *  `cite` holds unique within the element. */
+export const citationId = (elementId: string, anchor: PdfAnchor) =>
+  `${elementId}#${targetOf(anchor)}`;
 
 export const quoteOf = (anchor: PdfAnchor) =>
   anchor.target.selector.find(
