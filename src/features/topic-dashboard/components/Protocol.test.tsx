@@ -22,8 +22,9 @@ describe("Protocol", () => {
     expect(html).toContain("Try again");
   });
 
-  it("says protocols are not available when the read answers 503", () => {
-    const html = render({ ...failed(), error: new ApiError("GET", "/protocol", 503, "") } as Query);
+  it("says protocols are not available when the read answers 503 coded unavailable", () => {
+    const unavailable = new ApiError("GET", "/protocol", 503, JSON.stringify({ error: "", code: "unavailable" }));
+    const html = render({ ...failed(), error: unavailable } as Query);
     expect(html).toContain("Protocols are not available yet.");
     expect(html).toContain("Try again");
     expect(html).not.toContain("Could not load the protocol.");
