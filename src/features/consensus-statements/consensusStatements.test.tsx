@@ -8,6 +8,7 @@ import { VoteList } from "./VotesDrawer";
 
 const prop = (id: string, type: Prop_Type, recorded: string): Prop => ({
   id,
+  authorId: "user:1",
   type,
   recorded,
   topicId: "topic:1",
@@ -88,10 +89,11 @@ describe("statement card", () => {
     expect(html).not.toContain("Your vote");
   });
 
-  it("names no author and no verdict", () => {
+  it("names its author and no verdict", () => {
     const html = renderToStaticMarkup(
       <StatementCardView
-        statement={{ ...statement, authorId: "user:9", conclusion: "passed", concluded: "2026-02-01" }}
+        statement={{ ...statement, conclusion: "passed", concluded: "2026-02-01" }}
+        author="Ada"
         votes={votes}
         status="success"
         onRetry={noop}
@@ -100,7 +102,7 @@ describe("statement card", () => {
         onViewVotes={noop}
       />
     );
-    expect(html).not.toContain("user:9");
+    expect(html).toContain("by Ada");
     expect(html).not.toContain("passed");
   });
 

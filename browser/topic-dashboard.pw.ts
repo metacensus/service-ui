@@ -16,8 +16,8 @@ const recorded = "2026-01-01T00:00:00Z";
 const topic: TopicSigned = { id: "t1", recorded, content: { name: "Creatine and cognition", description: "" } };
 const props: PropList = {
   items: [
-    { id: "q", recorded, content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "Does creatine improve memory?" } },
-    { id: "s1", recorded, content: { topicId: "t1", type: Prop_Type.Statement, description: "Dose matters." } },
+    { id: "q", recorded, authorId: "u1", content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "Does creatine improve memory?" } },
+    { id: "s1", recorded, authorId: "u1", content: { topicId: "t1", type: Prop_Type.Statement, description: "Dose matters." } },
   ],
 };
 const votes: VoteList = { items: [] };

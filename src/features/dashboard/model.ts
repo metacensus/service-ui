@@ -1,7 +1,19 @@
 export type TopicRef = { id: string; name: string };
 
 export type TopicRow = TopicRef & {
-  props: number | undefined;
+  /** Props waiting on the member's vote. */
+  awaiting: number | undefined;
+  /** When the member joined the topic. */
+  joined: string | undefined;
+};
+
+/** The topic's live props the member has no vote on. */
+export const awaitingVote = (
+  props: readonly { id: string; removal?: unknown }[],
+  myVotes: readonly { propId: string }[]
+): number => {
+  const voted = new Set(myVotes.map((vote) => vote.propId));
+  return props.filter((prop) => !prop.removal && !voted.has(prop.id)).length;
 };
 
 /** The stored ids are oldest first. */

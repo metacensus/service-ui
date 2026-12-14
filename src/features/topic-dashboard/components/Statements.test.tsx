@@ -10,7 +10,7 @@ vi.mock("@/hooks/useProps", async () => {
   return { useVotes: () => loaded([{ position: "Against" }]) };
 });
 
-const statement: PropRecord = { id: "s1", type: Prop_Type.Statement, recorded: "", topicId: "t1", description: "Dose matters" };
+const statement: PropRecord = { id: "s1", authorId: "u1", type: Prop_Type.Statement, recorded: "", topicId: "t1", description: "Dose matters" };
 const render = (query = loaded([statement])) => renderToStaticMarkup(<Statements topicId="t1" propsQuery={query} />);
 
 describe("Statements", () => {

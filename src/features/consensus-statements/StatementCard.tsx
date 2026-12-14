@@ -1,10 +1,10 @@
 import VoteBar from "@/components/partials/VoteBar";
 import { tallyVotes } from "@/components/partials/voteTally";
 import formatIsoDate from "@/functions/formatIsoDate";
-import { useVotes } from "@/hooks/useProps";
 import { findVoteForUser } from "@/lib/entityId";
 import type { VoteRecord } from "@metacensus/library-api";
 import { Button, Card, Chip, ErrorState, LoadingState } from "@metacensus/library-ui";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Prop } from "../../../types/Prop";
 import { positionOf } from "./positions";
@@ -13,6 +13,8 @@ import { VotesDrawer } from "./VotesDrawer";
 
 type StatementCardViewProps = {
   statement: Prop;
+  /** The proposer's name; `undefined` while users load. */
+  author?: string;
   votes: readonly VoteRecord[] | undefined;
   status: "pending" | "error" | "success";
   error?: string;
@@ -24,6 +26,7 @@ type StatementCardViewProps = {
 
 export function StatementCardView({
   statement,
+  author,
   votes,
   status,
   error,
@@ -37,7 +40,10 @@ export function StatementCardView({
     <Card
       level={2}
       title={statement.description}
-      meta={statement.recorded && `Proposed ${formatIsoDate(statement.recorded)}`}
+      meta={
+        statement.recorded &&
+        `Proposed ${formatIsoDate(statement.recorded)}${author ? ` by ${author}` : ""}`
+      }
       tags={own && <Chip family={own.chip}>Your vote: {own.label}</Chip>}
       actions={
         <>
@@ -66,11 +72,17 @@ export function StatementCardView({
 type StatementCardProps = {
   topicId: string;
   statement: Prop;
+  author?: string;
+  /** The topic's votes, from the page's one read. */
+  votes: Pick<UseQueryResult<readonly VoteRecord[]>, "data" | "status" | "error" | "refetch">;
   userId: string | undefined;
 };
 
-export function StatementCard({ topicId, statement, userId }: StatementCardProps) {
-  const votes = useVotes(topicId, statement.id);
+export function StatementCard({ topicId, statement, author, votes: topicVotes, userId }: StatementCardProps) {
+  const votes = {
+    ...topicVotes,
+    data: topicVotes.data?.filter((vote) => vote.propId === statement.id),
+  };
   const [voting, setVoting] = useState(false);
   const [viewing, setViewing] = useState(false);
   const mine = findVoteForUser(votes.data, userId);
@@ -79,6 +91,7 @@ export function StatementCard({ topicId, statement, userId }: StatementCardProps
     <>
       <StatementCardView
         statement={statement}
+        author={author}
         votes={votes.data}
         status={votes.status}
         error={votes.error?.message}

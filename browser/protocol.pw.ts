@@ -57,13 +57,16 @@ test.beforeEach(async ({ context, page }) => {
     },
   });
   const answer = (path: string, body: unknown) =>
-    page.route(`**${api}${path}`, (route) =>
+    // A read may carry a query, as the dashboard's `?memberId=` does.
+    page.route(new RegExp(`${api}${path}(\\?.*)?$`), (route) =>
       route.fulfill({ contentType: "application/json", body: JSON.stringify(body) })
     );
   await answer("/topic", { items: [topic] });
   await answer("/topic/t1/member", { items: [] });
   await answer("/topic/t1/prop", { items: [] });
   await answer("/topic/t1/my-votes", []);
+  await answer("/topic/t1/vote", { items: [] });
+  await answer("/topic/t1/member/u1", { id: "u1", joined: "2026-01-01T00:00:00Z" });
   await answer("/paper", []);
   await answer("/topic/t1", topic);
   // Reads the last protocol written.
