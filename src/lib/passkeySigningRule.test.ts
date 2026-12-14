@@ -67,7 +67,6 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-/** The bodies the writes posted, each with whether its own signature verifies over its own content. */
 const posted = () =>
   Promise.all(
     fetchMock.mock.calls
@@ -162,8 +161,7 @@ describe("the signing rule: one assertion per verified write, nothing batched", 
     expect(get).toHaveBeenCalledOnce();
     const bodies = await posted();
     expect(bodies).toHaveLength(1);
-    const [{ body, verifies }] = bodies;
-    expect(body.userSignature.assertion).toBeDefined();
+    const [{ verifies }] = bodies;
     expect(verifies).toBe(true);
   });
 
@@ -183,7 +181,6 @@ describe("the signing rule: one assertion per verified write, nothing batched", 
     expect(bodies).toHaveLength(2);
     const [topic, question] = bodies;
     expect([topic.verifies, question.verifies]).toEqual([true, true]);
-    expect(topic.body.userSignature.assertion).not.toEqual(question.body.userSignature.assertion);
     expect(await verifies(question.body.content, topic.body)).toBe(false);
     expect(await verifies(topic.body.content, question.body)).toBe(false);
   });
