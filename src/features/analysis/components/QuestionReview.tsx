@@ -2,6 +2,7 @@ import { ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { answersQuery, overallAnswerQuery } from "../data/review";
+import { useGetUserId } from "@/hooks/useGetUserId";
 import { choicesOf, choose, type Choices } from "../model/review";
 
 export type OverallDraft = { gradeId: string | null; reason: string };
@@ -36,10 +37,11 @@ export function QuestionReview({
 }) {
   const answers = useQuery(answersQuery(topicId, questionId));
   const overall = useQuery(overallAnswerQuery(topicId, questionId));
+  const { userId } = useGetUserId();
 
   // Only the first load gates the walk: once Held is mounted, a failed
   // refetch must not unmount it and drop the answers it holds.
-  if (answers.data === undefined || overall.data === undefined) {
+  if (answers.data === undefined || overall.data === undefined || userId === undefined) {
     if (!answers.isError && !overall.isError)
       return <LoadingState label="Loading your answers" lines={2} />;
     return (
@@ -58,7 +60,7 @@ export function QuestionReview({
     <Held
       topicId={topicId}
       questionId={questionId}
-      initialChoices={choicesOf(answers.data)}
+      initialChoices={choicesOf(answers.data, userId)}
       initialOverall={{ gradeId: overall.data?.gradeId ?? null, reason: overall.data?.reason ?? "" }}
     >
       {children}

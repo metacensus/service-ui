@@ -14,8 +14,12 @@ describe("criteriaInOrder", () => {
 });
 
 describe("next", () => {
-  it("leads nowhere until the criterion is answered", () => {
-    expect(next(ordered, {}, papers, "papr:1", 0)).toBeUndefined();
+  it("leads nowhere until a required criterion is answered", () => {
+    expect(next(ordered, {}, papers, "papr:1", 2)).toBeUndefined();
+  });
+
+  it("leads on from an optional criterion left blank", () => {
+    expect(next(ordered, {}, papers, "papr:1", 0)).toEqual({ to: "criterion", index: 1 });
   });
 
   it("leads to the paper's next criterion once answered", () => {
@@ -23,10 +27,11 @@ describe("next", () => {
     expect(next(ordered, choices, papers, "papr:1", 0)).toEqual({ to: "criterion", index: 1 });
   });
 
-  it("leaves a paper only once every criterion on it is answered, else leads to the first open", () => {
+  it("leaves a paper only once every required criterion on it is answered, else leads to the first one open", () => {
+    const required = [{ ...ordered[0]!, required: true }, ...ordered.slice(1)];
     const jumped = choose({}, "papr:1", "crit:own", "yes");
-    expect(next(ordered, jumped, papers, "papr:1", 2)).toEqual({ to: "criterion", index: 0 });
-    expect(next(ordered, done({}, "papr:1"), papers, "papr:1", 2)).toEqual({ to: "paper", paperId: "papr:2" });
+    expect(next(required, jumped, papers, "papr:1", 2)).toEqual({ to: "criterion", index: 0 });
+    expect(next(ordered, jumped, papers, "papr:1", 2)).toEqual({ to: "paper", paperId: "papr:2" });
   });
 
   it("leads from the last paper to the overall answer", () => {
@@ -43,11 +48,16 @@ describe("firstOpen", () => {
 });
 
 describe("choicesOf", () => {
-  it("keys the member's answers by paper and criterion", () => {
+  it("keys the member's answers by paper and criterion, and leaves out another member's", () => {
+    const answer = { questionId: "q", paperId: "papr:1", criterionId: "crit:bias", evidence: [] };
     expect(
-      choicesOf([
-        { questionId: "q", paperId: "papr:1", criterionId: "crit:bias", userId: "u", value: "low", evidence: [] },
-      ]),
+      choicesOf(
+        [
+          { ...answer, userId: "u", value: "low" },
+          { ...answer, userId: "other", value: "high" },
+        ],
+        "u",
+      ),
     ).toEqual({ "papr:1": { "crit:bias": "low" } });
   });
 });

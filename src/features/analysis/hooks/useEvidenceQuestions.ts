@@ -5,7 +5,7 @@ import type { EvidenceQuestion } from "../model/evidenceQuestion";
 export const evidenceQuestionsQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["evidence-questions", topicId],
-    queryFn: async (): Promise<EvidenceQuestion[]> => [],
+    queryFn: async (): Promise<EvidenceQuestion[]> => [], // library-api#271
   });
 
 export const useEvidenceQuestions = (topicId: string) => useQuery(evidenceQuestionsQuery(topicId));

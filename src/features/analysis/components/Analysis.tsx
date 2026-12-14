@@ -74,7 +74,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
           loading="Loading the questions"
           error="The evidence questions could not be loaded."
         >
-          <AllQuestions questions={questions.data ?? []} people={people} />
+          <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} />
         </Loaded>
       </section>
       <section aria-labelledby="analysis-queue">
@@ -91,7 +91,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
           loading="Loading your queue"
           error="Your queue could not be loaded."
         >
-          <MyQueue questions={questions.data ?? []} userId={self.data?.id} />
+          <MyQueue topicId={topicId} questions={questions.data ?? []} userId={self.data?.id} />
         </Loaded>
       </section>
       <section aria-labelledby="analysis-found">
