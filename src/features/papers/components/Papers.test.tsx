@@ -147,11 +147,18 @@ describe("the papers list", () => {
       expect(markup.includes(control)).toBe(member);
   });
 
-  it("says when the topic has no papers", () => {
+  it.each([
+    ["a member", true, "Add a paper by its DOI or PMID, or import papers from PubMed."],
+    ["a non-member", false, "The topic&#x27;s members add its papers."],
+  ])("says when the topic has no papers, and to %s who adds them", (_, member, copy) => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(papersQuery("t1").queryKey, []);
+    signedIn(queryClient, member);
 
-    expect(render(queryClient, <Papers topicId="t1" />)).toContain("No papers yet");
+    const markup = render(queryClient, <Papers topicId="t1" />);
+
+    expect(markup).toContain("No papers yet");
+    expect(markup).toContain(copy);
   });
 });
 

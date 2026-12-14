@@ -266,3 +266,32 @@ test("a screening the server refuses with a 422 says the paper isn't the topic's
   await expect(drawer.getByText("This paper isn't part of this topic.")).toBeVisible();
   expect(proposed).toMatchObject([{ type: Prop_Type.PaperScreen, subject: { paperId: "p1" } }]);
 });
+
+test("a proposed screening folds the form behind Propose another screening", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  await asMember(page);
+  const paper: PaperSigned = {
+    id: "p1",
+    recorded: "2026-01-02T00:00:00Z",
+    content: { topicId: "t1", publicationId: "pub1" },
+    publication,
+  };
+  const props: PropSigned[] = [];
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
+  await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: props })));
+  await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/prop`, (route) => {
+    const prop: PropSigned = { id: "s1", recorded: "2026-01-03T00:00:00Z", authorId: "u1", content: route.request().postDataJSON().content };
+    props.push(prop);
+    return route.fulfill(json(prop));
+  });
+
+  await signUp(page);
+  await page.goto("/topics/t1/topic-papers");
+  await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
+  const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+  await drawer.getByRole("button", { name: "Propose", exact: true }).click();
+
+  await expect(drawer.getByRole("button", { name: "Propose another screening" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Propose", exact: true })).toHaveCount(0);
+});
