@@ -21,13 +21,11 @@ export type ScreeningType = (typeof SCREENINGS)[number]["type"];
 export const screeningOf = (type: Prop_Type) => SCREENINGS.find((screening) => screening.type === type);
 
 /** Where a paper stands before any screening is proposed. */
-export const GATHERED = "Abstracts Gathered";
+const GATHERED = "Abstracts Gathered";
 
-/** A paper's stage: the furthest screening proposed on it. */
 export const stageOf = (props: readonly PropRecord[]): string =>
   [...SCREENINGS].reverse().find(({ type }) => props.some((prop) => prop.type === type))?.stage ?? GATHERED;
 
-/** Each paper's screening props, by the paper they are about. */
 export const byPaper = (props: readonly PropRecord[]): Map<string, PropRecord[]> => {
   const papers = new Map<string, PropRecord[]>();
   for (const prop of props) {

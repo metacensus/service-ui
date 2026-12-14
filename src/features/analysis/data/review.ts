@@ -76,7 +76,8 @@ export const paperHeadingQuery = (topicId: string, paperId: string) =>
     queryKey: ["paper", topicId, paperId, "heading"],
     queryFn: async (): Promise<PaperHeading> => {
       const { publication } = await apiClient.getPaper({ topicId, paperId });
-      const { title = "", authors = [], published = "" } = publication ?? {};
+      if (!publication) throw new Error("The paper has no publication.");
+      const { title, authors, published } = publication;
       return {
         title,
         authors: authors.map(name).filter(Boolean).join(", "),

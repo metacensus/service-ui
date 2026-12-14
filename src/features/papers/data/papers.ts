@@ -4,7 +4,6 @@ import { apiClient } from "@/lib/apiClient";
 import type { PaperRecord, Publication, PublicationCreateRequest } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 
-/** A topic's paper with the publication it takes up. */
 export type PaperRow = PaperRecord & { publication: Publication };
 
 /** A topic's papers, each answered with its publication; a removed paper names none. */

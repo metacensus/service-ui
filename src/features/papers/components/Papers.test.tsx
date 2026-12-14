@@ -75,6 +75,7 @@ describe("the papers list", () => {
     queryClient.setQueryData(papersQuery("t1").queryKey, [
       { id: "p1", topicId: "t1", publicationId: "b1", recorded: "2026-03-01T00:00:00Z", publication: publication("b1", "Cannabis and sleep") },
     ]);
+    queryClient.setQueryData(screeningQuery("t1").queryKey, []);
 
     const markup = render(queryClient, <Papers topicId="t1" />);
 

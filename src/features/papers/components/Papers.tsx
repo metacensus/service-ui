@@ -84,7 +84,7 @@ export function Papers({ topicId }: { topicId: string }) {
           label="Papers"
           filterLabel="Search papers"
           rows={papers.data}
-          columns={columns((row) => stageOf(propsOf.get(row.id) ?? []), setScreened)}
+          columns={columns((row) => (screening.data ? stageOf(propsOf.get(row.id) ?? []) : ""), setScreened)}
           rowKey={(row) => row.id}
           defaultSort={{ column: "added", direction: "descending" }}
           onOpen={(row) =>

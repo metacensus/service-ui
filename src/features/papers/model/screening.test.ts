@@ -1,6 +1,6 @@
 import { type PropRecord, Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { byPaper, GATHERED, stageOf, tallyLine } from "./screening";
+import { byPaper, stageOf, tallyLine } from "./screening";
 
 const prop = (id: string, type: Prop_Type, paperId?: string): PropRecord => ({
   id,
@@ -22,7 +22,7 @@ const vote = (propId: string, position: Vote_Position): VoteRecord => ({
 
 describe("stageOf", () => {
   it("is the furthest screening proposed on the paper", () => {
-    expect(stageOf([])).toBe(GATHERED);
+    expect(stageOf([])).toBe("Abstracts Gathered");
     expect(stageOf([prop("a", Prop_Type.PaperScreen)])).toBe("Screening");
     expect(stageOf([prop("b", Prop_Type.PaperEligible), prop("a", Prop_Type.PaperScreen)])).toBe("Eligibility");
   });

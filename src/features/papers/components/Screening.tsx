@@ -25,7 +25,10 @@ import { SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model
 export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
   const props = useQuery(paperScreeningQuery(topicId, paper.id));
   const votes = useQuery(topicVotesQuery(topicId));
-  const screenings = (props.data ?? []).filter((prop) => screeningOf(prop.type));
+  const screenings = (props.data ?? []).flatMap((prop) => {
+    const screening = screeningOf(prop.type);
+    return screening ? [{ prop, screening }] : [];
+  });
 
   return (
     <div className="grid gap-6">
@@ -41,11 +44,11 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
         </EmptyState>
       ) : (
         <div className="grid gap-3">
-          {screenings.map((prop) => (
+          {screenings.map(({ prop, screening }) => (
             <Card
               key={prop.id}
               level={3}
-              title={screeningOf(prop.type)?.label}
+              title={screening.label}
               meta={[
                 prop.recorded && `Proposed ${format(new Date(prop.recorded), "d MMM yyyy")}`,
                 votes.data && tallyLine(votes.data, prop.id),
@@ -79,8 +82,10 @@ function ProposeScreening({ topicId, paper }: { topicId: string; paper: PaperRow
   });
 
   const choose = (next: ScreeningType) => {
+    const screening = screeningOf(next);
+    if (!screening) return;
     setType(next);
-    setDescription(screeningOf(next)!.motion(paper.publication.title));
+    setDescription(screening.motion(paper.publication.title));
     propose.reset();
   };
 
