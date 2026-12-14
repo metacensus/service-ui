@@ -1,0 +1,24 @@
+import { axe, expect, test } from "./app";
+
+test.use({ signedIn: true });
+
+const pages = [
+  ["Schema", "/topics/t1/topic-review/schema"],
+  ["Data, chat", "/topics/t1/topic-review/data?mode=chat"],
+  ["Data, table", "/topics/t1/topic-review/data?mode=table"],
+  ["Review", "/topics/t1/topic-review"],
+  ["a review unit", "/topics/t1/topic-review/units/u1"],
+] as const;
+
+for (const [name, path] of pages) {
+  test(`${name} says a topic without an extraction has none, and passes axe`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByText("No extraction yet")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Go to Papers" })).toHaveAttribute(
+      "href",
+      "/topics/t1/topic-papers",
+    );
+    await expect(page.locator("body")).not.toContainText(/DPYD|Comparanda|snapshot/);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+  });
+}

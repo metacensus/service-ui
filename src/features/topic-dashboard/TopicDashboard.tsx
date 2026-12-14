@@ -7,10 +7,13 @@ import TopicGroupMembers from "@/components/partials/topics/TopicGroupMembers";
 import TopicProtocolView from "@/components/partials/topics/TopicProtocolView";
 import { useProtocol } from "@/features/protocol";
 import { memberName, useTopicMembers } from "@/features/members";
-import { useGetUserId } from "@/hooks/useGetUserId";
-import { useProps, useVotes } from "@/hooks/useProps";
+import { useSelf } from "@/hooks/useGetUserId";
+import { papersQuery } from "@/features/papers/data/papers";
+import { screeningQuery } from "@/features/papers/data/screening";
+import { topicVotesQuery, useProps, useVotes } from "@/hooks/useProps";
 import { useTopic } from "@/hooks/useTopics";
 import { Drawer } from "@metacensus/library-ui";
+import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import ActionItems from "./components/ActionItems";
 import AnalysisReadiness from "./components/AnalysisReadiness";
@@ -19,21 +22,23 @@ import Papers from "./components/Papers";
 import Protocol from "./components/Protocol";
 import Question from "./components/Question";
 import Statements from "./components/Statements";
-import { useExtraction, useMyVotes, usePapers } from "./data/reads";
+import { useExtraction } from "./data/reads";
 import { questionOf } from "./model";
 
 type Form = "question" | "createProtocol" | "viewProtocol" | "editProtocol" | "bulkImport" | "submitPaper";
 
 /** A topic's dashboard: what the user can act on first, then each stage of the work. */
 const TopicDashboard = ({ topicId }: { topicId: string }) => {
-  const { userId } = useGetUserId();
+  const self = useSelf();
+  const userId = self.data?.id;
   const topicQuery = useTopic(topicId);
   const propsQuery = useProps(topicId);
   const votesQuery = useVotes(topicId, questionOf(propsQuery.data ?? [])?.id);
   const { members } = useTopicMembers(topicId);
   const protocolQuery = useProtocol(topicId);
-  const papersQuery = usePapers(topicId);
-  const myVotesQuery = useMyVotes(topicId);
+  const papers = useQuery(papersQuery(topicId));
+  const screening = useQuery(screeningQuery(topicId));
+  const myVotes = useQuery({ ...topicVotesQuery(topicId, userId), enabled: userId !== undefined });
   const extraction = useExtraction(topicId);
 
   const [form, setForm] = useState<Form | null>(null);
@@ -63,10 +68,11 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
     <div className="mt-6 flex w-full flex-col gap-4">
       <ActionItems
         topicId={topicId}
-        userId={userId}
+        selfQuery={self}
         propsQuery={propsQuery}
-        myVotesQuery={myVotesQuery}
-        papersQuery={papersQuery}
+        myVotesQuery={myVotes}
+        papersQuery={papers}
+        screeningQuery={screening}
       />
       <Question propsQuery={propsQuery} votesQuery={votesQuery} onPropose={() => setForm("question")} />
       <div className={protocol ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
@@ -78,7 +84,8 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
         />
         {protocol && (
           <Papers
-            papersQuery={papersQuery}
+            papersQuery={papers}
+            screeningQuery={screening}
             onBulkImport={() => setForm("bulkImport")}
             onSubmit={() => setForm("submitPaper")}
           />
@@ -86,7 +93,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
       </div>
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <Extraction topicId={topicId} extraction={extraction} />
-        <AnalysisReadiness topicId={topicId} ambiguous={extraction.summary?.ambiguousTasks ?? null} />
+        <AnalysisReadiness topicId={topicId} hasRun={extraction.runId !== null} ambiguous={extraction.summary?.ambiguousTasks ?? null} />
         <Statements topicId={topicId} propsQuery={propsQuery} />
       </div>
       <TopicGroupMembers members={(members ?? []).map((m) => ({ id: m.id, name: memberName(m) }))} />

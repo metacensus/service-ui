@@ -1,4 +1,4 @@
-import { PAPER_LIFECYCLE_STAGES, type Paper, type PaperLifecycleStage, type PaperStatus } from "../../types/Paper";
+import { PAPER_LIFECYCLE_STAGES, type Paper, type PaperLifecycleStage } from "../../types/Paper";
 
 export { PAPER_LIFECYCLE_STAGES };
 
@@ -22,15 +22,3 @@ export function getPaperLifecycleStage(paper: Pick<Paper, "status">, adjudicated
 export function showsWorkingSetMembership(stage: PaperLifecycleStage): boolean {
   return stage === "Papers Extracted" || stage === "Papers Adjudicated";
 }
-
-export const getPaperStatusCount = (
-  papers: Paper[],
-  status: PaperStatus | PaperLifecycleStage,
-  isAdjudicated: (paper: Paper) => boolean = () => false
-): number => {
-  if (!PAPER_LIFECYCLE_STAGES.includes(status as PaperLifecycleStage)) {
-    return (papers ?? []).filter(paper => paper.status === status).length;
-  }
-  return [...new Map((papers ?? []).map(paper => [paper.id, paper])).values()]
-    .filter(paper => getPaperLifecycleStage(paper, isAdjudicated(paper)) === status).length;
-};

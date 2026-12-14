@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import { Skeleton } from "@/components/ui/skeleton";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { SchemaDiagram } from "@/features/reviewer-workspace/components/schema/SchemaDiagram";
@@ -31,6 +32,8 @@ const TopicReviewSchema = ({ params }: Props) => {
   return (
     <div>
       <ReviewSubNav topicId={topicId} />
+      {!runId && <NoExtraction topicId={topicId} />}
+
       {isLoading && <Skeleton className="mt-6 h-64 w-full" />}
 
       {hasError && (
