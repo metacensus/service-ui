@@ -2,7 +2,7 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { useProps } from "@/hooks/useProps";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { pendingAdmissions } from "./admissions";
-import { joinMembers, memberListQuery, userQuery, usersQuery } from "./queries";
+import { isMember, joinMembers, memberListQuery, userQuery, usersQuery } from "./queries";
 
 export const useUsers = () => useQuery(usersQuery());
 
@@ -34,7 +34,7 @@ export const useAdmissions = (topicId: string) => {
   const standing: Standing | undefined =
     !self || !pending
       ? undefined
-      : members.data?.some((member) => member.id === self)
+      : isMember(members.data ?? [], self)
         ? "member"
         : pending.some((admission) => admission.target.userId === self)
           ? "asking"

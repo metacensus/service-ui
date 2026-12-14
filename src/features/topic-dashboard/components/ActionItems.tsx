@@ -1,5 +1,6 @@
 import AsyncSection from "@/components/shared/AsyncSection";
 import type { PaperRow } from "@/features/papers/data/papers";
+import { isMember } from "@/features/members";
 import { useRouterLink } from "@/lib/routerLink";
 import { Card, EmptyState, EntityRef, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { Member, PropRecord, UserRecord, VoteRecord } from "@metacensus/library-api";
@@ -56,7 +57,7 @@ const ActionItems = ({ topicId, selfQuery, membersQuery, propsQuery, myVotesQuer
         {(self) => (
           <AsyncSection query={membersQuery} {...ready} error={failed(membersQuery)}>
             {(members) =>
-              !members.some((member) => member.id === self.id) ? (
+              !isMember(members, self.id) ? (
                 <p className="text-sm text-muted-foreground">Only the topic&apos;s members vote on its statements and papers.</p>
               ) : (
                 <AsyncSection query={propsQuery} {...ready} error={failed(propsQuery)}>

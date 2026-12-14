@@ -57,6 +57,10 @@ describe("ActionItems", () => {
     expect(html).not.toContain("Screen papers");
   });
 
+  it("is loading while the members read is pending", () => {
+    expect(render(loaded([statement]), loaded([]), loaded([]), loaded([]), loaded(self), pending<Member[]>())).toContain("Loading your action items");
+  });
+
   it("offers a retry when the members read fails", () => {
     expect(render(loaded([statement]), loaded([]), loaded([]), loaded([]), loaded(self), failed<Member[]>())).toContain("Try again");
   });
