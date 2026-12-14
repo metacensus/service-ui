@@ -1,6 +1,5 @@
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
-import type { EvidenceQuestion } from "./evidenceQuestion";
-import type { ProtocolElement } from "@metacensus/library-api";
+import type { ProtocolElement, Question } from "@metacensus/library-api";
 import type { ExtractionValue } from "@/features/extraction";
 
 // The evidence review's records, as
@@ -8,7 +7,7 @@ import type { ExtractionValue } from "@/features/extraction";
 
 /** The part of a topic's evidence question the review walks: its text and the
  *  papers it rests on, in order. */
-export type ReviewQuestion = Pick<EvidenceQuestion, "id" | "text" | "paperIds">;
+export type ReviewQuestion = Pick<Question, "id" | "text" | "paperIds">;
 
 /** The protocol's elements a question reads, and one paper's values for
  *  them with the passages each was read from. */
