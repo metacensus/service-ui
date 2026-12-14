@@ -320,7 +320,6 @@ export type NewReviewComment = Omit<ReviewComment, "id" | "created_at">;
 
 export type DemoReviewState = {
   version: 1;
-  reviewerName?: string;
   actions: StoredReviewAction[];
   actionHistory?: StoredReviewAction[];
   comments: ReviewComment[];
@@ -376,8 +375,6 @@ export type ExploreRequest = {
 
 export type ReviewerPersistenceAdapter = {
   getStorageMode(): Promise<"persistent" | "memory">;
-  getReviewerName(): Promise<string | null>;
-  setReviewerName(name: string): Promise<void>;
   listActions(runId: string): Promise<StoredReviewAction[]>;
   listActionHistory(runId: string): Promise<StoredReviewAction[]>;
   upsertAction(action: ReviewAction): Promise<StoredReviewAction>;

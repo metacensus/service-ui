@@ -1,5 +1,4 @@
 import "@/features/pdf-reader";
-import "@metacensus/library-ui/pdf.css";
 import { Button, Excerpt, SplitView, StickyBar } from "@metacensus/library-ui";
 import { PdfReader, type PdfAnchor, type PdfMark, type PdfSource } from "@metacensus/library-ui/pdf";
 import { useMemo, useState } from "react";

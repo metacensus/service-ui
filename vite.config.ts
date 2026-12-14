@@ -39,10 +39,11 @@ if (pdfjsVersion(libraryRequire) !== assetsVersion)
     `pdfjs-dist ${pdfjsVersion(libraryRequire)} differs from library-ui's ${assetsVersion}: pin the app's to it`,
   );
 
-// pdf.js fetches its worker, image decoders, character maps and fonts at run
-// time. This serves library-ui's pdf-assets set in dev and emits it in a build,
-// under a path named for the pdfjs-dist version it was copied from.
-// src/features/pdf-reader names the same prefix through __PDFJS_VERSION__.
+// library-ui's PdfReader fetches pdf.js's worker, image decoders, character
+// maps and fonts at run time. This serves library-ui's pdf-assets set in dev and
+// emits it in a build, under a path named for the pdfjs-dist version it was
+// copied from. src/features/pdf-reader names the same prefix through
+// __PDFJS_VERSION__.
 function pdfjsAssets(): Plugin {
   const dir = `assets/pdfjs-${assetsVersion}`;
   const root = pdfAssetsRoot;
@@ -91,9 +92,6 @@ export default defineConfig(({ mode }) => {
       alias: {
         "@": path.resolve(__dirname, "./src"),
       },
-      // Force a single React instance. The PDF viewer stack is lazy-loaded, and
-      // without deduping Vite can resolve a second copy of React for it,
-      // producing the "Should have a queue. This is likely a bug in React" crash.
       dedupe: ["react", "react-dom"],
     },
     server: {
@@ -105,9 +103,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     optimizeDeps: {
-      // Pre-bundle the lazy-loaded PDF library in the initial pass so
-      // navigating to the extraction page doesn't trigger a mid-session
-      // re-optimization + reload.
+      // Pre-bundle the lazy-loaded pdfjs-dist in the initial pass so opening a
+      // paper's file doesn't trigger a mid-session re-optimization + reload.
       include: ["pdfjs-dist"],
     },
   };

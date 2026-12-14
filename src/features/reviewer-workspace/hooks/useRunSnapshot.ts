@@ -46,14 +46,6 @@ export const reviewerWorkspaceQueryKeys = {
       topicId,
       "action-history",
     ] as const,
-  reviewerName: (runId: string, topicId: string) =>
-    [
-      "reviewer-workspace",
-      runId,
-      "review-state",
-      topicId,
-      "reviewer-name",
-    ] as const,
   schemaIndex: (runId: string) =>
     ["reviewer-workspace", runId, "schema-index"] as const,
   workingSet: (runId: string, topicId: string) =>

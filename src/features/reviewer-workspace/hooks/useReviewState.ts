@@ -45,12 +45,6 @@ export function useReviewState(topicId: string, runId: string | null) {
     enabled,
   });
 
-  const reviewerNameQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.reviewerName(queryRunId, topicId),
-    queryFn: () => requireAdapter(adapter).getReviewerName(),
-    enabled,
-  });
-
   const actionsQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.actions(queryRunId, topicId),
     queryFn: () => requireAdapter(adapter).listActions(queryRunId),
@@ -84,11 +78,6 @@ export function useReviewState(topicId: string, runId: string | null) {
   const invalidateComments = () =>
     queryClient.invalidateQueries({
       queryKey: reviewerWorkspaceQueryKeys.comments(queryRunId, topicId),
-    });
-
-  const invalidateReviewerName = () =>
-    queryClient.invalidateQueries({
-      queryKey: reviewerWorkspaceQueryKeys.reviewerName(queryRunId, topicId),
     });
 
   const invalidateReviewState = () =>
@@ -126,12 +115,6 @@ export function useReviewState(topicId: string, runId: string | null) {
     onSettled: invalidateStorageMode,
   });
 
-  const setReviewerNameMutation = useMutation({
-    mutationFn: (name: string) => requireAdapter(adapter).setReviewerName(name),
-    onSuccess: invalidateReviewerName,
-    onSettled: invalidateStorageMode,
-  });
-
   const resetReviewStateMutation = useMutation({
     mutationFn: () => requireAdapter(adapter).resetReviewState(queryRunId),
     onSuccess: invalidateReviewState,
@@ -151,20 +134,17 @@ export function useReviewState(topicId: string, runId: string | null) {
     actionsQuery,
     actionHistoryQuery,
     commentsQuery,
-    reviewerNameQuery,
     storageModeQuery,
     upsertAction: upsertActionMutation.mutateAsync,
     deleteAction: deleteActionMutation.mutateAsync,
     bulkUpsertActions: bulkUpsertActionsMutation.mutateAsync,
     addComment: addCommentMutation.mutateAsync,
-    setReviewerName: setReviewerNameMutation.mutateAsync,
     resetReviewState: resetReviewStateMutation.mutateAsync,
     mutations: {
       upsertAction: upsertActionMutation,
       deleteAction: deleteActionMutation,
       bulkUpsertActions: bulkUpsertActionsMutation,
       addComment: addCommentMutation,
-      setReviewerName: setReviewerNameMutation,
       resetReviewState: resetReviewStateMutation,
     },
   };
