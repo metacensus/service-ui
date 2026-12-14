@@ -31,6 +31,14 @@ describe("ResultsIndex", () => {
     expect(html).toContain("B cohort");
   });
 
+  it("lets the Title header sort and hides the one-column Columns menu", () => {
+    read(entries);
+    useRunParam.mockReturnValue(undefined);
+    const html = renderToStaticMarkup(<ResultsIndex topicId="t1" />);
+    expect(html).toContain('aria-sort="none"');
+    expect(html).toContain("[&amp;_.mc-data-table-toolbar&gt;:last-child]:hidden");
+  });
+
   it("says the run holds no results", () => {
     read([]);
     expect(renderToStaticMarkup(<ResultsIndex topicId="t1" />)).toContain("No results yet");
