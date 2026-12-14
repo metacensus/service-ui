@@ -3,7 +3,6 @@
 import { MatchBadge } from "@metacensus/library-ui";
 import { PdfReader, type PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useEffect, useMemo, useState } from "react";
-import "@/features/pdf-reader";
 import { fetchPdfFile, type PdfFile } from "../data/pdfFile";
 import {
   citedAnchor,
@@ -56,9 +55,7 @@ const EvidencePanel = ({
     () => (typeof pdf === "string" ? null : pdfEvidence(source, anchor)),
     [pdf, source, anchor]
   );
-  const isPageOnly =
-    source?.resolution === "page_only" ||
-    source?.resolution === "not_resolved_for_demo";
+  const isPageOnly = declaredResolution(source) === "page";
   const pdfHighlightPage = citedPage(source) ?? null;
 
   useEffect(() => {

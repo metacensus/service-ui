@@ -6,10 +6,10 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { bundleAssetUrl, fetchBundleFile } from "../data/snapshot";
 import {
+  containsQuote,
   isImageLocation,
   parseBundleTable,
   resolveCitedCell,
-  splitOnQuote,
 } from "../model/bundleView";
 import type { ProvSource } from "../types";
 
@@ -101,8 +101,7 @@ const SourceImage = ({
 const SourceMarkdown = ({ text, quote }: { text: string; quote: string }) => {
   const missingQuote = useMemo(
     () =>
-      quote.trim().length > 0 &&
-      !splitOnQuote(text, quote).some((segment) => segment.mark),
+      quote.trim().length > 0 && !containsQuote(text, quote),
     [text, quote]
   );
 

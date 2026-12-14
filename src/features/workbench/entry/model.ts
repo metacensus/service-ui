@@ -1,0 +1,107 @@
+import {
+  Analysis_Status,
+  AnalysisSandbox_Kind,
+  RunPaper_Outcome,
+  type Analysis,
+  type AnalysisSpec,
+  type ResultSummary,
+  type Run,
+} from "@metacensus/library-api";
+
+/** The sandbox as it rides in the address and the segmented control. */
+export type Sandbox = "python" | "r";
+
+export const SANDBOXES = [
+  { value: "python", label: "Python", kind: AnalysisSandbox_Kind.StatsPython },
+  { value: "r", label: "R", kind: AnalysisSandbox_Kind.StatsR },
+] as const;
+
+export const sandboxOf = (value: unknown): Sandbox | undefined =>
+  SANDBOXES.find((s) => s.value === value)?.value;
+
+export const sandboxLabel = (kind: AnalysisSandbox_Kind): string | undefined =>
+  SANDBOXES.find((s) => s.kind === kind)?.label;
+
+/** A run offered as a data set, with the counts the contract serves for it. */
+export type DataSet = {
+  runId: string;
+  name: string;
+  rows?: number;
+  fields?: number;
+  papers?: number;
+};
+
+/** The papers the run extracted, the fields of its latest schema version, and,
+ *  once its results are read, the rows they hold. */
+export const dataSetOf = (run: Run, results?: readonly ResultSummary[]): DataSet => {
+  const frame = run.frames.at(-1);
+  return {
+    runId: run.id,
+    name: run.name,
+    papers: run.papers.filter((p) => p.outcome === RunPaper_Outcome.Extracted).length,
+    fields: frame?.entities.reduce((sum, entity) => sum + entity.fields.length, 0),
+    rows: results?.reduce((sum, result) => sum + result.rows, 0),
+  };
+};
+
+const count = (n: number, noun: string) =>
+  `${n.toLocaleString("en-US")} ${noun}${n === 1 ? "" : "s"}`;
+
+/** The data set's counts in words; a count the contract does not serve is left out. */
+export const dataSetCounts = ({ rows, fields, papers }: DataSet): string =>
+  [
+    rows === undefined ? undefined : count(rows, "row"),
+    fields === undefined ? undefined : count(fields, "field"),
+    papers === undefined ? undefined : count(papers, "paper"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+/** Where Start goes: a new exploration, its run and sandbox in the address. */
+export const startTarget = (topicId: string, run: string, sandbox: Sandbox) =>
+  ({
+    to: "/topics/$topicId/topic-workbench/new",
+    params: { topicId },
+    search: { run, sandbox },
+  }) as const;
+
+/** One past exploration: a spec at its latest revision, with what its analyses add. */
+export type Exploration = {
+  id: string;
+  name: string;
+  runId: string;
+  /** From the latest analysis; undefined until the exploration has run. */
+  sandbox?: AnalysisSandbox_Kind;
+  results: number;
+  ownerId: string;
+  recorded?: string;
+};
+
+/** The specs joined to their analyses, newest first. `ListAnalyses` is oldest
+ *  first, so the last of a spec's analyses is its latest. */
+export const explorations = (
+  specs: readonly AnalysisSpec[],
+  analyses: readonly Analysis[],
+): Exploration[] =>
+  specs
+    .map((spec): Exploration => {
+      const own = analyses.filter((a) => a.analysisSpecId === spec.id);
+      return {
+        id: spec.id,
+        name: spec.question,
+        runId: spec.selection?.runId ?? "",
+        sandbox: own.at(-1)?.sandbox,
+        results: own.filter((a) => a.status === Analysis_Status.Complete).length,
+        ownerId: spec.userId,
+        recorded: spec.recorded,
+      };
+    })
+    .reverse();
+
+export type Whose = "yours" | "everyones";
+
+export const forWhose = (
+  all: readonly Exploration[],
+  whose: Whose,
+  selfId: string | undefined,
+): readonly Exploration[] => (whose === "yours" ? all.filter((e) => e.ownerId === selfId) : all);
