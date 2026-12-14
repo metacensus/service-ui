@@ -19,7 +19,7 @@ export const hitsQuery = (topicId: string, term: string) =>
   queryOptions({
     queryKey: ["hits", topicId, term],
     queryFn: async (): Promise<HitRow[]> => {
-      const hits = await apiClient.listHits({ topicId, term });
+      const hits = await apiClient.unsigned.listHits({ topicId, term });
       return hits.filter((hit): hit is HitRow => hit.publication !== undefined);
     },
     enabled: term !== "",
@@ -28,7 +28,7 @@ export const hitsQuery = (topicId: string, term: string) =>
 
 export type Outcome = "added" | "already";
 
-type Writes = Pick<Client, "createPublication" | "createPaper">;
+type Writes = Pick<Client, "createPaper" | "unsigned">;
 
 /**
  * The topic takes up one hit: its publication stored first when the hit has
@@ -43,7 +43,7 @@ export async function importHit(
   try {
     const { id, doi, pmid } = hit.publication;
     const publicationId =
-      id || (await client.createPublication({ doi, pmid })).id;
+      id || (await client.unsigned.createPublication({ doi, pmid })).id;
     await client.createPaper({ topicId, content: { topicId, publicationId } });
     return "added";
   } catch (error) {

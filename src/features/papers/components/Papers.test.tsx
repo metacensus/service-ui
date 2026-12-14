@@ -9,7 +9,7 @@ const { listPapers, getPublication, looked } = vi.hoisted(() => ({
   getPublication: vi.fn(),
   looked: { publication: undefined as Publication | undefined },
 }));
-vi.mock("@/lib/apiClient", () => ({ apiClient: { listPapers, getPublication } }));
+vi.mock("@/lib/apiClient", () => ({ apiClient: { listPapers, unsigned: { getPublication } } }));
 vi.mock("@/hooks/useTopics", () => ({ useTopic: () => ({ data: { name: "Sleep" } }) }));
 vi.mock("@/components/forms/CreateProtocol/BulkImportPapers", () => ({ BulkImportPapers: () => null }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));

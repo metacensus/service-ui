@@ -19,7 +19,7 @@ const hit = (id: string): HitRow => ({
 });
 
 const writes = (paper: () => Promise<unknown> = () => Promise.resolve({})) => ({
-  createPublication: vi.fn(() => Promise.resolve(publication("pub-new"))),
+  unsigned: { createPublication: vi.fn(() => Promise.resolve(publication("pub-new"))) },
   createPaper: vi.fn(paper),
 });
 
@@ -28,7 +28,7 @@ describe("importHit", () => {
     const client = writes();
 
     expect(await importHit("t1", hit("pub-1"), client as never)).toBe("added");
-    expect(client.createPublication).not.toHaveBeenCalled();
+    expect(client.unsigned.createPublication).not.toHaveBeenCalled();
     expect(client.createPaper).toHaveBeenCalledWith({
       topicId: "t1",
       content: { topicId: "t1", publicationId: "pub-1" },
@@ -39,7 +39,7 @@ describe("importHit", () => {
     const client = writes();
 
     expect(await importHit("t1", hit(""), client as never)).toBe("added");
-    expect(client.createPublication).toHaveBeenCalledWith({
+    expect(client.unsigned.createPublication).toHaveBeenCalledWith({
       doi: "10.1000/xyz123",
       pmid: "31452104",
     });
