@@ -18,17 +18,15 @@ export const SignPrompt = ({ signing }: { signing?: string }) => (
 );
 
 /**
- * The props of a `signs` Button on a device that can or can't sign. Without the
- * key the button stays focusable, so a keyboard user reaches it and the key
- * control lights: `aria-disabled` stands in for `disabled`, the press does
- * nothing, and `signsLabel` says why. Spread it on the Button, and pass the
- * press handler here so a keyless press never runs it.
+ * Spread on a `signs` Button. Without the key it stays focusable, so the key
+ * control lights for a keyboard user, and `signsLabel` says why it does nothing.
+ * Pass the press handler here, so a keyless press never runs it.
  */
 export function signsProps(canSign: boolean, onClick?: () => void) {
-  if (canSign) return onClick ? { onClick } : {};
+  if (canSign) return { onClick };
   return {
     "aria-disabled": true as const,
-    signsLabel: `${passkeyReasons.unset} The key control at the bottom of the page explains.`,
+    signsLabel: `${passkeyReasons.unset} The key control explains.`,
     onClick: (event: MouseEvent) => event.preventDefault(),
   };
 }
