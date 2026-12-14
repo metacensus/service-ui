@@ -17,14 +17,23 @@ const props: PropList = {
   ],
 };
 const votes: VoteList = { items: [] };
+const stubStatements = async (page: Page, origin: string) => {
+  await page.route(`${origin}${api}/topic/t1/prop`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(props) })
+  );
+  await page.route(`${origin}${api}/topic/t1/vote*`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(votes) })
+  );
+};
 const user = { id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } };
 const stubMembers = async (page: Page, origin: string, items: { id: string }[]) => {
   await page.route(`${origin}${api}/topic/t1/member`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items }) })
   );
-  await page.route(`${origin}${api}/user/u1`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(user) })
-  );
+  if (items.length > 0)
+    await page.route(`${origin}${api}/user/u1`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(user) })
+    );
 };
 
 /** Where `words` start within the element's text, in the viewport. */
@@ -39,12 +48,7 @@ const startOf = (element: Locator, words: string) =>
 
 test("a drag past the statement's edge highlights the words it selected, whatever the position", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
-  await page.route(`${origin}${api}/topic/t1/prop`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(props) })
-  );
-  await page.route(`${origin}${api}/topic/t1/vote*`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(votes) })
-  );
+  await stubStatements(page, origin);
   await stubMembers(page, origin, [{ id: "u1" }]);
   await page.goto("/topics/t1/topic-consensus-statements");
   await page.getByRole("button", { name: "Vote", exact: true }).click();
@@ -75,24 +79,25 @@ test("a drag past the statement's edge highlights the words it selected, whateve
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("only a member can propose a statement, and anyone can vote", async ({ page, baseURL }) => {
+const propose = (page: Page) => page.getByRole("button", { name: "Propose a statement", exact: true });
+const vote = (page: Page) => page.getByRole("button", { name: "Vote", exact: true });
+
+test("a non-member cannot propose a statement, and can vote", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
-  await page.route(`${origin}${api}/topic/t1/prop`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(props) })
-  );
-  await page.route(`${origin}${api}/topic/t1/vote*`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(votes) })
-  );
+  await stubStatements(page, origin);
   await stubMembers(page, origin, []);
   const read = page.waitForResponse(`${origin}${api}/topic/t1/member`);
   await page.goto("/topics/t1/topic-consensus-statements");
   await read;
-  await expect(page.getByRole("button", { name: "Vote", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Propose a statement", exact: true })).toHaveCount(0);
+  await expect(vote(page)).toBeVisible();
+  await expect(propose(page)).toHaveCount(0);
+});
 
-  await page.unroute(`${origin}${api}/topic/t1/member`);
+test("a member can propose a statement, and can vote", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  await stubStatements(page, origin);
   await stubMembers(page, origin, [{ id: "u1" }]);
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Propose a statement", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Vote", exact: true })).toBeVisible();
+  await page.goto("/topics/t1/topic-consensus-statements");
+  await expect(propose(page)).toBeVisible();
+  await expect(vote(page)).toBeVisible();
 });
