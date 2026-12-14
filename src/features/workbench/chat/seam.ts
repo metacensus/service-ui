@@ -35,13 +35,11 @@ export const scriptedAgent = (script: readonly (readonly AgentReply[])[]): Agent
   return { reply: async () => script[next++] ?? [] };
 };
 
-declare global {
-  interface Window {
-    /** A browser spec's script for the agent, set by `page.addInitScript` before the app loads. */
-    workbenchScript?: AgentReply[][];
-  }
-}
-
-/** The agent the Workbench talks to: a browser spec's script where one is set, else the not-connected agent. */
-export const appAgent = (): Agent =>
-  typeof window !== "undefined" && window.workbenchScript ? scriptedAgent(window.workbenchScript) : notConnectedAgent;
+/** The agent the Workbench talks to: a browser spec's script where one is
+ *  set, else the not-connected agent. A spec sets `window.workbenchScript`
+ *  through `page.addInitScript`; it goes when the chat route lands, and the
+ *  specs script the agent through `page.route` on that route instead. */
+export const appAgent = (): Agent => {
+  const script = typeof window === "undefined" ? undefined : (window as { workbenchScript?: AgentReply[][] }).workbenchScript;
+  return script ? scriptedAgent(script) : notConnectedAgent;
+};

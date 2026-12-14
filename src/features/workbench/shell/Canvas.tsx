@@ -5,13 +5,17 @@ import ModelSteps from "../model-steps/ModelSteps";
 import Result from "../result/Result";
 import Shelf from "../shelf/Shelf";
 import Studies from "../studies/Studies";
-import type { SpecHandle } from "../spec/useSpec";
+import { UnusableRun, type SpecHandle } from "../spec/useSpec";
 import YourData from "../your-data/YourData";
 
 const missing = (error: unknown) => error instanceof ApiError && error.status === 404;
 
+const final = (error: unknown) => isRefusal(error) || missing(error) || error instanceof UnusableRun;
+
 const failure = (error: unknown) =>
-  missing(error)
+  error instanceof UnusableRun
+    ? error.message
+    : missing(error)
     ? "This exploration does not exist in this topic."
     : refusal(error, {
         unavailable: "The Workbench is not available yet.",
@@ -37,7 +41,7 @@ const Canvas = ({ spec }: { spec: SpecHandle }) => {
           <Result view={view} spec={spec} />
         </>
       ) : spec.error ? (
-        <ErrorState onRetry={isRefusal(spec.error) || missing(spec.error) ? undefined : spec.refetch}>{failure(spec.error)}</ErrorState>
+        <ErrorState onRetry={final(spec.error) ? undefined : spec.refetch}>{failure(spec.error)}</ErrorState>
       ) : (
         <LoadingState label="Loading the exploration" lines={4} />
       )}

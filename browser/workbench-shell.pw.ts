@@ -11,7 +11,7 @@ const width = async (page: Page, name: string, role: "complementary" | "region")
   (await page.getByRole(role, { name }).boundingBox())!.width;
 
 async function open(page: Page, path: string, script?: AgentReply[][]) {
-  if (script) await page.addInitScript((s) => (window.workbenchScript = s), script);
+  if (script) await page.addInitScript((s) => ((window as { workbenchScript?: AgentReply[][] }).workbenchScript = s), script);
   await serveFake(page, createFake());
   await page.goto(path);
 }

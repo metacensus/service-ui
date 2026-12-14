@@ -1,10 +1,18 @@
 import { useId, type ReactNode } from "react";
-import type { AnalysisSpec_Part } from "@metacensus/library-api";
+import type { AnalysisSpec_Change, AnalysisSpec_Part } from "@metacensus/library-api";
 import type { SpecView } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 
-/** What a previewed proposal changes in a section: the parts of the spec it touches. */
-export type Proposed = { parts: ReadonlySet<AnalysisSpec_Part> };
+/** What a previewed proposal changes, in the contract's own terms: each part
+ *  added, removed or changed, keyed as `AnalysisSpec.Change.key` keys it (a
+ *  filter's field, a step's `step`, a study's paper), so a section can mark the
+ *  one row it changes. `Canvas` derives it from `view.proposed` against
+ *  `spec.latest`, and passes it only while a proposal is previewed. */
+export type Proposed = readonly AnalysisSpec_Change[];
+
+/** The proposed change to one part, and for a part the spec holds many of, to the one with `key`. */
+export const changeOf = (proposed: Proposed | undefined, part: AnalysisSpec_Part, key = "") =>
+  proposed?.find((change) => change.part === part && change.key === key);
 
 /** Wraps a sourced value in what opens its source. `reference` names the value,
  *  as `receipt.values[].ref` or a row's cell names it. */

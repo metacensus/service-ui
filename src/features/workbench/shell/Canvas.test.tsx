@@ -1,0 +1,34 @@
+import { AnalysisMeasure_Kind, UnsignedClient } from "@metacensus/library-api";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { createFake } from "../fake/fake";
+import { TOPIC } from "../fake/fixtures";
+import { fakeFetch } from "../fake/serve";
+import { SpecStore } from "../spec/store";
+import type { SpecHandle } from "../spec/useSpec";
+import Canvas from "./Canvas";
+
+describe("the canvas", () => {
+  it("renders a previewed proposal as the spec in view", async () => {
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake()) });
+    const store = new SpecStore(api, TOPIC);
+    const latest = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
+    store.read({ spec: latest });
+    store.preview({ question: "Risk by dose, adults", selection: { measure: AnalysisMeasure_Kind.RiskRatio } });
+    const spec: SpecHandle = {
+      view: store.view(),
+      latest,
+      write: store.write,
+      preview: store.preview,
+      saving: false,
+      notice: undefined,
+      isPending: false,
+      error: null,
+      refetch: () => {},
+    };
+    const markup = renderToStaticMarkup(<Canvas spec={spec} />);
+    expect(markup).toMatch(/<h1[^>]*>Risk by dose, adults<\/h1>/);
+    expect(markup).toContain("Risk ratio");
+    expect(markup).not.toContain("Odds ratio");
+  });
+});
