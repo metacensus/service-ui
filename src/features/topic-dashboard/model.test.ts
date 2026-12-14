@@ -1,24 +1,23 @@
-import { Prop_Type, type PropRecord } from "@metacensus/library-api";
+import type { PaperRow } from "@/features/papers/data/papers";
+import { Prop_Type, Vote_Position, type PropRecord, type VoteRecord } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import type { Paper, PaperStatus } from "../../../types/Paper";
 import { actionItems, dashboardStatements, questionOf } from "./model";
 
-const prop = (id: string, type: Prop_Type, recorded = "2026-01-01"): PropRecord => ({
+const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropRecord => ({
   id,
   authorId: "u1",
   type,
   recorded,
   topicId: "t1",
   description: `${id} text`,
+  ...(paperId && { subject: { paperId } }),
 });
 
-const paper = (id: number, status: PaperStatus, voters: number[] = []) =>
-  ({
-    id,
-    title: `Paper ${id}`,
-    status,
-    paperApprovalsRejections: voters.map((voter) => ({ approval: true, user: { id: voter } })),
-  }) as Paper;
+const vote = (propId: string, removed?: string): VoteRecord =>
+  ({ propId, topicId: "t1", userId: "7", position: Vote_Position.For, recorded: "2026-01-01", ...(removed && { removal: { userId: "7", recorded: removed } }) }) as VoteRecord;
+
+const paper = (id: string) =>
+  ({ id, topicId: "t1", publicationId: `pub-${id}`, recorded: "2026-01-01", publication: { id: `pub-${id}`, title: `Paper ${id}` } }) as PaperRow;
 
 describe("questionOf", () => {
   it("finds the topic question among its props", () => {
@@ -32,34 +31,41 @@ describe("questionOf", () => {
 
 describe("actionItems", () => {
   const props = [prop("q", Prop_Type.TopicQuestion), prop("s1", Prop_Type.Statement), prop("s2", Prop_Type.Statement)];
+  const papers = [paper("p1"), paper("p2")];
+  const screening = [
+    prop("ta1", Prop_Type.PaperScreen, "2026-01-01", "p1"),
+    prop("ft1", Prop_Type.PaperEligible, "2026-01-01", "p1"),
+    prop("ta2", Prop_Type.PaperScreen, "2026-01-01", "p2"),
+    prop("stray", Prop_Type.PaperScreen, "2026-01-01", "gone"),
+  ];
 
-  it("lists statements without my vote, papers awaiting my inclusion vote, and papers in review", () => {
-    const papers = [
-      paper(1, "Pending Approval"),
-      paper(2, "Pending Approval", [7]),
-      paper(3, "Pending Review"),
-      paper(4, "Being Reviewed"),
-      paper(5, "Accepted"),
-    ];
-    expect(actionItems(props, ["s1"], papers, "7")).toEqual([
-      { category: "Vote on consensus statements", items: [{ kind: "Statement", id: "s2", label: "s2 text" }] },
-      { category: "Vote on paper inclusions", items: [{ kind: "Paper", id: "1", label: "Paper 1" }] },
+  it("lists statements and screenings without my vote, each screening linking to its paper", () => {
+    expect(actionItems("t1", props, [vote("s1"), vote("ta2")], papers, screening, "7")).toEqual([
       {
-        category: "Review data extractions",
+        category: "Vote on consensus statements",
+        items: [{ kind: "Statement", id: "s2", label: "s2 text", to: "/topics/t1/topic-consensus-statements" }],
+      },
+      {
+        category: "Screen papers",
         items: [
-          { kind: "Paper", id: "3", label: "Paper 3" },
-          { kind: "Paper", id: "4", label: "Paper 4" },
+          { kind: "Paper", id: "ta1", label: "Title and abstract: Paper p1", to: "/topics/t1/topic-papers/p1" },
+          { kind: "Paper", id: "ft1", label: "Full text: Paper p1", to: "/topics/t1/topic-papers/p1" },
         ],
       },
     ]);
   });
 
+  it("counts a removed vote as no vote", () => {
+    const [statements] = actionItems("t1", props, [vote("s1", "2026-01-02"), vote("s2")], [], [], "7");
+    expect(statements.items.map((item) => item.id)).toEqual(["s1"]);
+  });
+
   it("leaves out a category with nothing in it", () => {
-    expect(actionItems(props, ["s1", "s2"], [], "7")).toEqual([]);
+    expect(actionItems("t1", props, [vote("s1"), vote("s2")], [], [], "7")).toEqual([]);
   });
 
   it("is empty while the user is unknown", () => {
-    expect(actionItems(props, [], [paper(3, "Pending Review")], undefined)).toEqual([]);
+    expect(actionItems("t1", props, [], papers, screening, undefined)).toEqual([]);
   });
 });
 

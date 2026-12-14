@@ -2,6 +2,7 @@ import {
   apiPrefix as api,
   Prop_Type,
   type MemberList,
+  type PaperList,
   type PropList,
   type TopicSigned,
   type UserSigned,
@@ -20,6 +21,11 @@ const props: PropList = {
     { id: "s1", recorded, authorId: "u1", content: { topicId: "t1", type: Prop_Type.Statement, description: "Dose matters." } },
   ],
 };
+const screening: PropList = {
+  items: [
+    { id: "ta1", recorded, authorId: "u1", content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "Meets the criteria.", subject: { paperId: "p1" } } },
+  ],
+};
 const votes: VoteList = { items: [] };
 const members: MemberList = { items: [{ id: "u1" }] };
 const member: UserSigned = { id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } };
@@ -31,7 +37,16 @@ const protocol = {
     sections: [{ sectionId: "psec:0192a642-817d-7a3e-a282-d7a282ebd481", title: "PICO", elements: [] }],
   },
 };
-const papers = [{ id: 1, title: "A trial of creatine", status: "Pending Review", paperApprovalsRejections: [] }];
+const papers: PaperList = {
+  items: [
+    {
+      id: "p1",
+      recorded,
+      content: { topicId: "t1", publicationId: "pub1" },
+      publication: { id: "pub1", recorded, identifiers: [], title: "A trial of creatine", journal: "", published: "", abstract: "", authors: [] },
+    },
+  ],
+};
 
 const cards = [
   "Action items",
@@ -48,21 +63,28 @@ async function stubTopic(page: Page, origin: string) {
     page.route(`${origin}${api}${path}`, (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) })
     );
+  const answer = (path: string, query: string, body: unknown) =>
+    page.route(`${origin}${api}${path}?${query}`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) })
+    );
+  // The screening is read by type, one read per screening.
+  await answer("/topic/t1/prop", `type=${Prop_Type.PaperScreen}`, screening);
+  await answer("/topic/t1/prop", `type=${Prop_Type.PaperEligible}`, { items: [] });
   await respond("/topic/t1", topic);
   await respond("/topic/t1/prop", props);
   await respond("/topic/t1/prop/*/vote", votes);
+  await answer("/topic/t1/vote", "userId=u1", votes);
   await respond("/topic/t1/member", members);
   await respond("/user/u1", member);
   await respond("/topic/t1/protocol", protocol);
-  await respond("/topic/t1/my-votes", []);
-  await respond("/paper", papers);
+  await respond("/topic/t1/paper", papers);
 }
 
 test("the topic dashboard leads with action items and passes axe", async ({ page, baseURL }) => {
   await stubTopic(page, new URL(baseURL!).origin);
   await page.goto("/topics/t1/topic-dashboard");
 
-  await expect(page.getByRole("link", { name: /A trial of creatine/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Title and abstract: A trial of creatine/ })).toHaveAttribute("href", "/topics/t1/topic-papers/p1");
   // The shell's header has an h2 of its own, so the order is read among the cards' titles.
   const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
   expect(titles.filter((title) => cards.includes(title))).toEqual(cards);
