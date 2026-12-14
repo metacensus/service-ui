@@ -4,22 +4,27 @@ import {
   Card,
   CommentThread,
   PageHeader,
-  SplitView,
+  SourceRef,
   StatusChip,
   Timeline,
 } from "@metacensus/library-ui";
+import { ReviewLayout, type PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useMemo, useState } from "react";
 import { useRouter } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
-  ReviewSource,
   ReviewTaskDetail,
   ReviewTasksDocument,
 } from "../data/reviewIndex";
-import { pdfUrl } from "../data/snapshot";
 import type { TaskDecision } from "../model/actionBuilders";
 import { count, displayValue } from "../model/display";
 import { unitHrefWithOrigin, type ReviewOrigin } from "../model/returnContext";
+import {
+  placeSource,
+  questionSubject,
+  subjectQuestion,
+  useReviewEvidence,
+} from "../model/reviewEvidence";
 import {
   buildTaskDecisionActions,
   shouldAdvanceAfterDecision,
@@ -29,9 +34,7 @@ import {
   isDecided,
   openQuestions,
   questionDetail,
-  questionEvidence,
   taskDecisionHistory,
-  taskFirstQuote,
   taskQuestionMembers,
   taskQuestionStates,
 } from "../model/reviewTaskPage";
@@ -50,11 +53,11 @@ import type {
   StoredReviewAction,
 } from "../types";
 import ActionControls from "./ActionControls";
-import EvidencePanel from "./EvidencePanel";
 import ReviewTaskQuestionList, {
   QuestionRowsToggle,
 } from "./ReviewTaskQuestionList";
 import ReviewValueDetail from "./ReviewValueDetail";
+import SourceText from "./SourceText";
 
 type ReviewTaskViewProps = {
   runId: string;
@@ -124,19 +127,27 @@ const ReviewTaskView = ({
     (sum, i) => sum + questionMembers[i].length,
     0,
   );
-  const [focusIdx, setFocusIdx] = useState<number | null>(null);
-  const [activeQuote, setActiveQuote] = useState<ReviewSource | null>(null);
+  const [open, setOpen] = useState(questionSubject(0));
+  const [selection, setSelection] = useState<PdfAnchor | null>(null);
+  // A selection cites the question open, and only while the same questions are checked.
+  const openSubject = (subject: string) => {
+    setOpen(subject);
+    setSelection(null);
+  };
+  const check = (next: Set<number>) => {
+    setChecked(next);
+    setSelection(null);
+  };
   const [singleRowsOpen, setSingleRowsOpen] = useState(false);
+  const { evidence, paper } = useReviewEvidence(
+    runId,
+    doc,
+    detail,
+    task.paperLabel,
+  );
 
-  const focus = focusIdx ?? 0;
+  const focus = subjectQuestion(open) ?? 0;
   const focusDetail = questionDetail(doc, detail, focus);
-  const evidence =
-    activeQuote ??
-    (focusIdx !== null
-      ? questionEvidence(doc, detail, focusIdx)
-      : taskFirstQuote(doc, detail));
-  const pdfPath =
-    evidence?.pdf ?? doc.evidence.sources.find((s) => s.pdf)?.pdf ?? null;
 
   const taskState = combinedState(states);
 
@@ -216,12 +227,9 @@ const ReviewTaskView = ({
           task={detail}
           states={states}
           checked={checked}
-          onCheckedChange={setChecked}
-          focus={focusIdx}
-          onFocus={(i) => {
-            setFocusIdx(i);
-            setActiveQuote(null);
-          }}
+          onCheckedChange={check}
+          focus={focus}
+          onFocus={(i) => openSubject(questionSubject(i))}
         />
       )}
 
@@ -238,17 +246,21 @@ const ReviewTaskView = ({
           data-testid="task-focus-question"
           className="font-bold [overflow-wrap:anywhere]"
         >
-          {`Should ${detail.questions[focus].field} = ${displayValue(detail.questions[focus].values[0].value)}?`}
+          {`Should ${detail.questions[focus].field} = `}
+          <SourceRef evidence={evidence} subject={questionSubject(focus)}>
+            {displayValue(detail.questions[focus].values[0].value)}
+          </SourceRef>
+          ?
         </p>
       </Card>
 
       {focusDetail && (
         <ReviewValueDetail
-          sources={focusDetail.sources}
+          evidence={evidence}
+          subject={questionSubject(focus)}
+          value={displayValue(focusDetail.value)}
           derivation={focusDetail.derivation}
           reasoning={focusDetail.reasoning}
-          activeSource={evidence}
-          onSourceSelect={setActiveQuote}
         />
       )}
 
@@ -291,10 +303,12 @@ const ReviewTaskView = ({
             originalValue={
               (single ? focusDetail : oneCheckedDetail)?.value ?? null
             }
+            selection={selection}
             onApprove={() => decide({ action: "approve" })}
-            onCorrect={(corrected: CorrectedPayload) =>
-              decide({ action: "correct", corrected })
-            }
+            onCorrect={async (corrected: CorrectedPayload) => {
+              await decide({ action: "correct", corrected });
+              setSelection(null);
+            }}
             onFlag={(reason) => decide({ action: "flag", reason })}
           />
         </div>
@@ -346,17 +360,6 @@ const ReviewTaskView = ({
         </>
       )}
     </div>
-  );
-
-  const evidencePane = pdfPath ? (
-    <EvidencePanel
-      runId={runId}
-      paperId={paperId}
-      pdfUrl={pdfUrl(runId, pdfPath)}
-      source={evidence}
-    />
-  ) : (
-    <p>No source document for this task.</p>
   );
 
   return (
@@ -430,15 +433,32 @@ const ReviewTaskView = ({
         )}
       </div>
 
-      <div className="h-[80vh] min-h-[32rem]">
-        <SplitView
-          start={work}
-          end={evidencePane}
-          startLabel="Review work"
-          endLabel="Source evidence"
-          storageKey="review-task-split"
-        />
-      </div>
+      <ReviewLayout
+        evidence={evidence}
+        label="Review work"
+        storageKey="review-task"
+        className="h-[80vh] min-h-[32rem]"
+        open={open}
+        onOpenChange={openSubject}
+        onSelect={setSelection}
+        noPaperLabel={
+          paper === "loading"
+            ? "Loading the paper"
+            : paper === "failed"
+              ? "The paper could not be loaded"
+              : "This snapshot holds no PDF for this paper"
+        }
+        asideLabel="Source text"
+        aside={(landing) => (
+          <SourceText
+            runId={runId}
+            paperId={paperId}
+            source={placeSource(doc, landing?.place)}
+          />
+        )}
+      >
+        {work}
+      </ReviewLayout>
     </div>
   );
 };

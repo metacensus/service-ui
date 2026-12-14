@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import type { PdfAnchor } from "@metacensus/library-ui/pdf";
+import type { PdfFile } from "../data/pdfFile";
+import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
+import { placeSource, questionSubject, reviewEvidence, subjectQuestion } from "./reviewEvidence";
+
+const rect = { x: 0.1, y: 0.2, w: 0.3, h: 0.1 };
+const source = (quote: string, overrides: Partial<ReviewSource> = {}): ReviewSource => ({
+  quote,
+  location: "sections/results.md",
+  page: 7,
+  resolution: "partial_quote",
+  highlight: [{ page: 2, rects: [rect] }],
+  pdf: "pdfs/p9.pdf",
+  ...overrides,
+});
+
+const doc = {
+  paper_id: "P9",
+  evidence: {
+    sources: [
+      source("12 of 40 patients"),
+      source("page only", { resolution: "page_only", highlight: [{ page: 4, rects: [] }] }),
+      source("no page", { highlight: [] }),
+      source("uncited"),
+      source("supplement", { pdf: "pdfs/p9-supplement.pdf" }),
+      source("no file", { pdf: undefined }),
+    ],
+    reasoning: [],
+    derivation: [],
+  },
+} as unknown as ReviewTasksDocument;
+
+const detail = {
+  questions: [
+    {
+      field: "n_events",
+      value_text: "12",
+      values: [
+        { field: "n_events", value: 12, sources: [1, 0], rows: [0] },
+        { field: "n_events", value: 12, sources: [0, 4], rows: [1] },
+      ],
+    },
+    { field: "design", value_text: "cohort", values: [{ field: "design", value: "cohort", sources: [2, 5], rows: [0] }] },
+    { field: "arm", value_text: "none", values: [{ field: "arm", value: null, sources: [], rows: [0] }] },
+  ],
+} as unknown as ReviewTaskDetail;
+
+const file: PdfFile = { data: new Uint8Array(), sha256: "sha-main" };
+const anchor: PdfAnchor = {
+  "@context": "http://www.w3.org/ns/anno.jsonld",
+  type: "Annotation",
+  target: { source: { sha256: "sha-main" }, selector: [] },
+};
+const labels = { title: "A trial of 5-FU", cite: "Lecomte 2004" };
+
+describe("reviewEvidence", () => {
+  it("a Source per cited PDF, keyed by its path until its file arrives, then by the file's sha256; none for a source with no PDF", () => {
+    const before = reviewEvidence(doc, detail, { files: {}, anchors: {}, ...labels });
+    expect(before.sources).toEqual([
+      { sha256: "pdfs/p9.pdf", title: "A trial of 5-FU", cite: "Lecomte 2004" },
+      { sha256: "pdfs/p9-supplement.pdf", title: "A trial of 5-FU", cite: "Lecomte 2004" },
+    ]);
+    const after = reviewEvidence(doc, detail, { files: { "pdfs/p9.pdf": file }, anchors: {}, ...labels });
+    expect(after.sources[0]).toEqual({ sha256: "sha-main", title: "A trial of 5-FU", cite: "Lecomte 2004", pdf: file });
+    expect(after.places.find((p) => p.id === "src-0")?.source).toBe("sha-main");
+    expect(after.places.find((p) => p.id === "src-4")?.source).toBe("pdfs/p9-supplement.pdf");
+  });
+
+  it("a Place per cited source, on its PDF page, with its quote and how it lands", () => {
+    const { places } = reviewEvidence(doc, detail, {
+      files: { "pdfs/p9.pdf": file },
+      anchors: { 0: anchor },
+      ...labels,
+    });
+    expect(places.map((p) => p.id)).toEqual(["src-1", "src-0", "src-4", "src-2", "src-5"]);
+    expect(places.find((p) => p.id === "src-0")).toEqual({
+      id: "src-0",
+      source: "sha-main",
+      page: 2,
+      quote: "12 of 40 patients",
+      anchor,
+      resolution: "approximate",
+    });
+    // No anchor: the cited page, or nothing to find.
+    expect(places.find((p) => p.id === "src-1")).toMatchObject({ page: 4, resolution: "page" });
+    expect(places.find((p) => p.id === "src-4")).toMatchObject({ page: 2, resolution: "page" });
+    expect(places.find((p) => p.id === "src-2")).toMatchObject({ page: undefined, resolution: "missing" });
+    expect(places.find((p) => p.id === "src-2")?.anchor).toBeUndefined();
+  });
+
+  it("a Subject per question, linked to its places in the question's order", () => {
+    const evidence = reviewEvidence(doc, detail, { files: {}, anchors: {}, ...labels });
+    expect(evidence.subjects).toEqual([
+      { id: "q-0", text: "12", label: "n_events" },
+      { id: "q-1", text: "cohort", label: "design" },
+      { id: "q-2", text: "No value in extraction", label: "arm" },
+    ]);
+    expect(evidence.links).toEqual([
+      { subject: "q-0", place: "src-1" },
+      { subject: "q-0", place: "src-0" },
+      { subject: "q-0", place: "src-4" },
+      { subject: "q-1", place: "src-2" },
+      { subject: "q-1", place: "src-5" },
+    ]);
+  });
+
+  it("subjects and places map back to their question and source", () => {
+    expect(subjectQuestion(questionSubject(2))).toBe(2);
+    expect(subjectQuestion(undefined)).toBeNull();
+    expect(placeSource(doc, "src-4")).toBe(doc.evidence.sources[4]);
+    expect(placeSource(doc, "src-9")).toBeNull();
+    expect(placeSource(doc, undefined)).toBeNull();
+  });
+});
