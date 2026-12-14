@@ -11,7 +11,7 @@ export const evidenceQuestionsQuery = (topicId: string) =>
 
 export const useEvidenceQuestions = (topicId: string) => useQuery(evidenceQuestionsQuery(topicId));
 
-/** A review route answers 503 `unavailable` until the API's store holds the review. */
+/** A review route answers `unavailable` until the API's store holds the review. */
 export const notServed = (error: unknown) => error instanceof ApiError && error.failure?.code === "unavailable";
 
 export function useSetHold(topicId: string) {

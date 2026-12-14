@@ -61,9 +61,9 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
     expect(markup).toContain("All questions");
-    expect(markup).toContain("No evidence questions yet.");
+    expect(markup).toContain("you claim one to answer it paper by paper.");
     expect(markup).toContain("My queue");
-    expect(markup).toContain("No evidence questions are waiting for you.");
+    expect(markup).toContain("Claim a question in All questions to answer it paper by paper.");
   });
 
   it("says evidence questions are not available yet, with no Try again, when the review routes answer unavailable", () => {

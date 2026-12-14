@@ -476,6 +476,23 @@ describe("QuestionReview", () => {
       </QuestionReview>,
     );
     expect(html).toContain("Reviews are not available yet.");
+    expect(html).not.toContain("Try again");
+  });
+
+  it("keeps Try again when the answers' route fails transiently", async () => {
+    api.unsigned.listAnswers.mockRejectedValue(refusal(500, "internal"));
+    api.unsigned.listGrades.mockResolvedValue([]);
+    const client = served();
+    await client.prefetchQuery(answersQuery("topc:1", "evq:1", "u1"));
+    await client.prefetchQuery(gradesQuery("topc:1", "evq:1", "u1"));
+    const html = render(
+      client,
+      <QuestionReview topicId="topc:1" questionId="evq:1">
+        <PaperStepPage paperId="papr:1" />
+      </QuestionReview>,
+    );
+    expect(html).toContain("Your answers could not be loaded.");
+    expect(html).toContain("Try again");
   });
 });
 
