@@ -3,7 +3,7 @@ import { apiClient } from "@/lib/apiClient";
 import { Prop_Type, type Member, type PropRecord } from "@metacensus/library-api";
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 
-/** A `UserAdmit` prop, which always names its user. */
+/** A `UserAdmit` prop, which the store refuses without its user. */
 export type Admission = PropRecord & { target: { userId: string } };
 
 /**
@@ -17,9 +17,7 @@ export const pendingAdmissions = (
   const memberIds = new Set(members.map((member) => member.id));
   return props.filter(
     (prop): prop is Admission =>
-      prop.type === Prop_Type.UserAdmit &&
-      !!prop.target?.userId &&
-      !memberIds.has(prop.target.userId)
+      prop.type === Prop_Type.UserAdmit && !memberIds.has(prop.target!.userId)
   );
 };
 
