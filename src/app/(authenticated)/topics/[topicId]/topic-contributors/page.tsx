@@ -15,7 +15,6 @@ interface Props {
 
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
-// A member is named, never shown by email.
 const columns: DataTableColumn<TopicMember>[] = [
   { key: "name", header: "Name", value: memberName, sortable: true },
   {

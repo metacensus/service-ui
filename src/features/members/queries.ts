@@ -41,6 +41,5 @@ export const joinMembers = (
     userPending: users[i]?.isPending,
   }));
 
-/** A member's name, or their id while their user is missing or unnamed; never their email. */
 export const memberName = (member: TopicMember): string =>
   member.user?.name || (member.userPending ? "Loading…" : member.id);
