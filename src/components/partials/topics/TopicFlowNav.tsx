@@ -3,6 +3,7 @@
 import Link from "@/components/shared/Link";
 import { usePathname } from "@/lib/next-navigation-compat";
 import { cn } from "@/lib/utils";
+import { useEffect, useRef } from "react";
 import {
   activeStageIndex,
   stageState,
@@ -32,17 +33,29 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
   const active = activeStageIndex(stages, pathname);
   const dashboardHref = `/topics/${topicId}/topic-dashboard`;
   const onDashboard = pathname === dashboardHref;
+  const nav = useRef<HTMLElement>(null);
+
+  // Only the bar scrolls, never the page.
+  useEffect(() => {
+    const bar = nav.current;
+    const current = bar?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!bar || !current) return;
+    const c = current.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    bar.scrollLeft += c.left < b.left ? c.left - b.left : Math.max(c.right - b.right, 0);
+  }, [pathname]);
 
   return (
     <nav
+      ref={nav}
       aria-label="Topic stages"
-      className="mt-6 flex flex-wrap items-center gap-3"
+      className="mt-6 flex items-center gap-3 overflow-x-auto py-1"
     >
       <Link
         href={dashboardHref}
         aria-current={onDashboard ? "page" : undefined}
         className={cn(
-          "rounded-md px-4 py-2 text-xs font-bold transition-colors",
+          "shrink-0 whitespace-nowrap rounded-md px-4 py-2 text-xs font-bold transition-colors",
           STATE_CLASSES[onDashboard ? "current" : "future"]
         )}
       >
@@ -58,7 +71,7 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
                 aria-current={state === "current" ? "page" : undefined}
                 data-state={state}
                 className={cn(
-                  "flex w-full items-center justify-center py-2 pl-4 pr-3 sm:px-6 text-center text-xs font-bold transition-colors hover:brightness-95",
+                  "flex w-full items-center justify-center whitespace-nowrap py-2 pl-4 pr-3 sm:px-6 text-center text-xs font-bold transition-colors hover:brightness-95",
                   STATE_CLASSES[state]
                 )}
                 style={{ clipPath: index === 0 ? CHEVRON_FIRST : CHEVRON }}
