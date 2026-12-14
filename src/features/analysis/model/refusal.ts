@@ -1,8 +1,8 @@
 import { ApiError } from "@metacensus/library-api";
 
 /** What a refusal says beyond its code: the route's `unimplemented`, the
- *  words for anything else, what a submission lacks where the walk can work
- *  it out, and a read's own words for `not_member`. */
+ *  words for anything else, and what a submission lacks where the walk can
+ *  work it out. */
 export type RefusalWords = {
   unavailable: string;
   fallback: string;
@@ -12,9 +12,20 @@ export type RefusalWords = {
 
 const detail = (error: string) => error.replace(/\.$/, "");
 
-/** The route refused the caller, so trying again changes nothing. */
-export const refused = (error: unknown) =>
-  error instanceof ApiError && !!error.failure && error.failure.code !== "unimplemented";
+const FINAL = new Set([
+  "not_member",
+  "not_holder",
+  "submitted",
+  "incomplete",
+  "reason_omitted",
+  "guideline_invalid",
+  "invalid_content",
+]);
+
+/** A failure whose code answers the same however often it is asked; the
+ *  server codes its transient failures too (`internal`, `unavailable`). */
+export const isRefusal = (error: unknown) =>
+  error instanceof ApiError && FINAL.has(error.failure?.code ?? "");
 
 /** A refusal, in words, from its `Failure.code`. */
 export function refusal(error: unknown, { unavailable, fallback, missing = [], notMember }: RefusalWords): string {

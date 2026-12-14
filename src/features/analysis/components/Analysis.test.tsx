@@ -95,6 +95,20 @@ describe("Analysis", () => {
     expect(markup).not.toContain("Try again");
   });
 
+  it("keeps Try again on a transient failure the server codes", () => {
+    useProps.mockReturnValue(loaded([]));
+    useEvidenceQuestions.mockReturnValue({
+      data: undefined,
+      error: new ApiError("GET", "/topic/t1/question", 503, JSON.stringify({ error: "", code: "unavailable" })),
+      isPending: false,
+      isError: true,
+      refetch: vi.fn(),
+    });
+    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    expect(markup).toContain("The evidence questions could not be loaded.");
+    expect(markup).toContain("Try again");
+  });
+
   it("shows the question form in place when there is no question", () => {
     useProps.mockReturnValue(loaded([]));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
