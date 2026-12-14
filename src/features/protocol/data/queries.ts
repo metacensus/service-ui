@@ -11,8 +11,11 @@ import { toSections } from "../model/protocol";
 
 const status = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
 
-/** Every protocol route answers 503 while the API's store holds no protocols. */
-export const unavailable = (error: unknown) => status(error) === 503;
+/** Every protocol route answers 501 or 503 while the API's store holds no protocols. */
+export const unavailable = (error: unknown) => {
+  const code = status(error);
+  return code === 501 || code === 503;
+};
 
 /** A topic's protocol, or `null` when it has none. */
 export const protocolQuery = (topicId: string) =>

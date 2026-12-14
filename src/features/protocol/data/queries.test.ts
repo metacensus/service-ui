@@ -8,6 +8,7 @@ const answered = (status: number) => new ApiError("POST", "/topic/t1/protocol", 
 describe("a protocol route's answer", () => {
   it("of 503 reads as not available yet", () => {
     expect(unavailable(answered(503))).toBe(true);
+    expect(unavailable(answered(501))).toBe(true);
     expect(unavailable(answered(500))).toBe(false);
     expect(saveError(answered(503))).toBe("Saving protocols is not available yet.");
   });

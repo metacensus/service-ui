@@ -1,5 +1,10 @@
 import { ErrorState } from "@metacensus/library-ui";
 
-export const NotAvailable = ({ onRetry }: { onRetry: () => void }) => (
-  <ErrorState onRetry={onRetry}>Protocols are not available yet.</ErrorState>
-);
+/** `subject` is what is not served yet, plural: "Protocols". */
+export const NotAvailable = ({
+  subject = "Protocols",
+  onRetry,
+}: {
+  subject?: string;
+  onRetry: () => void;
+}) => <ErrorState onRetry={onRetry}>{subject} are not available yet.</ErrorState>;
