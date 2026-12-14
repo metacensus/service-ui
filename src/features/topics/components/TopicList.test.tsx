@@ -42,6 +42,8 @@ describe("TopicList", () => {
     expect(html).toContain(new Date("2026-03-04T12:00:00Z").toLocaleDateString());
     expect(html).toContain(">3<");
     expect(html).toContain('<a href="/topics/topic:2/topic-dashboard">Aspirin</a>');
+    expect(html).toContain("Ask to join topic:1");
+    expect(html).toContain("Ask to join topic:2");
     expect(html.match(/—/g)).toHaveLength(2);
   });
 

@@ -4,7 +4,7 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { Button, StatusChip } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SyntheticEvent } from "react";
-import { proposeAdmissionMutation } from "./admissions";
+import { proposeAdmissionMutation, selfAdmission } from "./admissions";
 import { useAdmissions } from "./hooks";
 
 // Inside a table row, a press here is not the row's.
@@ -28,7 +28,7 @@ export function AskToJoin({ topicId }: { topicId: string }) {
         <Button
           variant="secondary"
           disabled={ask.isPending || !canSign}
-          onClick={() => ask.mutate({ userId: self.id, description: `${self.name} asks to join this topic.` })}
+          onClick={() => ask.mutate(selfAdmission(self))}
         >
           Ask to join
         </Button>
@@ -38,6 +38,7 @@ export function AskToJoin({ topicId }: { topicId: string }) {
           {signedWriteError(ask.error)}
         </p>
       )}
+      {/* The layout's notice says once why a device can't sign, not once per row. */}
       {ask.isPending && <SignPrompt signing="your request" />}
     </div>
   );

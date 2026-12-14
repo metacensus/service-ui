@@ -36,6 +36,12 @@ export const admissionCandidates = <U extends { id: string }>(
 
 export type NewAdmission = { userId: string; description: string };
 
+/** A caller's own ask to join, which names them. */
+export const selfAdmission = (self: { id: string; name: string }): NewAdmission => ({
+  userId: self.id,
+  description: `${self.name || self.id} asks to join this topic.`,
+});
+
 /** Proposes admitting `userId`, signed by the caller; the server records the caller as its author. */
 export const proposeAdmissionMutation = (queryClient: QueryClient, topicId: string) =>
   mutationOptions({

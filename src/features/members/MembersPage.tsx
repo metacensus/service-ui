@@ -48,11 +48,12 @@ export function MembersPage({ topicId }: { topicId: string }) {
 }
 
 function Admissions({ topicId }: { topicId: string }) {
-  const { pending, members, isPending, isError, refetch, self, isMember } = useAdmissions(topicId);
+  const { pending, members, isPending, isError, refetch, self, standing } = useAdmissions(topicId);
   const votes = useTopicVotes(topicId);
   const users = useUsers();
   const [proposing, setProposing] = useState(false);
   const [voting, setVoting] = useState<Admission>();
+  const isMember = standing === "member";
 
   const names = new Map((users.data ?? []).map((user) => [user.id, user.name]));
   const nameOf = (userId: string | undefined) => (userId ? names.get(userId) || userId : "");
