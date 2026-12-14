@@ -11,7 +11,9 @@ import type {
 } from "./reviewIndex";
 
 // Review's tasks, from the run's review sets and each paper's result. Every
-// item is a task, `selected` or not, and no task is empty. A row is one the
+// item is a task, `selected` or not, carrying its `selected` and `mandatory`
+// so Review lists them and leaves the candidates behind a toggle; no task is
+// empty. A row is one the
 // Data page shows: a row without children, with its ancestors' cells.
 
 type SetReader = Pick<UnsignedClient, "listReviewSets">;
@@ -105,6 +107,8 @@ function taskHead(task: PaperTask, result: Result) {
   return {
     id: task.id,
     kind: task.item.kind,
+    selected: task.item.selected,
+    mandatory: task.item.mandatory,
     title: task.item.summary || task.item.key,
     source_line: sourceLine(task.item, result),
   };
