@@ -31,11 +31,13 @@ export const changesOf = (before: SpecContent, after: SpecContent): AnalysisSpec
     ...one(Part.Comparator, b?.comparator, a?.comparator),
     ...one(Part.Measure, b?.measure, a?.measure),
     ...one(Part.Derived, b?.includeDerived, a?.includeDerived),
+    ...one(Part.Counts, b?.counts, a?.counts),
     ...keyed(Part.Filter, (f) => f.field, b?.filters, a?.filters),
     ...keyed(Part.Variant, (v) => v.name, bc?.variants, ac?.variants),
     ...keyed(Part.Study, (s) => s.paperId, bc?.studies, ac?.studies),
     ...keyed(Part.Overlap, (o) => o.droppedPaperId, bc?.overlaps, ac?.overlaps),
     ...keyed(Part.Exclusion, (e) => e.paperId, bc?.exclusions, ac?.exclusions),
     ...keyed(Part.Step, (s) => s.step, before.plan, after.plan),
+    ...one(Part.Sandbox, before.sandbox, after.sandbox),
   ];
 };

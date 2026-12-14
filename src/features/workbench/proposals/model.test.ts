@@ -8,7 +8,7 @@ import {
   type AnalysisStep,
 } from "@metacensus/library-api";
 import { applyPatch, draftFor, type SpecContent } from "../spec/model";
-import { changesModel, lineText, linesOf, picked, statusOf, whole } from "./model";
+import { changesModel, lineText, linesOf, picked, statusOf, undoable, whole } from "./model";
 
 const keeps = (field: string, values: string[]): AnalysisFilter => ({ field, operator: AnalysisFilter_Operator.In, values, acts: [] });
 const step = (id: string, model: string): AnalysisStep => ({ step: id, call: "pool", params: [{ name: "model", value: model }], why: "" });
@@ -76,5 +76,17 @@ describe("a proposal's status", () => {
     expect(statusOf(2, 4, undefined)).toBe("superseded");
     expect(statusOf(2, 4, "applied")).toBe("applied");
     expect(statusOf(4, 4, "dismissed")).toBe("dismissed");
+  });
+});
+
+describe("an Apply's Undo", () => {
+  it("stands while the revision it wrote is the latest", () => {
+    expect(undoable(3, 3)).toBe(true);
+    expect(undoable(2, 3)).toBe(false);
+  });
+
+  it("is never offered by an Apply on an unsaved spec, so undoing the older of two cannot drop the newer", () => {
+    expect(undoable(undefined, undefined)).toBe(false);
+    expect(undoable(undefined, 3)).toBe(false);
   });
 });

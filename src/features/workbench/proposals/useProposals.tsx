@@ -6,7 +6,7 @@ import type { Proposed } from "../shell/section";
 import { changesOf } from "../spec/changes";
 import { contentOf, type SpecContent, type SpecPatch } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
-import { changesModel, linesOf, picked, statusOf, whole, type Marks } from "./model";
+import { changesModel, linesOf, picked, statusOf, undoable, whole, type Marks } from "./model";
 import { ProposalBlock } from "./ProposalBlock";
 
 /** How long the controls an Apply wrote flash in the member's colour, in ms. */
@@ -77,7 +77,7 @@ export function useProposals(chat: ChatThread, spec: SpecHandle): {
 
   const block = (reply: Proposal, index: number) => {
     const done = acted.get(index);
-    const undoable = done?.status === "applied" && done.revision === spec.latest?.revision;
+    const canUndo = done?.status === "applied" && undoable(done.revision, spec.latest?.revision);
     return (
       <ProposalBlock
         effect={reply.effect}
@@ -99,7 +99,7 @@ export function useProposals(chat: ChatThread, spec: SpecHandle): {
             note: changesModel(ticked) ? CONFIRM_THEN_RUN : undefined,
           }))
         }
-        onUndo={undoable ? () => void write(index, whole(done.previous), () => undefined) : undefined}
+        onUndo={canUndo ?() => void write(index, whole(done.previous), () => undefined) : undefined}
         onDismiss={() => act(index, { status: "dismissed" })}
         onRestore={() => act(index, undefined)}
       />

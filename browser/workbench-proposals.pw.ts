@@ -1,7 +1,7 @@
 import { AnalysisMeasure_Kind, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import type { AgentReply } from "../src/features/workbench/chat/seam";
-import { createFake } from "../src/features/workbench/fake/fake";
+import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
+import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { CONFIRM_THEN_RUN } from "../src/features/workbench/proposals/useProposals";
 import { yourDataFixture } from "../src/features/workbench/your-data/fixtures";
@@ -10,23 +10,21 @@ import { axe, expect, test } from "./app";
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
 const EFFECT = "Keeps all three studies poolable; leaves none out.";
-const MEASURE: AgentReply = {
-  kind: "proposal",
-  patch: { selection: { measure: AnalysisMeasure_Kind.RiskRatio, includeDerived: true } },
-  effect: EFFECT,
+const AS2 = yourDataFixture().specs.filter((s) => s.id === "as2").at(-1)!;
+const MEASURE: AgentMessage = {
+  text: EFFECT,
+  proposal: proposalOver(AS2, { selection: { measure: AnalysisMeasure_Kind.RiskRatio, includeDerived: true } }),
 };
-const STEP: AgentReply = {
-  kind: "proposal",
-  patch: { plan: [{ step: "s1", call: "pool", params: [{ name: "model", value: "fixed" }], why: "The studies agree." }] },
-  effect: "Pools the same three studies; leaves none out.",
+const STEP: AgentMessage = {
+  text: "Pools the same three studies; leaves none out.",
+  proposal: proposalOver(AS2, { plan: [{ step: "s1", call: "pool", params: [{ name: "model", value: "fixed" }], why: "The studies agree." }] }),
 };
 
 /** Opens as2 with the agent scripted to answer each message with one proposal, and asks for the first. */
-async function open(page: Page, script: AgentReply[] = [MEASURE]) {
-  await page.addInitScript((s) => ((window as { workbenchScript?: AgentReply[][] }).workbenchScript = s), script.map((reply) => [reply]));
+async function open(page: Page, script: AgentMessage[] = [MEASURE]) {
   // The result in view names its studies' papers.
   await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
-  const fake = createFake({ fixture: yourDataFixture() });
+  const fake = createFake({ fixture: yourDataFixture(), replies: script.map((reply) => [reply]) });
   await serveFake(page, fake);
   await page.goto("/topics/t1/topic-workbench/as2");
   const chat = page.getByRole("complementary", { name: "Stats agent" });
@@ -199,6 +197,7 @@ test.describe("under reduced motion", () => {
     const chat = page.getByRole("complementary", { name: "Stats agent" });
     await chat.getByRole("textbox", { name: "Message the agent" }).fill("And the measure?");
     await chat.getByRole("button", { name: "Send" }).click();
+    await expect(block).toHaveCount(2);
     await block.last().getByRole("button", { name: "Apply", exact: true }).click();
     await expect(yourData.locator("[data-applied]").first()).toHaveCSS("animation-name", "none");
   });
