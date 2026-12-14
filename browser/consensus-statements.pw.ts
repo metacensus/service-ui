@@ -33,12 +33,6 @@ test("a drag past the statement's edge highlights the words it selected, whateve
   await page.route(`${origin}${api}/topic/t1/prop`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(props) })
   );
-  await page.route(`${origin}${api}/topic/t1/member`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [{ id: "u1" }] }) })
-  );
-  await page.route(`${origin}${api}/user/u1`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "u1", name: "Ada", email: "ada@example.org", country: "GB" }) })
-  );
   await page.route(`${origin}${api}/topic/t1/vote*`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(votes) })
   );
