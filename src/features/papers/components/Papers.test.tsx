@@ -94,6 +94,7 @@ describe("the papers list", () => {
     expect(markup).toContain("Cannabis and sleep");
     expect(markup).toContain("Jane Smith");
     expect(markup).toContain("DOI 10.1/b1 · PMID 31452104");
+    expect(markup).toContain("Search papers.");
     expect(markup).toContain("No screening proposed");
   });
 
