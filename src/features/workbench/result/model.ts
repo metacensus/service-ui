@@ -19,13 +19,14 @@ export type Values = ReadonlyMap<string, string>;
 
 export const valuesOf = (analysis: Analysis): Values => new Map((analysis.receipt?.values ?? []).map((v) => [v.ref, v.value]));
 
-/** A recorded value as the app writes it: to two places, or two significant
- *  figures under 0.01, and a whole number as printed. */
+/** A number as the app writes it: to two places, or two significant figures under 0.01. */
+export const formatNumber = (n: number) => (n === 0 ? "0" : Math.abs(n) < 0.01 ? n.toPrecision(2) : n.toFixed(2));
+
+/** A recorded value as the app writes it: as `formatNumber`, and a whole number as printed. */
 export function formatValue(printed: string): string {
   const n = Number(printed);
-  if (printed === "" || !Number.isFinite(n)) return printed;
-  if (!printed.includes(".") || n === 0) return printed;
-  return Math.abs(n) < 0.01 ? n.toPrecision(2) : n.toFixed(2);
+  if (printed === "" || !Number.isFinite(n) || !printed.includes(".")) return printed;
+  return formatNumber(n);
 }
 
 /** The value a reference names, formatted; a dash for one the receipt lacks. */
@@ -42,6 +43,9 @@ export const MEASURES: Record<AnalysisMeasure_Kind, { name: string; short: strin
   [AnalysisMeasure_Kind.OddsRatio]: { name: "Odds ratio", short: "OR", log: true, none: 1 },
   [AnalysisMeasure_Kind.RiskRatio]: { name: "Risk ratio", short: "RR", log: true, none: 1 },
 };
+
+/** The caution the app adds when the last fit's plan was set after a result was seen. */
+export const AFTER_RESULT_SEEN = "This plan was set after a result was seen.";
 
 export const CAUTIONS: Record<AnalysisCaution_Kind, string> = {
   [AnalysisCaution_Kind.Unspecified]: "A caution the app cannot name.",

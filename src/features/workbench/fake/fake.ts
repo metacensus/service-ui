@@ -8,7 +8,7 @@ import {
   type AnalysisSpecUpdateRequest,
 } from "@metacensus/library-api";
 import { latestSpecs, outcome, sampleFixture, TOPIC, type AnalysisOptions, type AnalysisState, type Fixture } from "./fixtures";
-import { previewOf } from "./preview";
+import { previewOf, studiesOf } from "./preview";
 
 export type FakeResponse = { status: number; body: unknown };
 
@@ -18,8 +18,8 @@ export type Fake = {
   handle(method: string, url: string, body?: unknown): FakeResponse | undefined;
   state(): Fixture;
   /** Ends an analysis still `Running` in `state`, as its worker would post it:
-   *  the one `id` names, else the latest. A `Complete` one pools its revision's
-   *  studies unless `options` names the papers. */
+   *  the one `id` names, else the latest. A `Complete` one pools the studies
+   *  its revision's preview counts, unless `options` names them. */
   finish(state: Exclude<AnalysisState, "Running">, options?: AnalysisOptions & { id?: string }): Analysis;
 };
 
@@ -165,13 +165,11 @@ export function createFake({ fixture = sampleFixture(), unavailable = false }: F
     const running = analyses.filter((a) => a.status === Analysis_Status.Running && (!id || a.id === id)).at(-1);
     if (!running) throw new Error(`no analysis${id ? ` ${id}` : ""} is running`);
     const spec = revisions(running.analysisSpecId).find((s) => s.revision === running.specRevision);
-    const left = new Set(spec?.comparability?.exclusions.map((e) => e.paperId));
-    const studies = spec?.comparability?.studies.map((s) => s.paperId).filter((paperId) => !left.has(paperId));
-    const papers = options.papers ?? (studies?.length ? studies : undefined);
+    const studies = options.studies ?? (spec && studiesOf(spec, fixture.runs, fixture.results));
     const finished: Analysis = {
       ...running,
       recorded: new Date().toISOString(),
-      ...outcome(state, { ...options, papers, specRevision: running.specRevision }),
+      ...outcome(state, { ...options, studies, specRevision: running.specRevision }),
     };
     analyses[analyses.indexOf(running)] = finished;
     return finished;

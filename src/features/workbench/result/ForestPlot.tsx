@@ -22,6 +22,8 @@ export type ForestPlotProps = {
   scale: ForestScale;
   /** The rows' keys top to bottom, which two plots can share; `rows`' own order when unset. */
   order?: readonly string[];
+  /** How the readout and the table write a value; as JavaScript prints it when unset. */
+  format?: (value: number) => string;
 };
 
 const drawn = (row: ForestRow): row is Extract<ForestRow, { estimate: number }> => !("leftOut" in row);
@@ -42,11 +44,12 @@ const LEFT = 240;
 /** A label short enough for the plot's left margin; the readout and the table carry it whole. */
 const short = (label: string, most = 32) => (label.length > most ? `${label.slice(0, most - 1)}…` : label);
 
-const words = (label: string, { estimate, lower, upper }: { estimate: number; lower: number; upper: number }) =>
-  `${label}: ${estimate} (95% CI ${lower} to ${upper})`;
+
 
 /** A forest plot: a row per study with its estimate and interval, its marker sized by weight, the pooled estimate as a diamond, and a dashed line at no effect. */
-export function ForestPlot({ label, measure, rows, pooled, scale: shared, order }: ForestPlotProps) {
+export function ForestPlot({ label, measure, rows, pooled, scale: shared, order, format = String }: ForestPlotProps) {
+  const words = (label: string, { estimate, lower, upper }: ForestEstimate) =>
+    `${label}: ${format(estimate)} (95% CI ${format(lower)} to ${format(upper)})`;
   const byKey = new Map(rows.map((row) => [row.key, row]));
   const ordered = (order ?? rows.map((r) => r.key)).flatMap((key) => byKey.get(key) ?? []);
   const keys = [...ordered.map((r) => r.key), ...(pooled ? [POOLED] : [])];
@@ -75,9 +78,9 @@ export function ForestPlot({ label, measure, rows, pooled, scale: shared, order 
             {[...ordered, ...(pooled ? [{ key: POOLED, ...pooled }] : [])].map((row) => (
               <tr key={row.key}>
                 <td>{row.label}</td>
-                <td>{drawn(row) ? row.estimate : "left out"}</td>
-                <td>{drawn(row) ? `${row.lower} to ${row.upper}` : ""}</td>
-                <td>{drawn(row) && row.weight !== undefined ? row.weight : ""}</td>
+                <td>{drawn(row) ? format(row.estimate) : "left out"}</td>
+                <td>{drawn(row) ? `${format(row.lower)} to ${format(row.upper)}` : ""}</td>
+                <td>{drawn(row) && row.weight !== undefined ? format(row.weight) : ""}</td>
               </tr>
             ))}
           </tbody>

@@ -19,7 +19,8 @@ export type RunButtonProps = {
   onStarted: (analysis: Analysis) => void;
 };
 
-const failure = (error: unknown) =>
+/** Why a run did not start, for the member. */
+export const runFailure = (error: unknown) =>
   error instanceof ApiError && error.failure?.code === "unconfirmed"
     ? "This revision is no longer confirmed. Confirm the studies again to run them."
     : "The run could not start. Try again.";
@@ -58,7 +59,7 @@ export function RunButton({ topicId, confirmation, onStarted }: RunButtonProps) 
         }),
       );
     } catch (caught) {
-      setError(failure(caught));
+      setError(runFailure(caught));
     } finally {
       setStarting(false);
     }

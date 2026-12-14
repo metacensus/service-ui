@@ -41,8 +41,15 @@ describe("the result", () => {
     const html = markup({});
     for (const tab of ["Forest", "Heterogeneity", "Leave one out", "Data"]) expect(html).toContain(`>${tab}<`);
     expect(html).toContain('aria-label="Forest plot"');
-    expect(html).toContain("Paper paper-1: 1.8 (95% CI 1.1 to 2.9)");
-    expect(html).toContain("Pooled: 1.8 (95% CI 1.3 to 2.4)");
+    expect(html).toContain("Paper paper-1: 1.80 (95% CI 1.10 to 2.90)");
+    expect(html).toContain("Pooled: 1.80 (95% CI 1.30 to 2.40)");
+  });
+
+  it("cautions a result whose last plan was set after a result was seen", () => {
+    const receipt = complete!.receipt!;
+    const seen = { ...complete!, receipt: { ...receipt, fits: [{ ...receipt.fits[0]!, afterResultSeen: true }] } };
+    expect(markup({ analysis: seen })).toContain("This plan was set after a result was seen.");
+    expect(markup({})).not.toContain("after a result was seen");
   });
 
   it("says why the studies are not poolable and what would unblock them, with no plot or tabs", () => {

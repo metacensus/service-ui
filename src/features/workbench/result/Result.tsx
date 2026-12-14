@@ -10,11 +10,13 @@ import type { ShelfState } from "../shelf/useShelf";
 import { ForestPlot, forestScale, type ForestEstimate, type ForestRow } from "./ForestPlot";
 import { Headline } from "./Headline";
 import {
+  AFTER_RESULT_SEEN,
   CAUTIONS,
   MEASURES,
   NOT_POOLABLE,
   cellText,
   findingsOf,
+  formatNumber,
   modelOf,
   reading,
   resolve,
@@ -72,6 +74,7 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
           rows={rows}
           pooled={pooled}
           scale={forestScale(rows, pooled, measure.log ? "log" : "linear", measure.none)}
+          format={formatNumber}
         />
       );
     }
@@ -130,6 +133,10 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
     view.member,
   ].filter(Boolean);
   const tabs = tabsOf(findings);
+  const warnings = [
+    ...cautions.map((caution) => CAUTIONS[caution]),
+    ...(analysis.receipt?.fits.at(-1)?.afterResultSeen ? [AFTER_RESULT_SEEN] : []),
+  ];
   return (
     <>
       <p className="flex flex-wrap items-center gap-3 text-sm">
@@ -162,11 +169,11 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
           <p>{reading(narrative, values)}</p>
         </Prose>
       )}
-      {cautions.length > 0 && (
+      {warnings.length > 0 && (
         <Notice tone="alert" title="Cautions">
           <ul>
-            {cautions.map((caution) => (
-              <li key={caution}>{CAUTIONS[caution]}</li>
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
             ))}
           </ul>
         </Notice>

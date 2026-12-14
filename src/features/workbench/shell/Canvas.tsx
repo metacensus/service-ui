@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Analysis_Status, ApiError, type Analysis } from "@metacensus/library-api";
+import { Analysis_Status, ApiError } from "@metacensus/library-api";
 import { ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
 import ModelSteps from "../model-steps/ModelSteps";
@@ -33,12 +33,9 @@ const failure = (error: unknown) =>
 const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; chat: SectionChat }) => {
   const { view } = spec;
   const shelf = useShelf(topicId, spec.latest?.id);
-  const [planShown, setPlanShown] = useState(false);
-  const folded = shelf.selected?.status === Analysis_Status.Complete && !planShown;
-  const started = (analysis: Analysis) => {
-    shelf.add(analysis);
-    setPlanShown(false);
-  };
+  // The result the plan was opened beside; another result in view folds it again.
+  const [planShownFor, setPlanShownFor] = useState<string>();
+  const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
   return (
     <section aria-label="Canvas" className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-8 py-6">
       <h1 className="text-2xl font-semibold">{view?.content.question || "New exploration"}</h1>
@@ -47,7 +44,7 @@ const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; ch
         <>
           <Shelf topicId={topicId} view={view} spec={spec} chat={chat} shelf={shelf} />
           {folded ? (
-            <PlanFold content={view.content} onShow={() => setPlanShown(true)} />
+            <PlanFold content={view.content} onShow={() => setPlanShownFor(shelf.selected?.id)} />
           ) : (
             <div className="grid grid-cols-2 gap-8">
               <YourData topicId={topicId} view={view} spec={spec} chat={chat} />
@@ -59,7 +56,7 @@ const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; ch
             view={view}
             spec={spec}
             chat={chat}
-            footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} onStarted={started} />}
+            footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} onStarted={shelf.add} />}
           />
           <Result topicId={topicId} view={view} spec={spec} chat={chat} shelf={shelf} />
         </>

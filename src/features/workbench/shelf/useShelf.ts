@@ -30,14 +30,23 @@ export function useShelf(topicId: string, analysisSpecId: string | undefined): S
   const fresh = new Map(polled.flatMap((q) => (q.data ? [[q.data.id, q.data] as const] : [])));
   const analyses = listed.map((a) => fresh.get(a.id) ?? a);
 
+  // An analysis that has ended goes back into the topic's list, which other readers share.
+  const ended = polled.flatMap((q) => (q.data && !isRunning(q.data) ? [q.data] : []));
+  const endedIds = ended.map((a) => a.id).join(" ");
+  useEffect(() => {
+    if (ended.length === 0) return;
+    const by = new Map(ended.map((a) => [a.id, a]));
+    queryClient.setQueryData(analysesQuery(topicId).queryKey, (old) => old?.map((a) => by.get(a.id) ?? a));
+  }, [endedIds]);
+
   const [chosen, setChosen] = useState<string>();
   const [pending, setPending] = useState<string>();
-  const ended = pending !== undefined && analyses.some((a) => a.id === pending && !isRunning(a));
+  const pendingEnded = pending !== undefined && analyses.some((a) => a.id === pending && !isRunning(a));
   useEffect(() => {
-    if (!ended) return;
+    if (!pendingEnded) return;
     setChosen(pending);
     setPending(undefined);
-  }, [ended, pending]);
+  }, [pendingEnded, pending]);
 
   return {
     analyses,

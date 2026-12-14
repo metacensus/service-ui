@@ -40,8 +40,8 @@ export type AnalysisOptions = {
   specRevision?: number;
   recorded?: string;
   error?: string;
-  /** The papers a `Complete` analysis pools, `POOLED_PAPERS` by default. */
-  papers?: readonly string[];
+  /** The studies a `Complete` analysis pools, each a paper and its row; `POOLED_PAPERS`' first rows by default. */
+  studies?: readonly { paperId: string; rowId: string }[];
 };
 
 export const RECORDED = "2026-01-01T12:00:00Z";
@@ -109,13 +109,13 @@ const receipt = (specRevision: number, values: { ref: string; value: string }[])
   values,
 });
 
-/** A `Complete` analysis's receipt and findings over `papers`: the pooled
+/** A `Complete` analysis's receipt and findings over `studies`: the pooled
  *  estimate with a row per study, the heterogeneity, a leave-one-out table and
  *  the narrative, each caution as the server's rules would set it. */
-const complete = (papers: readonly string[], specRevision: number): Pick<Analysis, "receipt" | "findings"> => {
-  const rows = papers.map((paperId, i) => {
+const complete = (studies: NonNullable<AnalysisOptions["studies"]>, specRevision: number): Pick<Analysis, "receipt" | "findings"> => {
+  const rows = studies.map(({ paperId, rowId }, i) => {
     const [estimate, lower, upper, weight] = STUDY_VALUES[i % STUDY_VALUES.length]!;
-    return { paperId, rowId: `${paperId}-0`, estimate, lower, upper, weight };
+    return { paperId, rowId, estimate, lower, upper, weight };
   });
   const values = [
     value("s1/estimate", "1.8"),
@@ -134,7 +134,7 @@ const complete = (papers: readonly string[], specRevision: number): Pick<Analysi
       value(`s1/loo_ci95_upper/${row.rowId}`, "2.6"),
     ]),
   ];
-  const cautions = papers.length < 5 ? [AnalysisCaution_Kind.FewerThanFiveStudies] : [];
+  const cautions = studies.length < 5 ? [AnalysisCaution_Kind.FewerThanFiveStudies] : [];
   return {
     receipt: receipt(specRevision, values),
     findings: [
@@ -217,7 +217,7 @@ export const outcome = (state: AnalysisState, options: AnalysisOptions): Pick<An
     case "NotPoolable":
       return { status: Analysis_Status.Complete, error: "", receipt: receipt(specRevision, []), findings: [notPoolable] };
     case "Complete":
-      return { status: Analysis_Status.Complete, error: "", ...complete(options.papers ?? POOLED_PAPERS, specRevision) };
+      return { status: Analysis_Status.Complete, error: "", ...complete(options.studies ?? POOLED_PAPERS.map((paperId) => ({ paperId, rowId: `${paperId}-0` })), specRevision) };
   }
 };
 

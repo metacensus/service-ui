@@ -46,7 +46,7 @@ test("Run starts the confirmed revision, its tab runs on the shelf, and the resu
   await expect(result.getByText("Result 1 · random_effects · k = 3 · rev 1 · u1")).toBeVisible();
   await expect(result.getByText("Fewer than five studies were pooled.")).toBeVisible();
   await expect(result.getByRole("group", { name: "Forest plot" })).toBeVisible();
-  await expect(result.getByRole("img", { name: `${TITLES.p1}: 1.8 (95% CI 1.1 to 2.9)` })).toBeVisible();
+  await expect(result.getByRole("img", { name: `${TITLES.p1}: 1.80 (95% CI 1.10 to 2.90)` })).toBeVisible();
   await expect(result.getByRole("tab")).toHaveText(["Forest", "Heterogeneity", "Leave one out", "Data"]);
   expect((await axe(page).analyze()).violations).toEqual([]);
 

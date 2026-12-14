@@ -1,10 +1,11 @@
+import { ApiError } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { FixtureBuilder } from "../fake/fixtures";
 import { inView } from "../shelf/useShelf";
 import { shelfTabs, ShelfView } from "../shelf/Shelf";
 import { RunBlockView } from "./RunBlock";
-import { RunButtonView } from "./RunButton";
+import { runFailure, RunButtonView } from "./RunButton";
 
 const [complete, failed, running] = new FixtureBuilder()
   .spec("s", { revision: 2 })
@@ -36,6 +37,12 @@ describe("Run", () => {
     const html = renderToStaticMarkup(<RunButtonView sandbox={undefined} starting={false} error={undefined} onRun={vi.fn()} />);
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Run<\/button>/);
     expect(html).toContain("Choose a sandbox");
+  });
+
+  it("asks for the studies to be confirmed again when the revision is no longer confirmed", () => {
+    const unconfirmed = new ApiError("POST", "/api/topic/t1/analysis", 409, JSON.stringify({ error: "No member has confirmed this revision.", code: "unconfirmed" }));
+    expect(runFailure(unconfirmed)).toBe("This revision is no longer confirmed. Confirm the studies again to run them.");
+    expect(runFailure(new ApiError("POST", "/api/topic/t1/analysis", 500, "{}"))).toBe("The run could not start. Try again.");
   });
 });
 
