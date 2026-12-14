@@ -1,7 +1,7 @@
 import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import type { AgentReply } from "../src/features/workbench/chat/seam";
-import { createFake } from "../src/features/workbench/fake/fake";
+import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
+import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { SPEC, TITLES, studiesFixture } from "../src/features/workbench/studies/fixtures";
 import { axe, expect, test } from "./app";
@@ -9,13 +9,12 @@ import { axe, expect, test } from "./app";
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
 /** Changes the model's one step and puts back p3, which the agent left out. */
-const PROPOSAL: AgentReply = {
-  kind: "proposal",
-  patch: {
+const PROPOSAL: AgentMessage = {
+  text: "Pools four studies with a fixed effect.",
+  proposal: proposalOver(studiesFixture().specs.filter((s) => s.id === SPEC).at(-1)!, {
     plan: [{ step: "s1", call: "pool", params: [{ name: "model", value: "fixed" }], why: "The studies agree." }],
     comparability: { exclusions: [] },
-  },
-  effect: "Pools four studies with a fixed effect.",
+  }),
 };
 
 const paper = (id: string, title: string): PaperSigned => ({
@@ -27,11 +26,10 @@ const paper = (id: string, title: string): PaperSigned => ({
 
 /** Opens the studies fixture's spec with the agent scripted to answer with the proposal, and asks for it. */
 async function open(page: Page) {
-  await page.addInitScript((s) => ((window as { workbenchScript?: AgentReply[][] }).workbenchScript = s), [[PROPOSAL]]);
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(TITLES).map(([id, title]) => paper(id, title)) }) }),
   );
-  await serveFake(page, createFake({ fixture: studiesFixture() }));
+  await serveFake(page, createFake({ fixture: studiesFixture(), replies: [[PROPOSAL]] }));
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
   const steps = page.getByRole("region", { name: "Agent's model" });
   const studies = page.getByRole("region", { name: "Studies" });

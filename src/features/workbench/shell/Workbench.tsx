@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { AnalysisSpec } from "@metacensus/library-api";
+import { apiClient } from "@/lib/apiClient";
 import { Chat } from "../chat/Chat";
-import { appAgent, type Agent } from "../chat/seam";
+import { specMessages } from "../chat/seam";
 import { ChatThread } from "../chat/thread";
 import { startTarget, type Sandbox } from "../entry/model";
 import { analysesQuery } from "../entry/useExplorations";
@@ -23,16 +24,21 @@ export const specTarget = (topicId: string, analysisSpecId: string, sandbox: San
     search: { sandbox },
   }) as const;
 
-export type WorkbenchProps = { topicId: string; sandbox?: Sandbox; agent?: Agent } & (
+export type WorkbenchProps = { topicId: string; sandbox?: Sandbox } & (
   | { analysisSpecId: string }
   | { runId: string }
 );
 
 /** The Workbench: the chat with the agent on the left, open until the member
  *  folds it, and the member's canvas on the right. */
-const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: WorkbenchProps) => {
+const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
   const navigate = useNavigate();
-  const [chat] = useState(() => new ChatThread(given ?? appAgent()));
+  const specId = "analysisSpecId" in at ? at.analysisSpecId : undefined;
+  const [chat] = useState(() => new ChatThread(specId === undefined ? undefined : specMessages(apiClient.unsigned, topicId, specId)));
+  useEffect(() => {
+    chat.open();
+    return chat.close;
+  }, [chat]);
   const [folded, setFolded] = useState(false);
   const source: SpecSource =
     "analysisSpecId" in at
@@ -45,10 +51,8 @@ const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: Workbench
   const spec = useSpec(source);
   const proposals = useProposals(chat, spec);
   const analyses = useQuery(analysesQuery(topicId));
-  const specId = "analysisSpecId" in at ? at.analysisSpecId : undefined;
   const sandbox = sandboxInView(analyses.data ?? [], specId, address);
 
-  chat.spec = spec.view;
   const sectionChat: SectionChat = {
     fill: (text) => {
       setFolded(false);

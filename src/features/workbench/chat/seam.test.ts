@@ -1,67 +1,135 @@
-import { describe, expect, it } from "vitest";
-import { NOT_CONNECTED, notConnectedAgent, scriptedAgent, type AgentReply, type MemberMessage } from "./seam";
-import { ChatThread, withReplies, type Entry } from "./thread";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AnalysisMessage_Role, type AnalysisMessage } from "@metacensus/library-api";
+import { codedFailure } from "@/test/codedFailure";
+import { proposalOver, sampleFixture } from "../fake/fixtures";
+import { NOT_CONNECTED, replyOf, specMessages, type Messages } from "./seam";
+import { POLL_MS } from "../run/query";
+import { ChatThread, NOT_READ, NOT_SAVED, NOT_SENT, PENDING } from "./thread";
 
-const context = { spec: undefined };
+const URL = "/api/topic/t1/analysis-spec/as1/message";
+const message = (seq: number, role: AnalysisMessage_Role, text: string, more: Partial<AnalysisMessage> = {}): AnalysisMessage => ({
+  topicId: "t1",
+  analysisSpecId: "as1",
+  seq,
+  role,
+  userId: role === AnalysisMessage_Role.Member ? "u1" : "",
+  text,
+  ...more,
+});
+const mine = (seq: number, text: string) => message(seq, AnalysisMessage_Role.Member, text);
+const agents = (seq: number, text: string, more?: Partial<AnalysisMessage>) => message(seq, AnalysisMessage_Role.Agent, text, more);
+const said = (text: string) => ({ from: "agent", reply: { kind: "text", text } });
+
+/** Messages over a server that holds `held`, answering each list from its `after`. */
+const server = (held: AnalysisMessage[] = []) => {
+  const list = vi.fn(async (after: number) => held.filter((m) => m.seq > after));
+  const send = vi.fn(async ({ text }: { text: string }) => {
+    const sent = mine(held.length + 1, text);
+    held.push(sent);
+    return sent;
+  });
+  return { held, messages: { list, send } satisfies Messages };
+};
 
 describe("the chat seam", () => {
-  it("answers every message, until a chat route exists, that the agent is not connected", async () => {
-    expect(await notConnectedAgent.reply({ text: "Hello" }, context)).toEqual([{ kind: "text", text: NOT_CONNECTED }]);
+  it("draws an agent's proposal as its whole update, an about as an explanation, and the rest as text", () => {
+    const spec = sampleFixture().specs[0]!;
+    const proposal = proposalOver(spec, { question: "Q" });
+    expect(replyOf(agents(2, "Renames it.", { proposal }))).toMatchObject({ kind: "proposal", effect: "Renames it.", patch: { question: "Q", plan: spec.plan } });
+    expect(replyOf(agents(2, "Because…", { about: { analysisId: "", step: "", ref: "", quote: "Odds ratio" } }))).toEqual({
+      kind: "explanation",
+      quote: { element: "Canvas", text: "Odds ratio" },
+      text: "Because…",
+    });
+    expect(replyOf(agents(2, "Hello"))).toEqual({ kind: "text", text: "Hello" });
   });
 
-  it("plays a script in order, and answers nothing once it runs out", async () => {
-    const proposal: AgentReply = { kind: "proposal", patch: { question: "Q" }, effect: "Renames the exploration." };
-    const agent = scriptedAgent([[{ kind: "text", text: "One" }], [proposal]]);
-    expect(await agent.reply({ text: "a" }, context)).toEqual([{ kind: "text", text: "One" }]);
-    expect(await agent.reply({ text: "b" }, context)).toEqual([proposal]);
-    expect(await agent.reply({ text: "c" }, context)).toEqual([]);
-  });
-
-  it("adds replies to the thread and sends a fill to the composer", () => {
-    const thread: Entry[] = [{ from: "member", text: "Explain" }];
-    const explanation: AgentReply = { kind: "explanation", quote: { element: "Measure", text: "Odds ratio" }, text: "Because…" };
-    const next = withReplies(thread, [explanation, { kind: "fill", text: "Use a risk ratio" }]);
-    expect(next.thread).toEqual([...thread, { from: "agent", reply: explanation }]);
-    expect(next.fill).toBe("Use a risk ratio");
+  it("sends an Explain this's quote as the message's about", async () => {
+    const sendAnalysisMessage = vi.fn(async () => mine(1, "x"));
+    const messages = specMessages({ sendAnalysisMessage, listAnalysisMessages: vi.fn() }, "t1", "as1");
+    await messages.send({ text: "Explain this: “1.8”", quote: { element: "Study 1", text: "1.8" } });
+    expect(sendAnalysisMessage).toHaveBeenCalledWith({
+      topicId: "t1",
+      analysisSpecId: "as1",
+      text: "Explain this: “1.8”",
+      about: { analysisId: "", step: "", ref: "", quote: "1.8" },
+    });
   });
 });
 
 describe("the chat thread", () => {
-  it("fills the composer without sending anything", () => {
-    const chat = new ChatThread(notConnectedAgent);
-    chat.fill("Why random effects?");
-    expect(chat.getState()).toEqual({ thread: [], composer: "Why random effects?" });
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("lists the spec's messages by seq, each by its role", async () => {
+    const { messages } = server([mine(1, "Pool?"), agents(2, "Yes.")]);
+    const chat = new ChatThread(messages);
+    chat.open();
+    await vi.runOnlyPendingTimersAsync();
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "Pool?" }, said("Yes.")]);
+    chat.close();
   });
 
-  it("sends an element's quote to the agent, and its answer arrives in the thread quoting it", async () => {
-    const asked: MemberMessage[] = [];
-    const quote = { element: "Step s1", text: "pool(model=random_effects)" };
-    const chat = new ChatThread({
-      reply: async (message) => {
-        asked.push(message);
-        return message.quote ? [{ kind: "explanation", quote: message.quote, text: "It allows for differences between studies." }] : [];
-      },
-    });
-    await chat.explain(quote);
-    expect(asked).toEqual([{ text: "Explain this: “pool(model=random_effects)”", quote }]);
-    expect(chat.getState().thread).toEqual([
-      { from: "member", text: "Explain this: “pool(model=random_effects)”" },
-      { from: "agent", reply: { kind: "explanation", quote, text: "It allows for differences between studies." } },
-    ]);
+  it("shows a sent message at once, pending, and reads again after it until the agent answers", async () => {
+    const { held, messages } = server();
+    const chat = new ChatThread(messages);
+    chat.open();
+    await vi.runOnlyPendingTimersAsync();
+    const sent = chat.send("Pool?");
+    expect(chat.getState()).toEqual({ thread: [{ from: "member", text: "Pool?" }, said(PENDING)], composer: "" });
+    await sent;
+
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(messages.list).toHaveBeenLastCalledWith(0);
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "Pool?" }, said(PENDING)]);
+
+    held.push(agents(2, "Three can."));
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(messages.list).toHaveBeenLastCalledWith(1);
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "Pool?" }, said("Three can.")]);
+
+    const reads = messages.list.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(POLL_MS * 3);
+    expect(messages.list).toHaveBeenCalledTimes(reads);
+    chat.close();
   });
 
-  it("sends the member's message, clears the composer, and sends nothing empty", async () => {
-    const chat = new ChatThread(notConnectedAgent);
+  it("keeps the not-connected line on a 501 or 503, and leaves the thread empty when only the first read meets one", async () => {
+    for (const status of [501, 503]) {
+      const failure = codedFailure("POST", URL, status, status === 501 ? "unimplemented" : "unavailable");
+      const chat = new ChatThread({ list: () => Promise.reject(failure), send: () => Promise.reject(failure) });
+      chat.open();
+      await vi.runOnlyPendingTimersAsync();
+      expect(chat.getState().thread).toEqual([]);
+      await chat.send("Hello");
+      expect(chat.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_CONNECTED)]);
+    }
+  });
+
+  it("shows the error state on any other failure, to send or to read", async () => {
+    const failure = codedFailure("POST", URL, 409, "sandbox_required");
+    const sending = new ChatThread({ list: async () => [], send: () => Promise.reject(failure) });
+    await sending.send("Hello");
+    expect(sending.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_SENT)]);
+
+    const reading = new ChatThread({ list: () => Promise.reject(codedFailure("GET", URL, 500)), send: vi.fn() });
+    reading.open();
+    await vi.runOnlyPendingTimersAsync();
+    expect(reading.getState().thread).toEqual([said(NOT_READ)]);
+  });
+
+  it("answers in the app while the exploration is held, as it has no conversation yet", async () => {
+    const chat = new ChatThread(undefined);
+    chat.fill("Hello");
+    await chat.send(chat.getState().composer);
+    expect(chat.getState()).toEqual({ thread: [{ from: "member", text: "Hello" }, said(NOT_SAVED)], composer: "" });
+  });
+
+  it("sends nothing empty", async () => {
+    const { messages } = server();
+    const chat = new ChatThread(messages);
     chat.fill("   ");
     await chat.send(chat.getState().composer);
-    expect(chat.getState().thread).toEqual([]);
-    await chat.send("Hello");
-    expect(chat.getState()).toEqual({
-      thread: [
-        { from: "member", text: "Hello" },
-        { from: "agent", reply: { kind: "text", text: NOT_CONNECTED } },
-      ],
-      composer: "",
-    });
+    expect(messages.send).not.toHaveBeenCalled();
   });
 });
