@@ -95,16 +95,50 @@ test("a label lists the forms its cells were printed as, most cells first", asyn
   const forms = page.getByTestId("reported-forms");
   await expect(forms.getByRole("heading", { name: "Reported forms" })).toBeVisible();
   await expect(forms.getByRole("listitem")).toHaveText([
-    "clay2 cells",
-    "Clay1 cell",
-    "mud1 cell",
-    "printed form not recorded1 cell",
+    "clay2 papers2 cells",
+    "ClaySynthetic study p11 cell",
+    "mudSynthetic study p21 cell",
+    "printed form not recordedSynthetic study p31 cell",
   ]);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   // A label no cell names says so.
   await page.locator('button[data-label="batch.material:sand"]').click();
   await expect(forms.getByText("No cell of the results read carries this label.")).toBeVisible();
+});
+
+test("a form's papers open on hover or focus and stay open once clicked", async ({ page }) => {
+  await stubRun(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  await page.locator('button[data-group="batch"]').click();
+  await page.locator('button[data-label="batch.material:clay"]').click();
+
+  const trigger = page.locator('button[data-papers="clay"]');
+  const popover = page.getByRole("dialog");
+  await expect(trigger).toHaveText("2 papers");
+  await expect(popover).toBeHidden();
+
+  await trigger.hover();
+  await expect(popover.getByText("Reported in 2 papers")).toBeVisible();
+  await expect(popover.getByRole("listitem")).toHaveText(["Synthetic study p1", "Synthetic study p2"]);
+  await page.mouse.move(5, 5);
+  await expect(popover).toBeHidden();
+
+  await trigger.focus();
+  await expect(popover).toBeVisible();
+  await trigger.blur();
+  await expect(popover).toBeHidden();
+
+  await trigger.click();
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(400);
+  await expect(popover).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  // Escape closes the popover and leaves the label selected.
+  await page.keyboard.press("Escape");
+  await expect(popover).toBeHidden();
+  await expect(page.getByTestId("reported-forms")).toBeVisible();
 });
 
 test.describe("a failed vocabulary read", () => {
