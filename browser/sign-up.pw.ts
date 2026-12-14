@@ -66,4 +66,17 @@ test.describe("rejected", () => {
     await page.goto("/sign-up");
     await expect(page.getByText("This device already has a passkey")).toHaveCount(0);
   });
+
+  test("a rate-limited sign-up names the limit and when to try again", async ({ page }) => {
+    await page.route(`**${api}/signup`, (route) =>
+      route.fulfill({ status: 429, headers: { "Retry-After": "120" }, contentType: "text/plain", body: "rate_limited" })
+    );
+    await fill(page);
+    await page.getByLabel("I confirm that I have read and understood the information.").check();
+    await page.getByRole("button", { name: "Register" }).click();
+
+    await expect(
+      page.getByRole("alert").filter({ hasText: /rate limit.*Try again in 2 minutes/ })
+    ).toBeVisible();
+  });
 });

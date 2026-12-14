@@ -33,19 +33,16 @@ function cloneState(state: DemoReviewState): DemoReviewState {
 function parseState(raw: unknown): DemoReviewState {
   if (!raw) return emptyState();
   try {
-    const parsed =
-      typeof raw === "string"
-        ? (JSON.parse(raw) as Partial<DemoReviewState>)
-        : (raw as Partial<DemoReviewState>);
-
-    return {
-      version: STORAGE_VERSION,
-      actions: Array.isArray(parsed.actions) ? parsed.actions : [],
-      actionHistory: Array.isArray(parsed.actionHistory)
-        ? parsed.actionHistory
-        : [],
-      comments: Array.isArray(parsed.comments) ? parsed.comments : [],
-    };
+    const parsed = (typeof raw === "string" ? JSON.parse(raw) : raw) as DemoReviewState;
+    if (
+      parsed.version !== STORAGE_VERSION ||
+      !Array.isArray(parsed.actions) ||
+      !Array.isArray(parsed.actionHistory) ||
+      !Array.isArray(parsed.comments)
+    ) {
+      return emptyState();
+    }
+    return parsed;
   } catch {
     return emptyState();
   }
@@ -77,7 +74,7 @@ function actionKey(action: ReviewAction): string {
 
 function nextId(state: DemoReviewState): number {
   const actionIds = state.actions.map((action) => action.id);
-  const historyIds = (state.actionHistory ?? []).map((action) => action.id);
+  const historyIds = state.actionHistory.map((action) => action.id);
   const commentIds = state.comments.map((comment) => comment.id);
   return Math.max(0, ...actionIds, ...historyIds, ...commentIds) + 1;
 }
@@ -147,7 +144,7 @@ export function createLocalReviewerPersistence(
     const replaced = state.actions.filter(
       (existing) => actionKey(existing) === actionKey(action)
     );
-    state.actionHistory = [...(state.actionHistory ?? []), ...replaced];
+    state.actionHistory = [...state.actionHistory, ...replaced];
     state.actions = [
       ...state.actions.filter(
         (existing) => actionKey(existing) !== actionKey(action)
@@ -171,7 +168,7 @@ export function createLocalReviewerPersistence(
 
     async listActionHistory(requestedRunId) {
       const state = await readState();
-      return (state.actionHistory ?? [])
+      return state.actionHistory
         .filter((action) => action.run_id === requestedRunId)
         .sort((a, b) => a.id - b.id);
     },
@@ -195,7 +192,7 @@ export function createLocalReviewerPersistence(
         const supersededIncoming = latestActionsByKey.get(key);
         if (supersededIncoming) {
           state.actionHistory = [
-            ...(state.actionHistory ?? []),
+            ...state.actionHistory,
             supersededIncoming,
           ];
         }
@@ -211,7 +208,7 @@ export function createLocalReviewerPersistence(
       const replaced = state.actions.filter((existing) =>
         incomingKeys.has(actionKey(existing))
       );
-      state.actionHistory = [...(state.actionHistory ?? []), ...replaced];
+      state.actionHistory = [...state.actionHistory, ...replaced];
       state.actions = [
         ...state.actions.filter(
           (existing) => !incomingKeys.has(actionKey(existing))
@@ -227,7 +224,7 @@ export function createLocalReviewerPersistence(
       const current = state.actions.find((action) => action.id === id);
       state.actions = state.actions.filter((action) => action.id !== id);
       if (current) {
-        const history = state.actionHistory ?? [];
+        const history = state.actionHistory;
         const prior = history
           .filter((action) => actionKey(action) === actionKey(current))
           .sort((a, b) => b.id - a.id)[0];

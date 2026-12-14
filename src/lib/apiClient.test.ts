@@ -116,6 +116,41 @@ describe("apiClient", () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["login", (c: ApiClient) => c.login({ email: "a@b.c", password: "pw" })],
+    [
+      "signUp",
+      (c: ApiClient) =>
+        c.signUp({ content: { name: "A", email: "a@b.c", country: "GB" }, password: "pw" }),
+    ],
+  ])("rejects a 429 from %s with the seconds to wait, refreshing nothing", async (_, call) => {
+    const apiClient = await freshClient();
+    const { RateLimitedError, rateLimitMessage } = await import("./apiClient");
+    fetchMock.mockImplementation(
+      async () => new Response("rate_limited", { status: 429, headers: { "Retry-After": "30" } })
+    );
+
+    const error = await call(apiClient).catch((e) => e);
+
+    expect(error).toBeInstanceOf(RateLimitedError);
+    expect(error).toMatchObject({ status: 429, retryAfter: 30 });
+    expect(rateLimitMessage(error, "sign in")).toBe(
+      "Too many attempts to sign in: the rate limit is reached. Try again in 30 seconds."
+    );
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("says a few minutes when a 429 carries no Retry-After, and nothing for other errors", async () => {
+    const apiClient = await freshClient();
+    const { rateLimitMessage } = await import("./apiClient");
+    fetchMock.mockImplementation(async () => new Response("", { status: 429 }));
+
+    const error = await apiClient.login({ email: "a@b.c", password: "pw" }).catch((e) => e);
+
+    expect(rateLimitMessage(error, "sign up")).toContain("Try again in a few minutes.");
+    expect(rateLimitMessage(new ApiError("POST", "/login", 401, ""), "sign in")).toBeUndefined();
+  });
+
   it.each(transient)("keeps the session when /self %s", async (_, self) => {
     const apiClient = await loggedInClient();
     fetchMock.mockImplementation(self);
