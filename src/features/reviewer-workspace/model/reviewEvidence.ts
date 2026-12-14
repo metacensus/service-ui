@@ -2,7 +2,6 @@ import type { Evidence, Place, Source } from "@metacensus/library-ui";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useQueries, useQuery, type QueryObserverResult } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import "@/features/pdf-reader";
 import { fetchPdfFile, type PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { fetchManifest, pdfUrl } from "../data/snapshot";

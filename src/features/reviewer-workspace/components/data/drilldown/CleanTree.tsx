@@ -13,7 +13,7 @@ import {
   type SharedChip,
   type TreeNode,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import { Highlight, ValueButton } from "./parts";
+import { Highlight, QUIET_LEGEND, ValueButton } from "./parts";
 
 /** Context shown as tags on an open node, most decisive first; everything else lives in "All extracted fields". */
 const CONTEXT_FIELDS = [
@@ -424,7 +424,7 @@ export function CleanControls({
         ]}
         value={order}
         onChange={onOrderChange}
-        className="[&>legend]:sr-only md:ml-auto"
+        className={`${QUIET_LEGEND} md:ml-auto`}
       />
     </div>
   );
