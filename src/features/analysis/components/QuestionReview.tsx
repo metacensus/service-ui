@@ -53,9 +53,7 @@ export const useReview = (): Review => {
   return review;
 };
 
-export const ReviewNotAvailable = ({ onRetry }: { onRetry?: () => void }) => (
-  <ErrorState onRetry={onRetry}>Reviews are not available yet.</ErrorState>
-);
+export const ReviewNotAvailable = () => <ErrorState>Reviews are not available yet.</ErrorState>;
 
 /** A walk's question and its methodology once both are read; until then, the
  *  gate a step shows in their place. */
@@ -99,7 +97,7 @@ export function QuestionReview({
   // Only the first load gates the walk: once Held is mounted, a failed
   // refetch must not unmount it and drop the changes it holds.
   if (answers.data === undefined || grades.data === undefined || userId === undefined) {
-    if (notServed(answers.error) || notServed(grades.error)) return <ReviewNotAvailable onRetry={retry} />;
+    if (notServed(answers.error) || notServed(grades.error)) return <ReviewNotAvailable />;
     if (!answers.isError && !grades.isError) return <LoadingState label="Loading your answers" lines={2} />;
     return <ErrorState onRetry={retry}>Your answers could not be loaded.</ErrorState>;
   }
