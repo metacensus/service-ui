@@ -23,7 +23,7 @@ import { byPaper, latestScreening, proposalLine, tallyLine } from "../model/scre
 import { AddPaperDialog } from "./AddPaper";
 import { Screening } from "./Screening";
 
-/** `proposal` and `tally` are empty until the screening loads, and `tally` until the votes do; `screen` is a member's alone. */
+/** `proposal` and `tally` are empty until the screening loads, and `tally` until the votes do. */
 const columns = (
   topicId: string,
   proposal: (row: PaperRow) => string,
@@ -92,9 +92,10 @@ export function Papers({ topicId }: { topicId: string }) {
     return prop && votes.data && tallyLine(votes.data, prop.id);
   };
   const topic = useTopic(topicId);
-  const { data: members } = useTopicMembers(topicId);
+  const members = useTopicMembers(topicId);
   const self = useSelf().data?.id;
-  const member = !!members && !!self && isMember(members, self);
+  // Unknown until both reads answer; a failed member read offers no member controls.
+  const member = members.isError ? false : members.data && self ? isMember(members.data, self) : undefined;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
@@ -114,7 +115,7 @@ export function Papers({ topicId }: { topicId: string }) {
         </div>
       )}
 
-      {papers.isPending ? (
+      {papers.isPending || member === undefined ? (
         <LoadingState label="Loading papers" />
       ) : papers.isError ? (
         <ErrorState onRetry={() => papers.refetch()}>
@@ -126,8 +127,6 @@ export function Papers({ topicId }: { topicId: string }) {
         </EmptyState>
       ) : (
         <DataTable
-          // The table takes its columns once, so a member's Screen column remounts it.
-          key={member ? "member" : "visitor"}
           label="Papers"
           filterLabel="Search papers"
           rows={papers.data}

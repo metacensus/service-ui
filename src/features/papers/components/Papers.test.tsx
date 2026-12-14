@@ -83,6 +83,7 @@ describe("the papers list", () => {
 
   it("shows each paper's publication and that no screening is proposed on it", () => {
     const queryClient = new QueryClient();
+    signedIn(queryClient, false);
     queryClient.setQueryData(papersQuery("t1").queryKey, [
       { id: "p1", topicId: "t1", publicationId: "b1", recorded: "2026-03-01T00:00:00Z", publication: publication("b1", "Cannabis and sleep") },
     ]);
@@ -98,6 +99,7 @@ describe("the papers list", () => {
 
   it("shows each paper's latest screening proposal and its votes", () => {
     const queryClient = new QueryClient();
+    signedIn(queryClient, false);
     queryClient.setQueryData(papersQuery("t1").queryKey, [
       { id: "p1", topicId: "t1", publicationId: "b1", publication: publication("b1", "Voted on") },
       { id: "p2", topicId: "t1", publicationId: "b2", publication: publication("b2", "Proposed") },
