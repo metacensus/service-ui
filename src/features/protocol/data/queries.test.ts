@@ -1,0 +1,23 @@
+import { ApiError } from "@metacensus/library-api";
+import { describe, expect, it } from "vitest";
+
+import { saveError, unavailable } from "./queries";
+
+const answered = (status: number) => new ApiError("POST", "/topic/t1/protocol", status, "");
+
+describe("a protocol route's answer", () => {
+  it("of 503 reads as not available yet", () => {
+    expect(unavailable(answered(503))).toBe(true);
+    expect(unavailable(answered(500))).toBe(false);
+    expect(saveError(answered(503))).toBe("Saving protocols is not available yet.");
+  });
+
+  it.each([
+    [409, "This topic has a protocol already."],
+    [400, "Reopen it and try again."],
+    [403, "Only the topic's members"],
+    [500, "We couldn't save the protocol."],
+  ])("of %i says why the save failed", (status, text) => {
+    expect(saveError(answered(status))).toContain(text);
+  });
+});

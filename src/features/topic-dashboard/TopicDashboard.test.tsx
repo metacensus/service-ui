@@ -23,7 +23,7 @@ vi.mock("@/hooks/useProps", async () => {
 });
 vi.mock("@/features/protocol", async () => {
   const { loaded } = await import("./queryFixtures");
-  return { useProtocol: () => loaded({ protocolId: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] }) };
+  return { useProtocol: () => loaded({ id: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] }) };
 });
 vi.mock("./data/reads", async () => {
   const { loaded } = await import("./queryFixtures");
