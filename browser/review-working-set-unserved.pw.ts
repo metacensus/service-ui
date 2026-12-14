@@ -52,6 +52,8 @@ async function serveRunWithoutWorkingSet(page: Page) {
   );
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [{ ...paper, publication }] })));
+  // The run names no file, and the publication holds none.
+  await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/run/r1/review-set*`, (route) =>
     route.fulfill(
       json({

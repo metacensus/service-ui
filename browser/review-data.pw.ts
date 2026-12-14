@@ -23,14 +23,20 @@ const result = {
   ],
 };
 
+/** A run that names no file for its paper, whose publication lists one. */
+const unread = { ...run, papers: [{ paperId: "p1", publicationFileId: "", inputSha256: "" }] };
+
 /** Stubs the run's reads, and returns the Authorization each read of its paper's file bore. */
-const stubRun = async (page: Page): Promise<string[]> => {
+const stubRun = async (page: Page, served = run): Promise<string[]> => {
   const authorization: string[] = [];
+  await page.route(`**${api}/publication/pub1/file`, (route) =>
+    route.fulfill(json({ items: [{ id: "f1", recorded: "2026-12-01T00:00:00Z", authorId: "u1", content: { publicationVersionId: "v1", sha256: "", name: "synthetic.pdf" } }] })),
+  );
   await page.route(`**${api}/publication/pub1/file/f1`, (route) => {
     authorization.push(route.request().headers().authorization ?? "");
     return route.fulfill({ contentType: "application/pdf", body: pdfSaying("A synthetic page.") });
   });
-  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
+  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [served] })));
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) => route.fulfill(json({ items: [summary] })));
   await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) => route.fulfill(json(result)));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: [] })));
@@ -58,37 +64,47 @@ test("a finding's evidence opens its paper's PDF, read with the session's token"
   expect(authorization[0]).toMatch(/^Bearer .+/);
 });
 
-test("a unit page opens its paper's PDF, read with the session's token", async ({ page }) => {
-  const authorization = await stubRun(page);
-  const item = {
-    key: "i1",
-    kind: "value",
-    selected: true,
-    contentSha256: "",
-    mandatory: false,
-    tier: "",
-    seconds: 0,
-    summary: "Check the event count.",
-    evidenceKeys: ["e1"],
-    covers: [],
-    rowKey: "f1",
-    field: "n_events",
-  };
-  await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
-    route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),
-  );
-  await page.route(`**${api}/topic/t1/runs/r1/working-set`, (route) =>
-    route.fulfill(
-      json({
-        topic_id: "t1",
-        run_id: "r1",
-        revision: 1,
-        members: [{ paper_id: "p1", membership: "active", decision_origin: "default", reason: null, actor: null, changed_at: null }],
-        history: [],
-      }),
-    ),
-  );
-  await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
-  await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
+test("a finding's evidence falls back to its publication's file when the run names none", async ({ page }) => {
+  const authorization = await stubRun(page, unread);
+  await page.goto("/topics/t1/topic-review/data?mode=table");
+  await page.getByText("A synthetic paper").first().click();
+  await page.getByText("outcome-a").click();
+  await expect(page.getByText("A synthetic page.").first()).toBeVisible();
   expect(authorization[0]).toMatch(/^Bearer .+/);
 });
+
+for (const [name, served] of [["", run], [" from its publication's file when the run names none", unread]] as const)
+  test(`a unit page opens its paper's PDF${name}, read with the session's token`, async ({ page }) => {
+    const authorization = await stubRun(page, served);
+    const item = {
+      key: "i1",
+      kind: "value",
+      selected: true,
+      contentSha256: "",
+      mandatory: false,
+      tier: "",
+      seconds: 0,
+      summary: "Check the event count.",
+      evidenceKeys: ["e1"],
+      covers: [],
+      rowKey: "f1",
+      field: "n_events",
+    };
+    await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
+      route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),
+    );
+    await page.route(`**${api}/topic/t1/runs/r1/working-set`, (route) =>
+      route.fulfill(
+        json({
+          topic_id: "t1",
+          run_id: "r1",
+          revision: 1,
+          members: [{ paper_id: "p1", membership: "active", decision_origin: "default", reason: null, actor: null, changed_at: null }],
+          history: [],
+        }),
+      ),
+    );
+    await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
+    await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
+    expect(authorization[0]).toMatch(/^Bearer .+/);
+  });

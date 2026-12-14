@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchPdfFile, type PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { fetchManifest } from "../data/api";
+import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { displayValue } from "./display";
 import { citedAnchor, citedPage, declaredResolution } from "./pdfEvidence";
@@ -115,8 +116,10 @@ export function useReviewEvidence(
   });
   const meta = manifest.data?.papers.find((p) => p.paper_id === task.paper_id);
   const title = meta?.title ?? "";
-  // Every source a run's result cites is in the paper's file, the one the manifest routes.
-  const pdf = meta?.pdf || undefined;
+  // Every source a run's result cites is in the paper's file: the one the
+  // manifest routes, or else the publication's.
+  const paperPdf = usePaperPdf(meta);
+  const pdf = paperPdf.pdf || undefined;
   const doc = useMemo(
     () =>
       pdf
@@ -175,7 +178,7 @@ export function useReviewEvidence(
     () => reviewEvidence(doc, detail, { files, anchors, title, cite }),
     [doc, detail, files, anchors, title, cite]
   );
-  const paper = manifest.isPending || states.includes("loading")
+  const paper = manifest.isPending || (meta && paperPdf.pending) || states.includes("loading")
     ? "loading"
     : states.some((s) => typeof s !== "string")
       ? "ready"
