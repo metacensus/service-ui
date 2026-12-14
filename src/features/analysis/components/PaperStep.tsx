@@ -242,6 +242,7 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
       <ErrorState onRetry={() => void heading.refetch()}>The paper could not be loaded.</ErrorState>
     );
   const criteria = paperCriteria(walk.methodology);
+  const current = index ?? firstOpen(criteria, choices, paperId);
 
   return (
     <PaperStep
@@ -250,10 +251,14 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
       heading={heading.data}
       criteria={criteria}
       choices={choices}
-      index={index ?? firstOpen(criteria, choices, paperId)}
+      index={current}
       submitted={submitted}
       saving={saving}
-      onChoose={(criterionId, change, save) => setChoice(paperId, criterionId, change, save)}
+      onChoose={(criterionId, change, save) => {
+        // Resume at the first open criterion, then move only on Next or a menu choice.
+        setIndex(current);
+        setChoice(paperId, criterionId, change, save);
+      }}
       onJump={setIndex}
       onStep={(step) => {
         if (step.to === "criterion") return setIndex(step.index);
