@@ -25,6 +25,15 @@ export const runFailure = (error: unknown) =>
     ? "This revision is no longer confirmed. Confirm the studies again to run them."
     : "The run could not start. Try again.";
 
+/** Starts an analysis of the confirmed revision in `sandbox`. */
+export const startRun = (confirmation: AnalysisConfirmation, sandbox: Sandbox): Promise<Analysis> =>
+  apiClient.unsigned.createAnalysis({
+    topicId: confirmation.topicId,
+    analysisSpecId: confirmation.analysisSpecId,
+    specRevision: confirmation.revision,
+    sandbox: SANDBOXES.find((s) => s.value === sandbox)!.kind,
+  });
+
 /** The studies' foot once they are confirmed: **Run**, with why it cannot run yet or why it did not start. */
 export function RunButtonView({ sandbox, starting, error, onRun }: RunButtonViewProps) {
   return (
@@ -43,21 +52,13 @@ export function RunButton({ topicId, confirmation, onStarted }: RunButtonProps) 
   const sandbox = useSandbox(topicId, confirmation.analysisSpecId);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string>();
-  const kind = SANDBOXES.find((s) => s.value === sandbox)?.kind;
 
   const run = async () => {
-    if (kind === undefined) return;
+    if (sandbox === undefined) return;
     setStarting(true);
     setError(undefined);
     try {
-      onStarted(
-        await apiClient.unsigned.createAnalysis({
-          topicId,
-          analysisSpecId: confirmation.analysisSpecId,
-          specRevision: confirmation.revision,
-          sandbox: kind,
-        }),
-      );
+      onStarted(await startRun(confirmation, sandbox));
     } catch (caught) {
       setError(runFailure(caught));
     } finally {

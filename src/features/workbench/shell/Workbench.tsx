@@ -9,6 +9,7 @@ import { ChatThread } from "../chat/thread";
 import { startTarget, type Sandbox } from "../entry/model";
 import { analysesQuery } from "../entry/useExplorations";
 import { useProposals } from "../proposals/useProposals";
+import { useShelf } from "../shelf/useShelf";
 import { useSpec, type SpecSource } from "../spec/useSpec";
 import Canvas from "./Canvas";
 import { ROLES } from "./roles";
@@ -49,9 +50,11 @@ const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
           onCreated: (spec: AnalysisSpec) => void navigate({ ...specTarget(topicId, spec.id, address), replace: true }),
         };
   const spec = useSpec(source);
-  const proposals = useProposals(chat, spec);
   const analyses = useQuery(analysesQuery(topicId));
   const sandbox = sandboxInView(analyses.data ?? [], specId, address);
+  // Two results are compared at once, or three while the chat is folded.
+  const shelf = useShelf(topicId, spec.latest?.id, folded ? 3 : 2);
+  const proposals = useProposals(chat, spec, { sandbox, onStarted: shelf.add });
 
   const sectionChat: SectionChat = {
     fill: (text) => {
@@ -79,7 +82,7 @@ const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
         onFoldedChange={setFolded}
         proposal={proposals.block}
       />
-      <Canvas topicId={topicId} spec={spec} chat={sectionChat} chatFolded={folded} marks={proposals.marks} />
+      <Canvas topicId={topicId} spec={spec} chat={sectionChat} shelf={shelf} marks={proposals.marks} />
     </div>
   );
 };

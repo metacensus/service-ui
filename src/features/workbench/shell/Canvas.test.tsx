@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
 import { TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
+import { shelfOf } from "../shelf/fixtures";
 import { SpecStore } from "../spec/store";
 import type { SpecHandle } from "../spec/useSpec";
 import Canvas from "./Canvas";
@@ -32,7 +33,7 @@ describe("the canvas", () => {
     };
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />
+        <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} shelf={shelfOf()} />
       </QueryClientProvider>,
     );
     expect(markup).toMatch(/<h1[^>]*>Risk by dose, adults<\/h1>/);
@@ -50,7 +51,7 @@ describe("the canvas", () => {
     const spec = { view: store.view(), latest, isPending: false, error: null } as unknown as SpecHandle;
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />
+        <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} shelf={shelfOf()} />
       </QueryClientProvider>,
     );
     expect(markup).not.toContain("data-proposed");

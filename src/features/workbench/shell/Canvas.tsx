@@ -8,7 +8,7 @@ import { PlanFold } from "../result/PlanFold";
 import Result from "../result/Result";
 import { RunButton } from "../run/RunButton";
 import Shelf from "../shelf/Shelf";
-import { useShelf } from "../shelf/useShelf";
+import type { ShelfState } from "../shelf/useShelf";
 import { useSources } from "../sources/Sourced";
 import Studies from "../studies/Studies";
 import type { Marks } from "../proposals/model";
@@ -40,26 +40,23 @@ const failure = (error: unknown) =>
  *  and the rest of the canvas dims. At rest, `marks` tells Your data, the
  *  Agent's model and the studies what the live proposal touches and what an
  *  Apply just wrote. With a finished result in view the plan folds to one
- *  line per half. While results are compared, the
- *  comparison takes the result's place: two at once, or three while the chat
- *  is folded. */
+ *  line per half. While results are compared, the comparison takes the
+ *  result's place. */
 const Canvas = ({
   topicId,
   spec,
   chat,
-  chatFolded = false,
+  shelf,
   marks,
 }: {
   topicId: string;
   spec: SpecHandle;
   chat: SectionChat;
-  chatFolded?: boolean;
+  shelf: ShelfState;
   marks?: Marks;
 }) => {
   const { view, latest } = spec;
   const proposed: Proposed | undefined = view?.proposed && latest ? changesOf(contentOf(latest), view.content) : undefined;
-  const most = chatFolded ? 3 : 2;
-  const shelf = useShelf(topicId, latest?.id, most);
   // The result the plan was opened beside; another result in view folds it again.
   const [planShownFor, setPlanShownFor] = useState<string>();
   const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
@@ -75,7 +72,7 @@ const Canvas = ({
       {spec.notice && <Notice tone="info">{spec.notice}</Notice>}
       {view ? (
         <>
-          <Shelf topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} most={most} />
+          <Shelf topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} />
           {folded ? (
             <PlanFold content={view.content} onShow={() => setPlanShownFor(shelf.selected?.id)} />
           ) : (

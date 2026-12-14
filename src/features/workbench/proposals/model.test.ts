@@ -8,7 +8,7 @@ import {
   type AnalysisStep,
 } from "@metacensus/library-api";
 import { applyPatch, draftFor, type SpecContent } from "../spec/model";
-import { changesModel, lineText, linesOf, picked, statusOf, undoable, whole } from "./model";
+import { changesModel, lineText, linesOf, picked, runsOnApply, statusOf, undoable, whole } from "./model";
 
 const keeps = (field: string, values: string[]): AnalysisFilter => ({ field, operator: AnalysisFilter_Operator.In, values, acts: [] });
 const step = (id: string, model: string): AnalysisStep => ({ step: id, call: "pool", params: [{ name: "model", value: model }], why: "" });
@@ -67,6 +67,23 @@ describe("writing a revision back whole", () => {
     const { outcome: _, ...unset } = base.selection!;
     const content = { ...base, selection: unset };
     expect(applyPatch(base, whole(content)).selection?.outcome).toBeUndefined();
+  });
+});
+
+describe("whether Apply also confirms and runs", () => {
+  const steps = linesOf(base, { plan: patch.plan });
+  const mixed = linesOf(base, patch);
+
+  it("does for steps alone over a confirmed revision, with a sandbox to run in", () => {
+    expect(runsOnApply(steps, true, true)).toBe(true);
+  });
+
+  it("does not once the selection, studies or data change too, over an unconfirmed revision, without a sandbox, or with nothing ticked", () => {
+    expect(runsOnApply(mixed, true, true)).toBe(false);
+    expect(runsOnApply([{ part: Part.Study, key: "p1", kind: Kind.Added }], true, true)).toBe(false);
+    expect(runsOnApply(steps, false, true)).toBe(false);
+    expect(runsOnApply(steps, true, false)).toBe(false);
+    expect(runsOnApply([], true, true)).toBe(false);
   });
 });
 

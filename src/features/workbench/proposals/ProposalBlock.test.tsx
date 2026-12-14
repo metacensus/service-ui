@@ -13,6 +13,7 @@ const props = (over: Partial<ProposalBlockProps> = {}): ProposalBlockProps => ({
   status: "live",
   busy: false,
   saving: false,
+  runs: () => false,
   onPreview: none,
   onApply: none,
   onUndo: none,
@@ -38,6 +39,10 @@ describe("a live proposal", () => {
     expect(html).toMatch(/>Apply</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>Preview</);
     expect(html).toMatch(/>Dismiss</);
+  });
+
+  it("names Apply and run when applying its ticked changes also runs them", () => {
+    expect(render({ runs: () => true })).toMatch(/>Apply and run</);
   });
 
   it("applies nothing while the spec is saving", () => {
