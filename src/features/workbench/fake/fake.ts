@@ -1,6 +1,7 @@
 import {
   Analysis_Status,
   AnalysisMessage_Role,
+  AnalysisSandbox_Kind,
   apiPrefix,
   type Analysis,
   type AnalysisCreateRequest,
@@ -119,6 +120,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       const after = Number(url.searchParams.get("after") ?? 0);
       return ok({ items: messages.filter((m) => m.analysisSpecId === analysisSpecId && m.seq > after) });
     }
+    if (latest(analysisSpecId)!.sandbox === AnalysisSandbox_Kind.Unspecified) return fail(409, "sandbox_required", "The spec names no sandbox.");
     const { text, about } = body as AnalysisMessageSendRequest;
     const said = (role: AnalysisMessage_Role, content: AgentMessage, userId = ""): AnalysisMessage => ({
       recorded: new Date().toISOString(),
@@ -172,6 +174,8 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       }
       const req = body as AnalysisSpecUpdateRequest;
       if (req.expectedRevision !== spec.revision) return stale();
+      if (messages.some((m) => m.analysisSpecId === id) && req.sandbox !== spec.sandbox)
+        return fail(409, "sandbox_changed", "The session runs in another sandbox.");
       return ok(writeSpec(id, spec.revision + 1, "u1", req));
     }
 

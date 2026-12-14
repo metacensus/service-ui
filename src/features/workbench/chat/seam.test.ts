@@ -4,7 +4,7 @@ import { codedFailure } from "@/test/codedFailure";
 import { proposalOver, sampleFixture } from "../fake/fixtures";
 import { NOT_CONNECTED, replyOf, specMessages, type Messages } from "./seam";
 import { POLL_MS } from "../run/query";
-import { ChatThread, NOT_READ, NOT_SAVED, NOT_SENT, PENDING } from "./thread";
+import { ChatThread, NO_SANDBOX, NOT_READ, NOT_SAVED, NOT_SENT, PENDING } from "./thread";
 
 const URL = "/api/topic/t1/analysis-spec/as1/message";
 const message = (seq: number, role: AnalysisMessage_Role, text: string, more: Partial<AnalysisMessage> = {}): AnalysisMessage => ({
@@ -107,7 +107,7 @@ describe("the chat thread", () => {
   });
 
   it("shows the error state on any other failure, to send or to read", async () => {
-    const failure = codedFailure("POST", URL, 409, "sandbox_required");
+    const failure = codedFailure("POST", URL, 422, "invalid_content");
     const sending = new ChatThread({ list: async () => [], send: () => Promise.reject(failure) });
     await sending.send("Hello");
     expect(sending.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_SENT)]);
@@ -116,6 +116,12 @@ describe("the chat thread", () => {
     reading.open();
     await vi.runOnlyPendingTimersAsync();
     expect(reading.getState().thread).toEqual([said(NOT_READ)]);
+  });
+
+  it("asks for a sandbox when the spec names none", async () => {
+    const chat = new ChatThread({ list: async () => [], send: () => Promise.reject(codedFailure("POST", URL, 409, "sandbox_required")) });
+    await chat.send("Hello");
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NO_SANDBOX)]);
   });
 
   it("answers in the app while the exploration is held, as it has no conversation yet", async () => {
