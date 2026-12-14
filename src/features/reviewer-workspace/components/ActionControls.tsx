@@ -33,7 +33,6 @@ type ActionControlsProps = {
 
 type Choice = "approve" | "correct" | "flag";
 
-/** A correction, citing the passage selected in the paper as `producer`'s. */
 export function correctionPayload(
   value: unknown,
   note: string,

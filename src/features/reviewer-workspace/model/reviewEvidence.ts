@@ -10,10 +10,8 @@ import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { displayValue } from "./display";
 import { citedAnchor, citedPage, declaredResolution } from "./pdfEvidence";
 
-/** The subject a task's question `i` is. */
 export const questionSubject = (i: number) => `q-${i}`;
 
-/** The question a subject is, or null for one that is not a question's. */
 export const subjectQuestion = (subject: string | undefined) => {
   const i = Number(subject?.match(/^q-(\d+)$/)?.[1] ?? NaN);
   return Number.isInteger(i) ? i : null;
@@ -21,30 +19,28 @@ export const subjectQuestion = (subject: string | undefined) => {
 
 const sourcePlace = (i: number) => `src-${i}`;
 
-/** The export's source a place is, or null. */
 export function placeSource(doc: ReviewTasksDocument, place: string | undefined): ReviewSource | null {
   const i = Number(place?.match(/^src-(\d+)$/)?.[1] ?? NaN);
   return (Number.isInteger(i) && doc.evidence.sources[i]) || null;
 }
 
-/** The `evidence.sources` indexes a question cites, once each, in its order. */
 const questionSources = (detail: ReviewTaskDetail, i: number) => [
   ...new Set(detail.questions[i].values.flatMap((value) => value.sources)),
 ];
 
-/** The `evidence.sources` indexes the task cites, once each. */
 const taskSources = (detail: ReviewTaskDetail) => [
   ...new Set(detail.questions.flatMap((_, i) => questionSources(detail, i))),
 ];
 
+const taskPaths = (doc: ReviewTasksDocument, detail: ReviewTaskDetail) => [
+  ...new Set(taskSources(detail).flatMap((i) => doc.evidence.sources[i].pdf ?? [])),
+];
+
 type ReviewEvidenceInputs = {
-  /** The PDF files fetched so far, by the export's `pdf` path. */
   files: Readonly<Record<string, PdfFile>>;
   /** Each cited source's anchor on its file, by `evidence.sources` index. */
   anchors: Readonly<Record<number, PdfAnchor>>;
-  /** The paper's title, from the run manifest. */
   title: string;
-  /** The paper's short form, the task's `paperLabel`. */
   cite: string;
 };
 
@@ -61,8 +57,7 @@ export function reviewEvidence(
 ): Evidence {
   const cited = taskSources(detail);
   const keyOf = (path: string) => files[path]?.sha256 ?? path;
-  const paths = [...new Set(cited.flatMap((i) => doc.evidence.sources[i].pdf ?? []))];
-  const sources = paths.map(
+  const sources = taskPaths(doc, detail).map(
     (path): Source => ({
       sha256: keyOf(path),
       title,
@@ -114,12 +109,7 @@ export function useReviewEvidence(
   detail: ReviewTaskDetail,
   cite: string
 ): { evidence: Evidence; paper: "loading" | "missing" | "failed" | "ready" } {
-  const paths = useMemo(
-    () => [
-      ...new Set(taskSources(detail).flatMap((i) => doc.evidence.sources[i].pdf ?? [])),
-    ],
-    [doc, detail]
-  );
+  const paths = useMemo(() => taskPaths(doc, detail), [doc, detail]);
   const states = useQueries({
     queries: paths.map((path) => ({
       queryKey: [...reviewerWorkspaceQueryKeys.run(runId), "pdf-file", path],

@@ -4,7 +4,6 @@ import { Card, DescriptionList, SourceRef, type Evidence } from "@metacensus/lib
 
 type ReviewValueDetailProps = {
   evidence: Evidence;
-  /** The question's subject in `evidence`. */
   subject: string;
   value: string;
   derivation: string;

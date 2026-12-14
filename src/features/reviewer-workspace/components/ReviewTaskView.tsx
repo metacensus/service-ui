@@ -129,6 +129,15 @@ const ReviewTaskView = ({
   );
   const [open, setOpen] = useState(questionSubject(0));
   const [selection, setSelection] = useState<PdfAnchor | null>(null);
+  // A selection cites the question open, and only while the same questions are checked.
+  const openSubject = (subject: string) => {
+    setOpen(subject);
+    setSelection(null);
+  };
+  const check = (next: Set<number>) => {
+    setChecked(next);
+    setSelection(null);
+  };
   const [singleRowsOpen, setSingleRowsOpen] = useState(false);
   const { evidence, paper } = useReviewEvidence(
     runId,
@@ -218,9 +227,9 @@ const ReviewTaskView = ({
           task={detail}
           states={states}
           checked={checked}
-          onCheckedChange={setChecked}
+          onCheckedChange={check}
           focus={focus}
-          onFocus={(i) => setOpen(questionSubject(i))}
+          onFocus={(i) => openSubject(questionSubject(i))}
         />
       )}
 
@@ -430,7 +439,7 @@ const ReviewTaskView = ({
         storageKey="review-task"
         className="h-[80vh] min-h-[32rem]"
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={openSubject}
         onSelect={setSelection}
         noPaperLabel={
           paper === "loading"
