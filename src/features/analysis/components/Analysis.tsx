@@ -17,13 +17,13 @@ const UNAVAILABLE = "Evidence questions are not available yet.";
 const readError = (error: unknown, fallback: string) =>
   notServed(error)
     ? UNAVAILABLE
-    : !isRefusal(error)
-    ? fallback
-    : refusal(error, {
+    : isRefusal(error)
+    ? refusal(error, {
         unavailable: UNAVAILABLE,
         fallback,
         notMember: "Only this topic's members can see its evidence questions.",
-      });
+      })
+    : fallback;
 
 type LoadedProps = {
   pending: boolean;
