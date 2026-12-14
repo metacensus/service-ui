@@ -31,8 +31,7 @@ export function signsProps(canSign: boolean, onClick?: () => void) {
   };
 }
 
-/** The strip the fixed key control sits in: tall enough for the pill and its margin. */
-export const KEY_STRIP = "3.5rem";
+const KEY_STRIP = "3.5rem";
 
 /**
  * Where this device's signing stands, mounted once in the authenticated

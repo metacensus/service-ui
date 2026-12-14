@@ -41,11 +41,8 @@ for (const viewport of [
     const pill = page.getByRole("button", { name: "No key on this device" });
     await expect(pill).toBeVisible();
 
-    // The pill sits over the layout's own strip, below which nothing scrolls.
-    // Whatever the scroll position, no row or control shows under the pill.
     for (const y of [0, 600, 1500, 1e6]) {
       await page.evaluate((top) => window.scrollTo(0, top), y);
-      // Under the pill, the first thing is the layout's strip, never a row or control.
       const under = await pill.evaluate((key) => {
         const box = key.getBoundingClientRect();
         const found = new Set<string>();
@@ -70,7 +67,6 @@ for (const viewport of [
       expect(under).toEqual(["strip"]);
     }
 
-    // At the end of the page, the strip leaves the last row and the footer's last link in view.
     const strip = (await page.locator("[data-key-strip]").boundingBox())!;
     for (const last of [
       page.getByRole("row").last(),
