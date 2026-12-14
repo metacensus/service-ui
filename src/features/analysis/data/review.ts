@@ -1,55 +1,93 @@
-import type { Author, Question } from "@metacensus/library-api";
+import {
+  type Answer,
+  type AnswerSetRequest,
+  type Author,
+  type Grade,
+  type GradeSetRequest,
+} from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
-import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
-import type {
-  CriterionAnswer,
-  EvidenceGrade,
-  OverallAnswer,
-  QuestionCriteria,
-  QuestionData,
-} from "../model/review";
-import { criteriaInOrder } from "../model/review";
+import type { QuestionData } from "../model/review";
 
-// One query per record. The API serves no criteria, answers, grades or paper
-// file yet, so each of those reads is the absence it would return, and the walk
-// holds what the member gives: a route replaces its queryFn and nothing else.
+// One query per record. The API serves no paper file or question data yet, so
+// those reads are the absence they would return: a route replaces its queryFn
+// and nothing else.
 
 const key = (topicId: string, ...rest: string[]) => ["evidence-review", topicId, ...rest];
 
-export const reviewQuestionQuery = (topicId: string, questionId: string) =>
+export const walkQuestionQuery = (topicId: string, questionId: string) =>
   queryOptions({
-    ...evidenceQuestionsQuery(topicId),
-    select: (questions): Question | null => questions.find((q) => q.id === questionId) ?? null,
+    queryKey: key(topicId, "question", questionId),
+    queryFn: () => apiClient.unsigned.getQuestion({ topicId, questionId }),
   });
 
-export const criteriaQuery = (topicId: string, questionId: string) =>
+/** A methodology version; a version is never edited. */
+export const methodologyQuery = (methodologyId: string) =>
   queryOptions({
-    queryKey: key(topicId, "criteria", questionId),
-    queryFn: async (): Promise<QuestionCriteria | null> => null, // library-api#275
-    select: (criteria) => criteria && criteriaInOrder(criteria),
+    queryKey: ["methodology", methodologyId],
+    queryFn: () => apiClient.unsigned.getMethodology({ methodologyId }),
+    staleTime: Infinity,
   });
 
-/** The caller's own answers to a question's criteria, on every paper. */
-export const answersQuery = (topicId: string, questionId: string) =>
+/** The caller's answers to a question's criteria, on every paper and across them. */
+export const answersQuery = (topicId: string, questionId: string, userId: string) =>
   queryOptions({
-    queryKey: key(topicId, "answers", questionId),
-    queryFn: async (): Promise<CriterionAnswer[]> => [], // library-api#276
+    queryKey: key(topicId, "answers", questionId, userId),
+    queryFn: (): Promise<Answer[]> => apiClient.unsigned.listAnswers({ topicId, questionId, userId }),
   });
 
-/** The caller's own overall answer to a question. */
-export const overallAnswerQuery = (topicId: string, questionId: string) =>
+/** The caller's grades of a question: none, or their one. */
+export const gradesQuery = (topicId: string, questionId: string, userId: string) =>
   queryOptions({
-    queryKey: key(topicId, "overall", questionId),
-    queryFn: async (): Promise<OverallAnswer | null> => null, // library-api#277
+    queryKey: key(topicId, "grades", questionId, userId),
+    queryFn: (): Promise<Grade[]> => apiClient.unsigned.listGrades({ topicId, questionId, userId }),
   });
 
-export const gradesQuery = (topicId: string) =>
-  queryOptions({
-    queryKey: key(topicId, "grades"),
-    queryFn: async (): Promise<EvidenceGrade[]> => [], // library-api#268
+/** One save of the walk: an answer, or the grade, which with `submit` submits the review. */
+export type Save =
+  | { answer: Omit<AnswerSetRequest, "topicId" | "questionId"> }
+  | { grade: Omit<GradeSetRequest, "topicId" | "questionId"> };
+
+/** The key every save of a question's walk shares. */
+export const saveKey = (topicId: string, questionId: string) => key(topicId, "save", questionId);
+
+/** Saves the caller's answers and grade one at a time, in order, so a submit
+ *  never overtakes a save. A saved record replaces its cached one; a refusal
+ *  rereads what the server holds. `onSettled` hears of every save. */
+export function useSave(
+  topicId: string,
+  questionId: string,
+  userId: string,
+  onSettled: (save: Save, error: unknown) => void,
+) {
+  const client = useQueryClient();
+  const answers = answersQuery(topicId, questionId, userId).queryKey;
+  const grades = gradesQuery(topicId, questionId, userId).queryKey;
+  return useMutation({
+    mutationKey: saveKey(topicId, questionId),
+    scope: { id: saveKey(topicId, questionId).join("/") },
+    mutationFn: (save: Save): Promise<Answer | Grade> =>
+      "answer" in save
+        ? apiClient.unsigned.setAnswer({ topicId, questionId, ...save.answer })
+        : apiClient.unsigned.setGrade({ topicId, questionId, ...save.grade }),
+    onSuccess: (saved, save) => {
+      if ("answer" in save) {
+        const answer = saved as Answer;
+        client.setQueryData(answers, (cached = []) => [
+          ...cached.filter((a) => a.paperId !== answer.paperId || a.criterionId !== answer.criterionId),
+          answer,
+        ]);
+      } else client.setQueryData(grades, [saved as Grade]);
+    },
+    onError: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: answers }),
+        client.invalidateQueries({ queryKey: grades }),
+      ]),
+    onSettled: (_, error, save) => onSettled(save, error),
   });
+}
 
 export const questionDataQuery = (topicId: string, questionId: string, paperId: string) =>
   queryOptions({
@@ -83,3 +121,8 @@ export const paperHeadingQuery = (topicId: string, paperId: string) =>
       };
     },
   });
+
+export const SAVE_WORDS = {
+  unavailable: "Saving reviews is not available yet.",
+  fallback: "We couldn't save your answer. Try again.",
+};
