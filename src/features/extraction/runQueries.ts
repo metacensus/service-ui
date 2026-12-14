@@ -70,7 +70,7 @@ export function useResultsIndex(topicId: string) {
   };
 }
 
-/** A run's review sets, every paper's in one read of megabytes, so each paper's page shares the one copy. */
+/** One read of megabytes per run; every paper's page shares it. */
 const reviewSetsQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["extraction-review-sets", topicId, runId],
@@ -84,7 +84,7 @@ export function useRunResults(topicId: string, paperId: string) {
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? "";
   const result = useQuery({
-    queryKey: ["extraction-paper-result", topicId, runId, paperId],
+    queryKey: ["extraction-paper-results", topicId, runId, paperId],
     queryFn: () => readPaperResult(apiClient, topicId, runId, paperId),
     enabled: runId !== "",
     ...cached,
