@@ -1,11 +1,11 @@
-import { AnalysisSpec_Change_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
+import { AnalysisSandbox_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
 import { FixtureBuilder, type Fixture } from "../fake/fixtures";
 
 /** One confirmed spec, `as1`, whose plan has two steps with their whys. */
 export const stepsFixture = (): Fixture => {
   const fixture = new FixtureBuilder()
     .run("run-1", { papers: { "paper-1": 2 }, fields: ["outcome"] })
-    .spec("as1", { question: "Risk by dose", confirmed: true })
+    .spec("as1", { question: "Risk by dose", confirmed: true, sandbox: AnalysisSandbox_Kind.StatsPython })
     .build();
   return {
     ...fixture,

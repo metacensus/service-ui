@@ -1,5 +1,6 @@
 import {
   AnalysisDrop_Reason,
+  AnalysisSandbox_Kind,
   Provenance_Act,
   ResultEvidence_Kind,
   Value_Kind,
@@ -72,7 +73,7 @@ const effect = (estimate: string, lower: string, upper: string, n: string, evide
 export const studiesFixture = (): Fixture => {
   const built = new FixtureBuilder()
     .run(RUN, { name: "PLUGS2 run 1", papers: { p1: 2, p2: 1, p3: 1, p4: 1, p5: 1 }, fields: FIELDS })
-    .spec(SPEC, { question: "Does the variant raise toxicity?" })
+    .spec(SPEC, { question: "Does the variant raise toxicity?", sandbox: AnalysisSandbox_Kind.StatsPython })
     .build();
   const results = [
     result("p1", [row("p1-0", effect("1.8", "1.1", "2.9", "120", ["q1"])), row("p1-1", effect("1.2", "0.7", "2.0", "40"))]),

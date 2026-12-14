@@ -1,4 +1,4 @@
-import { apiPrefix as api } from "@metacensus/library-api";
+import { AnalysisSandbox_Kind, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
@@ -99,7 +99,8 @@ test.describe("a write the server refuses", () => {
 });
 
 test("a new exploration whose fields are not named after its clauses is completed by hand, and created", async ({ page }) => {
-  await serveFake(page, createFake({ fixture: yourDataFixture(OTHER_FIELDS) }));
+  const fake = createFake({ fixture: yourDataFixture(OTHER_FIELDS) });
+  await serveFake(page, fake);
   await page.goto("/topics/t1/topic-workbench/new?run=run-1&sandbox=r");
   const yourData = page.getByRole("region", { name: "Your data" });
 
@@ -124,6 +125,7 @@ test("a new exploration whose fields are not named after its clauses is complete
   await page.getByRole("radio", { name: "Odds ratio" }).click();
   await expect(page).toHaveURL(/\/topic-workbench\/as-new-1/);
   await expect(yourData.getByRole("button", { name: /^Measure Odds ratio/ })).toBeVisible();
+  expect(fake.state().specs.find((s) => s.id === "as-new-1")?.sandbox).toBe(AnalysisSandbox_Kind.StatsR);
 });
 
 test("+ Add filter opens the picker in focus: fields grouped with fill, values ticked, live counts", async ({ page }) => {

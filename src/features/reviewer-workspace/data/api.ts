@@ -3,16 +3,21 @@
 // empty value the components already handle.
 
 import {
+  Value_Kind,
   type Client,
   type PaperRecord,
+  type Result,
+  type ResultEvidence,
+  type ResultRow,
   type ResultSummary,
   type Run,
   type UnsignedClient,
+  type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import type { LayerGroup, SchemaIndex } from "../model/schemaSelect";
-import type { Manifest, PaperMeta, Row, RunLabels } from "../types";
+import type { Manifest, PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels } from "../types";
 
 export type ReviewReader = Pick<Client, "listResults" | "listPapers"> & {
   unsigned: Pick<UnsignedClient, "listRuns" | "listVocabularies">;
@@ -35,6 +40,15 @@ const NO_COUNTS = (): Record<LayerGroup, Record<string, never>> => ({
 
 export function manifestOf(run: Run, results: ResultSummary[], papers: PaperRecord[]): Manifest {
   const title = new Map(papers.map((p) => [p.id, p.publication?.title || p.id]));
+  const publication = new Map(papers.map((p) => [p.id, p.publicationId]));
+  const file = new Map(run.papers.map((p) => [p.paperId, p.publicationFileId]));
+  const pdfOf = (paperId: string): string => {
+    const publicationId = publication.get(paperId);
+    const publicationFileId = file.get(paperId);
+    return publicationId && publicationFileId
+      ? apiClient.getPublicationFile({ publicationId, publicationFileId })
+      : "";
+  };
   return {
     run_id: run.id,
     domain: "",
@@ -43,21 +57,22 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
     blind: false,
     schema_version: results[0]?.schemaVersion ?? "",
     has_eval: false,
-    papers: results.map(
-      (r): PaperMeta => ({
+    papers: results.map((r): PaperMeta => {
+      const pdf = pdfOf(r.paperId);
+      return {
         paper_id: r.paperId,
         document_id: r.paperId,
         title: title.get(r.paperId) ?? r.paperId,
-        pdf: "",
+        pdf,
         page_count: 0,
         row_count: r.rows,
         abstained_count: 0,
         field_fill_rate: 0,
         certainty_counts: {},
         tier_counts: {},
-        pdf_available: false,
-      })
-    ),
+        pdf_available: pdf !== "",
+      };
+    }),
     tier_totals: {},
     gate: { blocking_total: 0, by_tier: {} },
     rect_stats: {},
@@ -92,6 +107,73 @@ export function labelsOf(run: Run, vocabularies: Vocabulary[]): RunLabels {
   return { field_labels: {}, id_labels, measure_labels: {}, frame_tags: {} };
 }
 
+function valueOf(v: Value): unknown {
+  switch (v.kind) {
+    case Value_Kind.Text:
+      return v.text;
+    case Value_Kind.Number: {
+      const n = Number(v.number);
+      return v.number && Number.isFinite(n) ? n : null;
+    }
+    case Value_Kind.Flag:
+      return v.flag;
+    case Value_Kind.Term:
+      return v.term?.id || v.term?.printed || null;
+    case Value_Kind.Quantity: {
+      const n = Number(v.quantity?.value);
+      return v.quantity?.value && Number.isFinite(n) ? n : (v.quantity?.asPrinted ?? null);
+    }
+    default:
+      return null;
+  }
+}
+
+const sourceOf = (e: ResultEvidence): ProvSource => ({
+  quote: e.text,
+  location: [e.ref, e.at].filter(Boolean).join(", "),
+  page: 0,
+});
+
+type Provenance = ProvenanceEntry & { missing_reason?: string };
+
+/**
+ * One row per finding: a row without children, its ancestors' cells beneath
+ * its own. A cell with evidence is the paper's; one without is derived.
+ */
+export function rowsOf(result: Result): Row[] {
+  const byKey = new Map(result.rows.map((r) => [r.key, r]));
+  const parents = new Set(result.rows.map((r) => r.parentKey).filter(Boolean));
+  const evidence = new Map(result.evidence.map((e) => [e.key, e]));
+  const lineage = (key: string) => {
+    const chain: ResultRow[] = [];
+    // Stops at a row already seen, so a malformed cycle ends.
+    for (let row = byKey.get(key); row && !chain.includes(row); row = byKey.get(row.parentKey)) chain.unshift(row);
+    return chain;
+  };
+  return result.rows
+    .filter((r) => !parents.has(r.key))
+    .map((leaf, row_index) => {
+      const fields: Row["fields"] = {};
+      const provenance: Record<string, Provenance> = {};
+      for (const row of lineage(leaf.key))
+        for (const cell of row.cells) {
+          const values = cell.values.map(valueOf);
+          fields[cell.field] = values.length === 1 ? values[0] : values;
+          const sources = cell.evidenceKeys.flatMap((k) => {
+            const e = evidence.get(k);
+            return e ? [sourceOf(e)] : [];
+          });
+          const missing = cell.values.find((v) => v.kind === Value_Kind.Missing)?.missing;
+          provenance[cell.field] = {
+            type: cell.evidenceKeys.length > 0 ? "paper" : "derived",
+            sources,
+            ...(missing && { missing_reason: missing.replaceAll("_", " ") }),
+          };
+        }
+      return { row_index, identity: { document_id: result.paperId }, fields, provenance };
+    });
+}
+
 async function readManifest(reader: ReviewReader, topicId: string, run: Run): Promise<Manifest> {
   const [results, papers] = await Promise.all([
     reader.listResults({ topicId, runId: run.id }),
@@ -120,9 +202,4 @@ export async function fetchRunLabels(topicId: string, runId: string, reader: Rev
     reader.unsigned.listVocabularies({ topicId, runId }),
   ]);
   return labelsOf(run, vocabularies);
-}
-
-/** A paper's findings: none until the Data page maps a result's rows. */
-export async function fetchPaperRows(_topicId: string, _runId: string, _paperId: string): Promise<Row[]> {
-  return [];
 }

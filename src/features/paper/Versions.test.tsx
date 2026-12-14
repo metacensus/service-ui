@@ -20,7 +20,8 @@ const client = vi.hoisted(() => ({
   getPublicationFile: vi.fn(),
   unsigned: { listPublicationVersions: vi.fn(), createPublicationVersion: vi.fn() },
 }));
-vi.mock("@/lib/apiClient", () => ({ apiClient: client, is4xx: () => false }));
+const sessionHeaders = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/apiClient", () => ({ apiClient: client, is4xx: () => false, sessionHeaders }));
 
 import { fileSource, filesQuery, uploadError, uploadFile, versionsQuery } from "./files";
 import { Versions } from "./Versions";
@@ -231,26 +232,12 @@ describe("uploadError", () => {
 });
 
 describe("fileSource", () => {
-  it("reads the file's URL and sends the session's token, resumed first", async () => {
+  it("reads the file's URL with the session's token", () => {
     client.getPublicationFile.mockReturnValue("/api/publication/pub1/file/f1");
-    client.resume.mockResolvedValue(true);
 
     const source = fileSource("pub1", "f1", "ab");
 
     expect(client.getPublicationFile).toHaveBeenCalledWith({ publicationId: "pub1", publicationFileId: "f1" });
-    expect(source).toMatchObject({ url: "/api/publication/pub1/file/f1", sha256: "ab" });
-    await expect(source.headers()).resolves.toEqual({ Authorization: "Bearer the-token" });
-    expect(client.resume).toHaveBeenCalled();
-  });
-
-  it("sends a session that can't be resumed to log in", async () => {
-    const assign = vi.fn();
-    vi.stubGlobal("window", { location: { assign } });
-    client.resume.mockResolvedValue(false);
-
-    await expect(fileSource("pub1", "f1", "ab").headers()).resolves.toEqual({});
-
-    expect(assign).toHaveBeenCalledWith("/log-in");
-    vi.unstubAllGlobals();
+    expect(source).toEqual({ url: "/api/publication/pub1/file/f1", sha256: "ab", headers: sessionHeaders });
   });
 });

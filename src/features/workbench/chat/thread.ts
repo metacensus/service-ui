@@ -1,4 +1,4 @@
-import type { AnalysisMessage } from "@metacensus/library-api";
+import { ApiError, type AnalysisMessage } from "@metacensus/library-api";
 import { POLL_MS } from "../run/query";
 import { isAgent, isNotConnected, NOT_CONNECTED, replyOf, type AgentReply, type MemberMessage, type Messages, type Quote } from "./seam";
 
@@ -15,9 +15,17 @@ export const SUGGESTIONS = [
 /** What the thread says while a member's message has no agent message after it. */
 export const PENDING = "The agent will answer here.";
 export const NOT_SENT = "Your message was not sent. Send it again.";
+export const NO_SANDBOX = "Choose a sandbox in the chat's header, then send your message again.";
 export const NOT_READ = "The thread could not be read. Reload the page to try again.";
 /** A new exploration has no spec yet, so no conversation. */
 export const NOT_SAVED = "The agent answers here once this exploration is saved: pick its outcome, exposure, comparator and measure.";
+
+const notSent = (error: unknown) =>
+  isNotConnected(error)
+    ? NOT_CONNECTED
+    : error instanceof ApiError && error.failure?.code === "sandbox_required"
+      ? NO_SANDBOX
+      : NOT_SENT;
 
 const said = (text: string): Entry => ({ from: "agent", reply: { kind: "text", text } });
 const entryOf = (message: AnalysisMessage): Entry =>
@@ -89,7 +97,7 @@ export class ChatThread {
       this.#listed.set(sent.seq, sent);
       this.#failure = undefined;
     } catch (error) {
-      this.#unsent.push({ from: "member", text: message.text }, said(isNotConnected(error) ? NOT_CONNECTED : NOT_SENT));
+      this.#unsent.push({ from: "member", text: message.text }, said(notSent(error)));
     } finally {
       this.#sending.splice(this.#sending.indexOf(message.text), 1);
       this.#set({});

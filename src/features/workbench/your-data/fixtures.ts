@@ -1,4 +1,4 @@
-import { AnalysisFilter_Operator, Value_Kind, type AnalysisFilter, type Value } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisSandbox_Kind, Value_Kind, type AnalysisFilter, type Value } from "@metacensus/library-api";
 import { FixtureBuilder, RUN, type Fixture } from "../fake/fixtures";
 
 const term = (vocabulary: string, id: string): Value => ({
@@ -57,7 +57,7 @@ export const yourDataFixture = (names: Roles = CLAUSE_FIELDS): Fixture => {
     .vocabulary(RUN, vocabulary("setting"), ["inpatient", "outpatient"])
     .vocabulary(RUN, vocabulary("region"), ["EU", "US"])
     .spec("as1", { question: "Does the variant raise toxicity?" })
-    .spec("as2", { question: "Risk by dose", revision: 3, confirmed: true })
+    .spec("as2", { question: "Risk by dose", revision: 3, confirmed: true, sandbox: AnalysisSandbox_Kind.StatsPython })
     .build();
   const results = built.results.map((result) => ({
     ...result,

@@ -1,4 +1,4 @@
-import { AnalysisFilter_Operator, AnalysisMeasure_Kind } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSandbox_Kind } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { applyPatch, draftFor, isComplete } from "./model";
 
@@ -11,6 +11,13 @@ describe("the spec model", () => {
     expect(next.question).toBe("Q");
     expect(next.selection).toMatchObject({ runId: "run-1", schemaVersion: "s001", outcome: filter("outcome") });
     expect(next.plan).toBe(draft.plan);
+  });
+
+  it("starts a new exploration in the sandbox chosen, which a patch naming another replaces", () => {
+    const draft = draftFor("run-1", "s001", AnalysisSandbox_Kind.StatsR);
+    expect(draft.sandbox).toBe(AnalysisSandbox_Kind.StatsR);
+    expect(applyPatch(draft, { question: "Q" }).sandbox).toBe(AnalysisSandbox_Kind.StatsR);
+    expect(applyPatch(draft, { sandbox: AnalysisSandbox_Kind.StatsPython }).sandbox).toBe(AnalysisSandbox_Kind.StatsPython);
   });
 
   it("is complete once outcome, exposure, comparator and measure are set", () => {
