@@ -16,16 +16,10 @@ test.use({
   tolerated: [
     `${api}/topic/t1/paper/missing`,
     `${api}/topic/t1/paper/broken`,
-    `${api}/publication/gone`,
     `${api}/publication/pub3/file`,
   ],
 });
 
-const paper: PaperSigned = {
-  id: "p1",
-  recorded: "2026-01-01T00:00:00Z",
-  content: { topicId: "t1", publicationId: "pub1" },
-};
 const publication: Publication = {
   id: "pub1",
   recorded: "2026-01-01T00:00:00Z",
@@ -43,6 +37,13 @@ const publication: Publication = {
     { family: "Smith", given: "Jane", literal: "", orcid: "" },
     { family: "", given: "", literal: "Sleep Study Group", orcid: "" },
   ],
+};
+
+const paper: PaperSigned = {
+  id: "p1",
+  recorded: "2026-01-01T00:00:00Z",
+  content: { topicId: "t1", publicationId: "pub1" },
+  publication,
 };
 
 /** A one-page PDF that says `text`, its xref offsets counted. */
@@ -113,9 +114,6 @@ const answerPaper = async (page: Page) => {
   await page.route(`**${api}/topic/t1/paper/p1`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(paper) })
   );
-  await page.route(`**${api}/publication/pub1`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(publication) })
-  );
 };
 
 test.beforeEach(({ page }) => answerFiles(page, "pub1", { versions: [record, preprint], files: [file] }));
@@ -123,9 +121,6 @@ test.beforeEach(({ page }) => answerFiles(page, "pub1", { versions: [record, pre
 test("the paper page shows its publication", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/p1`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(paper) })
-  );
-  await page.route(`**${api}/publication/pub1`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(publication) })
   );
   await page.goto("/topics/t1/topic-papers/p1");
   await expect(page.getByRole("heading", { name: "Sleep and memory" })).toBeVisible();
@@ -155,16 +150,13 @@ test("a failed paper read offers a retry", async ({ page }) => {
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a missing publication reads as a missing paper", async ({ page }) => {
+test("a paper answered without its publication reads as a missing paper", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/p2`, (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ ...paper, id: "p2", content: { topicId: "t1", publicationId: "gone" } }),
+      body: JSON.stringify({ ...paper, id: "p2", publication: undefined }),
     })
-  );
-  await page.route(`**${api}/publication/gone`, (route) =>
-    route.fulfill({ status: 404, contentType: "text/plain", body: "not found" })
   );
   await page.goto("/topics/t1/topic-papers/p2");
   await expect(page.getByText("This topic has no such paper.")).toBeVisible();
@@ -198,11 +190,13 @@ test("a publication whose file routes answer 501 says files are not available ye
   await page.route(`**${api}/topic/t1/paper/p3`, (route) =>
     route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({ ...paper, id: "p3", content: { topicId: "t1", publicationId: "pub3" } }),
+      body: JSON.stringify({
+        ...paper,
+        id: "p3",
+        content: { topicId: "t1", publicationId: "pub3" },
+        publication: { ...publication, id: "pub3" },
+      }),
     })
-  );
-  await page.route(`**${api}/publication/pub3`, (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...publication, id: "pub3" }) })
   );
   await page.route(`**${api}/publication/pub3/version`, (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ ...record, publicationId: "pub3" }] }) })
