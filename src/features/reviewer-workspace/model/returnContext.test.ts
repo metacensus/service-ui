@@ -11,6 +11,7 @@ import {
   splitListParam,
   tableStateParams,
   unitHrefWithOrigin,
+  withRun,
   type TableState,
 } from "./returnContext";
 
@@ -209,6 +210,11 @@ describe("run carried through review links", () => {
     );
     expect(reviewBackHref(base, null, "run-2")).toBe(`${base}?run=run-2`);
     expect(reviewBackHref(base, { mode: "chat" }, "run-2")).toBe(`${base}/data?mode=chat&run=run-2`);
+  });
+
+  it("joins the run with ? or & as the href needs", () => {
+    expect(withRun(`${base}`, "r2")).toBe(`${base}?run=r2`);
+    expect(withRun(`${base}/data?mode=table`, "r2")).toBe(`${base}/data?mode=table&run=r2`);
   });
 
   it("leaves hrefs unchanged when no run is selected", () => {
