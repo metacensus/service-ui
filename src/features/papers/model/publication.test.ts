@@ -21,6 +21,10 @@ describe("identifiersLine", () => {
   it("names each identifier by its scheme", () => {
     expect(identifiersLine([doi, pmid, pmcid])).toBe("DOI 10.1000/xyz123 · PMID 31452104 · PMCID PMC6712345");
   });
+
+  it("shows an identifier of no scheme as its bare value", () => {
+    expect(identifiersLine([{ scheme: Identifier_Scheme.Unspecified, value: "x-17" }, pmid])).toBe("x-17 · PMID 31452104");
+  });
 });
 
 describe("identifierOf", () => {
