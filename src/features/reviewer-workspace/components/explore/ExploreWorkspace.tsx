@@ -53,7 +53,7 @@ export const PROGRESS_STAGES = [
 ];
 export const PROGRESS_STAGE_MS = 6000;
 
-export const NOT_CONNECTED = "The data agent is not connected yet, so it can't answer here.";
+const NOT_CONNECTED = "The data agent is not connected yet, so it can't answer here.";
 
 /** A 404, 501 or 503 from the explore route: no agent is there to answer. */
 const isNotConnected = (error: unknown) => error instanceof FetchError && [404, 501, 503].includes(error.status);
@@ -620,7 +620,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
                   <div className="mb-5 flex justify-end">
                     <div className="max-w-[88%] rounded-lg rounded-br-sm bg-secondary px-4 py-3 text-sm leading-6 text-foreground">{unanswered}</div>
                   </div>
-                  <p data-not-connected className="text-sm leading-6 text-muted-foreground">{NOT_CONNECTED}</p>
+                  <p className="text-sm leading-6 text-muted-foreground">{NOT_CONNECTED}</p>
                 </article>
               )}
               {error && <div className="rounded-md border border-mc-alert-border bg-mc-alert-fill p-4 text-sm text-mc-alert-ink">{error}</div>}
