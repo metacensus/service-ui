@@ -11,7 +11,6 @@ import VoteMeters from "./VoteMeters";
 type QuestionProps = {
   topicId: string;
   userId: string | undefined;
-  /** Only the topic's members propose its question and vote on it. */
   member: boolean;
   propsQuery: UseQueryResult<PropRecord[], Error>;
   votesQuery: UseQueryResult<VoteRecord[], Error>;
@@ -36,44 +35,48 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, onPropose }
         loading={<LoadingState label="Loading the question" />}
         error={<ErrorState onRetry={() => void propsQuery.refetch()}>Could not load the scientific question.</ErrorState>}
       >
-        {(props) => (
-          <div className="flex flex-col gap-4">
-            <p className="text-xl font-semibold leading-snug">{questionOf(props)?.description}</p>
-            <AsyncSection
-              query={votesQuery}
-              isEmpty={() => false}
-              empty={null}
-              loading={<LoadingState label="Loading the votes" lines={1} />}
-              error={<ErrorState onRetry={() => void votesQuery.refetch()}>Could not load the votes on this question.</ErrorState>}
-              className="max-w-xl"
-            >
-              {(votes) => {
-                const question = questionOf(props);
-                const mine = findVoteForUser(votes, userId);
-                return (
-                  <div className="flex flex-col gap-3">
-                    <VoteMeters votes={votes} />
-                    {member && question && (
-                      <div>
-                        <Button variant="secondary" onClick={() => setVoting(true)}>
-                          {mine ? "Change your vote" : "Vote"}
-                        </Button>
-                        <VoteDialog
-                          open={voting}
-                          onClose={() => setVoting(false)}
-                          topicId={topicId}
-                          statement={question}
-                          userId={userId}
-                          mine={mine}
-                        />
+        {(props) => {
+          const question = questionOf(props);
+          return (
+            question && (
+              <div className="flex flex-col gap-4">
+                <p className="text-xl font-semibold leading-snug">{question.description}</p>
+                <AsyncSection
+                  query={votesQuery}
+                  isEmpty={() => false}
+                  empty={null}
+                  loading={<LoadingState label="Loading the votes" lines={1} />}
+                  error={<ErrorState onRetry={() => void votesQuery.refetch()}>Could not load the votes on this question.</ErrorState>}
+                  className="max-w-xl"
+                >
+                  {(votes) => {
+                    const mine = findVoteForUser(votes, userId);
+                    return (
+                      <div className="flex flex-col gap-3">
+                        <VoteMeters votes={votes} />
+                        {member && (
+                          <div>
+                            <Button variant="secondary" onClick={() => setVoting(true)}>
+                              {mine ? "Change your vote" : "Vote"}
+                            </Button>
+                            <VoteDialog
+                              open={voting}
+                              onClose={() => setVoting(false)}
+                              topicId={topicId}
+                              statement={question}
+                              userId={userId}
+                              mine={mine}
+                            />
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              }}
-            </AsyncSection>
-          </div>
-        )}
+                    );
+                  }}
+                </AsyncSection>
+              </div>
+            )
+          );
+        }}
       </AsyncSection>
     </Card>
   );

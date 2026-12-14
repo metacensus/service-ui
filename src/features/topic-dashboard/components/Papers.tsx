@@ -9,7 +9,6 @@ type PapersProps = {
   screeningQuery: UseQueryResult<PropRecord[], Error>;
   onBulkImport: () => void;
   onSubmit: () => void;
-  /** Only the topic's members add papers to it. */
   member: boolean;
 };
 

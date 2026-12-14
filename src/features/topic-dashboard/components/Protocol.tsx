@@ -7,7 +7,6 @@ type ProtocolProps = {
   onCreate: () => void;
   onView: () => void;
   onEdit: () => void;
-  /** Only the topic's members create or edit its protocol. */
   member: boolean;
 };
 
