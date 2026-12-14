@@ -11,7 +11,7 @@ const { useQuery } = vi.hoisted(() => ({ useQuery: vi.fn() }));
 vi.mock("@tanstack/react-query", () => ({ useQuery }));
 
 import { RunResults, RunResultsView } from "./RunResults";
-import { readRunResults, runEvidence, valueText, type RunReader } from "./runModel";
+import { latestResultsPaper, readRunResults, runEvidence, valueText, type RunReader } from "./runModel";
 
 // library-api's golden examples at v0.34.0, `go/contract/testdata/run/`.
 const run: Run = runJson as Run;
@@ -51,6 +51,16 @@ describe("readRunResults", () => {
 
   it("is undefined for a topic with no run", async () => {
     expect(await readRunResults(fakeReader([]), "t1", paperId)).toBeUndefined();
+  });
+});
+
+describe("latestResultsPaper", () => {
+  it("is the first paper the latest run holds a result for", async () => {
+    expect(await latestResultsPaper(fakeReader(), "t1")).toBe(summaries[0].paperId);
+  });
+
+  it("is undefined for a topic with no run", async () => {
+    expect(await latestResultsPaper(fakeReader([]), "t1")).toBeUndefined();
   });
 });
 
@@ -104,6 +114,19 @@ describe("RunResults", () => {
     const markup = view();
     expect(markup).toContain("Run results are not available yet.");
     expect(markup).not.toContain("could not be loaded");
+  });
+
+  it("tells a non-member that only members can read the run results, with no retry offered", () => {
+    useQuery.mockReturnValue({ data: undefined, error: failure(403, "not_member"), isPending: false, refetch: vi.fn() });
+    const markup = view();
+    expect(markup).toContain("Only this topic&#x27;s members can see its run results.");
+    expect(markup).not.toContain("Try again");
+  });
+
+  it("leaves retrying to the app's default, which skips every 4xx", () => {
+    useQuery.mockReturnValue({ data: undefined, error: null, isPending: true, refetch: vi.fn() });
+    view();
+    expect(useQuery.mock.calls[0][0]).not.toHaveProperty("retry");
   });
 
   it("reads a refusal by its code, not its status", () => {
