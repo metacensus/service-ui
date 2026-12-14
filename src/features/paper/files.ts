@@ -19,13 +19,13 @@ export const filesQuery = (publicationId: string) =>
   queryOptions({
     queryKey: ["publication-files", publicationId],
     queryFn: () => apiClient.listPublicationFiles({ publicationId }),
-    // As the app's default, and a 501, the route not yet served, is not retried either.
+    // As the app's default, and an unavailable route is not retried either.
     retry: (count, error) => !is4xx(error) && !isUnserved(error) && count < 2,
   });
 
-/** The file routes answer 501 until the API stores files. */
+/** The file routes answer `unavailable` while the API has no file store. */
 export const isUnserved = (error: unknown): boolean =>
-  error instanceof ApiError && error.status === 501;
+  error instanceof ApiError && error.failure?.code === "unavailable";
 
 /** Each stage as NISO's Journal Article Versions names it. */
 export const stageLabels: Record<Exclude<Stage, Stage.Unspecified>, string> = {
@@ -105,9 +105,8 @@ export function uploadError(error: unknown): string {
           : "That version is no longer there. Pick another.";
       case 413:
         return "The file is larger than 32 MiB.";
-      case 501:
-        return "Uploading files is not available yet.";
     }
+    if (isUnserved(error)) return "Uploading files is not available yet.";
   }
   return `The file was not uploaded: ${signedWriteError(error)}`;
 }

@@ -201,7 +201,7 @@ test("the paper page lists its versions, and opens a file in the reader with the
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a publication whose file routes answer 501 says files are not available yet", async ({ page }) => {
+test("a publication whose file routes answer unavailable says files are not available yet", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/p3`, (route) =>
     route.fulfill({
       contentType: "application/json",
@@ -217,7 +217,7 @@ test("a publication whose file routes answer 501 says files are not available ye
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ ...record, publicationId: "pub3" }] }) })
   );
   await page.route(`**${api}/publication/pub3/file`, (route) =>
-    route.fulfill({ status: 501, contentType: "text/plain", body: "not implemented" })
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "no file store", code: "unavailable" }) })
   );
   await page.goto("/topics/t1/topic-papers/p3");
 

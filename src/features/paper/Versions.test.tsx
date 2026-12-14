@@ -54,6 +54,10 @@ const asMember = (queryClient: QueryClient, member = true) => {
   queryClient.setQueryData(["user", "u2"], { id: "u2", name: "Bo" });
 };
 
+/** The API's 503 for a route with no store behind it. */
+const unavailable = (method: string, url: string) =>
+  new ApiError(method, url, 503, JSON.stringify({ error: "no file store", code: "unavailable" }));
+
 const render = (queryClient: QueryClient) =>
   renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
@@ -87,12 +91,12 @@ describe("the versions section", () => {
     expect(markup).toContain("Upload a file");
   });
 
-  it("says files are not available yet when the file routes answer 501, and offers no upload", async () => {
+  it("says files are not available yet when the file routes answer unavailable, and offers no upload", async () => {
     // A mount would read again what failed; a server render shows the failure instead.
     const queryClient = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
     asMember(queryClient);
     queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
-    client.listPublicationFiles.mockRejectedValue(new ApiError("GET", "/publication/pub1/file", 501, ""));
+    client.listPublicationFiles.mockRejectedValue(unavailable("GET", "/publication/pub1/file"));
     await queryClient.prefetchQuery(filesQuery("pub1"));
 
     const markup = render(queryClient);
@@ -202,9 +206,12 @@ describe("uploadError", () => {
     [400, "it is not a PDF"],
     [404, "That version is no longer there."],
     [413, "larger than 32 MiB"],
-    [501, "not available yet"],
   ])("says what a %i means", (status, text) => {
     expect(uploadError(failed(status))).toContain(text);
+  });
+
+  it("says uploading is not available yet when the API answers unavailable", () => {
+    expect(uploadError(unavailable("POST", "/publication-version/v1/file"))).toContain("not available yet");
   });
 
   it("tells an unknown publication from an unknown version", () => {
