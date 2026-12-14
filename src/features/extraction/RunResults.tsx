@@ -109,7 +109,6 @@ export function RunResultsView({ data, paperId, paperTitle }: { data: RunResults
   );
 }
 
-/** Where the topic's latest run opens in the results view, once the run and its first paper are known. */
 export function useRunResultsPaper(topicId: string) {
   return useQuery({
     queryKey: ["run-results-paper", topicId],
