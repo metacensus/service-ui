@@ -15,7 +15,7 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
   const users = useUsers();
   const topic = useTopic(topicId);
   const { userId } = useGetUserId();
-  const { members } = useTopicMembers(topicId);
+  const members = useTopicMembers(topicId).data;
   const member = !!members && !!userId && isMember(members, userId);
   const [proposing, setProposing] = useState(false);
 

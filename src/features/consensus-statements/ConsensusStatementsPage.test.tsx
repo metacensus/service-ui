@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ members: [] as { id: string }[] }));
 vi.mock("@/features/members", () => ({
   isMember: (members: { id: string }[], id: string) => members.some((m) => m.id === id),
-  useTopicMembers: () => ({ members: state.members }),
+  useTopicMembers: () => ({ data: state.members }),
   useUsers: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/useGetUserId", () => ({ useGetUserId: () => ({ userId: "u1" }) }));
