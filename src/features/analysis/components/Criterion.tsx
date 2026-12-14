@@ -1,7 +1,7 @@
-import { MethodologyCriterion_Reason, type MethodologyCriterion, type MethodologyOption } from "@metacensus/library-api";
+import type { MethodologyCriterion, MethodologyOption } from "@metacensus/library-api";
 import { Field, Label, RadioGroup, Textarea } from "@metacensus/library-ui";
 import { useState, type ComponentProps } from "react";
-import { asksReason, type Draft } from "../model/review";
+import { asksReason, needsReason, type Draft } from "../model/review";
 
 /** A scale's options as a choice's: a not-applicable option is one more choice, never a blank. */
 export const choicesFrom = (options: readonly MethodologyOption[]) =>
@@ -12,23 +12,27 @@ export const choicesFrom = (options: readonly MethodologyOption[]) =>
   })) satisfies ComponentProps<typeof RadioGroup>["options"];
 
 /** A criterion's reason, where the methodology asks one: each keystroke changes
- *  the walk, and leaving the field after a change saves it. */
+ *  the walk, and leaving the field after a change saves it. It is required
+ *  only where a submission needs it. */
 export function ReasonField({
   id,
   criterion,
+  answer,
   value,
   disabled,
   onChange,
 }: {
   id: string;
   criterion: MethodologyCriterion;
+  /** The answer's value the reason is for. */
+  answer: string;
   value: string;
   disabled?: boolean;
   onChange: (reason: string, save: boolean) => void;
 }) {
   const [edited, setEdited] = useState(false);
   if (!asksReason(criterion)) return null;
-  const required = criterion.reason === MethodologyCriterion_Reason.Required;
+  const required = needsReason(criterion, answer);
   return (
     <Field>
       <Label htmlFor={id}>{required ? "Its reason" : "Its reason (optional)"}</Label>
@@ -82,6 +86,7 @@ export function CriterionAnswer({
       <ReasonField
         id={`${name}:reason`}
         criterion={criterion}
+        answer={draft.value}
         value={draft.reason}
         disabled={disabled}
         onChange={(reason, save) => onChange({ reason }, save)}

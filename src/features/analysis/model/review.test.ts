@@ -9,7 +9,9 @@ import {
   gradeFor,
   gradeOptions,
   next,
+  over,
   questionCriteria,
+  settle,
   toGive,
   type Choices,
 } from "./review";
@@ -118,5 +120,21 @@ describe("gradeFor", () => {
     const grade = (userId: string): Grade => ({ topicId: "topc:1", questionId: "evq:1", userId, grade: "weak", reason: "" });
     expect(gradeFor([grade("other")], "u")).toBeNull();
     expect(gradeFor([grade("other"), grade("u")], "u")?.userId).toBe("u");
+  });
+});
+
+describe("over and settle", () => {
+  const server = choose({}, "papr:1", "crit:bias", { value: "low" });
+
+  it("shows a change over the server's answer until its save settles, then the server's", () => {
+    const changes = choose({}, "papr:1", "crit:bias", { value: "high" });
+    expect(over(server, changes)["papr:1"]!["crit:bias"]!.value).toBe("high");
+    const settled = settle(changes, "papr:1", "crit:bias", { value: "high", reason: "" });
+    expect(over(server, settled)["papr:1"]!["crit:bias"]!.value).toBe("low");
+  });
+
+  it("keeps a change made again while an earlier save was in flight", () => {
+    const changes = choose({}, "papr:1", "crit:bias", { value: "na" });
+    expect(settle(changes, "papr:1", "crit:bias", { value: "high", reason: "" })).toBe(changes);
   });
 });

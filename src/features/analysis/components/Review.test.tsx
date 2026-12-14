@@ -1,4 +1,4 @@
-import { ApiError, type Answer, type Grade } from "@metacensus/library-api";
+import { ApiError, MethodologyCriterion_Reason, type Answer, type Grade } from "@metacensus/library-api";
 import type { PdfMark, PdfTarget } from "@metacensus/library-ui/pdf";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
@@ -115,15 +115,27 @@ const step = (
     />,
   );
 
+/** The answers the server holds for `choices`, all the caller's. */
+const stored = (choices: Choices): Answer[] =>
+  Object.entries(choices).flatMap(([paperId, drafts]) =>
+    Object.entries(drafts).map(([criterionId, draft]) => ({
+      topicId: "topc:1",
+      questionId: "evq:1",
+      paperId,
+      criterionId,
+      userId: "u1",
+      ...draft,
+    })),
+  );
+
 /** Wraps a page in the walk's state, as `QuestionReview` would. */
 const held = (page: ReactNode, choices: Choices = {}, submitted?: string) => (
   <Held
     topicId="topc:1"
     questionId="evq:1"
     userId="u1"
-    initialChoices={choices}
-    initialGrade={{ grade: "", reason: "" }}
-    submitted={submitted}
+    answers={stored(choices)}
+    grade={submitted ? { topicId: "topc:1", questionId: "evq:1", userId: "u1", grade: "", reason: "", submitted } : null}
   >
     {page}
   </Held>
@@ -200,6 +212,14 @@ describe("PaperStep", () => {
     expect(disabledSubmit(html)).toBe(false);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
     expect(html).not.toContain("Its reason");
+  });
+
+  it("requires a required reason only once an optional criterion has a value", () => {
+    const optional = [{ ...ordered[0]!, criterion: { ...ordered[0]!.criterion, reason: MethodologyCriterion_Reason.Required } }];
+    expect(step({}, 0, "papr:1", { criteria: optional })).not.toMatch(/<textarea[^>]*required=""/);
+    expect(step(choose({}, "papr:1", "crit:bias", { value: "low" }), 0, "papr:1", { criteria: optional })).toMatch(
+      /<textarea[^>]*required=""/,
+    );
   });
 
   it("holds Next on a required criterion until it is answered and its required reason given", () => {
@@ -486,6 +506,19 @@ describe("saving", () => {
         anchors: [],
       }),
     );
+  });
+
+  it("runs saves in order, so a submit never overtakes a save", async () => {
+    let saved = (_: unknown) => {};
+    api.unsigned.setAnswer.mockReturnValue(new Promise((resolve) => (saved = resolve)));
+    api.unsigned.setGrade.mockResolvedValue({});
+    const review = grab();
+    review.setChoice("papr:1", "crit:bias", { value: "low" }, true);
+    review.submit();
+    await vi.waitFor(() => expect(api.unsigned.setAnswer).toHaveBeenCalled());
+    expect(api.unsigned.setGrade).not.toHaveBeenCalled();
+    saved({});
+    await vi.waitFor(() => expect(api.unsigned.setGrade).toHaveBeenCalled());
   });
 
   it("submits the grade through setGrade with submit set", async () => {

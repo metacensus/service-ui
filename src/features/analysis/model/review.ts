@@ -93,18 +93,35 @@ export const choose = (
   [paperId]: { ...choices[paperId], [criterionId]: { ...draftOf(choices, paperId, criterionId), ...change } },
 });
 
+/** The walk's answers: the server's, with the caller's changes not yet settled over them. */
+export const over = (server: Choices, changes: Choices): Choices => {
+  const choices = { ...server };
+  for (const [paperId, drafts] of Object.entries(changes)) choices[paperId] = { ...server[paperId], ...drafts };
+  return choices;
+};
+
+/** Drops a change once its save settles, saved or refused, so the server's
+ *  answer shows; a change made again since stays. */
+export const settle = (changes: Choices, paperId: string, criterionId: string, sent: Pick<Draft, "value" | "reason">) => {
+  const change = changes[paperId]?.[criterionId];
+  if (!change || change.value !== sent.value || change.reason !== sent.reason) return changes;
+  const { [criterionId]: _settled, ...rest } = changes[paperId]!;
+  return { ...changes, [paperId]: rest };
+};
+
 /** Whether the criterion asks for a reason at all. */
 export const asksReason = (criterion: MethodologyCriterion) =>
   criterion.reason === MethodologyCriterion_Reason.Optional ||
   criterion.reason === MethodologyCriterion_Reason.Required;
 
-/** What a submission refuses: a required criterion left blank, or an empty
- *  reason the criterion requires where it has a value or is required. */
+/** Whether a submission needs the answer's reason: the criterion requires one,
+ *  and the answer has a value or the criterion is required. */
+export const needsReason = (criterion: MethodologyCriterion, value: string) =>
+  criterion.reason === MethodologyCriterion_Reason.Required && (criterion.required || value !== "");
+
+/** What a submission refuses: a required criterion left blank, or a reason it needs left empty. */
 export const lacking = (criterion: MethodologyCriterion, { value, reason }: Pick<Draft, "value" | "reason">) =>
-  (criterion.required && value === "") ||
-  (criterion.reason === MethodologyCriterion_Reason.Required &&
-    (criterion.required || value !== "") &&
-    reason.trim() === "");
+  (criterion.required && value === "") || (needsReason(criterion, value) && reason === "");
 
 const lacks = ({ criterion }: Asked, choices: Choices, paperId: string) =>
   lacking(criterion, draftOf(choices, paperId, criterion.criterionId));
@@ -170,7 +187,7 @@ export const toGive = (
     ...(papers > 0 ? [`answers on ${papers} ${papers === 1 ? "paper" : "papers"}`] : []),
     ...across.map(({ criterion }) => criterion.label),
     ...(overall && grade === "" ? [overall.label] : []),
-    ...(overall?.reason === MethodologyCriterion_Reason.Required && reason.trim() === ""
+    ...(overall?.reason === MethodologyCriterion_Reason.Required && reason === ""
       ? [`the reason for ${overall.label}`]
       : []),
   ];

@@ -82,19 +82,43 @@ export type Save =
   | { answer: Omit<AnswerSetRequest, "topicId" | "questionId"> }
   | { grade: Omit<GradeSetRequest, "topicId" | "questionId"> };
 
-/** Saves the caller's answers and grade, refreshing the reads each changes. */
-export function useSave(topicId: string, questionId: string, userId: string) {
+/** The key every save of a question's walk shares. */
+export const saveKey = (topicId: string, questionId: string) => key(topicId, "save", questionId);
+
+/** Saves the caller's answers and grade one at a time, in order, so a submit
+ *  never overtakes a save. A saved record replaces its cached one; a refusal
+ *  rereads what the server holds. `onSettled` hears of every save. */
+export function useSave(
+  topicId: string,
+  questionId: string,
+  userId: string,
+  onSettled: (save: Save, error: unknown) => void,
+) {
   const client = useQueryClient();
+  const answers = answersQuery(topicId, questionId, userId).queryKey;
+  const grades = gradesQuery(topicId, questionId, userId).queryKey;
   return useMutation({
-    mutationFn: (save: Save): Promise<unknown> =>
+    mutationKey: saveKey(topicId, questionId),
+    scope: { id: saveKey(topicId, questionId).join("/") },
+    mutationFn: (save: Save): Promise<Answer | Grade> =>
       "answer" in save
         ? apiClient.unsigned.setAnswer({ topicId, questionId, ...save.answer })
         : apiClient.unsigned.setGrade({ topicId, questionId, ...save.grade }),
-    onSettled: (_, error, save) =>
-      client.invalidateQueries({
-        // A refused `submitted` means the review is in: the grade says so.
-        queryKey: key(topicId, "answer" in save && code(error) !== "submitted" ? "answers" : "grades", questionId, userId),
-      }),
+    onSuccess: (saved, save) => {
+      if ("answer" in save) {
+        const answer = saved as Answer;
+        client.setQueryData(answers, (cached = []) => [
+          ...cached.filter((a) => a.paperId !== answer.paperId || a.criterionId !== answer.criterionId),
+          answer,
+        ]);
+      } else client.setQueryData(grades, [saved as Grade]);
+    },
+    onError: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: answers }),
+        client.invalidateQueries({ queryKey: grades }),
+      ]),
+    onSettled: (_, error, save) => onSettled(save, error),
   });
 }
 

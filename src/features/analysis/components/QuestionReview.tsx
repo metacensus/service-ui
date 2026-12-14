@@ -1,9 +1,10 @@
 import { ErrorState, LoadingState, Notice, StatusLine } from "@metacensus/library-ui";
-import { useQuery } from "@tanstack/react-query";
+import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { answersQuery, gradesQuery, notServed, saveError, useSave, type Save } from "../data/review";
+import { answersQuery, gradesQuery, notServed, saveError, saveKey, useSave, type Save } from "../data/review";
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { choicesOf, choose, gradeFor, type Choices, type Draft, type GradeDraft } from "../model/review";
+import type { Answer, Grade } from "@metacensus/library-api";
+import { choicesOf, draftOf, gradeFor, over, settle, type Choices, type Draft, type GradeDraft } from "../model/review";
 
 type Review = {
   topicId: string;
@@ -57,49 +58,59 @@ export function QuestionReview({
   };
 
   // Only the first load gates the walk: once Held is mounted, a failed
-  // refetch must not unmount it and drop the answers it holds.
+  // refetch must not unmount it and drop the changes it holds.
   if (answers.data === undefined || grades.data === undefined || userId === undefined) {
     if (notServed(answers.error) || notServed(grades.error)) return <ReviewNotAvailable onRetry={retry} />;
     if (!answers.isError && !grades.isError) return <LoadingState label="Loading your answers" lines={2} />;
     return <ErrorState onRetry={retry}>Your answers could not be loaded.</ErrorState>;
   }
 
-  const grade = gradeFor(grades.data, userId);
   return (
     <Held
       topicId={topicId}
       questionId={questionId}
       userId={userId}
-      initialChoices={choicesOf(answers.data, userId)}
-      initialGrade={{ grade: grade?.grade ?? "", reason: grade?.reason ?? "" }}
-      submitted={grade?.submitted}
+      answers={answers.data}
+      grade={gradeFor(grades.data, userId)}
     >
       {children}
     </Held>
   );
 }
 
-/** Seeds the walk's state once, from the answers read, and saves each change. */
+const sameGrade = (a: GradeDraft, b: GradeDraft) => a.grade === b.grade && a.reason === b.reason;
+
+/** The walk's state: what the server holds, with the caller's changes over it
+ *  until each save settles. A refused save leaves the server's answer showing
+ *  and names the refusal until that answer saves. */
 export function Held({
   topicId,
   questionId,
   userId,
-  initialChoices,
-  initialGrade,
-  submitted,
+  answers,
+  grade: stored,
   children,
 }: {
   topicId: string;
   questionId: string;
   userId: string;
-  initialChoices: Choices;
-  initialGrade: GradeDraft;
-  submitted?: string;
+  answers: readonly Answer[];
+  grade: Grade | null;
   children: ReactNode;
 }) {
-  const [choices, setChoices] = useState(initialChoices);
-  const [grade, setGrade] = useState(initialGrade);
-  const save = useSave(topicId, questionId, userId);
+  const [changes, setChanges] = useState<Choices>({});
+  const [gradeChange, setGradeChange] = useState<GradeDraft | null>(null);
+  const [failure, setFailure] = useState<{ of: string; error: unknown } | null>(null);
+  const pending = useIsMutating({ mutationKey: saveKey(topicId, questionId) });
+  const save = useSave(topicId, questionId, userId, (sent, error) => {
+    const of = "answer" in sent ? `${sent.answer.paperId}/${sent.answer.criterionId}` : "grade";
+    if ("answer" in sent) setChanges((current) => settle(current, sent.answer.paperId, sent.answer.criterionId, sent.answer));
+    else setGradeChange((current) => (current && sameGrade(current, sent.grade) ? null : current));
+    setFailure((last) => (error ? { of, error } : last?.of === of ? null : last));
+  });
+  const submitted = stored?.submitted;
+  const choices = over(choicesOf(answers, userId), changes);
+  const grade = gradeChange ?? { grade: stored?.grade ?? "", reason: stored?.reason ?? "" };
   const send = (next: Save) => {
     if (!submitted) save.mutate(next);
   };
@@ -109,22 +120,30 @@ export function Held({
     choices,
     setChoice: (paperId, criterionId, change, saving) => {
       if (submitted) return;
-      const next = choose(choices, paperId, criterionId, change);
-      setChoices(next);
-      if (saving) send({ answer: { paperId, criterionId, ...next[paperId]![criterionId]! } });
+      const draft = { ...draftOf(choices, paperId, criterionId), ...change };
+      setChanges((current) => ({ ...current, [paperId]: { ...current[paperId], [criterionId]: draft } }));
+      if (saving) send({ answer: { paperId, criterionId, ...draft } });
     },
     grade,
     setGrade: (next, saving) => {
       if (submitted) return;
-      setGrade(next);
+      setGradeChange(next);
       if (saving) send({ grade: { ...next, submit: false } });
     },
     submit: () => send({ grade: { ...grade, submit: true } }),
     submitted,
     // Once submitted, the notice says so in place of the last save.
     saving: {
-      state: submitted ? "idle" : save.isPending ? "busy" : save.isError ? "failed" : save.isSuccess ? "done" : "idle",
-      error: save.error,
+      state: submitted
+        ? "idle"
+        : failure
+          ? "failed"
+          : pending > 0
+            ? "busy"
+            : save.isSuccess
+              ? "done"
+              : "idle",
+      error: failure?.error,
     },
   };
   return <ReviewContext.Provider value={review}>{children}</ReviewContext.Provider>;

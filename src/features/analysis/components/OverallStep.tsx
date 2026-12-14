@@ -120,7 +120,9 @@ export function OverallStep({
             />
             <ReasonField
               id="grade-reason"
-              criterion={overall}
+              // A submission always carries the grade.
+              criterion={{ ...overall, required: true }}
+              answer={grade.grade}
               value={grade.reason}
               disabled={submitted !== undefined}
               onChange={(reason, save) => onGrade({ ...grade, reason }, save)}
