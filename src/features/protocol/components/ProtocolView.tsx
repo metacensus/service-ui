@@ -11,12 +11,13 @@ import {
 } from "@metacensus/library-ui";
 import { useId } from "react";
 
-import { useProtocol } from "../data/queries";
+import { unavailable, useProtocol } from "../data/queries";
 import {
   ProtocolElement_Type,
   type ProtocolElement,
   type ProtocolSection,
 } from "../model/protocol";
+import { NotAvailable } from "./NotAvailable";
 
 /** An element as an extractor meets it, its control disabled. */
 function ElementPreview({ element }: { element: ProtocolElement }) {
@@ -28,7 +29,7 @@ function ElementPreview({ element }: { element: ProtocolElement }) {
         <RadioGroup
           label={label}
           disabled
-          options={element.options.map((o) => ({ value: o.value, label: o.name }))}
+          options={element.options}
         />
       );
     case ProtocolElement_Type.Checkbox:
@@ -36,7 +37,7 @@ function ElementPreview({ element }: { element: ProtocolElement }) {
         <fieldset disabled className="mc-radio-group">
           <legend className="mc-label">{label}</legend>
           {element.options.map((o) => (
-            <Checkbox key={o.value} label={o.name} value={o.value} />
+            <Checkbox key={o.value} label={o.label} value={o.value} />
           ))}
         </fieldset>
       );
@@ -83,8 +84,9 @@ function SectionView({ section }: { section: ProtocolSection }) {
 
 /** A topic's protocol, read-only, or the empty state when it has none. */
 export function ProtocolView({ topicId }: { topicId: string }) {
-  const { data: protocol, isPending, isError, refetch } = useProtocol(topicId);
+  const { data: protocol, isPending, isError, error, refetch } = useProtocol(topicId);
   if (isPending) return <LoadingState label="Loading the protocol" />;
+  if (unavailable(error)) return <NotAvailable />;
   if (isError)
     return (
       <ErrorState onRetry={() => void refetch()}>

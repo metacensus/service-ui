@@ -115,7 +115,7 @@ export function ProtocolCreate({
 }) {
   const [draft, setDraft] = useState<Protocol | null>(null);
   return draft ? (
-    <ProtocolEditor topicId={topicId} initial={draft} exists={false} onDone={onDone} />
+    <ProtocolEditor topicId={topicId} initial={draft} onDone={onDone} />
   ) : (
     <StartChooser topicId={topicId} onStart={setDraft} onCancel={onDone} />
   );

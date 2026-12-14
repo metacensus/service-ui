@@ -1,4 +1,9 @@
-import { apiPrefix as api } from "@metacensus/library-api";
+import {
+  apiPrefix as api,
+  ProtocolElement_Type,
+  type Protocol,
+  type ProtocolCreateRequest,
+} from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
@@ -6,29 +11,27 @@ const protocolId = "prtc:0192a642-817d-7a3e-a282-d7a282ebd480";
 const sectionId = "psec:0192a642-817d-7a3e-a282-d7a282ebd481";
 const elementId = "pelm:0192a642-817d-7a3e-a282-d7a282ebd482";
 
-const saved = {
+const saved: Protocol = {
+  id: protocolId,
   recorded: "2026-01-01T00:00:00Z",
-  content: {
-    protocolId,
-    topicId: "t1",
-    sections: [
-      {
-        sectionId,
-        title: "Participants",
-        elements: [
-          {
-            elementId,
-            type: "Number",
-            name: "enrolled",
-            label: "Enrolled",
-            placeholder: "",
-            required: true,
-            options: [] as { name: string; value: string }[],
-          },
-        ],
-      },
-    ],
-  },
+  topicId: "t1",
+  sections: [
+    {
+      sectionId,
+      title: "Participants",
+      elements: [
+        {
+          elementId,
+          type: ProtocolElement_Type.Number,
+          name: "enrolled",
+          label: "Enrolled",
+          placeholder: "",
+          required: true,
+          options: [],
+        },
+      ],
+    },
+  ],
 };
 
 const topic = {
@@ -37,13 +40,34 @@ const topic = {
   content: { name: "Hearing loss", description: "" },
 };
 
-type Posted = { content: typeof saved.content; userSignature?: unknown };
+type Posted = { url: string; body: ProtocolCreateRequest & { protocolId?: string } };
 
-const posted: Posted[] = [];
+/** What the server holds and every save posted to it. */
+const server: { protocol: Protocol | null; saveStatus: number; posted: Posted[] } = {
+  protocol: saved,
+  saveStatus: 200,
+  posted: [],
+};
+
+let minted = 0;
+/** As the server answers a save: each empty id minted, every other kept. */
+const mint = (body: Posted["body"]): Protocol => ({
+  id: body.protocolId ?? "prtc:minted",
+  recorded: "2026-01-02T00:00:00Z",
+  topicId: body.topicId,
+  sections: body.sections.map((section) => ({
+    ...section,
+    sectionId: section.sectionId || `psec:minted-${++minted}`,
+    elements: section.elements.map((element) => ({
+      ...element,
+      elementId: element.elementId || `pelm:minted-${++minted}`,
+    })),
+  })),
+});
 
 test.beforeEach(async ({ context, page }) => {
-  posted.length = 0;
-  // A write is signed, so signing up registers a passkey on this authenticator.
+  Object.assign(server, { protocol: saved, saveStatus: 200, posted: [] });
+  // Signing up registers a passkey on this authenticator.
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -69,20 +93,18 @@ test.beforeEach(async ({ context, page }) => {
   await answer("/topic/t1/member/u1", { id: "u1", joined: "2026-01-01T00:00:00Z" });
   await answer("/paper", []);
   await answer("/topic/t1", topic);
-  // Reads the last protocol written.
-  await page.route(`**${api}/topic/t1/protocol`, (route) =>
-    route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify(posted.length === 0 ? saved : { ...saved, content: posted.at(-1)!.content }),
-    })
-  );
-  await page.route(`**${api}/topic/t1/protocol/${encodeURIComponent(protocolId)}`, (route) => {
-    const body = route.request().postDataJSON() as Posted;
-    posted.push(body);
-    return route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({ recorded: "2026-01-02T00:00:00Z", content: body.content }),
-    });
+  // C2 reads what the server holds; C3 and C4 replace it with the answer.
+  await page.route(new RegExp(`${api}/topic/t1/protocol(/[^/]+)?$`), (route) => {
+    const request = route.request();
+    if (request.method() === "GET")
+      return server.protocol
+        ? route.fulfill({ contentType: "application/json", body: JSON.stringify(server.protocol) })
+        : route.fulfill({ status: 404, body: "" });
+    const body = request.postDataJSON() as Posted["body"];
+    server.posted.push({ url: request.url(), body });
+    if (server.saveStatus !== 200) return route.fulfill({ status: server.saveStatus, body: "" });
+    server.protocol = mint(body);
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(server.protocol) });
   });
 });
 
@@ -113,7 +135,7 @@ const section = (page: Page, n: number) =>
     // The innermost: the shell's own sections hold this one.
     .last();
 
-test("a protocol is built to two sections and saved signed, keeping the ids it read", async ({
+test("a protocol is built to two sections and saved unsigned, keeping the ids it read", async ({
   page,
 }) => {
   await signUpAndOpen(page);
@@ -144,21 +166,21 @@ test("a protocol is built to two sections and saved signed, keeping the ids it r
   await drawer.getByRole("button", { name: "Save protocol" }).click();
   await expect(drawer).toBeHidden();
 
-  expect(posted).toHaveLength(1);
-  const [{ content, userSignature }] = posted;
-  expect(userSignature).toBeTruthy();
-  expect(content.protocolId).toBe(protocolId);
-  expect(content.sections.map((s) => s.title)).toEqual(["Participants", "Design"]);
-  expect(content.sections[0].sectionId).toBe(sectionId);
-  expect(content.sections[0].elements[0].elementId).toBe(elementId);
-  expect(content.sections[1].sectionId).toMatch(/^psec:/);
-  expect(content.sections[1].elements[0]).toMatchObject({
-    elementId: expect.stringMatching(/^pelm:/),
+  expect(server.posted).toHaveLength(1);
+  const [{ url, body }] = server.posted;
+  expect(url).toMatch(new RegExp(`/topic/t1/protocol/${encodeURIComponent(protocolId)}$`));
+  expect(Object.keys(body).sort()).toEqual(["protocolId", "sections", "topicId"]);
+  expect(body.sections.map((s) => s.title)).toEqual(["Participants", "Design"]);
+  expect(body.sections[0].sectionId).toBe(sectionId);
+  expect(body.sections[0].elements[0].elementId).toBe(elementId);
+  expect(body.sections[1].sectionId).toBe("");
+  expect(body.sections[1].elements[0]).toMatchObject({
+    elementId: "",
     type: "Radio",
     name: "study_design",
     options: [
-      { name: "Randomized", value: "randomized" },
-      { name: "Observational", value: "observational" },
+      { value: "randomized", label: "Randomized" },
+      { value: "observational", label: "Observational" },
     ],
   });
 
@@ -167,4 +189,56 @@ test("a protocol is built to two sections and saved signed, keeping the ids it r
   await expect(view.getByRole("region", { name: "Design" })).toBeVisible();
   await expect(view.getByRole("group", { name: "Study design" })).toBeVisible();
   expect((await axe(page).include("[role=dialog]").analyze()).violations).toEqual([]);
+});
+
+test.describe("on a topic with no protocol", () => {
+  // Its read answers 404, which the browser logs.
+  test.use({ tolerated: [`${api}/topic/t1/protocol`] });
+
+  test("a new protocol is created with no ids, and its next save names the ids the server minted", async ({
+    page,
+  }) => {
+    server.protocol = null;
+    await signUpAndOpen(page);
+    await page.getByRole("button", { name: "Create Protocol" }).click();
+    const drawer = page.getByRole("dialog");
+    await drawer.getByRole("button", { name: "Continue" }).click();
+    const first = section(page, 1);
+    await first.getByLabel("Section title").fill("Participants");
+    await first.getByRole("button", { name: "Add element" }).click();
+    await first.getByLabel("Label", { exact: true }).fill("Enrolled");
+    await drawer.getByRole("button", { name: "Create protocol" }).click();
+    await expect(drawer).toBeHidden();
+
+    const [created] = server.posted;
+    expect(created.url).toMatch(/\/topic\/t1\/protocol$/);
+    expect(Object.keys(created.body).sort()).toEqual(["sections", "topicId"]);
+    expect(created.body.sections[0].sectionId).toBe("");
+    expect(created.body.sections[0].elements[0].elementId).toBe("");
+
+    const minted = server.protocol!;
+    await page.getByRole("button", { name: "Edit Protocol" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save protocol" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    const [, edited] = server.posted;
+    expect(edited.url).toMatch(new RegExp(`/protocol/${encodeURIComponent(minted.id)}$`));
+    expect(edited.body.sections[0].sectionId).toBe(minted.sections[0].sectionId);
+    expect(edited.body.sections[0].elements[0].elementId).toBe(
+      minted.sections[0].elements[0].elementId
+    );
+  });
+});
+
+test.describe("before the API serves protocols", () => {
+  // Its save answers 503, which the browser logs.
+  test.use({ tolerated: [`${api}/topic/t1/protocol/${encodeURIComponent(protocolId)}`] });
+
+  test("a save says it is not available yet", async ({ page }) => {
+    server.saveStatus = 503;
+    await signUpAndOpen(page);
+    await page.getByRole("button", { name: "Edit Protocol" }).click();
+    const drawer = page.getByRole("dialog");
+    await drawer.getByRole("button", { name: "Save protocol" }).click();
+    await expect(drawer.getByText("Not saved. Saving protocols is not available yet.")).toBeVisible();
+  });
 });

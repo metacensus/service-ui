@@ -1,41 +1,10 @@
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
 import type { TextQuoteSelector } from "@metacensus/library-ui/pdf/anchor";
 
-// These shapes mirror the contract's `Protocol` and `ExtractionValue`
-// (metacensus/library-api#209, #198) until the package serves them; #68 swaps
-// them for its types.
+import type { Protocol, ProtocolElement } from "@metacensus/library-api";
 
-/** What a field asks for. */
-export type ElementType = "Text" | "Textarea" | "Number" | "Date" | "Radio" | "Checkbox";
-
-/** One choice of a Radio or Checkbox element: `name` is read, `value` stored. */
-export type ProtocolOption = { name: string; value: string };
-
-/** One field an extractor fills in for each paper. */
-export type ProtocolElement = {
-  elementId: string;
-  type: ElementType;
-  /** The field's key in an export. */
-  name: string;
-  label: string;
-  placeholder: string;
-  required: boolean;
-  /** A Radio's or Checkbox's choices; empty for any other type. */
-  options: ProtocolOption[];
-};
-
-export type ProtocolSection = {
-  sectionId: string;
-  title: string;
-  elements: ProtocolElement[];
-};
-
-/** A topic's protocol: the form its extraction fills in for each paper. */
-export type Protocol = {
-  protocolId: string;
-  topicId: string;
-  sections: ProtocolSection[];
-};
+// `ExtractionValue` mirrors the contract's (metacensus/library-api#198) until
+// the package serves it; #68 swaps it for its type.
 
 /** One element's value and the passages it was read from. `values` holds one
  *  string for every type but Checkbox, which holds its checked options'

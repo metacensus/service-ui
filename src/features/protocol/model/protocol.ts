@@ -1,49 +1,20 @@
-import { ID_KINDS, newId } from "./ids";
+import {
+  ProtocolElement_Type,
+  type Protocol,
+  type ProtocolElement,
+  type ProtocolOption,
+  type ProtocolSection,
+} from "@metacensus/library-api";
 
-// metacensus/library-api#209's `Protocol` messages, field for field, as JSON
-// carries them. metacensus/service-ui-app#67 replaces them with the generated
-// types.
+import { draftKey, isDraft } from "./ids";
 
-/** What an element asks for. */
-export const ProtocolElement_Type = {
-  Unspecified: "Unspecified",
-  Text: "Text",
-  Textarea: "Textarea",
-  Number: "Number",
-  Date: "Date",
-  Radio: "Radio",
-  Checkbox: "Checkbox",
-} as const;
-export type ProtocolElement_Type =
-  (typeof ProtocolElement_Type)[keyof typeof ProtocolElement_Type];
-
-export interface ProtocolOption {
-  name: string;
-  value: string;
-}
-
-export interface ProtocolElement {
-  elementId: string;
-  type: ProtocolElement_Type;
-  name: string;
-  label: string;
-  placeholder: string;
-  required: boolean;
-  options: ProtocolOption[];
-}
-
-export interface ProtocolSection {
-  sectionId: string;
-  title: string;
-  elements: ProtocolElement[];
-}
-
-/** A topic's protocol. List order is display order. */
-export interface Protocol {
-  protocolId: string;
-  topicId: string;
-  sections: ProtocolSection[];
-}
+export {
+  ProtocolElement_Type,
+  type Protocol,
+  type ProtocolElement,
+  type ProtocolOption,
+  type ProtocolSection,
+};
 
 /** The types a builder offers, in the order it offers them. */
 export const ELEMENT_TYPES = [
@@ -98,8 +69,10 @@ export function move<T>(list: readonly T[], from: number, by: number): T[] {
   return next;
 }
 
+const blankOption = (): ProtocolOption => ({ value: "", label: "" });
+
 export const newSection = (): ProtocolSection => ({
-  sectionId: newId(ID_KINDS.section),
+  sectionId: draftKey(),
   title: "",
   elements: [],
 });
@@ -107,36 +80,49 @@ export const newSection = (): ProtocolSection => ({
 export const newElement = (
   type: ProtocolElement_Type = ProtocolElement_Type.Text
 ): ProtocolElement => ({
-  elementId: newId(ID_KINDS.element),
+  elementId: draftKey(),
   type,
   name: "",
   label: "",
   placeholder: "",
   required: false,
-  options: hasOptions(type) ? [{ name: "", value: "" }] : [],
+  options: hasOptions(type) ? [blankOption()] : [],
 });
 
-/** A new protocol for `topicId`, opening on one empty section. */
+/** A new protocol for `topicId`, opening on one empty section. Its empty id
+ *  makes its save a create. */
 export const newProtocol = (topicId: string): Protocol => ({
-  protocolId: newId(ID_KINDS.protocol),
+  id: "",
   topicId,
   sections: [newSection()],
 });
 
-/** `source`'s sections and elements for `topicId`, each under a fresh id. */
+/** `source`'s sections and elements for `topicId`, each a draft. */
 export const copyProtocol = (source: Protocol, topicId: string): Protocol => ({
-  protocolId: newId(ID_KINDS.protocol),
+  id: "",
   topicId,
   sections: source.sections.map((section) => ({
     ...section,
-    sectionId: newId(ID_KINDS.section),
+    sectionId: draftKey(),
     elements: section.elements.map((element) => ({
       ...element,
-      elementId: newId(ID_KINDS.element),
+      elementId: draftKey(),
       options: element.options.map((option) => ({ ...option })),
     })),
   })),
 });
+
+/** `draft`'s sections as a save posts them: the ids it read, and an empty id
+ *  for each section and element added since. */
+export const toSections = (draft: Protocol): ProtocolSection[] =>
+  draft.sections.map((section) => ({
+    ...section,
+    sectionId: isDraft(section.sectionId) ? "" : section.sectionId,
+    elements: section.elements.map((element) => ({
+      ...element,
+      elementId: isDraft(element.elementId) ? "" : element.elementId,
+    })),
+  }));
 
 const indexOf = (protocol: Protocol, sectionId: string) =>
   protocol.sections.findIndex((s) => s.sectionId === sectionId);
@@ -243,12 +229,12 @@ export const retype = (
     ? []
     : element.options.length > 0
       ? element.options
-      : [{ name: "", value: "" }],
+      : [blankOption()],
 });
 
 export const addOption = (element: ProtocolElement): ProtocolElement => ({
   ...element,
-  options: [...element.options, { name: "", value: "" }],
+  options: [...element.options, blankOption()],
 });
 
 export const removeOption = (
@@ -259,14 +245,14 @@ export const removeOption = (
   options: element.options.filter((_, i) => i !== index),
 });
 
-export const renameOption = (
+export const relabelOption = (
   element: ProtocolElement,
   index: number,
-  name: string
+  label: string
 ): ProtocolElement => ({
   ...element,
   options: element.options.map((o, i) =>
-    i === index ? { name, value: follow(o.value, o.name, name) } : o
+    i === index ? { label, value: follow(o.value, o.label, label) } : o
   ),
 });
 
@@ -300,7 +286,7 @@ export function problems(protocol: Protocol): string[] {
       if (element.options.length === 0) found.push(`${at} needs an option.`);
       const values = new Set<string>();
       element.options.forEach((option, o) => {
-        if (option.name.trim() === "" || option.value.trim() === "")
+        if (option.label.trim() === "" || option.value.trim() === "")
           found.push(`${at}, option ${o + 1} needs a label and a value.`);
         else if (values.has(option.value))
           found.push(`${at} repeats the option value "${option.value}".`);

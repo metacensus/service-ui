@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { newId } from "./ids";
+import { draftKey, isDraft } from "./ids";
 import {
   addElement,
   addOption,
@@ -15,19 +15,17 @@ import {
   relabel,
   removeElement,
   removeSection,
-  renameOption,
+  relabelOption,
   retitleSection,
   retype,
+  toSections,
   updateElement,
   type Protocol,
 } from "./protocol";
 
-const uuidv7 = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
-const idOf = (kind: string) => new RegExp(`^${kind}:${uuidv7}$`);
-
 /** A saved protocol: two sections, the first with two elements. */
 const saved: Protocol = {
-  protocolId: "prtc:0192a642-817d-7a3e-a282-d7a282ebd480",
+  id: "prtc:0192a642-817d-7a3e-a282-d7a282ebd480",
   topicId: "topc:0192a642-817d-7a3e-a282-d7a282ebd481",
   sections: [
     {
@@ -51,8 +49,8 @@ const saved: Protocol = {
           placeholder: "",
           required: false,
           options: [
-            { name: "Randomized", value: "randomized" },
-            { name: "Observational", value: "observational" },
+            { value: "randomized", label: "Randomized" },
+            { value: "observational", label: "Observational" },
           ],
         },
       ],
@@ -71,11 +69,12 @@ const sectionIds = (p: Protocol) => p.sections.map((s) => s.sectionId);
 const elementIds = (p: Protocol) =>
   p.sections.flatMap((s) => s.elements.map((e) => e.elementId));
 
-describe("newId", () => {
-  it("mints a UUIDv7 under its kind, fresh each time", () => {
-    const a = newId("psec");
-    expect(a).toMatch(idOf("psec"));
-    expect(newId("psec")).not.toBe(a);
+describe("draftKey", () => {
+  it("is a draft, fresh each time", () => {
+    const a = draftKey();
+    expect(isDraft(a)).toBe(true);
+    expect(draftKey()).not.toBe(a);
+    expect(isDraft(population.sectionId)).toBe(false);
   });
 });
 
@@ -98,7 +97,7 @@ describe("an edit", () => {
     expect(swapped.sections[0].elements[0]).toBe(design);
   });
 
-  it("keeps every id it read, and gives only what it adds a new one", () => {
+  it("keeps every id it read, and gives only what it adds a draft key", () => {
     let edited = retitleSection(saved, population.sectionId, "Participants");
     edited = updateElement(edited, population.sectionId, participants.elementId, (e) =>
       relabel(e, "Enrolled")
@@ -106,13 +105,13 @@ describe("an edit", () => {
     edited = addSection(edited);
     edited = addElement(edited, outcome.sectionId, ProtocolElement_Type.Checkbox);
 
-    expect(edited.protocolId).toBe(saved.protocolId);
+    expect(edited.id).toBe(saved.id);
     expect(sectionIds(edited).slice(0, 2)).toEqual(sectionIds(saved));
     expect(elementIds(edited).slice(0, 2)).toEqual(elementIds(saved));
-    expect(edited.sections[2].sectionId).toMatch(idOf("psec"));
+    expect(isDraft(edited.sections[2].sectionId)).toBe(true);
     const added = edited.sections[1].elements[0];
-    expect(added.elementId).toMatch(idOf("pelm"));
-    expect(added.options).toEqual([{ name: "", value: "" }]);
+    expect(isDraft(added.elementId)).toBe(true);
+    expect(added.options).toEqual([{ value: "", label: "" }]);
     expect(saved.sections[0].title).toBe("Population");
   });
 
@@ -144,24 +143,20 @@ describe("an element's edits", () => {
 
   it("derive an option's value from its label the same way", () => {
     const opened = addOption(design);
-    expect(renameOption(opened, 2, "Case report").options[2]).toEqual({
-      name: "Case report",
+    expect(relabelOption(opened, 2, "Case report").options[2]).toEqual({
       value: "case_report",
+      label: "Case report",
     });
   });
 });
 
 describe("copyProtocol", () => {
-  it("copies another topic's protocol for this topic under fresh ids", () => {
+  it("copies another topic's protocol for this topic as a draft", () => {
     const copy = copyProtocol(saved, "topc:0192a642-817d-7a3e-a282-d7a282ebd4ff");
 
     expect(copy.topicId).toBe("topc:0192a642-817d-7a3e-a282-d7a282ebd4ff");
-    expect(copy.protocolId).toMatch(idOf("prtc"));
-    expect(copy.protocolId).not.toBe(saved.protocolId);
-    for (const id of sectionIds(copy)) expect(id).toMatch(idOf("psec"));
-    for (const id of elementIds(copy)) expect(id).toMatch(idOf("pelm"));
-    expect(sectionIds(copy)).not.toContain(population.sectionId);
-    expect(elementIds(copy)).not.toContain(participants.elementId);
+    expect(copy.id).toBe("");
+    for (const id of [...sectionIds(copy), ...elementIds(copy)]) expect(isDraft(id)).toBe(true);
 
     const strip = (p: Protocol) =>
       p.sections.map(({ sectionId: _, elements, ...s }) => ({
@@ -170,6 +165,29 @@ describe("copyProtocol", () => {
       }));
     expect(strip(copy)).toEqual(strip(saved));
     expect(copy.sections[0].elements[1].options).not.toBe(design.options);
+  });
+});
+
+describe("toSections", () => {
+  it("posts the ids it read, and an empty id for each section and element added", () => {
+    let edited = addSection(saved);
+    edited = addElement(edited, population.sectionId);
+    const posted = toSections(edited);
+
+    expect(posted.map((s) => s.sectionId)).toEqual([...sectionIds(saved), ""]);
+    expect(posted[0].elements.map((e) => e.elementId)).toEqual([
+      participants.elementId,
+      design.elementId,
+      "",
+    ]);
+  });
+
+  it("posts a new protocol with no ids at all", () => {
+    const posted = toSections(copyProtocol(saved, saved.topicId));
+    expect([
+      ...posted.map((s) => s.sectionId),
+      ...posted.flatMap((s) => s.elements.map((e) => e.elementId)),
+    ]).toEqual(["", "", "", ""]);
   });
 });
 

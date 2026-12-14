@@ -2,6 +2,7 @@ import {
   apiPrefix as api,
   Prop_Type,
   type MemberList,
+  type Protocol,
   type PropList,
   type TopicSigned,
   type UserSigned,
@@ -23,13 +24,11 @@ const props: PropList = {
 const votes: VoteList = { items: [] };
 const members: MemberList = { items: [{ id: "u1" }] };
 const member: UserSigned = { id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } };
-const protocol = {
+const protocol: Protocol = {
+  id: "prtc:0192a642-817d-7a3e-a282-d7a282ebd480",
   recorded,
-  content: {
-    protocolId: "prtc:0192a642-817d-7a3e-a282-d7a282ebd480",
-    topicId: "t1",
-    sections: [{ sectionId: "psec:0192a642-817d-7a3e-a282-d7a282ebd481", title: "PICO", elements: [] }],
-  },
+  topicId: "t1",
+  sections: [{ sectionId: "psec:0192a642-817d-7a3e-a282-d7a282ebd481", title: "PICO", elements: [] }],
 };
 const papers = [{ id: 1, title: "A trial of creatine", status: "Pending Review", paperApprovalsRejections: [] }];
 
