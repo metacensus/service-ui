@@ -5,8 +5,10 @@ import { failed, loaded, pending } from "../queryFixtures";
 import Question from "./Question";
 
 const question: PropRecord = { id: "q", authorId: "u1", type: Prop_Type.TopicQuestion, recorded: "", topicId: "t1", description: "Does it work?" };
-const render = (props = loaded([question]), votes = loaded<VoteRecord[]>([])) =>
-  renderToStaticMarkup(<Question propsQuery={props} votesQuery={votes} onPropose={() => {}} />);
+const render = (props = loaded([question]), votes = loaded<VoteRecord[]>([]), member = false) =>
+  renderToStaticMarkup(
+    <Question topicId="t1" userId="u1" member={member} propsQuery={props} votesQuery={votes} onPropose={() => {}} />
+  );
 
 describe("Question", () => {
   it("says when no votes are cast", () => {
@@ -33,5 +35,12 @@ describe("Question", () => {
     expect(html).toContain('role="meter"');
     expect(html).toContain("1 of 1 vote");
     expect(html).not.toMatch(/passed|failed|locked/i);
+  });
+
+  it("offers a member a vote, and a change once cast", () => {
+    expect(render(undefined, undefined, false)).not.toContain(">Vote<");
+    expect(render(undefined, undefined, true)).toContain(">Vote<");
+    const cast = loaded([{ position: "For", userId: "u1" } as VoteRecord]);
+    expect(render(undefined, cast, true)).toContain("Change your vote");
   });
 });

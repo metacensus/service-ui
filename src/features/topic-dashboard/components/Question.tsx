@@ -2,17 +2,26 @@ import AsyncSection from "@/components/shared/AsyncSection";
 import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { PropRecord, VoteRecord } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
+import { VoteDialog } from "@/features/consensus-statements";
+import { findVoteForUser } from "@/lib/entityId";
 import { questionOf } from "../model";
 import VoteMeters from "./VoteMeters";
 
 type QuestionProps = {
+  topicId: string;
+  userId: string | undefined;
+  /** Only the topic's members vote on its question. */
+  member: boolean;
   propsQuery: UseQueryResult<PropRecord[], Error>;
   votesQuery: UseQueryResult<VoteRecord[], Error>;
   onPropose: () => void;
 };
 
-/** The question the topic answers, and how its votes split. */
-const Question = ({ propsQuery, votesQuery, onPropose }: QuestionProps) => (
+/** The question the topic answers, how its votes split, and a member's vote on it. */
+const Question = ({ topicId, userId, member, propsQuery, votesQuery, onPropose }: QuestionProps) => {
+  const [voting, setVoting] = useState(false);
+  return (
   <Card title="Scientific question" level={2}>
     <AsyncSection
       query={propsQuery}
@@ -36,12 +45,36 @@ const Question = ({ propsQuery, votesQuery, onPropose }: QuestionProps) => (
             error={<ErrorState onRetry={() => void votesQuery.refetch()}>Could not load the votes on this question.</ErrorState>}
             className="max-w-xl"
           >
-            {(votes) => <VoteMeters votes={votes} />}
+            {(votes) => {
+              const question = questionOf(props);
+              const mine = findVoteForUser(votes, userId);
+              return (
+                <div className="flex flex-col gap-3">
+                  <VoteMeters votes={votes} />
+                  {member && question && (
+                    <div>
+                      <Button variant="secondary" onClick={() => setVoting(true)}>
+                        {mine ? "Change your vote" : "Vote"}
+                      </Button>
+                      <VoteDialog
+                        open={voting}
+                        onClose={() => setVoting(false)}
+                        topicId={topicId}
+                        statement={question}
+                        userId={userId}
+                        mine={mine}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            }}
           </AsyncSection>
         </div>
       )}
     </AsyncSection>
   </Card>
-);
+  );
+};
 
 export default Question;

@@ -9,8 +9,10 @@ const paper = (id: string) => ({ id, topicId: "t1", publicationId: id, recorded:
 const screening = (type: Prop_Type, paperId: string, recorded = ""): PropRecord =>
   ({ id: `${type}-${paperId}`, authorId: "u1", type, recorded, topicId: "t1", description: "", subject: { paperId } });
 
-const render = (papers = loaded<PaperRow[]>([]), props = loaded<PropRecord[]>([])) =>
-  renderToStaticMarkup(<Papers papersQuery={papers} screeningQuery={props} onBulkImport={() => {}} onSubmit={() => {}} />);
+const render = (papers = loaded<PaperRow[]>([]), props = loaded<PropRecord[]>([]), member = true) =>
+  renderToStaticMarkup(
+    <Papers papersQuery={papers} screeningQuery={props} onBulkImport={() => {}} onSubmit={() => {}} member={member} />
+  );
 
 describe("Papers", () => {
   it("is loading while a read is pending", () => {
@@ -22,6 +24,13 @@ describe("Papers", () => {
     for (const html of [render(failed()), render(loaded([paper("p1")]), failed())]) {
       expect(html).toContain("Could not load the papers.");
       expect(html).toContain("Try again");
+    }
+  });
+
+  it("offers adding papers to members only", () => {
+    for (const label of ["Import from PubMed", "Add paper"]) {
+      expect(render()).toContain(label);
+      expect(render(loaded([]), loaded([]), false)).not.toContain(label);
     }
   });
 
