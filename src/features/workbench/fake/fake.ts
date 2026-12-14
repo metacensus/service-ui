@@ -36,6 +36,8 @@ export type FakeOptions = {
   replies?: readonly (readonly AgentMessage[])[];
   /** Every route answers 501 `unimplemented`, as staging does until the routes are served. */
   unavailable?: boolean;
+  /** Every spec is served without its `preview`, as the standard API serves them. */
+  uncounted?: boolean;
 };
 
 const ok = (body: unknown): FakeResponse => ({ status: 200, body });
@@ -56,7 +58,7 @@ const RUN_ROUTE = new RegExp(
  *  `unconfirmed`, and an update replaces the spec whole as a new revision.
  *  The run routes are reads. A send lists the member's message at once, and
  *  its `replies` on the read after it, as the agent's worker replies later. */
-export function createFake({ fixture = sampleFixture(), replies = [], unavailable = false }: FakeOptions = {}): Fake {
+export function createFake({ fixture = sampleFixture(), replies = [], unavailable = false, uncounted = false }: FakeOptions = {}): Fake {
   const specs = [...fixture.specs];
   const analyses = [...fixture.analyses];
   const messages: AnalysisMessage[] = [];
@@ -64,6 +66,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
   let sends = 0;
   let minted = 0;
 
+  const served = (spec: AnalysisSpec): AnalysisSpec => (uncounted ? { ...spec, preview: undefined } : spec);
   const revisions = (id: string) => specs.filter((s) => s.id === id);
   const latest = (id: string): AnalysisSpec | undefined => revisions(id).at(-1);
 
@@ -153,10 +156,10 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
 
     if (kind === "analysis-spec") {
       if (!id) {
-        if (method === "GET") return ok({ items: latestSpecs({ specs }) });
+        if (method === "GET") return ok({ items: latestSpecs({ specs }).map(served) });
         const req = body as AnalysisSpecCreateRequest;
         const created = writeSpec(`as-new-${++minted}`, 1, "u1", req);
-        return ok(created);
+        return ok(served(created));
       }
       const spec = latest(id);
       if (!spec) return fail(404, "not_found");
@@ -170,13 +173,13 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       if (method === "GET") {
         const wanted = Number(url.searchParams.get("revision") ?? 0);
         const found = wanted ? revisions(id).find((s) => s.revision === wanted) : spec;
-        return found ? ok(found) : fail(404, "not_found");
+        return found ? ok(served(found)) : fail(404, "not_found");
       }
       const req = body as AnalysisSpecUpdateRequest;
       if (req.expectedRevision !== spec.revision) return stale();
       if (messages.some((m) => m.analysisSpecId === id) && req.sandbox !== spec.sandbox)
         return fail(409, "sandbox_changed", "The session runs in another sandbox.");
-      return ok(writeSpec(id, spec.revision + 1, "u1", req));
+      return ok(served(writeSpec(id, spec.revision + 1, "u1", req)));
     }
 
     if (!id) {

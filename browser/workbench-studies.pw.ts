@@ -2,6 +2,7 @@ import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensu
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
+import { RESULT_FIELDS } from "../src/features/reviewer-workspace/model/drilldown/fieldMap";
 import { SPEC, TITLES, studiesFixture } from "../src/features/workbench/studies/fixtures";
 import { axe, expect, test } from "./app";
 
@@ -14,8 +15,8 @@ const paper = (id: string, title: string): PaperSigned => ({
   publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
 });
 
-async function open(page: Page) {
-  const fake = createFake({ fixture: studiesFixture() });
+async function open(page: Page, { fixture = studiesFixture(), uncounted = false } = {}) {
+  const fake = createFake({ fixture, uncounted });
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(TITLES).map(([id, title]) => paper(id, title)) }) }),
   );
@@ -92,4 +93,28 @@ test("confirming a revision another write has passed rereads and says so", async
   await expect(studies.getByText("This exploration has a newer revision, shown now.", { exact: false })).toBeVisible();
   await expect(studies.getByText("Not confirmed", { exact: true })).toBeVisible();
   await expect(studies.getByRole("button", { name: "Confirm 3 studies as inputs" })).toBeEnabled();
+});
+
+test.describe("a revision the server serves uncounted", () => {
+  test("counts the studies its filters keep, and confirms them for a run", async ({ page }) => {
+    const { studies } = await open(page, { uncounted: true });
+    await expect(studies.getByText(/match these filters/)).toBeVisible();
+    await studies.getByRole("button", { name: /^Confirm \d+ stud(y|ies) as inputs$/ }).click();
+    await expect(studies.getByText("confirmed · rev 1")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Run" })).toBeVisible();
+  });
+
+  test("says so when its filters keep no study, and offers no confirmation", async ({ page }) => {
+    const fixture = studiesFixture();
+    fixture.specs = fixture.specs.map((spec) => ({
+      ...spec,
+      selection: spec.selection && {
+        ...spec.selection,
+        outcome: spec.selection.outcome && { ...spec.selection.outcome, field: RESULT_FIELDS.measureType, values: ["nothing"] },
+      },
+    }));
+    const { studies } = await open(page, { fixture, uncounted: true });
+    await expect(studies.getByText("No study matches these filters. Change them under Your data to keep some.")).toBeVisible();
+    await expect(studies.getByRole("button", { name: /^Confirm/ })).toHaveCount(0);
+  });
 });

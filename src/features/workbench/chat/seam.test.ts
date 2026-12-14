@@ -124,11 +124,12 @@ describe("the chat thread", () => {
     expect(chat.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NO_SANDBOX)]);
   });
 
-  it("answers in the app while the exploration is held, as it has no conversation yet", async () => {
+  it("says from the start, and to each send, that a held exploration has no conversation yet", async () => {
     const chat = new ChatThread(undefined);
+    expect(chat.getState().thread).toEqual([said(NOT_SAVED)]);
     chat.fill("Hello");
     await chat.send(chat.getState().composer);
-    expect(chat.getState()).toEqual({ thread: [{ from: "member", text: "Hello" }, said(NOT_SAVED)], composer: "" });
+    expect(chat.getState()).toEqual({ thread: [said(NOT_SAVED), { from: "member", text: "Hello" }, said(NOT_SAVED)], composer: "" });
   });
 
   it("sends nothing empty", async () => {

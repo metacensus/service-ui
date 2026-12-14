@@ -49,9 +49,14 @@ export class ChatThread {
   #state: ChatState = { thread: [], composer: "" };
   #listeners = new Set<() => void>();
 
-  /** `messages` is undefined while the exploration is held in the app. */
+  /** `messages` is undefined while the exploration is held in the app, whose
+   *  thread says so from the start, in place of the suggestions. */
   constructor(messages: Messages | undefined) {
     this.#messages = messages;
+    if (!messages) {
+      this.#unsent.push(said(NOT_SAVED));
+      this.#set({});
+    }
   }
 
   getState = (): ChatState => this.#state;

@@ -5,6 +5,7 @@ import {
   type AnalysisComparability_Exclusion,
   type AnalysisConfirmation,
   type AnalysisInclusion,
+  type AnalysisSelection,
   type AnalysisSpec,
   type Result,
   type Run,
@@ -16,6 +17,8 @@ import { apiClient } from "@/lib/apiClient";
 import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
+import { filtersOf, keeps } from "../your-data/model";
+import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
 import { ExpandableTable } from "./ExpandableTable";
 import {
@@ -293,6 +296,63 @@ const Unsaved = () => (
   </Section>
 );
 
+/** A saved revision the server has not counted: the studies its filters keep
+ *  in the run's rows as read here, and the confirmation when they keep any. */
+const Uncounted = ({
+  topicId,
+  selection,
+  includeDerived,
+  confirmation,
+  busy,
+  message,
+  onConfirm,
+  footer,
+}: {
+  topicId: string;
+  selection: AnalysisSelection | undefined;
+  includeDerived: boolean;
+  confirmation: AnalysisConfirmation | undefined;
+  busy: boolean;
+  message: StudiesViewProps["message"];
+  onConfirm: () => void;
+  footer: ReactNode;
+}) => {
+  const { data, error } = useRunData(topicId, selection);
+  const counts = data && keeps(data, filtersOf(selection), includeDerived);
+  return (
+    <Section title="Studies">
+      {!counts ? (
+        <p className="text-sm">{error ? "The run's rows could not be read, so the studies are not counted." : "Counting the studies these filters keep."}</p>
+      ) : counts.studies === 0 ? (
+        <p className="text-sm">No study matches these filters. Change them under Your data to keep some.</p>
+      ) : (
+        <>
+          <p className="text-sm">
+            <strong>{plural(counts.studies, "study", "studies")}</strong> match these filters, from {plural(counts.rows, "row", "rows")}.{" "}
+            {confirmation ? (
+              <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
+                confirmed · rev {confirmation.revision}
+              </span>
+            ) : (
+              <Chip family="grey">Not confirmed</Chip>
+            )}
+          </p>
+          {message && <Notice tone={message.tone}>{message.text}</Notice>}
+          {!confirmation && (
+            <div className="flex flex-col items-start gap-2 border-t border-(--mc-hairline) pt-4">
+              <Button disabled={busy} onClick={onConfirm}>
+                Confirm {plural(counts.studies, "study", "studies")} as inputs
+              </Button>
+              <p className="text-sm">You agree these rows are the run's inputs; the run picks one row per study.</p>
+            </div>
+          )}
+        </>
+      )}
+      {footer}
+    </Section>
+  );
+};
+
 const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
   const queryClient = useQueryClient();
   const self = useSelf();
@@ -304,7 +364,6 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   const known = { comparability: latest.comparability, inclusion };
   const ids = studyRows(view.content.comparability, known, new Map(), proposed).map((row) => row.paperId);
   const data = useStudyData(latest.topicId, view.content.selection?.runId, ids, latest.selection?.schemaVersion);
-  if (!inclusion) return <Unsaved />;
 
   const rows = studyRows(view.content.comparability, known, data.results, proposed);
   const confirmation = latest.confirmation;
@@ -334,6 +393,21 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
     }
   };
 
+  const busy = spec.saving || confirming || proposed !== undefined || !self.data;
+  if (!inclusion)
+    return (
+      <Uncounted
+        topicId={latest.topicId}
+        selection={view.content.selection}
+        includeDerived={view.content.selection?.includeDerived ?? false}
+        confirmation={confirmation}
+        busy={busy}
+        message={message}
+        onConfirm={() => void confirm()}
+        footer={footer?.(confirmation)}
+      />
+    );
+
   return (
     <StudiesView
       inclusion={inclusion}
@@ -351,7 +425,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       onLeaveOut={(paperId) => self.data && write(leaveOut(exclusions, paperId, self.data.id))}
       onPutBack={(paperId) => write(putBack(exclusions, paperId))}
       onConfirm={() => void confirm()}
-      busy={spec.saving || confirming || proposed !== undefined || !self.data}
+      busy={busy}
       message={message}
       footer={footer?.(confirmation)}
     />

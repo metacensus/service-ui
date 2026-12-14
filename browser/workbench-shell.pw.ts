@@ -1,7 +1,7 @@
 import { AnalysisSandbox_Kind, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { NOT_CONNECTED } from "../src/features/workbench/chat/seam";
-import { NO_SANDBOX, NOT_READ, PENDING } from "../src/features/workbench/chat/thread";
+import { NO_SANDBOX, NOT_READ, NOT_SAVED, PENDING } from "../src/features/workbench/chat/thread";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
@@ -117,6 +117,9 @@ test("a new exploration shows its sandbox from the address and is held until its
   await expect(page.getByRole("heading", { name: "New exploration", level: 1 })).toBeVisible();
   await expect(page.getByText("R · fixed")).toBeVisible();
   await expect(page.getByRole("region", { name: "Your data" })).toContainText("Not set");
+  const chat = page.getByRole("complementary", { name: "Stats agent" });
+  await expect(chat.getByText(NOT_SAVED)).toBeVisible();
+  await expect(chat.getByRole("list", { name: "Suggestions" })).toHaveCount(0);
   await expect(page).toHaveURL(/\/topic-workbench\/new\?run=run-1&sandbox=r$/);
 });
 
