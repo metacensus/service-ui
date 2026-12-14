@@ -1,15 +1,13 @@
 import type { Page } from "@playwright/test";
-import type { AgentReply } from "../src/features/workbench/chat/seam";
-import { createFake } from "../src/features/workbench/fake/fake";
+import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { stepsFixture } from "../src/features/workbench/model-steps/fixtures";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
-async function open(page: Page, script?: AgentReply[][]) {
-  if (script) await page.addInitScript((s) => ((window as { workbenchScript?: AgentReply[][] }).workbenchScript = s), script);
-  await serveFake(page, createFake({ fixture: stepsFixture() }));
+async function open(page: Page, replies?: AgentMessage[][]) {
+  await serveFake(page, createFake({ fixture: stepsFixture(), replies }));
   await page.goto("/topics/t1/topic-workbench/as1");
   await expect(page.getByRole("heading", { name: "Agent's model" })).toBeVisible();
 }
@@ -56,9 +54,8 @@ test("Explain this sends the step to the agent, whose answer arrives quoting it"
   await open(page, [
     [
       {
-        kind: "explanation",
-        quote: { element: "Agent's model, step 1", text: "pool(model=random_effects)" },
         text: "Random effects lets each study have its own true effect.",
+        about: { analysisId: "", step: "", ref: "", quote: "pool(model=random_effects)" },
       },
     ],
   ]);

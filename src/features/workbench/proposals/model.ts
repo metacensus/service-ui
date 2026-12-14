@@ -33,12 +33,14 @@ const PARTS: Record<Part, string> = {
   [Part.Comparator]: "the comparator",
   [Part.Measure]: "the measure",
   [Part.Derived]: "the values used",
+  [Part.Counts]: "the counts",
   [Part.Filter]: "filter",
   [Part.Variant]: "variant",
   [Part.Study]: "study",
   [Part.Overlap]: "overlap",
   [Part.Exclusion]: "exclusion",
   [Part.Step]: "step",
+  [Part.Sandbox]: "the sandbox",
 };
 
 const VERBS: Record<Kind, string> = {
@@ -59,7 +61,7 @@ export const changesModel = (lines: readonly AnalysisSpec_Change[]) => lines.som
 
 /** A patch that writes `content` back whole: every clause of the selection is
  *  named, so one the content leaves unset is cleared. */
-export const whole = (content: SpecContent): SpecPatch => ({
+export const whole = (content: Omit<SpecContent, "sandbox">): SpecPatch => ({
   question: content.question,
   selection: content.selection && { outcome: undefined, exposure: undefined, comparator: undefined, ...content.selection },
   comparability: content.comparability,
@@ -97,6 +99,7 @@ export function picked(base: SpecContent, patch: SpecPatch, ticked: readonly Ana
             comparator: one(Part.Comparator, b.comparator, a.comparator),
             measure: one(Part.Measure, b.measure, a.measure),
             includeDerived: one(Part.Derived, b.includeDerived, a.includeDerived),
+            counts: one(Part.Counts, b.counts, a.counts),
             filters: pickKeyed((f) => f.field, takes(Part.Filter), b.filters, a.filters),
           }
         : b,

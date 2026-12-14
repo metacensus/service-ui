@@ -1,6 +1,7 @@
 import {
   Analysis_Status,
   AnalysisDrop_Reason,
+  AnalysisMessage_Role,
   AnalysisSandbox_Kind,
   ApiError,
   Client,
@@ -108,6 +109,19 @@ describe("the Analysis fake", () => {
   it("answers every route 501 when unavailable", async () => {
     const error = await failure(client({ unavailable: true }).listAnalysisSpecs({ topicId: TOPIC }));
     expect([error.status, error.failure?.code]).toEqual([501, "unimplemented"]);
+  });
+
+  it("lists a sent message at once, and the agent's replies to it on the read after", async () => {
+    const api = client({ replies: [[{ text: "Three can." }]] });
+    const at = { topicId: TOPIC, analysisSpecId: "as1" };
+    const sent = await api.sendAnalysisMessage({ ...at, text: "Which pool?" });
+    expect([sent.seq, sent.role, sent.userId]).toEqual([1, AnalysisMessage_Role.Member, "u1"]);
+    const read = await api.listAnalysisMessages(at);
+    expect(read.map((m) => [m.seq, m.role, m.text])).toEqual([
+      [1, AnalysisMessage_Role.Member, "Which pool?"],
+      [2, AnalysisMessage_Role.Agent, "Three can."],
+    ]);
+    expect(await api.listAnalysisMessages({ ...at, after: 2 })).toEqual([]);
   });
 
   it("builds a fixture from its builder, each earlier revision held, and confirms the revision an analysis names", () => {

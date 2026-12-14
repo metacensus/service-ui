@@ -27,12 +27,14 @@ const PARTS: Record<Part, string> = {
   [Part.Comparator]: "the comparator",
   [Part.Measure]: "the measure",
   [Part.Derived]: "derived values",
+  [Part.Counts]: "the counts",
   [Part.Filter]: "the filter on",
   [Part.Variant]: "the variant",
   [Part.Study]: "the row standing for",
   [Part.Overlap]: "the overlap dropping",
   [Part.Exclusion]: "the exclusion of",
   [Part.Step]: "step",
+  [Part.Sandbox]: "the sandbox",
 };
 
 const KINDS: Record<Kind, string> = {
