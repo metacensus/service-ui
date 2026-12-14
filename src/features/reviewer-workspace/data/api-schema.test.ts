@@ -1,0 +1,202 @@
+import {
+  RunPaper_Outcome,
+  Value_Kind,
+  VocabularyEntry_Status,
+  type Result,
+  type ResultCell,
+  type Run,
+  type RunFrame_Field,
+  type Value,
+  type Vocabulary,
+} from "@metacensus/library-api";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/apiClient", () => ({ apiClient: {}, is4xx: () => false }));
+
+import { openReads, RESULT_READS, schemaSummaryOf, TOP_N } from "./api-schema";
+
+const field = (name: string, over: Partial<RunFrame_Field> = {}): RunFrame_Field => ({
+  name,
+  type: "string",
+  description: "",
+  mode: "stated",
+  required: false,
+  vocabulary: "",
+  printedField: "",
+  missingReasons: [],
+  ...over,
+});
+
+const run: Run = {
+  id: "run-1",
+  topicId: "topic-1",
+  userId: "user-1",
+  name: "synthetic",
+  roles: [],
+  papers: ["p1", "p2"].map((paperId) => ({
+    paperId,
+    publicationFileId: "",
+    inputSha256: "",
+    outcome: RunPaper_Outcome.Extracted,
+    reason: "",
+    pins: [],
+  })),
+  pins: [],
+  frames: [
+    { version: "s001", sha256: "", entities: [] },
+    {
+      version: "s002",
+      sha256: "",
+      entities: [
+        {
+          name: "arm",
+          parent: "",
+          key: ["label"],
+          fields: [
+            field("label", { required: true, description: "The arm's name." }),
+            field("colour", { vocabulary: "arm.colour" }),
+            field("size", { type: "number" }),
+          ],
+        },
+        { name: "dose", parent: "arm", key: [], fields: [field("label"), field("amount", { type: "quantity" })] },
+      ],
+    },
+  ],
+};
+
+const vocabularies: Vocabulary[] = [
+  {
+    id: "voc-1",
+    topicId: "topic-1",
+    runId: "run-1",
+    name: "arm.colour",
+    version: "v001",
+    sha256: "",
+    closed: true,
+    authority: "",
+    entries: [
+      {
+        id: "c1",
+        label: "Red",
+        status: VocabularyEntry_Status.Active,
+        scope: "",
+        excludes: "",
+        aliases: [],
+        broader: "",
+        components: [],
+        attributes: [],
+      },
+    ],
+    retired: [],
+  },
+];
+
+const value = (kind: Value_Kind, over: Partial<Value> = {}): Value => ({
+  kind,
+  text: "",
+  number: "",
+  flag: false,
+  missing: "",
+  ...over,
+});
+const text = (t: string) => value(Value_Kind.Text, { text: t });
+const number = (n: string) => value(Value_Kind.Number, { number: n });
+const term = (id: string, printed = "") =>
+  value(Value_Kind.Term, { term: { vocabulary: "arm.colour", id, printed } });
+const missing = value(Value_Kind.Missing, { missing: "not_reported" });
+const cell = (f: string, ...values: Value[]): ResultCell => ({ field: f, values, evidenceKeys: [] });
+
+const result = (paperId: string, rows: Result["rows"]): Result => ({
+  id: `result-${paperId}`,
+  topicId: "topic-1",
+  runId: "run-1",
+  paperId,
+  schemaVersion: "s002",
+  evidence: [],
+  rows,
+});
+
+const results = [
+  result("p1", [
+    { entity: "arm", key: "a1", parentKey: "", cells: [cell("label", text("A")), cell("colour", term("c1")), cell("size", number("4"))] },
+    { entity: "arm", key: "a2", parentKey: "", cells: [cell("label", text("B")), cell("colour", term("c1")), cell("size", missing)] },
+    {
+      entity: "dose",
+      key: "d1",
+      parentKey: "a1",
+      cells: [cell("amount", value(Value_Kind.Quantity, { quantity: { asPrinted: "2.5 mg", scale: "", value: "2.5" } }))],
+    },
+  ]),
+  result("p2", [
+    { entity: "arm", key: "a3", parentKey: "", cells: [cell("label", text("A")), cell("colour", term("", "Blue")), cell("size", number("10"))] },
+  ]),
+];
+
+const byName = (summary: ReturnType<typeof schemaSummaryOf>) =>
+  Object.fromEntries(summary.fields.map((f) => [f.name, f]));
+
+describe("schemaSummaryOf", () => {
+  it("reads the latest frame's fields, qualifying a name two entities share", () => {
+    const summary = schemaSummaryOf(run, [], []);
+    expect(summary.schema_version).toBe("s002");
+    expect(summary.top_n).toBe(TOP_N);
+    expect(summary.fields.map((f) => f.name)).toEqual(["arm.label", "colour", "size", "dose.label", "amount"]);
+    expect(summary.field_count).toBe(5);
+    expect(byName(summary)["arm.label"]).toMatchObject({
+      type: "string",
+      required: true,
+      identity_dimension: true,
+      description: "The arm's name.",
+    });
+    expect(byName(summary).colour).toMatchObject({ identity_dimension: false, description: null });
+  });
+
+  it("gives every field empty counts before any result is read", () => {
+    for (const f of schemaSummaryOf(run, [], []).fields)
+      expect(f).toMatchObject({ total_count: 0, non_null_count: 0, fill_rate: 0, distinct_values: 0, top_values: [] });
+  });
+
+  it("counts fill over each entity's rows, a missing value as unfilled", () => {
+    const size = byName(schemaSummaryOf(run, results, vocabularies)).size;
+    expect(size).toMatchObject({ total_count: 3, non_null_count: 2, papers_populating: 2, distinct_values: 2 });
+    expect(size.fill_rate).toBeCloseTo(2 / 3);
+    expect(size.numeric).toEqual({ min: 4, max: 10, count_non_null: 2 });
+  });
+
+  it("shows a term by its entry's label, or as printed when pending", () => {
+    expect(byName(schemaSummaryOf(run, results, vocabularies)).colour.top_values).toEqual([
+      { value: "Red", count: 2 },
+      { value: "Blue", count: 1 },
+    ]);
+  });
+
+  it("shows a quantity as printed and counts its value", () => {
+    expect(byName(schemaSummaryOf(run, results, vocabularies)).amount).toMatchObject({
+      top_values: [{ value: "2.5 mg", count: 1 }],
+      numeric: { min: 2.5, max: 2.5, count_non_null: 1 },
+    });
+  });
+
+  it("orders top values by count, then value, and keeps TOP_N", () => {
+    const rows = Array.from({ length: TOP_N + 2 }, (_, i) => ({
+      entity: "arm",
+      key: `r${i}`,
+      parentKey: "",
+      cells: [cell("label", text(i < 2 ? "zz" : `v${String(i).padStart(2, "0")}`))],
+    }));
+    const top = byName(schemaSummaryOf(run, [result("p1", rows)], []))["arm.label"].top_values!;
+    expect(top).toHaveLength(TOP_N);
+    expect(top[0]).toEqual({ value: "zz", count: 2 });
+    expect(top[1]).toEqual({ value: "v02", count: 1 });
+  });
+});
+
+describe("openReads", () => {
+  it("opens every settled read and the first RESULT_READS of the rest", () => {
+    const settled = [true, false, true, ...Array<boolean>(RESULT_READS + 2).fill(false)];
+    const open = openReads(settled);
+    expect(open.filter((o, i) => o && !settled[i])).toHaveLength(RESULT_READS);
+    expect(open.slice(0, RESULT_READS + 2).every(Boolean)).toBe(true);
+    expect(open.at(-1)).toBe(false);
+  });
+});
