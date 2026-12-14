@@ -29,7 +29,8 @@ const TopicReviewSchema = ({ params }: Props) => {
 
   const isLoading = manifestQuery.isLoading || schema.isLoading;
   const hasError = manifestQuery.isError || schema.isError;
-  const counting = schema.total !== undefined && schema.read < schema.total;
+  const counting =
+    schema.total !== undefined && schema.read + schema.failed < schema.total;
 
   return (
     <div>
@@ -44,9 +45,11 @@ const TopicReviewSchema = ({ params }: Props) => {
         </div>
       )}
 
-      {model && counting && (
+      {model && (counting || schema.failed > 0) && (
         <p className="mt-6 text-sm text-muted-foreground" role="status">
-          Counting values: {schema.read} of {schema.total} papers read.
+          {counting ? "Counting values: " : "Values counted over "}
+          {schema.read} of {schema.total} papers read
+          {schema.failed > 0 && `; ${schema.failed} could not be read`}.
         </p>
       )}
 

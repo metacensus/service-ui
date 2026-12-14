@@ -9,12 +9,19 @@ import {
 import {
   Value_Kind,
   type Result,
+  type RunFrame,
   type Run,
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
 
 import { apiClient } from "@/lib/apiClient";
+import {
+  resultQuery,
+  resultsQuery,
+  retryUnlessRefused,
+  runsQuery,
+} from "@/features/workbench";
 import type {
   NumericStats,
   SchemaField,
@@ -28,40 +35,18 @@ export const TOP_N = 10;
 /** How many results are read at once: each is large and slow to serve. */
 export const RESULT_READS = 6;
 
-/** The topic's runs, under the key and read the selected run is taken from, so the page reads them once. */
-const runsQuery = (topicId: string) =>
-  queryOptions({
-    queryKey: ["runs", topicId],
-    queryFn: () => apiClient.unsigned.listRuns({ topicId }),
-  });
-
 const vocabulariesQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["run-vocabularies", topicId, runId],
     queryFn: () => apiClient.unsigned.listVocabularies({ topicId, runId }),
-  });
-
-/** The run's results, under the keys and reads the other pages hold them by, so they share the cache. */
-const summariesQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["run-results", topicId, runId],
-    queryFn: () => apiClient.listResults({ topicId, runId }),
-  });
-
-/** A stored result never changes. */
-export const resultQuery = (topicId: string, runId: string, resultId: string) =>
-  queryOptions({
-    queryKey: ["run-result", topicId, runId, resultId],
-    queryFn: () => apiClient.unsigned.getResult({ topicId, runId, resultId }),
-    staleTime: Infinity,
+    retry: retryUnlessRefused,
   });
 
 export type ApiSchemaSummary = {
   /** Set once the run is read: its fields at once, their counts over the results read so far. */
   summary: SchemaSummary | undefined;
-  /** How many of the run's results are read. */
   read: number;
-  /** How many results the run holds; undefined until they are listed. */
+  failed: number;
   total: number | undefined;
   isLoading: boolean;
   isError: boolean;
@@ -69,8 +54,8 @@ export type ApiSchemaSummary = {
 
 /**
  * The run's schema summary, read from the API: the latest frame's fields as
- * soon as the run is read, and their fill and values counted over each result
- * as it arrives, at most `RESULT_READS` read at once.
+ * soon as the run and its vocabularies are read, and their fill and values
+ * counted over each result as it arrives, at most `RESULT_READS` read at once.
  */
 export function useApiSchemaSummary(topicId: string, runId: string | null): ApiSchemaSummary {
   const queryClient = useQueryClient();
@@ -78,7 +63,7 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   const id = runId ?? "";
   const runs = useQuery({ ...runsQuery(topicId), enabled });
   const vocabularies = useQuery({ ...vocabulariesQuery(topicId, id), enabled });
-  const summaries = useQuery({ ...summariesQuery(topicId, id), enabled });
+  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled });
   const run = runs.data?.find((r) => r.id === runId);
 
   const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
@@ -88,27 +73,31 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
       return status === "success" || status === "error";
     })
   );
-  const loaded = useQueries({
+  const { loaded, failed } = useQueries({
     queries: reads.map((options, i) => ({ ...options, enabled: open[i] })),
-    combine: readResults,
+    combine: settledResults,
   });
 
   const summary = useMemo(
-    () => run && schemaSummaryOf(run, loaded, vocabularies.data ?? []),
+    () => run && vocabularies.data && schemaSummaryOf(run, loaded, vocabularies.data),
     [run, loaded, vocabularies.data]
   );
   return {
     summary,
     read: loaded.length,
+    failed,
     total: summaries.data?.length,
-    isLoading: runs.isLoading,
-    isError: runs.isError || (runs.isSuccess && run === undefined),
+    isLoading: runs.isLoading || vocabularies.isLoading,
+    isError:
+      runs.isError || vocabularies.isError || summaries.isError || (runs.isSuccess && run === undefined),
   };
 }
 
-/** The results read so far; stable, so the query keeps its combined value between renders. */
-const readResults = (queries: UseQueryResult<Result>[]): Result[] =>
-  queries.flatMap((query) => (query.data ? [query.data] : []));
+// Module-level, so useQueries keeps its combined value between renders.
+const settledResults = (queries: UseQueryResult<Result>[]) => ({
+  loaded: queries.flatMap((query) => (query.data ? [query.data] : [])),
+  failed: queries.filter((query) => query.isError).length,
+});
 
 /** Which reads may run: every settled one, and the first `RESULT_READS` of the rest. */
 export function openReads(settled: boolean[]): boolean[] {
@@ -119,7 +108,7 @@ export function openReads(settled: boolean[]): boolean[] {
 const cellKey = (entity: string, field: string) => JSON.stringify([entity, field]);
 
 /** A field's name in the summary: bare, or qualified by its entity where two entities share it. */
-function fieldNames(entities: Run["frames"][number]["entities"]): Map<string, string> {
+function fieldNames(entities: RunFrame["entities"]): Map<string, string> {
   const uses = new Map<string, number>();
   for (const entity of entities)
     for (const field of entity.fields) uses.set(field.name, (uses.get(field.name) ?? 0) + 1);
@@ -144,7 +133,6 @@ type Tally = {
   numbers: number[];
 };
 
-/** The run's latest frame as a schema summary, its counts over `results`. */
 export function schemaSummaryOf(
   run: Run,
   results: Result[],
