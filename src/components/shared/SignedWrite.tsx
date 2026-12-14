@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
 import { KeyControl } from "@metacensus/library-ui";
-import type { MouseEvent } from "react";
+import { useEffect, type MouseEvent } from "react";
 
 /**
  * The notice beside a signed write's passkey prompt. Each record is its own
@@ -31,24 +31,48 @@ export function signsProps(canSign: boolean, onClick?: () => void) {
   };
 }
 
+const KEY_STRIP = "3.5rem";
+
 /**
  * Where this device's signing stands, mounted once in the authenticated
  * layout. Unset, it names the way out: recovering a synced passkey at log-in.
+ * The pill sits in a solid strip along the bottom of the viewport, so it never
+ * covers a row or a control, and a focused control scrolls clear of the strip.
  */
 export function KeyStatus() {
   // Not useCanSign, whose optimistic true would claim a key before the read lands.
   const { data: canSign } = useQuery(canSignQuery, queryClient);
-  if (canSign === undefined) return null;
-  return canSign ? (
-    <KeyControl state="ready" />
-  ) : (
-    <KeyControl state="unset">
-      <p>
-        {passkeyReasons.unset} This browser holds no passkey for your account, so a button marked with a key
-        can&apos;t sign here. Log in again and choose Use a passkey, or use the browser you signed up in or one your
-        passkey synced to.
-      </p>
-    </KeyControl>
+  const shown = canSign !== undefined;
+  useEffect(() => {
+    if (!shown) return;
+    const root = document.documentElement;
+    root.style.scrollPaddingBottom = KEY_STRIP;
+    return () => {
+      root.style.removeProperty("scroll-padding-bottom");
+    };
+  }, [shown]);
+  if (!shown) return null;
+  return (
+    <>
+      <div
+        data-key-strip
+        aria-hidden
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background"
+        style={{ height: KEY_STRIP }}
+      />
+      {canSign ? (
+        <KeyControl state="ready" />
+      ) : (
+        <KeyControl state="unset">
+          <p>
+            {passkeyReasons.unset} This browser holds no passkey for your
+            account, so a button marked with a key can&apos;t sign here. Log in
+            again and choose Use a passkey, or use the browser you signed up in
+            or one your passkey synced to.
+          </p>
+        </KeyControl>
+      )}
+    </>
   );
 }
 

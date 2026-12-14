@@ -99,6 +99,30 @@ test("the topic dashboard leads with action items and passes axe", async ({ page
   await expect(question.getByRole("meter", { name: "For" })).toHaveAttribute("aria-valuetext", "2 of 3 votes");
 
   expect((await axe(page).analyze()).violations).toEqual([]);
+  await question.getByRole("button", { name: "Vote" }).click();
+  await expect(page.getByRole("dialog", { name: "Vote on the scientific question" })).toBeVisible();
+});
+
+test.describe("a non-member on a topic with no protocol", () => {
+  test.use({ tolerated: [`${api}/topic/t1/protocol`] });
+
+  test("reads its papers without the members' controls", async ({ page, baseURL }) => {
+    const origin = new URL(baseURL!).origin;
+    await stubTopic(page, origin);
+    await page.route(`${origin}${api}/topic/t1/member`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) })
+    );
+    await page.route(`${origin}${api}/topic/t1/protocol`, (route) =>
+      route.fulfill({ status: 404, contentType: "text/plain", body: "" })
+    );
+    await page.goto("/topics/t1/topic-dashboard");
+
+    await expect(page.getByText("This topic has no protocol yet.")).toBeVisible();
+    const papersCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Papers", level: 2 }) });
+    await expect(papersCard.getByRole("term")).toHaveCount(3);
+    for (const name of ["Create protocol", "Import from PubMed", "Add paper", "Vote"])
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  });
 });
 
 test.describe("when the user's own read fails", () => {

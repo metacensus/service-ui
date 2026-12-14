@@ -7,10 +7,11 @@ type ProtocolProps = {
   onCreate: () => void;
   onView: () => void;
   onEdit: () => void;
+  member: boolean;
 };
 
-/** The topic's one protocol: create it, or view and edit it. */
-const Protocol = ({ protocolQuery, onCreate, onView, onEdit }: ProtocolProps) => (
+/** The topic's one protocol: a member creates or edits it, and anyone views it. */
+const Protocol = ({ protocolQuery, onCreate, onView, onEdit, member }: ProtocolProps) => (
   <Card
     title="Protocol"
     level={2}
@@ -20,9 +21,11 @@ const Protocol = ({ protocolQuery, onCreate, onView, onEdit }: ProtocolProps) =>
           <Button variant="secondary" onClick={onView}>
             View protocol
           </Button>
-          <Button variant="secondary" onClick={onEdit}>
-            Edit protocol
-          </Button>
+          {member && (
+            <Button variant="secondary" onClick={onEdit}>
+              Edit protocol
+            </Button>
+          )}
         </>
       )
     }
@@ -31,7 +34,7 @@ const Protocol = ({ protocolQuery, onCreate, onView, onEdit }: ProtocolProps) =>
       query={protocolQuery}
       isEmpty={(protocol) => !protocol}
       empty={
-        <EmptyState action={<Button variant="secondary" onClick={onCreate}>Create protocol</Button>}>
+        <EmptyState action={member && <Button variant="secondary" onClick={onCreate}>Create protocol</Button>}>
           This topic has no protocol yet.
         </EmptyState>
       }

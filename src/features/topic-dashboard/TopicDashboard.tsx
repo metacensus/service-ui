@@ -6,7 +6,7 @@ import EditProtocol from "@/components/forms/EditProtocol/EditProtocol";
 import TopicGroupMembers from "@/components/partials/topics/TopicGroupMembers";
 import TopicProtocolView from "@/components/partials/topics/TopicProtocolView";
 import { useProtocol } from "@/features/protocol";
-import { memberName, useTopicMembers } from "@/features/members";
+import { isMember, memberName, useTopicMembers } from "@/features/members";
 import { useSelf } from "@/hooks/useGetUserId";
 import { papersQuery } from "@/features/papers/data/papers";
 import { screeningQuery } from "@/features/papers/data/screening";
@@ -45,6 +45,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
   const [form, setForm] = useState<Form | null>(null);
   const close = () => setForm(null);
   const protocol = protocolQuery.data;
+  const member = userId !== undefined && isMember(members ?? [], userId);
   const forTopic = topicQuery.data ? ` for ${topicQuery.data.name}` : "";
 
   const forms: Record<Form, { title: string; body: () => ReactNode }> = {
@@ -76,22 +77,29 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
         papersQuery={papers}
         screeningQuery={screening}
       />
-      <Question propsQuery={propsQuery} votesQuery={votesQuery} onPropose={() => setForm("question")} />
-      <div className={protocol ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
+      <Question
+        topicId={topicId}
+        userId={userId}
+        member={member}
+        propsQuery={propsQuery}
+        votesQuery={votesQuery}
+        onPropose={() => setForm("question")}
+      />
+      <div className="grid gap-4 lg:grid-cols-2">
         <Protocol
           protocolQuery={protocolQuery}
           onCreate={() => setForm("createProtocol")}
           onView={() => setForm("viewProtocol")}
           onEdit={() => setForm("editProtocol")}
+          member={member}
         />
-        {protocol && (
-          <Papers
-            papersQuery={papers}
-            screeningQuery={screening}
-            onBulkImport={() => setForm("bulkImport")}
-            onSubmit={() => setForm("submitPaper")}
-          />
-        )}
+        <Papers
+          papersQuery={papers}
+          screeningQuery={screening}
+          onBulkImport={() => setForm("bulkImport")}
+          onSubmit={() => setForm("submitPaper")}
+          member={member}
+        />
       </div>
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <Extraction topicId={topicId} extraction={extraction} />

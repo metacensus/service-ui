@@ -74,7 +74,7 @@ export function ProtocolBuilder({
           key={section.sectionId}
           as="section"
           level={3}
-          title={`Section ${s + 1}`}
+          title={`Section ${s + 1} · ${section.title.trim() || "Untitled"}`}
           actions={
             <>
               <MoveButtons
@@ -108,7 +108,7 @@ export function ProtocolBuilder({
               <Card
                 key={element.elementId}
                 level={4}
-                title={`Element ${e + 1}`}
+                title={`Element ${e + 1} · ${element.label.trim() || "Untitled"}`}
                 meta={TYPE_LABELS[element.type]}
                 actions={
                   <>

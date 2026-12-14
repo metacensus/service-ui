@@ -2,6 +2,7 @@ import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/Si
 import { useCanSign } from "@/hooks/useCanSign";
 import { Button, Dialog, Field, Input, Label, Notice, Textarea } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { createTopicMutation, type NewTopic } from "../data/createTopic";
@@ -18,8 +19,14 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
   } = useForm<NewTopic>({ defaultValues: EMPTY });
   const [created, setCreated] = useState<string>();
   const canSign = useCanSign();
+  const navigate = useNavigate();
 
-  const create = useMutation(createTopicMutation(useQueryClient(), setCreated, () => close()));
+  const create = useMutation(
+    createTopicMutation(useQueryClient(), setCreated, (topicId) => {
+      close();
+      void navigate({ to: "/topics/$topicId/topic-dashboard", params: { topicId } });
+    })
+  );
 
   function close() {
     reset(EMPTY);

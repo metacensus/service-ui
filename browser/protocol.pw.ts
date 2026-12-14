@@ -86,7 +86,9 @@ test.beforeEach(async ({ context, page }) => {
       route.fulfill({ contentType: "application/json", body: JSON.stringify(body) })
     );
   await answer("/topic", { items: [topic] });
-  await answer("/topic/t1/member", { items: [] });
+  // The protocol's author is a member: only members create or edit it.
+  await answer("/topic/t1/member", { items: [{ id: "u1" }] });
+  await answer("/user/u1", { id: "u1", name: "Ada Lovelace" });
   await answer("/topic/t1/prop", { items: [] });
   await answer("/topic/t1/vote", { items: [] });
   await answer("/topic/t1/member/u1", { id: "u1", joined: "2026-01-01T00:00:00Z" });
@@ -101,7 +103,11 @@ test.beforeEach(async ({ context, page }) => {
         : route.fulfill({ status: 404, body: "" });
     const body = request.postDataJSON() as Posted["body"];
     server.posted.push({ url: request.url(), body });
-    if (server.saveStatus !== 200) return route.fulfill({ status: server.saveStatus, body: "" });
+    if (server.saveStatus !== 200) return route.fulfill({
+        status: server.saveStatus,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "", code: "unavailable" }),
+      });
     server.protocol = mint(body);
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(server.protocol) });
   });
@@ -129,7 +135,7 @@ async function signUpAndOpen(page: Page) {
 const section = (page: Page, n: number) =>
   page
     .locator("section")
-    .filter({ has: page.getByRole("heading", { name: `Section ${n}`, exact: true }) })
+    .filter({ has: page.getByRole("heading", { name: new RegExp(`^Section ${n} · `) }) })
     // The innermost: the shell's own sections hold this one.
     .last();
 
@@ -140,8 +146,10 @@ test("a protocol is built to two sections and saved unsigned, keeping the ids it
   await page.getByRole("button", { name: "Edit Protocol" }).click();
   const drawer = page.getByRole("dialog");
   await expect(section(page, 1).getByLabel("Section title")).toHaveValue("Participants");
+  await expect(page.getByRole("heading", { name: "Section 1 · Participants", exact: true })).toBeVisible();
 
   await drawer.getByRole("button", { name: "Add section" }).click();
+  await expect(page.getByRole("heading", { name: "Section 2 · Untitled", exact: true })).toBeVisible();
   await drawer.getByRole("button", { name: "Save protocol" }).click();
   await expect(drawer.getByRole("alert").filter({ hasText: "Section 2 needs a title." })).toBeVisible();
 
