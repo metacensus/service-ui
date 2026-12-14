@@ -136,7 +136,6 @@ const reads = {
   listPublicationFiles: () => apiClient.listPublicationFiles({ publicationId: "pub" }),
   listPublicationFilesSigned: () => apiClient.listPublicationFilesSigned({ publicationId: "pub" }),
   getPublicationFile: () => apiClient.getPublicationFile({ publicationId: "pub", publicationFileId: "f" }),
-  listResults: () => apiClient.listResults({ topicId: "t", runId: "r" }),
   listTopics: () => apiClient.listTopics({}),
   listTopicsSigned: () => apiClient.listTopicsSigned({}),
   getTopic: () => apiClient.getTopic({ topicId: "t" }),
