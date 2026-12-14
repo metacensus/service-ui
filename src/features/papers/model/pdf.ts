@@ -1,5 +1,4 @@
-/** The contract's cap on a file's bytes. */
-const MAX_BYTES = 32 * 1024 * 1024;
+import { maxBytes } from "@/features/paper/files";
 
 const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
@@ -9,6 +8,6 @@ export function pdfError(files: readonly File[]): string | undefined {
   const [file] = files;
   if (!file) return undefined;
   if (!isPdf(file)) return "The file must be a PDF.";
-  if (file.size > MAX_BYTES) return "The file is larger than 32 MiB.";
+  if (file.size > maxBytes) return "The file is larger than 32 MiB.";
   return undefined;
 }
