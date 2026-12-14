@@ -5,6 +5,7 @@ import { type HitRow, importHit } from "./hits";
 const publication = (id: string): Publication => ({
   id,
   doi: "10.1000/xyz123",
+  identifiers: [],
   pmid: "31452104",
   title: "Sleep",
   journal: "",

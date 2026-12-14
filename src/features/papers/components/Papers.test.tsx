@@ -34,6 +34,7 @@ import { Papers } from "./Papers";
 const publication = (id: string, title: string): Publication => ({
   id,
   doi: `10.1/${id}`,
+  identifiers: [],
   pmid: "31452104",
   title,
   journal: "J Sleep",
