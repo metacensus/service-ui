@@ -27,7 +27,9 @@ const TIMEOUT_BYTES_PER_SECOND = 256 * 1024;
 
 const timeoutFor = (body: BodyInit | null | undefined): number =>
   TIMEOUT_BASE_MS +
-  (typeof body === "string" ? (body.length / TIMEOUT_BYTES_PER_SECOND) * 1000 : 0);
+  (typeof body === "string"
+    ? Math.ceil((body.length / TIMEOUT_BYTES_PER_SECOND) * 1000)
+    : 0);
 
 const send: typeof globalThis.fetch = (input, init) =>
   fetch(input, { ...init, signal: AbortSignal.timeout(timeoutFor(init?.body)) });
