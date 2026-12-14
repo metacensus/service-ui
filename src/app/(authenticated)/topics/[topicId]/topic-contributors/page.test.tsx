@@ -28,10 +28,10 @@ describe("TopicContributors", () => {
     };
   });
 
-  it("lists each member's name, email and joined date, naming one whose user failed by its id", () => {
+  it("lists each member's name and joined date, naming one whose user failed by its id, and never an email", () => {
     const markup = render();
-    for (const text of ["Ada", "ada@example.org", "Mar 4, 2026", "u2"])
-      expect(markup).toContain(text);
+    for (const text of ["Ada", "Mar 4, 2026", "u2"]) expect(markup).toContain(text);
+    expect(markup).not.toMatch(/@example\.org|Email/);
   });
 
   it("offers a retry when the members did not load", () => {
