@@ -187,9 +187,28 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   await expect(page.getByRole("link", { name: "Dreams and recall" })).toBeVisible();
   await expect(page.getByText("Search papers by title.")).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search papers by title" })).toBeVisible();
+  // One column leaves the Columns menu nothing to choose.
+  await expect(page.getByRole("button", { name: "Columns" })).toHaveCount(0);
   // The flow nav's steps fade to their new state, and axe reads a colour mid-fade.
   await page.waitForFunction(() => document.getAnimations().length === 0);
   expect((await axe(page).analyze()).violations).toEqual([]);
+
+  const titles = page.getByRole("grid", { name: "Papers with results" }).getByRole("link");
+  await expect(titles).toHaveText(["Sleep and memory", /^Dreams and recall/]);
+  await page.getByRole("columnheader", { name: "Title" }).click();
+  await expect(titles).toHaveText([/^Dreams and recall/, "Sleep and memory"]);
+  await expect(page).toHaveURL(/\?sort=ascending$/);
+
+  // A paper's Previous and Next follow the order the index shows.
+  await page.getByRole("link", { name: "Dreams and recall" }).click();
+  await expect(page.getByRole("heading", { name: "Dreams and recall", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Next: Sleep and memory" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Previous/ })).toHaveCount(0);
+  await page.getByRole("link", { name: "All papers with results" }).click();
+  await expect(page).toHaveURL(/\?sort=ascending$/);
+  await page.getByRole("columnheader", { name: "Title" }).click();
+  await expect(titles).toHaveText(["Sleep and memory", /^Dreams and recall/]);
+  await expect(page).toHaveURL(/\?sort=descending$/);
 
   await page.getByRole("link", { name: "Dreams and recall" }).click();
   await expect(page.getByRole("heading", { name: "Dreams and recall", level: 1 })).toBeVisible();
@@ -208,10 +227,10 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   expect(named(await picker.locator('optgroup[label="Earlier loads"] option').allTextContents())).toEqual(["archive/2026-10/load"]);
 
   await page.getByLabel("Run", { exact: true }).selectOption("r1");
-  await expect(page).toHaveURL(/\?run=r1$/);
+  await expect(page).toHaveURL(/\?run=r1&sort=descending$/);
   await expect(page.getByRole("link", { name: "Next: Dreams and recall" })).toHaveCount(0);
   await page.getByRole("link", { name: "All papers with results" }).click();
-  await expect(page).toHaveURL(/\/topics\/t1\/topic-extraction\?run=r1$/);
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-extraction\?run=r1&sort=descending$/);
   await expect(page.getByRole("link", { name: "Dreams and recall" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Sleep and memory" })).toBeVisible();
 });

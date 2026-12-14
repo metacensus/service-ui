@@ -10,6 +10,7 @@ const pages = [
   ["Data, table", "/topics/t1/topic-review/data?mode=table"],
   ["Review", "/topics/t1/topic-review"],
   ["a review unit", "/topics/t1/topic-review/units/u1"],
+  ["the results index", "/topics/t1/topic-extraction"],
 ] as const;
 
 for (const [name, path] of pages) {
@@ -24,3 +25,8 @@ for (const [name, path] of pages) {
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
 }
+
+test("the results index marks its Results tab current", async ({ page }) => {
+  await page.goto("/topics/t1/topic-extraction");
+  await expect(page.getByRole("link", { name: "Results", exact: true })).toHaveAttribute("aria-current", "page");
+});

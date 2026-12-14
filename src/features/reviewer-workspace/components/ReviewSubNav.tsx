@@ -21,11 +21,13 @@ const ReviewSubNav = ({ topicId, dataMode }: ReviewSubNavProps) => {
   const hasResults = (useResultsPapers(topicId).data?.length ?? 0) > 0;
   const run = runSearch(useRunParam());
   const withRun = (search: string) => (search && run ? `${search}&${run.slice(1)}` : search || run);
+  const resultsPath = `/topics/${topicId}/topic-extraction`;
+  const onResults = pathname === resultsPath || pathname.startsWith(`${resultsPath}/`);
   const sections = [
     { label: "Schema", path: `${base}/schema`, search: run },
     { label: "Data", path: `${base}/data`, search: run },
     { label: "Review", path: base, search: withRun(reviewSearch) },
-    ...(hasResults ? [{ label: "Results", path: `/topics/${topicId}/topic-extraction`, search: run }] : []),
+    ...(hasResults || onResults ? [{ label: "Results", path: resultsPath, search: run }] : []),
   ];
 
   const activePath = sections
