@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { AgentReply } from "../src/features/workbench/chat/seam";
-import { createFake } from "../src/features/workbench/fake/fake";
+import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { servePapers } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { PAPERS, PASSAGE, TABLE, sourcedFixture } from "../src/features/workbench/sources/fixtures";
@@ -14,12 +13,9 @@ const ESTIMATE = "1.80 (95% CI 1.10 to 2.90)";
 const WHERE = `Table ${TABLE.ref}, ${TABLE.at}`;
 
 /** Opens the run exploration, its agent answering each message with `script`'s next replies. */
-async function open(page: Page, script: AgentReply[][] = []) {
-  await page.addInitScript((replies) => {
-    (window as { workbenchScript?: unknown }).workbenchScript = replies;
-  }, script);
+async function open(page: Page, replies: AgentMessage[][] = []) {
   await servePapers(page, PAPERS);
-  await serveFake(page, createFake({ fixture: sourcedFixture() }));
+  await serveFake(page, createFake({ fixture: sourcedFixture(), replies }));
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
   const canvas = page.getByRole("region", { name: "Canvas" });
   const result = canvas.getByRole("region", { name: "Result", exact: true });
@@ -27,8 +23,8 @@ async function open(page: Page, script: AgentReply[][] = []) {
   return { canvas, result, chat: page.getByRole("complementary", { name: "Stats agent" }) };
 }
 
-const explained = (element: string, text: string): AgentReply[] => [
-  { kind: "explanation", quote: { element, text }, text: "The runner rebuilt it from the row the paper prints." },
+const explained = (quote: string): AgentMessage[] => [
+  { text: "The runner rebuilt it from the row the paper prints.", about: { analysisId: "", step: "", ref: "", quote } },
 ];
 
 test("the headline opens its source: pooled from the studies, printed nowhere, and explained on asking", async ({ page }) => {
@@ -77,7 +73,7 @@ test("a forest plot row's estimate opens its source, and Open passage its PDF wi
 });
 
 test("a study row's quote opens its cell's source, and Explain this answers in the chat quoting it with one pulse", async ({ page }) => {
-  const { canvas, chat } = await open(page, [explained(`${TITLES.p1}, effect size`, "1.8")]);
+  const { canvas, chat } = await open(page, [explained("1.8")]);
 
   await canvas.getByRole("button", { name: "Show studies" }).click();
   await canvas.getByRole("button", { name: "1.8 (95% CI 1.1–2.9)" }).click();
@@ -91,17 +87,17 @@ test("a study row's quote opens its cell's source, and Explain this answers in t
   await popover.getByRole("button", { name: "Explain this" }).click();
 
   await expect(popover).toHaveCount(0);
-  await expect(chat.getByText("Explain this: “1.8”")).toBeVisible();
-  await expect(chat.getByRole("blockquote")).toContainText("1.8");
-  await expect(chat.getByText("The runner rebuilt it from the row the paper prints.")).toBeVisible();
   const sourced = canvas.locator(`[data-wb-element="${TITLES.p1}, effect size"][data-wb-pulse]`);
   await expect(sourced).toHaveCount(1);
   expect(await sourced.evaluate((el) => el.getAnimations().length)).toBe(1);
+  await expect(chat.getByText("Explain this: “1.8”")).toBeVisible();
+  await expect(chat.getByRole("blockquote")).toContainText("1.8");
+  await expect(chat.getByText("The runner rebuilt it from the row the paper prints.")).toBeVisible();
 });
 
 test("? on a focused value sends it to the chat, which opens to answer, and holds still under reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const { result, chat } = await open(page, [explained(STUDY, ESTIMATE)]);
+  const { result, chat } = await open(page, [explained(ESTIMATE)]);
 
   await chat.getByRole("button", { name: "Fold Stats agent" }).click();
   await chat.getByRole("textbox", { name: "Message the agent" }).waitFor({ state: "detached" });

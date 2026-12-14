@@ -12,11 +12,13 @@ import {
   Value_Kind,
   type Analysis,
   type AnalysisFinding,
+  type AnalysisMessage_Proposal,
   type AnalysisSpec,
   type Result,
   type Run,
   type Vocabulary,
 } from "@metacensus/library-api";
+import { applyPatch, contentOf, type SpecPatch } from "../spec/model";
 
 /** How an analysis ends, or whether it has. `NotPoolable` is a `Complete`
  *  analysis whose only findings say why the studies do not pool. */
@@ -74,6 +76,7 @@ const specAt = (id: string, revision: number, options: SpecOptions, confirmed: R
   },
   comparability: { variants: [], studies: [], overlaps: [], exclusions: [] },
   plan: [{ step: "s1", call: "pool", params: [{ name: "model", value: "random_effects" }], why: "" }],
+  sandbox: AnalysisSandbox_Kind.Unspecified,
   preview: {
     inclusion: { papers: 4, candidates: 9, studies: 4, dropped: [] },
     notPoolable: [],
@@ -155,6 +158,8 @@ const complete = (studies: NonNullable<AnalysisOptions["studies"]>, specRevision
             ci95Upper: `s1/ci95_upper/${rowId}`,
             weight: `s1/weight/${rowId}`,
             from: [],
+            exposedRowId: "",
+            comparatorRowId: "",
           })),
         },
       },
@@ -418,6 +423,12 @@ export const sampleFixture = (): Fixture =>
     .analysis("an3", "as2", "Running", { recorded: "2026-03-04T12:00:00Z" })
     .analysis("an4", "as3", "NotPoolable", { recorded: "2026-04-02T12:00:00Z" })
     .build();
+
+/** The agent's proposal of `patch` over `spec`: the whole update it makes, at that revision. */
+export const proposalOver = (spec: AnalysisSpec, patch: SpecPatch): AnalysisMessage_Proposal => ({
+  baseRevision: spec.revision,
+  ...applyPatch(contentOf(spec), patch),
+});
 
 /** Each spec of the fixture at its latest revision, oldest first, as `ListAnalysisSpecs` returns them. */
 export const latestSpecs = ({ specs }: Pick<Fixture, "specs">): AnalysisSpec[] =>

@@ -1,8 +1,11 @@
 import {
   Analysis_Status,
+  AnalysisMessage_Role,
   apiPrefix,
   type Analysis,
   type AnalysisCreateRequest,
+  type AnalysisMessage,
+  type AnalysisMessageSendRequest,
   type AnalysisSpec,
   type AnalysisSpecCreateRequest,
   type AnalysisSpecUpdateRequest,
@@ -23,8 +26,13 @@ export type Fake = {
   finish(state: Exclude<AnalysisState, "Running">, options?: AnalysisOptions & { id?: string }): Analysis;
 };
 
+/** What an agent's message holds beyond what the server sets. */
+export type AgentMessage = Pick<AnalysisMessage, "text" | "about" | "proposal">;
+
 export type FakeOptions = {
   fixture?: Fixture;
+  /** The agent's messages after each send, the nth send's at `replies[n]`. */
+  replies?: readonly (readonly AgentMessage[])[];
   /** Every route answers 501 `unimplemented`, as staging does until the routes are served. */
   unavailable?: boolean;
 };
@@ -36,6 +44,7 @@ const stale = () => fail(409, "stale_revision", "The spec has a newer revision."
 const ROUTE = new RegExp(
   `^${apiPrefix}/topic/([^/]+)/(analysis-spec|analysis)(?:/([^/]+))?(/confirmation)?$`,
 );
+const MESSAGE_ROUTE = new RegExp(`^${apiPrefix}/topic/([^/]+)/analysis-spec/([^/]+)/message$`);
 const RUN_ROUTE = new RegExp(
   `^${apiPrefix}/topic/([^/]+)/run(?:/([^/]+)(?:/(result|vocabulary)(?:/([^/]+))?)?)?$`,
 );
@@ -44,10 +53,14 @@ const RUN_ROUTE = new RegExp(
  *  keeping the rules the contract states: a write at a stale revision is a 409
  *  `stale_revision`, an analysis from an unconfirmed revision a 409
  *  `unconfirmed`, and an update replaces the spec whole as a new revision.
- *  The run routes are reads. */
-export function createFake({ fixture = sampleFixture(), unavailable = false }: FakeOptions = {}): Fake {
+ *  The run routes are reads. A send lists the member's message at once, and
+ *  its `replies` on the read after it, as the agent's worker replies later. */
+export function createFake({ fixture = sampleFixture(), replies = [], unavailable = false }: FakeOptions = {}): Fake {
   const specs = [...fixture.specs];
   const analyses = [...fixture.analyses];
+  const messages: AnalysisMessage[] = [];
+  const waiting: AnalysisMessage[] = [];
+  let sends = 0;
   let minted = 0;
 
   const revisions = (id: string) => specs.filter((s) => s.id === id);
@@ -64,6 +77,7 @@ export function createFake({ fixture = sampleFixture(), unavailable = false }: F
       selection: content.selection,
       comparability: content.comparability,
       plan: content.plan,
+      sandbox: content.sandbox,
       changes: [],
       preview: previewOf(content, fixture.runs, fixture.results),
     };
@@ -97,13 +111,39 @@ export function createFake({ fixture = sampleFixture(), unavailable = false }: F
     });
   };
 
+  const handleMessage = (method: string, url: URL, [, topicId, specId]: RegExpExecArray, body: unknown): FakeResponse => {
+    const analysisSpecId = decodeURIComponent(specId!);
+    if (decodeURIComponent(topicId!) !== TOPIC || !latest(analysisSpecId)) return fail(404, "not_found");
+    messages.push(...waiting.splice(0));
+    if (method !== "POST") {
+      const after = Number(url.searchParams.get("after") ?? 0);
+      return ok({ items: messages.filter((m) => m.analysisSpecId === analysisSpecId && m.seq > after) });
+    }
+    const { text, about } = body as AnalysisMessageSendRequest;
+    const said = (role: AnalysisMessage_Role, content: AgentMessage, userId = ""): AnalysisMessage => ({
+      recorded: new Date().toISOString(),
+      topicId: TOPIC,
+      analysisSpecId,
+      seq: [...messages, ...waiting].filter((m) => m.analysisSpecId === analysisSpecId).length + 1,
+      role,
+      userId,
+      ...content,
+    });
+    const sent = said(AnalysisMessage_Role.Member, { text, about }, "u1");
+    messages.push(sent);
+    for (const reply of replies[sends++] ?? []) waiting.push(said(AnalysisMessage_Role.Agent, reply));
+    return ok(sent);
+  };
+
   const handle: Fake["handle"] = (method, address, body) => {
     const url = new URL(address, "http://fake");
     const run = RUN_ROUTE.exec(url.pathname);
-    const match = run ? null : ROUTE.exec(url.pathname);
-    if (!run && !match) return undefined;
+    const message = run ? null : MESSAGE_ROUTE.exec(url.pathname);
+    const match = run || message ? null : ROUTE.exec(url.pathname);
+    if (!run && !message && !match) return undefined;
     if (unavailable) return fail(501, "unimplemented", "Not served yet.");
     if (run) return handleRun(method, url, run);
+    if (message) return handleMessage(method, url, message, body);
     if (!match) return undefined;
     const [, topicId, kind, rawId, confirmation] = match;
     const id = rawId && decodeURIComponent(rawId);

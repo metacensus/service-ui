@@ -53,6 +53,7 @@ export const DROP_REASONS: Record<AnalysisDrop_Reason, string> = {
   [AnalysisDrop_Reason.NoEffect]: "It holds no effect with its interval or counts",
   [AnalysisDrop_Reason.OtherMeasure]: "Its ratio is not the selection's measure",
   [AnalysisDrop_Reason.Derived]: "Its effect is derived, and the selection keeps reported values only",
+  [AnalysisDrop_Reason.Unpaired]: "It is an arm with no other arm under its parent",
 };
 
 /** An act by a run or a model, rather than a member alone or the software acting for one. */
