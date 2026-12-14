@@ -130,7 +130,7 @@ async function signUpAndOpen(page: Page) {
 const section = (page: Page, n: number) =>
   page
     .locator("section")
-    .filter({ has: page.getByRole("heading", { name: `Section ${n}`, exact: true }) })
+    .filter({ has: page.getByRole("heading", { name: new RegExp(`^Section ${n}( · |$)`) }) })
     // The innermost: the shell's own sections hold this one.
     .last();
 
