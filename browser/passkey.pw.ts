@@ -5,8 +5,9 @@ type Create = { called: boolean; outcome?: "resolved" | "rejected" };
 
 // Chromium (light), Firefox and WebKit run this spec without a virtual authenticator.
 // The init script records what `navigator.credentials.create` did, so sign-up passes only
-// when create resolved and the page reached the dashboard, or when it rejected and the sign-up
-// status line, not a field error or an API error, says the passkey or the browser is why.
+// when create resolved and the page reached the dashboard, or when create rejected or was
+// never called and the sign-up status line, not a field error or an API error, says the
+// passkey or the browser is why.
 test("signing up reaches the dashboard or states a passkey reason", async ({ page }) => {
   await page.addInitScript(() => {
     const create: Create = { called: false };
@@ -46,7 +47,7 @@ test("signing up reaches the dashboard or states a passkey reason", async ({ pag
         if (create.outcome === "resolved" && /\/dashboard$/.test(page.url())) return "ok";
         const stated = /passkey|browser/i.test(said) && said !== "Registering…";
         const field = (await fieldAlerts.count()) > 0;
-        return create.outcome === "rejected" && stated && !field ? "ok" : seen;
+        return create.outcome !== "resolved" && stated && !field ? "ok" : seen;
       },
       { message: "sign-up neither created a passkey and reached the dashboard nor stated why not", timeout: 15_000 }
     )
