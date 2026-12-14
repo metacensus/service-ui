@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/date";
 import {
   memberName,
   useTopicMembers,
@@ -13,8 +14,6 @@ interface Props {
   params: { topicId: string };
 }
 
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-
 const columns: DataTableColumn<TopicMember>[] = [
   { key: "name", header: "Name", value: memberName, sortable: true },
   {
@@ -27,7 +26,7 @@ const columns: DataTableColumn<TopicMember>[] = [
     key: "joined",
     header: "Joined",
     value: (member) => member.joined ?? "",
-    render: (member) => (member.joined ? date.format(new Date(member.joined)) : ""),
+    render: (member) => (member.joined ? formatDate(member.joined) : ""),
     sortable: true,
   },
 ];

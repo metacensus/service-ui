@@ -7,6 +7,7 @@ vi.mock("@/features/members", async (importOriginal) => ({
   useTopicMembers: () => state.result,
 }));
 
+import { formatDate } from "@/lib/date";
 import TopicContributors from "./page";
 
 const render = () => renderToStaticMarkup(<TopicContributors params={{ topicId: "t1" }} />);
@@ -30,7 +31,7 @@ describe("TopicContributors", () => {
 
   it("lists each member's name, email and joined date, naming one whose user failed by its id", () => {
     const markup = render();
-    for (const text of ["Ada", "ada@example.org", "Mar 4, 2026", "u2"])
+    for (const text of ["Ada", "ada@example.org", formatDate("2026-03-04T00:00:00Z"), "u2"])
       expect(markup).toContain(text);
   });
 

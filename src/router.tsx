@@ -53,9 +53,7 @@ import {
 } from "@/features/reviewer-workspace/model/dataMode";
 
 // Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
-import TopicHeader from "@/components/partials/TopicHeader";
-import TopicFlowNav from "@/components/partials/topics/TopicFlowNav";
-import { PushRecentlyViewedTopic } from "@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic";
+import TopicLayout from "@/components/partials/TopicLayout";
 
 // ---------------------------------------------------------------------------
 // Root route — ports `app/layout.tsx` + `app/providers.tsx`.
@@ -112,15 +110,12 @@ const topicLayoutRoute = createRoute({
       .catch(() => undefined);
     return { topicName: topics?.find((t) => t.id === params.topicId)?.name };
   },
-  component: function TopicLayout() {
+  component: function TopicRoute() {
     const { topicId } = topicLayoutRoute.useParams();
     return (
-      <>
-        <TopicHeader topicId={topicId} />
-        <TopicFlowNav topicId={topicId} />
-        <PushRecentlyViewedTopic topicId={topicId} />
+      <TopicLayout topicId={topicId}>
         <Outlet />
-      </>
+      </TopicLayout>
     );
   },
 });

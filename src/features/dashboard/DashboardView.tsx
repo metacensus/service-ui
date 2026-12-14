@@ -1,13 +1,16 @@
 import {
   Button,
+  Card,
   DataTable,
   EmptyState,
+  EntityRef,
   ErrorState,
   LoadingState,
   PageHeader,
   type DataTableColumn,
   type LinkProps,
 } from "@metacensus/library-ui";
+import { formatDate } from "@/lib/date";
 import { type TopicRef, type TopicRow } from "./model";
 
 export type DashboardState =
@@ -16,8 +19,6 @@ export type DashboardState =
   | { kind: "ready"; name?: string; rows: TopicRow[]; recent: TopicRef[] };
 
 type Link = (to: string) => { href: string; linkProps: LinkProps };
-
-const joinedDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 const topicPath = (id: string) => `/topics/${id}/topic-dashboard`;
 
@@ -60,7 +61,7 @@ export function DashboardView({
       header: "Joined",
       sortable: true,
       value: (row) => row.joined ?? "",
-      render: (row) => (row.joined ? joinedDate.format(new Date(row.joined)) : "—"),
+      render: (row) => (row.joined ? formatDate(row.joined) : "—"),
     },
   ];
 
@@ -80,30 +81,28 @@ export function DashboardView({
           Open a topic to explore and review the results of peer-reviewed papers.
         </EmptyState>
       ) : (
-        <DataTable
-          label="Topics"
-          filterLabel="Filter topics"
-          rows={state.rows}
-          columns={columns}
-          rowKey={(row) => row.id}
-        />
+        <Card title="Your topics" level={2} className="mt-6">
+          <DataTable
+            label="Your topics"
+            filterLabel="Filter topics"
+            rows={state.rows}
+            columns={columns}
+            rowKey={(row) => row.id}
+          />
+        </Card>
       )}
       {state.recent.length > 0 && (
-        <section aria-labelledby="recently-viewed">
-          <h2 id="recently-viewed">Recently viewed</h2>
-          <ul>
-            {state.recent.map((topic) => {
-              const { href, linkProps } = link(topicPath(topic.id));
-              return (
-                <li key={topic.id}>
-                  <a href={href} {...linkProps}>
-                    {topic.name}
-                  </a>
-                </li>
-              );
-            })}
+        <Card title="Recently viewed" level={2} className="mt-6">
+          <ul className="flex flex-col gap-1">
+            {state.recent.map((topic) => (
+              <li key={topic.id}>
+                <EntityRef kind="Topic" {...link(topicPath(topic.id))}>
+                  {topic.name}
+                </EntityRef>
+              </li>
+            ))}
           </ul>
-        </section>
+        </Card>
       )}
     </>
   );
