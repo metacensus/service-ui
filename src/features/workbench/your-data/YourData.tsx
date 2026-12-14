@@ -1,0 +1,196 @@
+import { useState } from "react";
+import {
+  AnalysisMeasure_Kind,
+  AnalysisSpec_Part,
+  type AnalysisFilter,
+  type AnalysisSelection,
+  ApiError,
+} from "@metacensus/library-api";
+import { Checkbox, Notice, RadioGroup } from "@metacensus/library-ui";
+import { changeOf, Section, type SectionProps } from "../shell/section";
+import AddFilter, { FilterDialog } from "./AddFilter";
+import { LabelledValue } from "./LabelledValue";
+import { fieldOf, filterText, filtersOf, plural, statsOf, toggled, type RunData } from "./model";
+import { useRunData } from "./useRunData";
+
+const MEASURES: Record<AnalysisMeasure_Kind, string> = {
+  [AnalysisMeasure_Kind.Unspecified]: "Not set",
+  [AnalysisMeasure_Kind.OddsRatio]: "Odds ratio",
+  [AnalysisMeasure_Kind.RiskRatio]: "Risk ratio",
+};
+
+const VALUES = { reported: "Reported", derived: "Reported and derived" } as const;
+const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
+
+type Clause = "outcome" | "exposure" | "comparator";
+const CLAUSES: [Clause, string, AnalysisSpec_Part][] = [
+  ["outcome", "Outcome", AnalysisSpec_Part.Outcome],
+  ["exposure", "Exposure", AnalysisSpec_Part.Exposure],
+  ["comparator", "Comparator", AnalysisSpec_Part.Comparator],
+];
+
+type Edit = (patch: Partial<AnalysisSelection>) => void;
+
+/** The values of a filter's field, each ticked where the filter keeps it, with the rows that hold it.
+ *  At least one stays ticked. */
+const ValueList = ({ data, includeDerived, filter, onChange, onRemove }: {
+  data: RunData | undefined;
+  includeDerived: boolean;
+  filter: AnalysisFilter;
+  onChange: (values: string[]) => void;
+  onRemove?: () => void;
+}) => {
+  const field = data && fieldOf(data, filter.field);
+  const values = field && data ? statsOf(data, field, includeDerived).values : filter.values.map((id) => ({ id, label: id, rows: undefined, studies: 0 }));
+  return (
+    <div className="flex flex-col gap-2 p-2">
+      <ul aria-label={`${filter.field} values`} className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+        {values.map((value) => (
+          <li key={value.id}>
+            <Checkbox
+              label={value.rows === undefined ? value.label : `${value.label} · ${plural(value.rows, "row", "rows")}`}
+              checked={filter.values.includes(value.id)}
+              disabled={filter.values.length === 1 && filter.values.includes(value.id)}
+              onChange={() => onChange(toggled(filter.values, value.id))}
+            />
+          </li>
+        ))}
+      </ul>
+      {onRemove && (
+        <button type="button" className="self-start text-sm underline" onClick={onRemove}>
+          Remove filter
+        </button>
+      )}
+    </div>
+  );
+};
+
+const writeFailure = (error: unknown) =>
+  `The change was not saved: ${error instanceof ApiError ? (error.failure?.error ?? error.message) : "the write failed"}.`;
+
+/** The member's half of the plan: the run and the rows its selection keeps,
+ *  each clause a labelled value that opens the field's values. A clause not
+ *  yet set opens a field step first. A control a proposal changes shows the
+ *  proposed state, and what it was; at rest, `marks` dots what the live
+ *  proposal touches and flashes what an Apply wrote. */
+const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
+  const selection = view.content.selection;
+  const was = spec.latest && spec.latest.selection;
+  const { data, error } = useRunData(topicId, selection);
+  const [failure, setFailure] = useState<string>();
+  const [choosing, setChoosing] = useState<(typeof CLAUSES)[number]>();
+  const edit: Edit = (patch) => {
+    setFailure(undefined);
+    spec.write({ selection: patch }).catch((cause: unknown) => setFailure(writeFailure(cause)));
+  };
+  const filters = selection?.filters ?? [];
+  const includeDerived = selection?.includeDerived ?? false;
+  const mark = (part: AnalysisSpec_Part, key: string | undefined, before: string) =>
+    changeOf(proposed, part, key) ? { was: before } : undefined;
+  const rest = (part: AnalysisSpec_Part, key = "") => ({
+    pending: Boolean(changeOf(marks?.pending, part, key)),
+    applied: Boolean(changeOf(marks?.applied, part, key)),
+  });
+  const setFilter = (field: string, values: string[]) =>
+    edit({ filters: filters.map((filter) => (filter.field === field ? { ...filter, values } : filter)) });
+
+  return (
+    <Section title="Your data">
+      <p className="text-sm">Filters you set. Click a value to change it.</p>
+      {failure && <Notice tone="alert">{failure}</Notice>}
+      {Boolean(error) && <Notice tone="alert">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
+      <div className="flex flex-wrap items-start gap-4">
+        {CLAUSES.map((clause) => {
+          const [key, label, part] = clause;
+          const filter = selection?.[key];
+          return (
+            <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} {...rest(part)}>
+              {filter ? (
+                <ValueList data={data} includeDerived={includeDerived} filter={filter} onChange={(values) => edit({ [key]: { ...filter, values } })} />
+              ) : (
+                <div className="p-2">
+                  <button type="button" className="text-sm underline" disabled={!data} onClick={() => setChoosing(clause)}>
+                    Choose a field
+                  </button>
+                </div>
+              )}
+            </LabelledValue>
+          );
+        })}
+        <LabelledValue
+          label="Measure"
+          value={MEASURES[selection?.measure ?? AnalysisMeasure_Kind.Unspecified]}
+          proposed={mark(AnalysisSpec_Part.Measure, "", MEASURES[was?.measure ?? AnalysisMeasure_Kind.Unspecified])}
+          {...rest(AnalysisSpec_Part.Measure)}
+        >
+          <div className="p-2">
+            <RadioGroup
+              label="Measure"
+              name="measure"
+              value={selection?.measure ?? null}
+              onChange={(measure) => edit({ measure })}
+              options={[AnalysisMeasure_Kind.OddsRatio, AnalysisMeasure_Kind.RiskRatio].map((kind) => ({
+                value: kind,
+                label: MEASURES[kind],
+              }))}
+            />
+          </div>
+        </LabelledValue>
+        <LabelledValue label="Values" value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))} {...rest(AnalysisSpec_Part.Derived)}>
+          <div className="p-2">
+            <RadioGroup
+              label="Values"
+              name="values"
+              value={selection?.includeDerived ? "derived" : "reported"}
+              onChange={(chosen) => edit({ includeDerived: chosen === "derived" })}
+              options={(Object.keys(VALUES) as (keyof typeof VALUES)[]).map((value) => ({ value, label: VALUES[value] }))}
+            />
+          </div>
+        </LabelledValue>
+        {filters.map((filter) => (
+          <LabelledValue
+            key={filter.field}
+            label={filter.field}
+            value={filterText(data, filter)}
+            proposed={mark(
+              AnalysisSpec_Part.Filter,
+              filter.field,
+              filterText(data, was?.filters.find((before) => before.field === filter.field)),
+            )}
+            {...rest(AnalysisSpec_Part.Filter, filter.field)}
+          >
+            <ValueList
+              data={data}
+              includeDerived={includeDerived}
+              filter={filter}
+              onChange={(values) => setFilter(filter.field, values)}
+              onRemove={() => edit({ filters: filters.filter((other) => other.field !== filter.field) })}
+            />
+          </LabelledValue>
+        ))}
+        {data && (
+          <>
+            <AddFilter
+              data={data}
+              filters={filtersOf(selection)}
+              includeDerived={includeDerived}
+              onAdd={(filter) => edit({ filters: [...filters, filter] })}
+            />
+            <FilterDialog
+              title={`Set ${choosing?.[1] ?? ""}`}
+              submit={`Set ${choosing?.[1] ?? ""}`}
+              open={choosing !== undefined}
+              onClose={() => setChoosing(undefined)}
+              data={data}
+              filters={filtersOf(selection)}
+              includeDerived={includeDerived}
+              onAdd={(filter) => choosing && edit({ [choosing[0]]: filter })}
+            />
+          </>
+        )}
+      </div>
+    </Section>
+  );
+};
+
+export default YourData;

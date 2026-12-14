@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { routes } from "@/lib/routes";
-import { demoJson, demoReachable, EXPORT_RUN } from "../data/loadExportRows.testutil";
-import { schemaIndexUrl } from "../data/schemaIndex";
+import { demoJson, demoReachable, EXPORT_RUN, schemaIndexUrl } from "../data/loadExportRows.testutil";
 import { NO_LABELS } from "../data/snapshot";
 import type { RunLabels } from "../types";
 import {

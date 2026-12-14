@@ -1,5 +1,5 @@
 import AsyncSection from "@/components/shared/AsyncSection";
-import type { PaperRow } from "@/features/papers/data/papers";
+import type { PaperRow } from "@/features/papers";
 import { isMember } from "@/features/members";
 import { useRouterLink } from "@/lib/routerLink";
 import { Card, EmptyState, EntityRef, ErrorState, LoadingState } from "@metacensus/library-ui";

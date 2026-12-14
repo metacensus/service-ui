@@ -3,12 +3,8 @@ import {
   fixtureIndex,
   fixtureP1Tasks,
   RUN,
-  stubFetch,
 } from "../model/__fixtures__/reviewTaskFixtures";
 import {
-  fetchReviewIndex,
-  fetchReviewTasks,
-  ReviewIndexNotFoundError,
   reviewIndexUrl,
   reviewTasksUrl,
   validateReviewIndex,
@@ -24,28 +20,6 @@ describe("review index URLs", () => {
     expect(reviewTasksUrl("run a", "Lee_2014/x:y")).toBe(
       "/reviewer-snapshots/index/run%20a/review-tasks/Lee_2014%2Fx%3Ay.json"
     );
-  });
-});
-
-describe("fetchReviewIndex / fetchReviewTasks", () => {
-  it("issue one GET each and return the validated body", async () => {
-    const index = fixtureIndex();
-    const read = stubFetch(index);
-    await expect(fetchReviewIndex(RUN, read.fetchFn)).resolves.toEqual(index);
-    expect(read.urls).toEqual([reviewIndexUrl(RUN)]);
-
-    const doc = fixtureP1Tasks();
-    const readTasks = stubFetch(doc);
-    await expect(fetchReviewTasks(RUN, "P1", readTasks.fetchFn)).resolves.toEqual(doc);
-    expect(readTasks.urls).toEqual([reviewTasksUrl(RUN, "P1")]);
-  });
-
-  it("a missing file rejects with its status", async () => {
-    const failure = await fetchReviewIndex(RUN, stubFetch({}, 404).fetchFn).catch(
-      (error: unknown) => error
-    );
-    expect(failure).toBeInstanceOf(ReviewIndexNotFoundError);
-    expect((failure as ReviewIndexNotFoundError).status).toBe(404);
   });
 });
 

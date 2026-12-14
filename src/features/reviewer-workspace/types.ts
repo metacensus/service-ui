@@ -22,6 +22,8 @@ export interface PaperMeta {
   certainty_counts: CertaintyCounts;
   tier_counts: TierCounts;
   pdf_available?: boolean;
+  /** The paper's publication, whose files hold its PDF when the run names none. */
+  publication_id?: string;
   highlight_stats?: Partial<RectStats>;
 }
 
@@ -224,13 +226,6 @@ export interface ReviewUnit {
   member_count: number;
   sample?: UnitMember[];
   suggested_action: SuggestedAction;
-}
-
-export interface ReviewUnits {
-  total_units: number;
-  total_items: number;
-  tier_counts: Record<string, number>;
-  units: ReviewUnit[];
 }
 
 export interface TopValue {

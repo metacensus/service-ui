@@ -21,6 +21,7 @@ import {
   workingSetViewLabel,
   type TableView,
 } from "@/features/reviewer-workspace/model/workingSetControls";
+import { QUIET_LEGEND } from "./drilldown/parts";
 import type { RunLabels } from "@/features/reviewer-workspace/types";
 import {
   GROUPS,
@@ -74,9 +75,6 @@ export const paperName = (paper: PaperIndex) => {
   const m = /^(.*?)\s*\[\d+\]$/.exec(paper.title);
   return m ? m[1] : paper.title;
 };
-
-/** A SegmentedControl named by its legend for assistive technology alone: the controls around it say what it is. */
-const QUIET_LEGEND = "[&>legend]:sr-only";
 
 /** A light "i" beside a control; hover or keyboard focus shows one sentence on what it does. */
 function InfoTip({ text }: { text: string }) {
@@ -584,7 +582,7 @@ export default function SchemaSelect({
                 </Button>
               </MembershipEditor>
             )}
-            {workingSet.status !== "loading" && (
+            {workingSet.status !== "loading" && !workingSet.unserved && (
               <Chip family="grey" className="tabular-nums">
                 {workingSet.status === "ready" ? `Working set ${workingSet.active.size}` : "Working set unavailable"}
               </Chip>
@@ -898,7 +896,6 @@ function PaperPicker({
   );
 }
 
-/** A picked search term: a grey Chip with a dot of the term's colour. */
 function TermChip({ color, onRemove, children }: { color?: TermColor; onRemove: () => void; children: string }) {
   return (
     <Chip family="grey" onRemove={onRemove} className="inline-flex max-w-full items-center">

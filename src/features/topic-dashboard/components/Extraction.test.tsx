@@ -8,6 +8,7 @@ vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).route
 
 const empty = { made: 0, total: 0 };
 const summary = {
+  kinds: ["inferred", "derived", "verbatim"],
   paperCount: 2,
   rowCount: 40,
   identityColumnCount: 3,
@@ -48,6 +49,11 @@ describe("Extraction", () => {
     const html = render({ isError: true });
     expect(html).toContain("Could not load the extraction");
     expect(html).toContain("Try again");
+  });
+
+  it("shows the identity columns when known and a dash when not", () => {
+    expect(render({ summary })).toContain("Identity columns");
+    expect(render({ summary: { ...summary, identityColumnCount: null } })).toMatch(/Identity columns<\/dt><dd[^>]*>—/);
   });
 
   it("gives the run's figures and links to review and explore", () => {

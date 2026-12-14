@@ -1,0 +1,15 @@
+/* An element the chat was asked to explain pulses once, in the agent's
+   colour; reduced motion holds it still. */
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-wb-pulse] {
+    border-radius: 4px;
+    animation: wb-pulse 1s ease-out 1;
+  }
+}
+
+@keyframes wb-pulse {
+  from {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--wb-agent) 45%, transparent);
+  }
+}

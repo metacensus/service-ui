@@ -9,7 +9,8 @@ import {
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { axe, expect, test } from "./app";
+import { axe, expect, registerPasskey, signUp, test } from "./app";
+import { pdfSaying } from "./pdf";
 
 test.use({
   signedIn: true,
@@ -48,29 +49,6 @@ const paper: PaperSigned = {
   publication,
 };
 
-/** A one-page PDF that says `text`, its xref offsets counted. */
-function pdfSaying(text: string): Buffer {
-  const stream = `BT /F1 18 Tf 20 100 Td (${text}) Tj ET`;
-  const objects = [
-    "<</Type/Catalog/Pages 2 0 R>>",
-    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
-    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
-    `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
-    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
-  ];
-  let body = "%PDF-1.4\n";
-  const offsets = objects.map((object, i) => {
-    const offset = body.length;
-    body += `${i + 1} 0 obj\n${object}\nendobj\n`;
-    return offset;
-  });
-  const xref = body.length;
-  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  body += offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
-  body += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(body, "latin1");
-}
-
 const pdf = pdfSaying("Sleep helps memory.");
 const sha256 = createHash("sha256").update(pdf).digest("hex");
 
@@ -91,7 +69,8 @@ const preprint: PublicationVersion = {
 const file: PublicationFileSigned = {
   id: "f1",
   recorded: "2026-01-02T00:00:00Z",
-  content: { publicationVersionId: "v1", sha256 },
+  authorId: "u1",
+  content: { publicationVersionId: "v1", sha256, name: "Smith 2021.pdf" },
 };
 
 /** The publication's versions and files, which the page reads beside it, and the bytes each file serves. */
@@ -112,13 +91,37 @@ async function answerFiles(
   );
 }
 
+/** The topic's members; the caller is `u1`. */
+async function answerMembers(page: Page, members: { id: string }[] = [{ id: "u1" }]) {
+  const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: members })));
+  await page.route(`**${api}/user`, (route) =>
+    route.fulfill(
+      json({
+        items: [...new Set(["u1", ...members.map(({ id }) => id)])].map((id) => ({
+          id,
+          recorded: "2026-01-01T00:00:00Z",
+          content: { name: "Test User" },
+        })),
+      })
+    )
+  );
+  await page.route(`**${api}/user/*`, (route) => {
+    const id = route.request().url().split("/").pop()!;
+    return route.fulfill(json({ id, recorded: "2026-01-01T00:00:00Z", content: { name: "Test User" } }));
+  });
+}
+
 const answerPaper = async (page: Page) => {
   await page.route(`**${api}/topic/t1/paper/p1`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(paper) })
   );
 };
 
-test.beforeEach(({ page }) => answerFiles(page, "pub1", { versions: [record, preprint], files: [file] }));
+test.beforeEach(async ({ page }) => {
+  await answerMembers(page);
+  await answerFiles(page, "pub1", { versions: [record, preprint], files: [file] });
+});
 
 test("the paper page shows its publication", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/p1`, (route) =>
@@ -181,14 +184,14 @@ test("the paper page lists its versions, and opens a file in the reader with the
   await expect(original.getByText("arXiv 2101.00001v2")).toBeVisible();
   await expect(original.getByText("No file of this version yet.")).toBeVisible();
 
-  await ofRecord.getByRole("button", { name: "Open the file uploaded Jan 2, 2026, 12:00 AM" }).click();
+  await ofRecord.getByRole("button", { name: "Smith 2021.pdf · Test User · Jan 2, 2026, 12:00 AM" }).click();
   expect((await fetched).headers().authorization).toBe("Bearer t");
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Find in this paper" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a publication whose file routes answer 501 says files are not available yet", async ({ page }) => {
+test("a publication whose file routes answer unavailable says files are not available yet", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/p3`, (route) =>
     route.fulfill({
       contentType: "application/json",
@@ -204,15 +207,24 @@ test("a publication whose file routes answer 501 says files are not available ye
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ ...record, publicationId: "pub3" }] }) })
   );
   await page.route(`**${api}/publication/pub3/file`, (route) =>
-    route.fulfill({ status: 501, contentType: "text/plain", body: "not implemented" })
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "no file store", code: "unavailable" }) })
   );
   await page.goto("/topics/t1/topic-papers/p3");
 
   await expect(page.getByText("Files are not available yet.")).toBeVisible();
   await expect(card(page, "Version of record")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Upload a file" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Open the file/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Smith 2021\.pdf/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a caller who is not a member is offered no upload", async ({ page }) => {
+  await answerMembers(page, [{ id: "u2" }]);
+  await answerPaper(page);
+  await page.goto("/topics/t1/topic-papers/p1");
+
+  await expect(card(page, "Version of record").getByRole("button", { name: "Smith 2021.pdf · Test User · Jan 2, 2026, 12:00 AM" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Upload a file" })).toHaveCount(0);
 });
 
 test.describe("uploading", () => {
@@ -222,19 +234,7 @@ test.describe("uploading", () => {
     context,
     page,
   }) => {
-    // A write is signed, so signing up registers a passkey on this authenticator.
-    const cdp = await context.newCDPSession(page);
-    await cdp.send("WebAuthn.enable");
-    await cdp.send("WebAuthn.addVirtualAuthenticator", {
-      options: {
-        protocol: "ctap2",
-        transport: "internal",
-        hasResidentKey: true,
-        hasUserVerification: true,
-        isUserVerified: true,
-        automaticPresenceSimulation: true,
-      },
-    });
+    await registerPasskey(context, page);
     await answerPaper(page);
     const accepted: PublicationVersion = {
       id: "v3",
@@ -256,26 +256,17 @@ test.describe("uploading", () => {
     await page.route(`**${api}/publication-version/v3/file`, (route) => {
       const body = route.request().postDataJSON();
       posted.push(body);
-      const created: PublicationFileSigned = { id: "f2", recorded: "2026-01-05T00:00:00Z", content: body.content };
+      const created: PublicationFileSigned = {
+        id: "f2",
+        recorded: "2026-01-05T00:00:00Z",
+        authorId: "u1",
+        content: body.content,
+      };
       held.files = [created];
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(created) });
     });
 
-    await page.goto("/sign-up");
-    await page.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
-    await page.getByLabel("Email").fill("ada@example.com");
-    await page.getByLabel("Country").selectOption("GB");
-    await page.getByLabel("Password", { exact: true }).fill("Correct-horse-9-battery");
-    await page.getByLabel("Re-enter password").fill("Correct-horse-9-battery");
-    await page.getByRole("button", { name: "Register" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    // Signed up, the session refreshes across the document load below.
-    await page.route(`**${api}/refresh`, (route) =>
-      route.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }),
-      })
-    );
+    await signUp(page);
     await page.goto("/topics/t1/topic-papers/p1");
 
     const form = page.getByRole("form", { name: "Upload a file" });
@@ -287,12 +278,12 @@ test.describe("uploading", () => {
     await form.getByRole("button", { name: "Upload" }).click();
 
     await expect(
-      card(page, "Accepted manuscript").getByRole("button", { name: "Open the file uploaded Jan 5, 2026, 12:00 AM" })
+      card(page, "Accepted manuscript").getByRole("button", { name: "sleep.pdf · Test User · Jan 5, 2026, 12:00 AM" })
     ).toBeVisible();
     await expect(form.getByLabel("Version")).toHaveValue("v1");
     expect(named).toEqual([{ publicationId: "pub1", stage: "AcceptedManuscript", identifiers: [], published: "2021 Jan" }]);
     expect(posted).toHaveLength(1);
-    expect(posted[0].content).toEqual({ publicationVersionId: "v3", sha256 });
+    expect(posted[0].content).toEqual({ publicationVersionId: "v3", sha256, name: "sleep.pdf" });
     expect(Buffer.from(posted[0].bytes, "base64").equals(pdf)).toBe(true);
     expect(posted[0].userSignature).toBeTruthy();
   });

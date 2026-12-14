@@ -6,10 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, ChevronRight, FileSearch, Loader2, Quote, Sparkles } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { fetchData } from "@/hooks/useFetchData";
+import { FetchError, fetchData } from "@/hooks/useFetchData";
 import { routes } from "@/lib/routes";
 import EvidencePanel from "../EvidencePanel";
-import { fetchManifest, pdfUrl } from "../../data/snapshot";
+import { fetchManifest } from "../../data/api";
 import { useReviewState } from "../../hooks/useReviewState";
 import { reviewerWorkspaceQueryKeys } from "../../hooks/useRunSnapshot";
 import { useWorkingSet } from "../../hooks/useWorkingSet";
@@ -52,6 +52,11 @@ export const PROGRESS_STAGES = [
   "Writing the answer",
 ];
 export const PROGRESS_STAGE_MS = 6000;
+
+const NOT_CONNECTED = "The data agent is not connected yet, so it can't answer here.";
+
+/** A 404, 501 or 503 from the explore route: no agent is there to answer. */
+const isNotConnected = (error: unknown) => error instanceof FetchError && [404, 501, 503].includes(error.status);
 
 function ProgressStages() {
   const [stage, setStage] = useState(0);
@@ -349,7 +354,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
   const workingSet = useWorkingSet(topicId, runId);
   const manifestQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
-    queryFn: () => fetchManifest(runId),
+    queryFn: () => fetchManifest(topicId, runId),
   });
   const titles = useMemo(
     () => new Map((manifestQuery.data?.papers ?? []).map((paper) => [paper.paper_id, displayTitle(paper.title)])),
@@ -375,6 +380,8 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
   const [active, setActive] = useState<Evidence | null>(() => restored?.active ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The question no agent was there to answer; once set, the chat takes no more.
+  const [unanswered, setUnanswered] = useState<string | null>(null);
 
   // Abandon an in-flight question when the view goes away, so the response
   // never lands on an unmounted tree.
@@ -446,6 +453,11 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
       if (hasMembershipUpdate(result.steps)) void workingSet.refresh();
     } catch (cause) {
       if (controller.signal.aborted) return;
+      if (isNotConnected(cause)) {
+        setUnanswered(nextQuestion);
+        setQuestion("");
+        return;
+      }
       setError(cause instanceof Error ? cause.message : "Explore could not complete this query.");
     } finally {
       if (!controller.signal.aborted) setLoading(false);
@@ -521,7 +533,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
               aria-live="polite"
               aria-busy={loading}
             >
-              {turns.length === 0 && !loading && (
+              {turns.length === 0 && !loading && unanswered === null && (
                 <div className="mx-auto max-w-xl py-8">
                   <div className="flex h-11 w-11 items-center justify-center rounded-md bg-mc-fill-solid text-mc-ink-on-fill"><FileSearch className="h-5 w-5" /></div>
                   <h2 className="mt-5 text-lg font-bold text-foreground">Start with an evidence question</h2>
@@ -603,10 +615,18 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
                   <ProgressStages />
                 </div>
               )}
+              {unanswered !== null && (
+                <article className={turns.length > 0 ? "mt-10 border-t pt-8" : ""}>
+                  <div className="mb-5 flex justify-end">
+                    <div className="max-w-[88%] rounded-lg rounded-br-sm bg-secondary px-4 py-3 text-sm leading-6 text-foreground">{unanswered}</div>
+                  </div>
+                  <p className="text-sm leading-6 text-muted-foreground">{NOT_CONNECTED}</p>
+                </article>
+              )}
               {error && <div className="rounded-md border border-mc-alert-border bg-mc-alert-fill p-4 text-sm text-mc-alert-ink">{error}</div>}
               <div ref={transcriptEndRef} />
             </div>
-            <form onSubmit={submit} className="border-t bg-secondary/50 p-4">
+            <form onSubmit={submit} hidden={unanswered !== null} className="border-t bg-secondary/50 p-4">
               <label htmlFor="explore-question" className="sr-only">Ask the reviewed evidence</label>
               <div className="flex items-end gap-2 rounded-md border border-mc-line-input bg-white p-2 shadow-sm focus-within:border-mc-line-accent">
                 <textarea id="explore-question" rows={2} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submit(); } }} placeholder="Ask about variants, outcomes, effect estimates, or extraction quality…" className="min-h-12 flex-1 resize-none px-2 py-2 text-sm focus:outline-hidden" />
@@ -620,7 +640,7 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
               <div className="flex h-full flex-col">
                 <div className="mb-3 flex items-center justify-between gap-3 px-1"><div className="min-w-0"><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground"><Quote className="h-3.5 w-3.5" /> Source lens</div><div className="mt-1 flex flex-wrap items-center gap-2"><span className="max-w-md truncate text-sm font-bold text-foreground">{displayTitle(active.title)}</span><MembershipBubble paperId={active.paper_id} title={displayTitle(active.title)} /></div></div>{active.pdf_page && <div className="shrink-0 text-xs text-muted-foreground">PDF page {active.pdf_page}</div>}</div>
                 {lensNote && <p data-lens-note className="mb-3 rounded-md border border-orange-300 bg-orange-50 px-3 py-1.5 text-xs text-orange-900">{lensNote}</p>}
-                <div className="min-h-0 flex-1"><EvidencePanel runId={runId} paperId={active.paper_id} pdfUrl={pdfUrl(runId, active.pdf_path)} source={source} pdfAvailable={active.pdf_available} /></div>
+                <div className="min-h-0 flex-1"><EvidencePanel pdfUrl="" source={source} pdfAvailable={false} /></div>
               </div>
             ) : (
               <div className="flex h-full min-h-[500px] items-center justify-center rounded-md border border-dashed bg-white p-8 text-center"><div><FileSearch className="mx-auto h-8 w-8 text-mc-ink-secondary" /><h2 className="mt-4 font-bold text-foreground">Source evidence appears here</h2><p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Select an underlined claim in the answer to open its PDF at the supporting passage.</p></div></div>

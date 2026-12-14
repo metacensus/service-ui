@@ -1,5 +1,4 @@
-import type { PaperRow } from "@/features/papers/data/papers";
-import { byPaper, screeningOf } from "@/features/papers/model/screening";
+import { byPaper, screeningOf, type PaperRow } from "@/features/papers";
 import { Prop_Type, Vote_Position, type PropRecord, type VoteRecord } from "@metacensus/library-api";
 import type { Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";

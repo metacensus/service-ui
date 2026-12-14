@@ -11,6 +11,7 @@ import {
 import { ReviewLayout, type PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useMemo, useState } from "react";
 import { useRouter } from "@/lib/next-navigation-compat";
+import { useRunParam } from "@/features/extraction";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
   ReviewTaskDetail,
@@ -44,7 +45,7 @@ import {
   type ReviewTaskRow,
 } from "../model/reviewTasks";
 import { stateTone, type ReviewSeed } from "../model/rowStatus";
-import { REVIEW_TASK_KIND_HEADINGS } from "../model/unitMeta";
+import { kindHeading } from "../model/unitMeta";
 import type {
   CorrectedPayload,
   NewReviewComment,
@@ -60,6 +61,7 @@ import ReviewValueDetail from "./ReviewValueDetail";
 import SourceText from "./SourceText";
 
 type ReviewTaskViewProps = {
+  topicId: string;
   runId: string;
   base: string;
   origin: ReviewOrigin | null;
@@ -85,6 +87,7 @@ type ReviewTaskViewProps = {
 
 // Mount with `key` = task id, so a new task starts with its undecided questions checked.
 const ReviewTaskView = ({
+  topicId,
   runId,
   base,
   origin,
@@ -105,6 +108,7 @@ const ReviewTaskView = ({
   addComment,
 }: ReviewTaskViewProps) => {
   const router = useRouter();
+  const runParam = useRunParam();
   const paperId = doc.paper_id;
   const n = detail.questions.length;
   const single = n === 1;
@@ -140,6 +144,7 @@ const ReviewTaskView = ({
   };
   const [singleRowsOpen, setSingleRowsOpen] = useState(false);
   const { evidence, paper } = useReviewEvidence(
+    topicId,
     runId,
     doc,
     detail,
@@ -148,6 +153,7 @@ const ReviewTaskView = ({
 
   const focus = subjectQuestion(open) ?? 0;
   const focusDetail = questionDetail(doc, detail, focus);
+  const focusValue = displayValue(detail.questions[focus].values[0].value);
 
   const taskState = combinedState(states);
 
@@ -196,7 +202,7 @@ const ReviewTaskView = ({
     ) {
       const next = nextUndecidedTask(queue, includeNonAmbiguous, detail.id);
       router.push(
-        next ? unitHrefWithOrigin(base, next.task.id, origin) : backHref,
+        next ? unitHrefWithOrigin(base, next.task.id, origin, runParam) : backHref,
       );
     }
   };
@@ -248,7 +254,7 @@ const ReviewTaskView = ({
         >
           {`Should ${detail.questions[focus].field} = `}
           <SourceRef evidence={evidence} subject={questionSubject(focus)}>
-            {displayValue(detail.questions[focus].values[0].value)}
+            {focusValue}
           </SourceRef>
           ?
         </p>
@@ -258,7 +264,7 @@ const ReviewTaskView = ({
         <ReviewValueDetail
           evidence={evidence}
           subject={questionSubject(focus)}
-          value={displayValue(focusDetail.value)}
+          value={focusValue}
           derivation={focusDetail.derivation}
           reasoning={focusDetail.reasoning}
         />
@@ -390,7 +396,7 @@ const ReviewTaskView = ({
           description={
             <>
               <span data-testid="task-header-kind" className="block font-bold">
-                {REVIEW_TASK_KIND_HEADINGS[detail.kind]}
+                {kindHeading(detail.kind)}
               </span>
               {detail.source_line && (
                 <span
@@ -450,11 +456,7 @@ const ReviewTaskView = ({
         }
         asideLabel="Source text"
         aside={(landing) => (
-          <SourceText
-            runId={runId}
-            paperId={paperId}
-            source={placeSource(doc, landing?.place)}
-          />
+          <SourceText source={placeSource(doc, landing?.place)} />
         )}
       >
         {work}

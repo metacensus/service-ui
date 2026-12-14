@@ -1,4 +1,4 @@
-import { ApiError, Prop_Type } from "@metacensus/library-api";
+import { Prop_Type } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,9 +22,11 @@ vi.mock("@/hooks/useProps", () => ({
   useProps,
   propsQuery: (topicId: string) => ({ queryKey: ["props", topicId] }),
 }));
+vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 
 import { createQuestion } from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
+import { codedFailure } from "@/test/codedFailure";
 import Analysis from "./Analysis";
 
 const loaded = (data: unknown[]) => ({
@@ -59,20 +61,25 @@ describe("Analysis", () => {
     expect(markup).toContain("Results across the papers appear here once their analyses are run.");
   });
 
+  it("links to the Workbench", () => {
+    useProps.mockReturnValue(loaded([]));
+    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    expect(markup).toMatch(/<a [^>]*href="\/topics\/t1\/topic-workbench"[^>]*>Open the Workbench<\/a>/);
+  });
+
   it("says there are no evidence questions in All questions and My queue", () => {
     useProps.mockReturnValue(loaded([]));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
     expect(markup).toContain("All questions");
     expect(markup).toContain("you claim one to answer it paper by paper.");
     expect(markup).toContain("My queue");
-    expect(markup).toContain("Claim a question in All questions to answer it paper by paper.");
   });
 
   it("says evidence questions are not available yet, with no Try again, when the review routes answer unavailable", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue({
       data: undefined,
-      error: new ApiError("GET", "/topic/t1/question", 503, JSON.stringify({ error: "", code: "unavailable" })),
+      error: codedFailure("GET", "/topic/t1/question", 503, "unavailable"),
       isPending: false,
       isError: true,
       refetch: vi.fn(),
@@ -87,7 +94,7 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue({
       data: undefined,
-      error: new ApiError("GET", "/topic/t1/question", 403, JSON.stringify({ error: "", code: "not_member" })),
+      error: codedFailure("GET", "/topic/t1/question", 403, "not_member"),
       isPending: false,
       isError: true,
       refetch: vi.fn(),
@@ -102,7 +109,7 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue({
       data: undefined,
-      error: new ApiError("GET", "/topic/t1/question", 500, JSON.stringify({ error: "", code: "internal" })),
+      error: codedFailure("GET", "/topic/t1/question", 500, "internal"),
       isPending: false,
       isError: true,
       refetch: vi.fn(),

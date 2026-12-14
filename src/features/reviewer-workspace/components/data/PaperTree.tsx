@@ -6,12 +6,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
-import { fetchPaperRows } from "@/features/reviewer-workspace/data/snapshot";
+import { resultQuery, resultsQuery } from "@/features/workbench";
+import { rowsOf } from "@/features/reviewer-workspace/data/api";
+import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
-import {
-  reviewerWorkspaceQueryKeys,
-  useRunSnapshot,
-} from "@/features/reviewer-workspace/hooks/useRunSnapshot";
+import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import {
   DATA_WORKSPACE_STATUS_FILTERS,
   buildDataWorkspaceFieldOptionGroups,
@@ -31,6 +30,7 @@ import {
   hiddenResultFields,
   hideUnhighlightedValues,
 } from "@/features/reviewer-workspace/model/drilldown/textHighlight";
+import { hasTextHighlight } from "@/features/reviewer-workspace/model/highlight";
 import { reviewStateFor } from "@/features/reviewer-workspace/model/rowStatus";
 import type {
   PaperMeta,
@@ -62,15 +62,18 @@ type PaperTreeProps = {
   onStateChange?: (state: PaperTreeState) => void;
 };
 
+const hasHighlight = (row: Row) =>
+  Object.values(row.provenance).some((entry) => entry.sources.some(hasTextHighlight));
+
 const NO_ACTIONS: Parameters<typeof reviewStateFor>[0] = [];
 
 export default function PaperTree({ topicId, paper, labels, rowFilter, initialState: seed, onStateChange }: PaperTreeProps) {
   const paperId = paper.paper_id;
   const {
     runId,
-    schemaSummaryQuery,
     demoConfigQuery,
   } = useRunSnapshot(topicId);
+  const schemaFields = useApiSchemaSummary(topicId, runId).summary?.fields;
   const { actions: reviewActions } = useReviewState(topicId, runId);
   // useReviewState returns a fresh `[]` while the local store is loading;
   // pinning the empty case keeps memo identities (and expansion state) stable.
@@ -103,13 +106,15 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const presentation = demoConfigQuery.data?.schema_presentation;
 
-  const rowsQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.paperRows(runId ?? "unresolved", paperId),
-    queryFn: () => fetchPaperRows(runId!, paperId),
-    enabled: Boolean(runId),
-  });
-  // Only the findings and result values with a text highlight; the fetched rows stay untouched.
-  const rows = useMemo(() => hideUnhighlightedValues(rowsQuery.data ?? []), [rowsQuery.data]);
+  const resultsListQuery = useQuery({ ...resultsQuery(topicId, runId ?? ""), enabled: Boolean(runId) });
+  const resultId = resultsListQuery.data?.find((result) => result.paperId === paperId)?.id;
+  const rowsQuery = useQuery({ ...resultQuery(topicId, runId ?? "", resultId ?? ""), enabled: Boolean(resultId), select: rowsOf });
+  // Where the paper's sources carry highlights, only the findings and result values with one; the fetched rows stay untouched.
+  const highlighted = useMemo(() => (rowsQuery.data ?? []).some(hasHighlight), [rowsQuery.data]);
+  const rows = useMemo(
+    () => (highlighted ? hideUnhighlightedValues(rowsQuery.data ?? []) : (rowsQuery.data ?? [])),
+    [highlighted, rowsQuery.data]
+  );
   const rowsByIndex = useMemo(
     () => new Map(rows.map((row) => [row.row_index, row])),
     [rows]
@@ -120,7 +125,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   );
   const hiddenFieldsOf = (rowIndex: number) => {
     const fetched = fetchedByIndex.get(rowIndex);
-    return fetched ? hiddenResultFields(fetched) : [];
+    return fetched && highlighted ? hiddenResultFields(fetched) : [];
   };
   // Once the rows are in, a selection of a finding or value the rule hides opens nothing.
   const selectionHidden =
@@ -135,10 +140,10 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const fieldGroups = useMemo(
     () =>
       buildDataWorkspaceFieldOptionGroups(
-        schemaSummaryQuery.data?.fields ?? [],
+        schemaFields ?? [],
         presentation
       ),
-    [presentation, schemaSummaryQuery.data?.fields]
+    [presentation, schemaFields]
   );
 
   // Built from every shown row of the paper; filters only hide nodes (see CleanTree).
@@ -295,7 +300,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         selectedKey={selectedKeyText}
         onSelect={(next) => select(next)}
       />
-      {rowsQuery.isError && (
+      {(resultsListQuery.isError || rowsQuery.isError) && (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           Could not load rows for the selected paper.
         </div>
@@ -347,7 +352,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         </div>
       )}
       <CleanEvidence
-        runId={runId}
         paper={paper}
         selection={shownSelection}
         rowsByIndex={rowsByIndex}
@@ -377,7 +381,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
           onOrderChange={setTreeOrder}
         />
       </div>
-      {rowsQuery.isLoading && <LoadingState label="Loading findings" className="mt-6" />}
+      {(resultsListQuery.isLoading || rowsQuery.isLoading) && <LoadingState label="Loading findings" className="mt-6" />}
       <PaperTreeMoreFilters
         fieldGroups={fieldGroups}
         fieldFilter={fieldFilter}

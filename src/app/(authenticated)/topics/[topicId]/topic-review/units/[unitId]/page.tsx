@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Button } from "@metacensus/library-ui";
 import { useRouterLink } from "@/lib/routerLink";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,8 +14,8 @@ import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav"
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
-import { fetchSchemaSummary } from "@/features/reviewer-workspace/data/snapshot";
-import { resolveRunId } from "@/features/reviewer-workspace/data/runResolver";
+import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
+import { useRunParam, useSelectedRun } from "@/features/extraction";
 import { resolveReviewScope, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
   useReviewIndex,
@@ -24,7 +23,6 @@ import {
 } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import { useReviewSessionFlag } from "@/features/reviewer-workspace/hooks/useSessionValue";
-import { reviewerWorkspaceQueryKeys } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import { useWorkingSet } from "@/features/reviewer-workspace/hooks/useWorkingSet";
 
 interface Props {
@@ -36,14 +34,18 @@ const TopicReviewUnit = ({ params }: Props) => {
   const base = `/topics/${topicId}/topic-review`;
   const searchParams = useSearchParams();
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
-  const backHref = reviewBackHref(base, origin);
+  const runParam = useRunParam();
+  const backHref = reviewBackHref(base, origin, runParam);
   const backLabel = reviewBackLabel(origin);
   const backLink = useRouterLink()(backHref);
 
-  const runId = resolveRunId(topicId);
-  const { query: indexQuery, index, tasks } = useReviewIndex(runId);
+  const run = useSelectedRun(topicId);
+  const runId = run.data?.id ?? null;
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const workingSet = useWorkingSet(topicId, runId);
-  const [workingSetOn] = useReviewSessionFlag("useWorkingSet");
+  const [workingSetChosen] = useReviewSessionFlag("useWorkingSet");
+  // With no API serving the working set, Review covers every paper of the run.
+  const workingSetOn = workingSetChosen && !workingSet.unserved;
   const [includeNonAmbiguous] = useReviewSessionFlag("includeNonAmbiguous");
   const {
     actions,
@@ -68,7 +70,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   );
   const task = useMemo(() => tasks?.find((t) => t.id === taskId) ?? null, [tasks, taskId]);
   const inScope = task && scope?.paperIds.includes(task.paperId) ? task : null;
-  const docQuery = useReviewTasksDocument(runId, inScope?.paperId ?? null);
+  const docQuery = useReviewTasksDocument(topicId, runId, inScope?.paperId ?? null);
   const detail = useMemo(
     () => docQuery.data?.tasks.find((t) => t.id === taskId) ?? null,
     [docQuery.data, taskId]
@@ -77,14 +79,10 @@ const TopicReviewUnit = ({ params }: Props) => {
     () => (tasks && scope ? reviewTaskRows(tasks, scope, actions, reviewSeed) : []),
     [tasks, scope, actions, reviewSeed]
   );
-  const schemaQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.schemaSummary(runId ?? "unresolved"),
-    queryFn: () => fetchSchemaSummary(runId!),
-    enabled: runId !== null,
-  });
+  const schema = useApiSchemaSummary(topicId, runId).summary;
   const fieldTypes = useMemo(
-    () => new Map((schemaQuery.data?.fields ?? []).map((field) => [field.name, field.type])),
-    [schemaQuery.data]
+    () => new Map((schema?.fields ?? []).map((field) => [field.name, field.type])),
+    [schema]
   );
 
   const frame = (children: ReactNode, { back = true }: { back?: boolean } = {}) => (
@@ -122,6 +120,7 @@ const TopicReviewUnit = ({ params }: Props) => {
     </div>
   );
 
+  if (run.isPending) return loading;
   if (!runId) return frame(<NoExtraction topicId={topicId} />, { back: false });
   if (indexQuery.isPending) return loading;
   if (indexQuery.isError) {
@@ -151,6 +150,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   return frame(
     <ReviewTaskView
       key={detail.id}
+      topicId={topicId}
       runId={runId}
       base={base}
       origin={origin}

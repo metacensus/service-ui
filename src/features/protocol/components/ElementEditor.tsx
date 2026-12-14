@@ -59,7 +59,7 @@ export function ElementEditor({
             onChange={(event) => onChange(relabel(element, event.target.value))}
           />
         </Field>
-        <Field description="The key its values are stored under.">
+        <Field className="sm:col-span-2" description="What this answer is called in the results. It follows the label unless you change it.">
           <Label>Name</Label>
           <Input
             autoComplete="off"
@@ -90,7 +90,7 @@ export function ElementEditor({
           <legend className="mc-label">Options</legend>
           {element.options.map((option, index) => (
             <div key={index} className="flex flex-wrap items-end gap-3">
-              <Field className="min-w-40 flex-1">
+              <Field className="min-w-64 flex-1">
                 <Label>Option {index + 1} label</Label>
                 <Input
                   autoComplete="off"
@@ -100,7 +100,10 @@ export function ElementEditor({
                   }
                 />
               </Field>
-              <Field className="min-w-40 flex-1">
+              <Field
+                className="min-w-64 flex-1"
+                description="Saved when this option is chosen. It follows the label unless you change it."
+              >
                 <Label>Option {index + 1} value</Label>
                 <Input
                   autoComplete="off"

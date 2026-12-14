@@ -24,6 +24,12 @@ export const voteSubject = (type: Prop_Type) => {
         supports: "The paper passes the eligibility assessment.",
         opposes: "The paper does not pass the eligibility assessment.",
       };
+    case Prop_Type.TopicQuestion:
+      return {
+        noun: "the scientific question",
+        supports: "The topic should answer this question.",
+        opposes: "The topic should not answer it as written.",
+      };
     default:
       return {
         noun: "the statement",

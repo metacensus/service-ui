@@ -3,8 +3,6 @@
 // skip when the demo is unreachable and fail when a reachable demo lacks a file.
 
 import type { Row } from "../types";
-import { fixtureBasePath } from "./runResolver";
-import { expandRows } from "./snapshot";
 
 /** The run whose numbers the export-backed tests pin. */
 export const EXPORT_RUN = "dpyd_full43_20260921_highlights";
@@ -37,11 +35,37 @@ export async function demoJson<T>(path: string): Promise<T> {
 }
 
 /** A file of the run's export, such as `manifest.json` or `rows/<paper>.json`. */
-export const exportJson = <T>(file: string) => demoJson<T>(`${fixtureBasePath(EXPORT_RUN)}/${file}`);
+export const exportJson = <T>(file: string) =>
+  demoJson<T>(`/reviewer-snapshots/dpyd/${encodeURIComponent(EXPORT_RUN)}/${file}`);
 
-/** One paper's rows, read the way fetchPaperRows reads them: evidence refs expanded. */
+/** The Data table's index the reviewer-seed step derives from the export. */
+export const schemaIndexUrl = (runId: string) => `/reviewer-snapshots/index/${encodeURIComponent(runId)}/schema-index.json`;
+
+type EvidenceStore = { sources: unknown[]; reasoning: unknown[]; derivation: unknown[] };
+
+const at = (entries: unknown[], ref: unknown, where: string) => {
+  if (!Number.isInteger(ref) || (ref as number) < 0 || (ref as number) >= entries.length)
+    throw new Error(`${where}: bad ref ${JSON.stringify(ref)}`);
+  return entries[ref as number];
+};
+
+/** The export's integer evidence references, expanded into the row shape. */
+function expandRows(rows: Row[], evidence: EvidenceStore, paperId: string): Row[] {
+  for (const row of rows)
+    for (const pv of Object.values(row.provenance ?? {})) {
+      const expand = (refs: unknown) => (refs as unknown[]).map((ref) => at(evidence.sources, ref, paperId));
+      if (pv.sources) pv.sources = expand(pv.sources) as typeof pv.sources;
+      for (const component of pv.source_components ?? [])
+        if (component.sources) component.sources = expand(component.sources) as typeof component.sources;
+      for (const key of ["reasoning", "derivation"] as const)
+        if (pv[key] !== undefined) pv[key] = at(evidence[key], pv[key], paperId) as string;
+    }
+  return rows;
+}
+
+/** One paper's rows, evidence refs expanded. */
 export async function loadExportRows(paperId: string): Promise<Row[]> {
   const rows = await exportJson<Row[]>(`rows/${paperId}.json`);
-  const evidence = await exportJson<Parameters<typeof expandRows>[1]>(`evidence/${paperId}.json`);
+  const evidence = await exportJson<EvidenceStore>(`evidence/${paperId}.json`);
   return expandRows(rows, evidence, paperId);
 }

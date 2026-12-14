@@ -1,0 +1,280 @@
+import { Fragment, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
+import { DataTable, Notice, Prose, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
+import { apiClient } from "@/lib/apiClient";
+import { papersQuery } from "@/features/papers/data/papers";
+import { useUsers } from "@/features/members";
+import { retryUnlessRefused } from "../entry/useDataSets";
+import { Section, type SectionProps, type SourceSlot } from "../shell/section";
+import { sourceReads } from "../sources/model";
+import { useSources } from "../sources/Sourced";
+import type { ShelfState } from "../shelf/useShelf";
+import { ForestPlot, forestScale, type ForestEstimate, type ForestRow } from "./ForestPlot";
+import { Headline } from "./Headline";
+import {
+  AFTER_RESULT_SEEN,
+  CAUTIONS,
+  MEASURES,
+  NOT_POOLABLE,
+  cellText,
+  findingsOf,
+  formatNumber,
+  modelOf,
+  reading,
+  resolve,
+  tabsOf,
+  valuesOf,
+  type ResultTab,
+  type Values,
+} from "./model";
+
+export type ResultViewProps = {
+  analysis: Analysis | undefined;
+  /** Its place on the shelf, from 1. */
+  number: number;
+  /** The revision it ran from, once read: its plan names the model, and its exclusions the studies left out. */
+  revision: AnalysisSpec | undefined;
+  member: string;
+  name: (paperId: string) => string;
+  /** Draws each sourced value so it opens its source, when given. */
+  source?: SourceSlot;
+};
+
+/** `children`, the value `reference` names, drawn through the source slot when there is one. */
+const through = (view: ResultViewProps, reference: string, children: ReactNode) =>
+  view.source ? view.source({ reference, children }) : children;
+
+/** The value `ref` names, as written, drawn through the source slot; a dash, plain, for one the receipt lacks. */
+const shown = (values: Values, ref: string, view: ResultViewProps) =>
+  values.has(ref) ? through(view, ref, resolve(values, ref)) : resolve(values, ref);
+
+/** The narrative with each `{ref}` its value, each drawn through the source slot. */
+const narrated = (text: string, values: Values, view: ResultViewProps) =>
+  view.source
+    ? text.split(/\{([^{}]+)\}/g).map((part, i) => (i % 2 ? <Fragment key={i}>{shown(values, part, view)}</Fragment> : part))
+    : reading(text, values);
+
+const number = (values: Values, ref: string) => Number(values.get(ref));
+
+const studyRows = (rows: readonly AnalysisStudyEstimate[], values: Values, name: ResultViewProps["name"]): ForestRow[] =>
+  rows.map((row) => ({
+    key: row.paperId,
+    label: name(row.paperId),
+    estimate: number(values, row.estimate),
+    lower: number(values, row.ci95Lower),
+    upper: number(values, row.ci95Upper),
+    weight: row.weight ? number(values, row.weight) : undefined,
+  }));
+
+type DataRow = { key: string; study: string; refs: Record<"estimate" | "lower" | "upper" | "weight", string> };
+
+const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: ResultViewProps }) => {
+  switch (tab.kind) {
+    case "forest": {
+      const measure = MEASURES[tab.pooled.measure];
+      const pooled: ForestEstimate = {
+        label: "Pooled",
+        estimate: number(values, tab.pooled.estimate),
+        lower: number(values, tab.pooled.ci95Lower),
+        upper: number(values, tab.pooled.ci95Upper),
+      };
+      const pooledPapers = new Set(tab.pooled.rows.map((r) => r.paperId));
+      const refs = new Map([
+        ["pooled", { estimate: tab.pooled.estimate, weight: "" }],
+        ...tab.pooled.rows.map((r) => [r.paperId, { estimate: r.estimate, weight: r.weight }] as const),
+      ]);
+      const rows: ForestRow[] = [
+        ...studyRows(tab.pooled.rows, values, view.name),
+        ...(view.revision?.comparability?.exclusions ?? [])
+          .filter((e) => !pooledPapers.has(e.paperId))
+          .map((e): ForestRow => ({ key: e.paperId, label: view.name(e.paperId), leftOut: true })),
+      ];
+      return (
+        <ForestPlot
+          label="Forest plot"
+          measure={measure.name}
+          rows={rows}
+          pooled={pooled}
+          scale={forestScale(rows, pooled, measure.log ? "log" : "linear", measure.none)}
+          format={formatNumber}
+          value={(key, column, words) => {
+            const reference = refs.get(key)?.[column];
+            return reference ? through(view, reference, words) : words;
+          }}
+        />
+      );
+    }
+    case "heterogeneity":
+      return (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm tabular-nums">
+          <dt className="font-medium">I²</dt>
+          <dd>{shown(values, tab.heterogeneity.iSquared, view)}%</dd>
+          <dt className="font-medium">τ²</dt>
+          <dd>{shown(values, tab.heterogeneity.tauSquared, view)}</dd>
+          <dt className="font-medium">Cochran's Q, p</dt>
+          <dd>{shown(values, tab.heterogeneity.pValue, view)}</dd>
+        </dl>
+      );
+    case "table": {
+      const { table } = tab;
+      const rows = table.rows.map((row, i) => ({ key: i, cells: table.columns.map((_, c) => cellText(table, row, c, values)) }));
+      const columns: DataTableColumn<(typeof rows)[number]>[] = table.columns.map((column, c) => ({
+        key: column.key,
+        header: column.label,
+        value: (row) => row.cells[c] ?? "",
+        render: (row) => {
+          const ref = column.role === AnalysisTable_Column_Role.Label ? "" : (table.rows[row.key]?.cells[c]?.value ?? "");
+          return ref ? shown(values, ref, view) : (row.cells[c] ?? "");
+        },
+      }));
+      return <DataTable label={table.title} rows={rows} columns={columns} rowKey={(row) => row.key} filterLabel="" />;
+    }
+    case "data": {
+      const rows: DataRow[] = tab.pooled.rows.map((row) => ({
+        key: row.paperId,
+        study: view.name(row.paperId),
+        refs: { estimate: row.estimate, lower: row.ci95Lower, upper: row.ci95Upper, weight: row.weight },
+      }));
+      const column = (key: keyof DataRow["refs"], header: string): DataTableColumn<DataRow> => ({
+        key,
+        header,
+        value: (row) => (row.refs[key] ? resolve(values, row.refs[key]) : "—"),
+        render: (row) => (row.refs[key] ? shown(values, row.refs[key], view) : "—"),
+      });
+      const columns: DataTableColumn<DataRow>[] = [
+        { key: "study", header: "Study" },
+        column("estimate", MEASURES[tab.pooled.measure].name),
+        column("lower", "Lower"),
+        column("upper", "Upper"),
+        column("weight", "Weight"),
+      ];
+      return <DataTable label="Pooled studies" rows={rows} columns={columns} rowKey={(row) => row.key} filterLabel="" />;
+    }
+  }
+};
+
+const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProps }) => {
+  const values = valuesOf(analysis);
+  const findings = findingsOf(analysis.findings);
+  const { pooled, notPoolable, narrative, cautions } = findings;
+  const model = modelOf(view.revision?.plan, pooled?.step);
+  const title = [
+    `Result ${view.number}`,
+    model,
+    pooled && `k = ${pooled.rows.length}`,
+    `rev ${analysis.specRevision}`,
+    view.member,
+  ].filter(Boolean);
+  const tabs = tabsOf(findings);
+  const warnings = [
+    ...cautions.map((caution) => CAUTIONS[caution]),
+    ...(analysis.receipt?.fits.at(-1)?.afterResultSeen ? [AFTER_RESULT_SEEN] : []),
+  ];
+  return (
+    <>
+      <p className="flex flex-wrap items-center gap-3 text-sm">
+        <span className="font-semibold">{title.join(" · ")}</span>
+        <StatusChip tone="positive">Gates passed</StatusChip>
+      </p>
+      {notPoolable ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-2xl font-semibold">Not poolable</p>
+          <ul className="list-disc pl-5 text-sm">
+            {notPoolable.reasons.map((reason) => (
+              <li key={reason}>{NOT_POOLABLE[reason]}</li>
+            ))}
+          </ul>
+          {notPoolable.unblock && <p className="text-sm">To pool them: {notPoolable.unblock}</p>}
+        </div>
+      ) : (
+        pooled && (
+          through(
+            view,
+            pooled.estimate,
+            <Headline
+              countKey={analysis.id}
+              measure={MEASURES[pooled.measure].name}
+              estimate={resolve(values, pooled.estimate)}
+              lower={resolve(values, pooled.ci95Lower)}
+              upper={resolve(values, pooled.ci95Upper)}
+            />,
+          )
+        )
+      )}
+      {narrative && (
+        <Prose size="compact">
+          <p>{narrated(narrative, values, view)}</p>
+        </Prose>
+      )}
+      {warnings.length > 0 && (
+        <Notice tone="alert" title="Cautions">
+          <ul>
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {tabs.length > 0 && (
+        <Tabs
+          label={`Result ${view.number}'s findings`}
+          panels={tabs.map((tab) => ({ value: tab.value, label: tab.label, panel: <Panel tab={tab} values={values} view={view} /> }))}
+        />
+      )}
+    </>
+  );
+};
+
+/** The result in view, under a rule: its title line and gates, the pooled estimate as its headline, the narrative, the server's cautions, and a tab per finding. */
+export function ResultView(view: ResultViewProps) {
+  const { analysis } = view;
+  return (
+    <div className="border-t border-(--mc-hairline) pt-6">
+      <Section title="Result">
+        {!analysis ? (
+          <p className="text-sm">No result yet. Confirm the studies and run them to see one here.</p>
+        ) : analysis.status === Analysis_Status.Running ? (
+          <p className="text-sm">Result {view.number} is running. It shows here once it ends.</p>
+        ) : analysis.status === Analysis_Status.Failed ? (
+          <Notice tone="alert">
+            Result {view.number} failed: {analysis.error}
+          </Notice>
+        ) : (
+          <Finished analysis={analysis} view={view} />
+        )}
+      </Section>
+    </div>
+  );
+}
+
+/** The analysis in view on the shelf, with the revision it ran from, the member who ran it and the papers' titles. */
+/** The result's values open their sources in the run its revision read, not the run of the spec in view. */
+const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) => {
+  const analysis = shelf.selected;
+  const revision = useQuery({
+    queryKey: ["analysis-spec-revision", topicId, analysis?.analysisSpecId, analysis?.specRevision],
+    queryFn: () =>
+      apiClient.unsigned.getAnalysisSpec({ topicId, analysisSpecId: analysis!.analysisSpecId, revision: analysis!.specRevision }),
+    enabled: analysis !== undefined,
+    retry: retryUnlessRefused,
+  });
+  const pooled = analysis !== undefined && findingsOf(analysis.findings).pooled !== undefined;
+  const papers = useQuery({ ...papersQuery(topicId), enabled: pooled });
+  const users = useUsers();
+  const source = useSources(sourceReads(topicId, analysis, revision.data), chat);
+  const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
+  const member = analysis && (users.data?.find((user) => user.id === analysis.userId)?.name || analysis.userId);
+  return (
+    <ResultView
+      analysis={analysis}
+      number={analysis ? shelf.analyses.indexOf(analysis) + 1 : 0}
+      revision={revision.data}
+      member={member ?? ""}
+      name={(paperId) => titles.get(paperId) ?? paperId}
+      source={source}
+    />
+  );
+};
+
+export default Result;

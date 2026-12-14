@@ -31,6 +31,7 @@ import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import { ConsensusStatementsPage } from "@/features/consensus-statements";
+import TopicExtractionIndex from "@/app/(authenticated)/topics/[topicId]/topic-extraction/page";
 import TopicExtraction from "@/app/(authenticated)/topics/[topicId]/topic-extraction/[paperId]/page";
 import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
 import TopicReviewUnit from "@/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page";
@@ -43,6 +44,7 @@ import {
   OpenWalkPage,
   QuestionReview,
 } from "@/features/analysis";
+import { Workbench, WorkbenchEntry, sandboxOf } from "@/features/workbench";
 import { TopicDetailsPage, TopicsPage } from "@/features/topics";
 import { MembersPage } from "@/features/members";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
@@ -81,8 +83,7 @@ const authenticatedLayoutRoute = createRoute({
   component: () => (
     <>
       <Navbar />
-      {/* pb-16 keeps the fixed key control off the last focused control. */}
-      <div className="min-h-screen bg-background font-sans antialiased mx-6 xl:mx-24 my-8 pb-16">
+      <div className="min-h-screen bg-background font-sans antialiased mx-6 xl:mx-24 my-8">
         <Outlet />
       </div>
       <KeyStatus />
@@ -245,6 +246,16 @@ const topicConsensusStatementsRoute = createRoute({
   },
 });
 
+const topicExtractionIndexRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-extraction",
+  head: topicHead("Extraction"),
+  component: function TopicExtractionIndexRoute() {
+    const { topicId } = topicExtractionIndexRoute.useParams();
+    return <TopicExtractionIndex params={{ topicId }} />;
+  },
+});
+
 const topicExtractionRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-extraction/$paperId",
@@ -356,6 +367,48 @@ const topicAnalysisAnswerRoute = createRoute({
   component: OverallStepPage,
 });
 
+const topicWorkbenchRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-workbench",
+  head: topicHead("Workbench"),
+  component: function TopicWorkbenchRoute() {
+    const { topicId } = topicWorkbenchRoute.useParams();
+    return <WorkbenchEntry topicId={topicId} />;
+  },
+});
+
+// A new exploration: the run and the sandbox ride in the address until its
+// first run. Without a run there is nothing to explore, so it is the entry page.
+const topicWorkbenchNewRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-workbench/new",
+  head: topicHead("Workbench"),
+  validateSearch: (search: Record<string, unknown>) => ({
+    run: typeof search.run === "string" ? search.run : "",
+    sandbox: sandboxOf(search.sandbox),
+  }),
+  beforeLoad: ({ search, params }) => {
+    if (!search.run) throw redirect({ to: "/topics/$topicId/topic-workbench", params, replace: true });
+  },
+  component: function TopicWorkbenchNewRoute() {
+    const { topicId } = topicWorkbenchNewRoute.useParams();
+    const { run, sandbox } = topicWorkbenchNewRoute.useSearch();
+    return <Workbench key={run} topicId={topicId} runId={run} sandbox={sandbox} />;
+  },
+});
+
+const topicWorkbenchSpecRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-workbench/$analysisSpecId",
+  head: topicHead("Workbench"),
+  validateSearch: (search: Record<string, unknown>) => ({ sandbox: sandboxOf(search.sandbox) }),
+  component: function TopicWorkbenchSpecRoute() {
+    const { topicId, analysisSpecId } = topicWorkbenchSpecRoute.useParams();
+    const { sandbox } = topicWorkbenchSpecRoute.useSearch();
+    return <Workbench key={analysisSpecId} topicId={topicId} analysisSpecId={analysisSpecId} sandbox={sandbox} />;
+  },
+});
+
 // ---------------------------------------------------------------------------
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -372,6 +425,7 @@ const routeTree = rootRoute.addChildren([
       topicPaperRoute,
       topicContributorsRoute,
       topicConsensusStatementsRoute,
+      topicExtractionIndexRoute,
       topicExtractionRoute,
       topicReviewRoute,
       topicReviewUnitRoute,
@@ -383,6 +437,9 @@ const routeTree = rootRoute.addChildren([
         topicAnalysisPaperRoute,
         topicAnalysisAnswerRoute,
       ]),
+      topicWorkbenchRoute,
+      topicWorkbenchNewRoute,
+      topicWorkbenchSpecRoute,
     ]),
   ]),
 ]);

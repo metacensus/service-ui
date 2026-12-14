@@ -24,11 +24,11 @@ const submitDisabled = (html: string) => /<button[^>]*type="submit"[^>]*aria-dis
 
 describe("SignPrompt", () => {
   it("names the record its prompt signs", () => {
-    expect(renderOn(false, <SignPrompt signing="the topic" />)).toContain("Signing the topic.");
+    expect(renderToStaticMarkup(<SignPrompt signing="the topic" />)).toContain("Signing the topic.");
   });
 
   it("says nothing while no prompt is up", () => {
-    expect(renderOn(false, <SignPrompt />)).toMatch(/^<p role="status"[^>]*><\/p>$/);
+    expect(renderToStaticMarkup(<SignPrompt />)).toMatch(/^<p role="status"[^>]*><\/p>$/);
   });
 });
 

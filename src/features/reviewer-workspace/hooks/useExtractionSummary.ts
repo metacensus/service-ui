@@ -2,24 +2,25 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { resolveRunId } from "../data/runResolver";
-import { fetchManifest } from "../data/snapshot";
+import { useSelectedRun } from "@/features/extraction";
+import { fetchManifest } from "../data/api";
 import { buildExtractionSummary } from "../model/extractionSummary";
 import { useReviewIndex } from "./useReviewIndex";
 import { useReviewState } from "./useReviewState";
 import { reviewerWorkspaceQueryKeys } from "./useRunSnapshot";
 
-/** The topic's extraction at a glance, from the same snapshot, review index
- *  and review state the Extraction pages read. `runId` is null when no
- *  Comparanda run is linked to the topic. */
+/** The topic's extraction at a glance, from the same run, review index and
+ *  review state the Extraction pages read. `runId` is null when the topic
+ *  has no run. */
 export function useExtractionSummary(topicId: string) {
-  const runId = resolveRunId(topicId);
+  const runQuery = useSelectedRun(topicId);
+  const runId = runQuery.data?.id ?? null;
   const manifestQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId ?? "unresolved"),
-    queryFn: () => fetchManifest(runId!),
+    queryFn: () => fetchManifest(topicId, runId!),
     enabled: runId !== null,
   });
-  const { query: indexQuery, tasks } = useReviewIndex(runId);
+  const { query: indexQuery, tasks } = useReviewIndex(topicId, runId);
   const { actions, reviewSeed, reviewSeedPending } = useReviewState(topicId, runId);
 
   const summary = useMemo(
@@ -38,7 +39,7 @@ export function useExtractionSummary(topicId: string) {
   return {
     runId,
     summary,
-    isPending: runId !== null && (indexQuery.isPending || reviewSeedPending),
-    isError: indexQuery.isError,
+    isPending: runQuery.isPending || (runId !== null && (indexQuery.isPending || reviewSeedPending)),
+    isError: runQuery.isError || indexQuery.isError,
   };
 }
