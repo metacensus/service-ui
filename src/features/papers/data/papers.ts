@@ -20,7 +20,7 @@ export const papersQuery = (topicId: string) =>
       return Promise.all(
         papers.map(async (paper) => ({
           ...paper,
-          publication: await apiClient.getPublication({ publicationId: paper.publicationId }),
+          publication: await apiClient.unsigned.getPublication({ publicationId: paper.publicationId }),
         }))
       );
     },
@@ -28,7 +28,7 @@ export const papersQuery = (topicId: string) =>
 
 /** The publication a DOI or PMID names, stored on first lookup. */
 export const lookUpPublication = (lookup: PublicationCreateRequest) =>
-  apiClient.createPublication(lookup);
+  apiClient.unsigned.createPublication(lookup);
 
 export const addPaper = (topicId: string, publicationId: string) =>
   apiClient.createPaper({ topicId, content: { topicId, publicationId } });

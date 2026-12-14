@@ -14,7 +14,7 @@ const TopicExtraction = ({
     queryKey: ["extraction-paper", topicId, paperId],
     queryFn: async () => {
       const paper = await apiClient.getPaper({ topicId, paperId });
-      return apiClient.getPublication({ publicationId: paper.publicationId });
+      return apiClient.unsigned.getPublication({ publicationId: paper.publicationId });
     },
   });
 

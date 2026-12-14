@@ -6,7 +6,7 @@ export const paperQuery = (topicId: string, paperId: string) =>
     queryKey: ["paper", topicId, paperId],
     queryFn: async () => {
       const paper = await apiClient.getPaper({ topicId, paperId });
-      const publication = await apiClient.getPublication({
+      const publication = await apiClient.unsigned.getPublication({
         publicationId: paper.publicationId,
       });
       return { paper, publication };
