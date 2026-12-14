@@ -1,7 +1,7 @@
 import { type Identifier, Identifier_Scheme } from "@metacensus/library-api";
 
 /** Each scheme as a reader knows it. */
-export const schemeLabels: Record<Exclude<Identifier_Scheme, Identifier_Scheme.Unspecified>, string> = {
+const schemeLabels: Record<Exclude<Identifier_Scheme, Identifier_Scheme.Unspecified>, string> = {
   [Identifier_Scheme.Doi]: "DOI",
   [Identifier_Scheme.Pmid]: "PMID",
   [Identifier_Scheme.Pmcid]: "PMCID",
