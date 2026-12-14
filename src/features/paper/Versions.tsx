@@ -25,7 +25,6 @@ import {
 } from "./files";
 import { Upload } from "./Upload";
 
-/** A file's upload name, its uploader and its date, each left out when empty; a missing name reads "PDF". */
 const fileLabel = (
   { name, authorId, recorded }: PublicationFileRecord,
   users: { data?: readonly UserRecord[]; isPending: boolean }
