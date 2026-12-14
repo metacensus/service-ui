@@ -62,7 +62,7 @@ export function TopicList({ topics, memberCounts, loading, filter, onFilterChang
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">Search the topics by name or description.</p>
+      <p className="text-sm text-muted-foreground">Search topics.</p>
       <DataTable
         label="Topics"
         filterLabel="Search topics"
