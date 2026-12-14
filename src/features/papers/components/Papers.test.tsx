@@ -1,4 +1,4 @@
-import { Identifier_Scheme, Prop_Type, type Publication } from "@metacensus/library-api";
+import { Identifier_Scheme, Prop_Type, type Publication, Vote_Position } from "@metacensus/library-api";
 import { ToastProvider } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -29,6 +29,7 @@ import { canSignQuery } from "@/hooks/useCanSign";
 import appQueryClient from "@/lib/queryClient";
 import { papersQuery } from "../data/papers";
 import { paperScreeningQuery, screeningQuery } from "../data/screening";
+import { topicVotesQuery } from "@/hooks/useProps";
 import { AddPaperForm } from "./AddPaper";
 import { Papers } from "./Papers";
 import { Screening } from "./Screening";
@@ -70,7 +71,7 @@ describe("the papers list", () => {
     expect(rows.map((row) => row.publication.title)).toEqual(["Cannabis and sleep"]);
   });
 
-  it("shows each paper's publication and its stage", () => {
+  it("shows each paper's publication and that no screening is proposed on it", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(papersQuery("t1").queryKey, [
       { id: "p1", topicId: "t1", publicationId: "b1", recorded: "2026-03-01T00:00:00Z", publication: publication("b1", "Cannabis and sleep") },
@@ -82,27 +83,42 @@ describe("the papers list", () => {
     expect(markup).toContain("Cannabis and sleep");
     expect(markup).toContain("Jane Smith");
     expect(markup).toContain("DOI 10.1/b1 · PMID 31452104");
-    expect(markup).toContain("Abstracts Gathered");
+    expect(markup).toContain("No screening proposed");
   });
 
-  it("shows a paper's stage from its screening props", () => {
+  it("shows each paper's latest screening proposal and its votes", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(papersQuery("t1").queryKey, [
-      { id: "p1", topicId: "t1", publicationId: "b1", publication: publication("b1", "Screened") },
-      { id: "p2", topicId: "t1", publicationId: "b2", publication: publication("b2", "Not screened") },
+      { id: "p1", topicId: "t1", publicationId: "b1", publication: publication("b1", "Voted on") },
+      { id: "p2", topicId: "t1", publicationId: "b2", publication: publication("b2", "Proposed") },
+      { id: "p3", topicId: "t1", publicationId: "b3", publication: publication("b3", "Not proposed") },
     ]);
+    const proposal = (id: string, type: Prop_Type, paperId: string, recorded: string) =>
+      ({ id, topicId: "t1", type, description: "", authorId: "u1", subject: { paperId }, recorded });
     queryClient.setQueryData(screeningQuery("t1").queryKey, [
-      { id: "s1", topicId: "t1", type: Prop_Type.PaperScreen, description: "", authorId: "u1", subject: { paperId: "p1" } },
-      { id: "s2", topicId: "t1", type: Prop_Type.PaperEligible, description: "", authorId: "u1", subject: { paperId: "p9" } },
+      proposal("s1", Prop_Type.PaperScreen, "p1", "2026-03-01T00:00:00Z"),
+      proposal("e1", Prop_Type.PaperEligible, "p1", "2026-03-02T00:00:00Z"),
+      proposal("s2", Prop_Type.PaperScreen, "p2", "2026-03-01T00:00:00Z"),
+      proposal("e9", Prop_Type.PaperEligible, "p9", "2026-03-03T00:00:00Z"),
+    ]);
+    const vote = (propId: string, userId: string, position: Vote_Position) =>
+      ({ topicId: "t1", propId, userId, position, explanation: "", citations: [] });
+    queryClient.setQueryData(topicVotesQuery("t1").queryKey, [
+      vote("e1", "u1", Vote_Position.For),
+      vote("e1", "u2", Vote_Position.For),
+      vote("e1", "u3", Vote_Position.Against),
+      vote("s1", "u1", Vote_Position.For),
     ]);
 
     const rows = render(queryClient, <Papers topicId="t1" />)
       .split("<tbody")[1]
       .split("<tr")
       .slice(1);
+    const row = (title: string) => rows.find((tr) => tr.includes(`>${title}<`));
 
-    expect(rows.find((row) => row.includes(">Screened<"))).toContain(">Screening<");
-    expect(rows.find((row) => row.includes(">Not screened<"))).toContain(">Abstracts Gathered<");
+    expect(row("Voted on")).toContain(">Full text proposed · 2 for · 1 against<");
+    expect(row("Proposed")).toContain(">Title and abstract proposed · no votes<");
+    expect(row("Not proposed")).toContain(">No screening proposed<");
   });
 
   it("says when the topic has no papers", () => {

@@ -1,4 +1,5 @@
 import { BulkImportPapers } from "@/components/forms/CreateProtocol/BulkImportPapers";
+import { topicVotesQuery } from "@/hooks/useProps";
 import { useTopic } from "@/hooks/useTopics";
 import { formatDate } from "@/lib/date";
 import {
@@ -16,17 +17,24 @@ import { useState } from "react";
 import { type PaperRow, papersQuery } from "../data/papers";
 import { screeningQuery } from "../data/screening";
 import { authorsLine, identifiersLine } from "../model/publication";
-import { byPaper, stageOf } from "../model/screening";
+import { byPaper, latestScreening, proposalLine, tallyLine } from "../model/screening";
 import { AddPaperDialog } from "./AddPaper";
 import { Screening } from "./Screening";
 
-const columns = (stage: (row: PaperRow) => string, screen: (row: PaperRow) => void) => [
+/** `proposed` gives a paper's latest screening as what it proposes, then its votes once they load; nothing until the screening loads. */
+const columns = (proposed: (row: PaperRow) => string[], screen: (row: PaperRow) => void) => [
   { key: "title", header: "Title", value: (row) => row.publication.title, sortable: true },
   { key: "authors", header: "Authors", value: (row) => authorsLine(row.publication.authors) },
   { key: "journal", header: "Journal", value: (row) => row.publication.journal, sortable: true },
   { key: "published", header: "Published", value: (row) => row.publication.published },
   { key: "identifiers", header: "Identifiers", value: (row) => identifiersLine(row.publication.identifiers) },
-  { key: "stage", header: "Stage", value: stage, facet: true },
+  {
+    key: "screening",
+    header: "Screening",
+    value: (row) => proposed(row)[0] ?? "",
+    render: (row) => proposed(row).join(" · "),
+    facet: true,
+  },
   {
     key: "added",
     header: "Added",
@@ -50,7 +58,13 @@ const columns = (stage: (row: PaperRow) => string, screen: (row: PaperRow) => vo
 export function Papers({ topicId }: { topicId: string }) {
   const papers = useQuery(papersQuery(topicId));
   const screening = useQuery(screeningQuery(topicId));
+  const votes = useQuery(topicVotesQuery(topicId));
   const propsOf = byPaper(screening.data ?? []);
+  const proposed = (row: PaperRow): string[] => {
+    if (!screening.data) return [];
+    const prop = latestScreening(propsOf.get(row.id) ?? []);
+    return [proposalLine(prop), ...(prop && votes.data ? [tallyLine(votes.data, prop.id)] : [])];
+  };
   const topic = useTopic(topicId);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -84,7 +98,7 @@ export function Papers({ topicId }: { topicId: string }) {
           label="Papers"
           filterLabel="Search papers"
           rows={papers.data}
-          columns={columns((row) => (screening.data ? stageOf(propsOf.get(row.id) ?? []) : ""), setScreened)}
+          columns={columns(proposed, setScreened)}
           rowKey={(row) => row.id}
           defaultSort={{ column: "added", direction: "descending" }}
           onOpen={(row) =>

@@ -27,6 +27,19 @@ const GATHERED = "Abstracts Gathered";
 export const stageOf = (props: readonly PropRecord[]): string =>
   [...SCREENINGS].reverse().find(({ type }) => props.some((prop) => prop.type === type))?.stage ?? GATHERED;
 
+/** A paper's latest screening prop, by when it was recorded, or none. */
+export const latestScreening = (props: readonly PropRecord[]): PropRecord | undefined =>
+  props
+    .filter((prop) => screeningOf(prop.type))
+    .reduce<PropRecord | undefined>(
+      (latest, prop) => (!latest || (prop.recorded ?? "") >= (latest.recorded ?? "") ? prop : latest),
+      undefined
+    );
+
+/** What a screening prop proposes, "Full text proposed", or that none is. */
+export const proposalLine = (prop: PropRecord | undefined): string =>
+  prop ? `${screeningOf(prop.type)?.label} proposed` : "No screening proposed";
+
 /**
  * Props by the paper their subject names. The server stores a subject
  * unchecked, so a reader looks a paper up by its own id, and a subject naming
@@ -41,12 +54,14 @@ export const byPaper = (props: readonly PropRecord[]): Map<string, PropRecord[]>
   return papers;
 };
 
-/** A prop's votes counted by position: "For 2 · Against 0 · Abstain 1". */
+/** A prop's votes, each position taken counted: "2 for · 1 abstain", or "no votes". */
 export const tallyLine = (votes: readonly VoteRecord[], propId: string): string => {
   const of = votes.filter((vote) => vote.propId === propId);
-  return [Vote_Position.For, Vote_Position.Against, Vote_Position.Abstain]
-    .map((position) => `${position} ${of.filter((vote) => vote.position === position).length}`)
-    .join(" · ");
+  const taken = [Vote_Position.For, Vote_Position.Against, Vote_Position.Abstain].flatMap((position) => {
+    const count = of.filter((vote) => vote.position === position).length;
+    return count ? [`${count} ${position.toLowerCase()}`] : [];
+  });
+  return taken.length ? taken.join(" · ") : "no votes";
 };
 
 /** Why a screening was not proposed: a 422 means its subject is not one of the topic's papers. */
