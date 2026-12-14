@@ -1,0 +1,131 @@
+import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSpec } from "@metacensus/library-api";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createFake } from "../fake/fake";
+import { TOPIC } from "../fake/fixtures";
+import { fakeFetch } from "../fake/serve";
+import { contentOf, draftFor } from "../spec/model";
+import { SpecStore } from "../spec/store";
+import type { SpecHandle } from "../spec/useSpec";
+import { FilterPicker } from "./AddFilter";
+import { yourDataFixture } from "./fixtures";
+import { LabelledValue } from "./LabelledValue";
+import { dataOf, type RunData } from "./model";
+
+const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
+vi.mock("./useRunData", () => ({ useRunData }));
+
+import YourData from "./YourData";
+
+const fixture = yourDataFixture();
+let data: RunData;
+let latest: AnalysisSpec;
+beforeAll(() => {
+  data = dataOf(fixture.runs[0]!, "s001", fixture.vocabularies, fixture.results);
+  latest = fixture.specs.filter((s) => s.id === "as2").at(-1)!;
+});
+
+const chat = { fill: () => {}, explain: () => {} };
+
+const handleOf = (spec: AnalysisSpec, write = vi.fn()): SpecHandle => ({
+  view: { content: contentOf(spec), revision: spec.revision },
+  latest: spec,
+  write,
+  preview: () => {},
+  saving: false,
+  notice: undefined,
+  isPending: false,
+  error: null,
+  refetch: () => {},
+});
+
+describe("Your data", () => {
+  it("is captioned, and names each control above its value", () => {
+    useRunData.mockReturnValue({ data, error: null });
+    const spec = handleOf(latest);
+    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
+    expect(markup).toContain("Your data");
+    expect(markup).toContain("Filters you set. Click a value to change it.");
+    for (const [name, value] of [["Outcome", "toxicity"], ["Exposure", "variant"], ["Comparator", "wild type"], ["Measure", "Odds ratio"], ["Values", "Reported"]])
+      expect(markup).toMatch(new RegExp(`${name}</span><span[^>]*><span[^>]*>${value}</span>`));
+    expect(markup).toContain("Add filter");
+    expect(markup).not.toContain("data-proposed");
+  });
+
+  it("shows a data set that has not loaded by the ids the spec holds, with no Add filter", () => {
+    useRunData.mockReturnValue({ data: undefined, error: null });
+    const spec = handleOf(latest);
+    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
+    expect(markup).toContain("toxicity");
+    expect(markup).not.toContain("Add filter");
+  });
+
+  it("shows a clause not yet set as Not set, and says when the data set could not be read", () => {
+    const draft = { ...handleOf(latest), view: { content: draftFor("run-1", "s001") } };
+    useRunData.mockReturnValue({ data, error: null });
+    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
+    expect(markup.match(/Not set/g)).toHaveLength(4);
+    useRunData.mockReturnValue({ data: undefined, error: new Error("down") });
+    expect(renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />)).toContain(
+      "values could not be read",
+    );
+  });
+
+  it("shows a control a proposal changes in its proposed state, with what it was beneath", async () => {
+    useRunData.mockReturnValue({ data, error: null });
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ fixture })) });
+    const store = new SpecStore(api, TOPIC);
+    store.read({ spec: latest });
+    store.preview({ selection: { includeDerived: true } });
+    const spec = { ...handleOf(latest), view: store.view() };
+    const proposed = [{ part: AnalysisSpec_Part.Derived, key: "", kind: AnalysisSpec_Change_Kind.Changed }];
+    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} proposed={proposed} />);
+    expect(markup).toMatch(/data-proposed[^>]*>.*Reported and derived/);
+    expect(markup).toContain("was Reported");
+    expect(markup.match(/data-proposed/g)).toHaveLength(1);
+  });
+});
+
+describe("a labelled value", () => {
+  it("marks a pending proposal with a dot at rest, and not once it shows the proposed state", () => {
+    const at = (props: Partial<Parameters<typeof LabelledValue>[0]>) =>
+      renderToStaticMarkup(<LabelledValue label="Outcome" value="toxicity" {...props}>x</LabelledValue>);
+    expect(at({ pending: true })).toContain("A proposal is pending");
+    expect(at({})).not.toContain("A proposal is pending");
+    expect(at({ pending: true, proposed: { was: "response" } })).not.toContain("A proposal is pending");
+  });
+});
+
+describe("the filter picker", () => {
+  const render = (filters = yourDataFilters()) =>
+    renderToStaticMarkup(<FilterPicker data={data} filters={filters} includeDerived={false} submit="Add filter" onAdd={() => {}} onCancel={() => {}} />);
+  const yourDataFilters = () => {
+    const selection = latest.selection!;
+    return [selection.outcome!, selection.exposure!, selection.comparator!];
+  };
+
+  it("lists the fields the clauses leave, each with its description, fill and count of values", () => {
+    const markup = render();
+    expect(markup).toContain("Search fields");
+    expect(markup).not.toContain("Usual fields");
+    expect(markup).toContain("setting");
+    expect(markup).toContain("Where the patient was treated.");
+    expect(markup).toContain("100% filled");
+    expect(markup).toContain("2 values");
+    expect(markup).toContain("13% filled");
+  });
+
+  it("greys the sparse field, and offers the required fields first when nothing holds them", () => {
+    expect(render()).toMatch(/data-sparse[^>]*>.*region/);
+    const markup = render([]);
+    expect(markup.indexOf("Usual fields")).toBeLessThan(markup.indexOf("finding</h3>"));
+  });
+
+  it("says what the filters keep, with Add filter off until a value is ticked", () => {
+    const markup = render();
+    expect(markup).toContain("Keeps 4 of 8 rows · 3 of 3 studies");
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*>Add filter<\/button>/);
+    expect(markup).toContain("Cancel");
+    expect(markup).toContain("Pick a field to see its values.");
+  });
+});

@@ -73,7 +73,7 @@ export const sha256Hex = async (bytes: Uint8Array<ArrayBuffer>) =>
 export type VersionChoice = { id: string } | { stage: Stage; published: string };
 
 /** Names the version, then signs and posts the file as a copy of it. */
-export async function uploadFile(publicationId: string, version: VersionChoice, file: Blob) {
+export async function uploadFile(publicationId: string, version: VersionChoice, file: File) {
   const publicationVersionId =
     "id" in version
       ? version.id
@@ -88,7 +88,7 @@ export async function uploadFile(publicationId: string, version: VersionChoice, 
   const sha256 = await sha256Hex(bytes);
   return apiClient.createPublicationFile({
     publicationVersionId,
-    content: { publicationVersionId, sha256 },
+    content: { publicationVersionId, sha256, name: file.name },
     bytes,
   });
 }
