@@ -42,7 +42,9 @@ const TopicReviewUnit = ({ params }: Props) => {
   const runId = run.data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const workingSet = useWorkingSet(topicId, runId);
-  const [workingSetOn] = useReviewSessionFlag("useWorkingSet");
+  const [workingSetChosen] = useReviewSessionFlag("useWorkingSet");
+  // With no API serving the working set, Review covers every paper of the run.
+  const workingSetOn = workingSetChosen && !workingSet.unserved;
   const [includeNonAmbiguous] = useReviewSessionFlag("includeNonAmbiguous");
   const {
     actions,
