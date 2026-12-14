@@ -1,0 +1,22 @@
+import { useQuery, type QueryObserverResult } from "@tanstack/react-query";
+import { is4xx } from "@/lib/apiClient";
+import { fetchPdfFile, type PdfFile } from "../data/pdfFile";
+
+/** The PDF at `url`, as one query every page reading it shares: it is downloaded once. */
+export const pdfFileQuery = (url: string) => ({
+  queryKey: ["pdf-file", url],
+  queryFn: () => fetchPdfFile(url),
+  staleTime: Infinity,
+  retry: (count: number, error: Error) => !is4xx(error) && count < 2,
+});
+
+/** A PDF's state: its file, still `loading`, `missing` where none is served, or `failed` to load. */
+export type PdfFileState = PdfFile | "loading" | "missing" | "failed";
+
+export const pdfFileState = (result: QueryObserverResult<PdfFile | null>): PdfFileState =>
+  result.isPending ? "loading" : result.isError ? "failed" : (result.data ?? "missing");
+
+/** The state of the PDF at `url`; `loading` while there is no url yet. */
+export function usePdfFile(url: string): PdfFileState {
+  return pdfFileState(useQuery({ ...pdfFileQuery(url), enabled: !!url }));
+}

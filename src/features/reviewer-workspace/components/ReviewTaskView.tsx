@@ -452,7 +452,7 @@ const ReviewTaskView = ({
             ? "Loading the paper"
             : paper === "failed"
               ? "The paper could not be loaded"
-              : "This snapshot holds no PDF for this paper"
+              : "This paper has no PDF"
         }
         asideLabel="Source text"
         aside={(landing) => (

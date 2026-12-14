@@ -106,5 +106,6 @@ for (const [name, served] of [["", run], [" from its publication's file when the
     );
     await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
     await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
+    await expect(page.getByText("A synthetic page.").first()).toBeVisible();
     expect(authorization[0]).toMatch(/^Bearer .+/);
   });

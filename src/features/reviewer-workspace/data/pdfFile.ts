@@ -1,5 +1,5 @@
 import { sessionHeaders } from "@/lib/apiClient";
-import { apiPrefix } from "@metacensus/library-api";
+import { ApiError, apiPrefix } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 
 /** An uploaded PDF file as the reader opens it: its bytes and their hash. */
@@ -7,13 +7,14 @@ export type PdfFile = Extract<PdfSource, { data: Uint8Array }> & {
   sha256: string;
 };
 
-/** The PDF file at `url`, or null when none is served there. */
+/** The PDF file at `url`, or null when none is served there: a 404, or a body that is not a PDF. Any other status throws. */
 export async function fetchPdfFile(url: string): Promise<PdfFile | null> {
   const headers = url.startsWith(`${apiPrefix}/`) ? await sessionHeaders() : undefined;
   const response = await fetch(url, { headers });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new ApiError("GET", url, response.status, await response.text());
   const type = response.headers.get("content-type") ?? "";
-  if (!response.ok || !type.toLowerCase().includes("application/pdf"))
-    return null;
+  if (!type.toLowerCase().includes("application/pdf")) return null;
   const data = new Uint8Array(await response.arrayBuffer());
   return { data, sha256: await digest(data) };
 }

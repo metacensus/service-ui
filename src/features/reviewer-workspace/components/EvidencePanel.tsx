@@ -3,7 +3,8 @@
 import { MatchBadge } from "@metacensus/library-ui";
 import { PdfReader, type PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useEffect, useMemo, useState } from "react";
-import { fetchPdfFile, type PdfFile } from "../data/pdfFile";
+import type { PdfFile } from "../data/pdfFile";
+import { usePdfFile } from "../hooks/usePdfFile";
 import {
   citedAnchor,
   citedPage,
@@ -30,9 +31,9 @@ const EvidencePanel = ({
   pdfAvailable,
 }: EvidencePanelProps) => {
   const [tab, setTab] = useState<Tab>(pdfAvailable === false ? "source" : "pdf");
-  const [pdf, setPdf] = useState<PdfFile | "checking" | "missing">(
-    pdfAvailable === false ? "missing" : "checking"
-  );
+  // No URL yet: the caller is still finding the paper's file.
+  const fetched = usePdfFile(pdfAvailable === false ? "" : pdfUrl);
+  const pdf = pdfAvailable === false ? "missing" : fetched;
   // The reader opens at the cited page at once; the anchor, measured on the
   // file's own pages, follows and moves it to the passage. A measurement
   // counts only for the source and file it was taken on.
@@ -52,23 +53,6 @@ const EvidencePanel = ({
   );
   const isPageOnly = declaredResolution(source) === "page";
   const pdfHighlightPage = citedPage(source) ?? null;
-
-  useEffect(() => {
-    let alive = true;
-    if (pdfAvailable === false) {
-      setPdf("missing");
-      return;
-    }
-    setPdf("checking");
-    // No URL yet: the caller is still finding the paper's file.
-    if (!pdfUrl) return;
-    fetchPdfFile(pdfUrl)
-      .then((file) => alive && setPdf(file ?? "missing"))
-      .catch(() => alive && setPdf("missing"));
-    return () => {
-      alive = false;
-    };
-  }, [pdfAvailable, pdfUrl]);
 
   useEffect(() => {
     let alive = true;
@@ -134,7 +118,7 @@ const EvidencePanel = ({
                 : "An exact highlight could not be resolved for this value. Showing the cited page; the quote remains available in Source text."}
             </div>
           )}
-          {pdf === "checking" && (
+          {pdf === "loading" && (
             <div className="p-6 text-sm text-muted-foreground">Checking PDF…</div>
           )}
           {pdf === "missing" && (
@@ -144,6 +128,16 @@ const EvidencePanel = ({
               </p>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
                 The cited passage remains available in the Source text tab.
+              </p>
+            </div>
+          )}
+          {pdf === "failed" && (
+            <div className="p-6">
+              <p className="text-sm font-medium text-foreground">
+                The PDF could not be loaded.
+              </p>
+              <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                Reload to try again. The cited passage remains available in the Source text tab.
               </p>
             </div>
           )}
