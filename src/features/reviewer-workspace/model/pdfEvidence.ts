@@ -1,5 +1,6 @@
 import type { Resolution } from "@metacensus/library-ui";
 import {
+  pdfPageGeometry,
   quadsFromFractions,
   type PdfAnchor,
   type PdfMark,
@@ -26,51 +27,82 @@ const RESOLUTION: Record<ResolutionKind, Resolution> = {
   not_resolved_for_demo: "page",
 };
 
+/** The page the source cites: its first highlight with rects, else its first. */
+export function citedPage(source: ProvSource | null): number | undefined {
+  const highlight = source?.highlight ?? [];
+  return (
+    highlight.find((entry) => entry.rects.length > 0)?.page ??
+    highlight[0]?.page
+  );
+}
+
+/** How the export says the source lands; no resolution reads as approximate. */
+export function declaredResolution(source: ProvSource | null): Resolution {
+  return source?.resolution ? RESOLUTION[source.resolution] : "approximate";
+}
+
 /**
- * The export's highlight, page fractions of the displayed page, as one mark
+ * The export's highlight, page fractions of the displayed page, as an anchor
  * on the file in hand, measured on its own pages' geometry; the quote rides
- * along as a TextQuoteSelector. A page-only source, or one whose rects fall
- * on no page of the file, opens at its page with no mark.
+ * along as a TextQuoteSelector. `undefined` for a page-only source, one whose
+ * rects fall on no page of the file, or a file that will not read.
+ */
+export async function citedAnchor(
+  source: ProvSource | null,
+  file: PdfFile
+): Promise<PdfAnchor | undefined> {
+  if (declaredResolution(source) === "page") return undefined;
+  const highlight = (source?.highlight ?? []).filter(
+    ({ rects }) => rects.length > 0
+  );
+  try {
+    const quads = (
+      await Promise.all(
+        highlight.map(async ({ page, rects }) => {
+          const geometry = await pdfPageGeometry(file, page);
+          if (!geometry) return [];
+          return quadsFromFractions(rects, geometry).map((points) => ({
+            page,
+            points,
+          }));
+        })
+      )
+    ).flat();
+    if (quads.length === 0) return undefined;
+
+    const quote = source?.quote.trim();
+    return {
+      "@context": "http://www.w3.org/ns/anno.jsonld",
+      type: "Annotation",
+      target: {
+        source: { sha256: file.sha256 },
+        selector: [
+          { type: "PdfQuadSelector", quads },
+          ...(quote ? [{ type: "TextQuoteSelector" as const, exact: quote }] : []),
+        ],
+      },
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What the reader shows for `source` given its anchor: the mark and a jump to
+ * it, or, with none, the cited page alone. No page to cite is `missing`.
  */
 export function pdfEvidence(
   source: ProvSource | null,
-  file: Pick<PdfFile, "sha256" | "pages">
+  anchor?: PdfAnchor
 ): PdfEvidence {
-  const highlight = source?.highlight ?? [];
-  const page =
-    highlight.find((entry) => entry.rects.length > 0)?.page ??
-    highlight[0]?.page;
-  const pageOnly: PdfEvidence =
-    page === undefined
+  const page = citedPage(source);
+  if (!anchor) {
+    return page === undefined
       ? { resolution: "missing", marks: [] }
       : { resolution: "page", marks: [], target: { page } };
-  const resolution = source?.resolution
-    ? RESOLUTION[source.resolution]
-    : "approximate";
-  if (resolution === "page") return pageOnly;
-
-  const quads = highlight.flatMap(({ page, rects }) => {
-    const geometry = file.pages[page - 1];
-    if (!geometry || rects.length === 0) return [];
-    return quadsFromFractions(rects, geometry).map((points) => ({
-      page,
-      points,
-    }));
-  });
-  if (quads.length === 0) return pageOnly;
-
+  }
+  const resolution = declaredResolution(source);
   const quote = source?.quote.trim();
-  const anchor: PdfAnchor = {
-    "@context": "http://www.w3.org/ns/anno.jsonld",
-    type: "Annotation",
-    target: {
-      source: { sha256: file.sha256 },
-      selector: [
-        { type: "PdfQuadSelector", quads },
-        ...(quote ? [{ type: "TextQuoteSelector" as const, exact: quote }] : []),
-      ],
-    },
-  };
   return {
     resolution,
     marks: [

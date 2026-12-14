@@ -1,9 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PdfAnchor } from "@metacensus/library-ui/pdf";
+import type { PdfFile } from "../data/pdfFile";
 import type { ProvSource } from "../types";
-import { CITED_MARK, pdfEvidence } from "./pdfEvidence";
+
+const geometry = vi.hoisted(() => vi.fn());
+vi.mock("@metacensus/library-ui/pdf", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@metacensus/library-ui/pdf")>()),
+  pdfPageGeometry: geometry,
+}));
+
+import {
+  CITED_MARK,
+  citedAnchor,
+  citedPage,
+  declaredResolution,
+  pdfEvidence,
+} from "./pdfEvidence";
 
 const letter = { view: [0, 0, 612, 792], rotate: 0 };
-const file = { sha256: "abc", pages: [letter, letter] };
+const file: PdfFile = { data: new Uint8Array(), sha256: "abc" };
 const rect = { x: 0.25, y: 0.5, w: 0.5, h: 0.25 };
 
 const source = (overrides: Partial<ProvSource>): ProvSource => ({
@@ -14,11 +29,86 @@ const source = (overrides: Partial<ProvSource>): ProvSource => ({
   ...overrides,
 });
 
+const selectors = (anchor: Awaited<ReturnType<typeof citedAnchor>>) =>
+  anchor?.target.selector;
+
+beforeEach(() => {
+  geometry.mockReset();
+  geometry.mockResolvedValue(letter);
+});
+
+describe("citedAnchor", () => {
+  it("measures an exact source's rects on its page, with its quote, on the file in hand", async () => {
+    const anchor = await citedAnchor(source({ resolution: "exact" }), file);
+
+    expect(geometry).toHaveBeenCalledWith(file, 2);
+    expect(anchor).toEqual({
+      "@context": "http://www.w3.org/ns/anno.jsonld",
+      type: "Annotation",
+      target: {
+        source: { sha256: "abc" },
+        selector: [
+          {
+            type: "PdfQuadSelector",
+            quads: [
+              { page: 2, points: [153, 198, 459, 198, 459, 396, 153, 396] },
+            ],
+          },
+          { type: "TextQuoteSelector", exact: "12 of 40 patients" },
+        ],
+      },
+    });
+  });
+
+  it("measures rects on a rotated page as fractions of the page as displayed", async () => {
+    geometry.mockResolvedValue({ ...letter, rotate: 90 });
+
+    const anchor = await citedAnchor(source({ resolution: "exact" }), file);
+
+    expect(selectors(anchor)?.[0]).toEqual({
+      type: "PdfQuadSelector",
+      quads: [{ page: 2, points: [459, 198, 459, 594, 306, 594, 306, 198] }],
+    });
+  });
+
+  it("names a region with no quote by its quads alone", async () => {
+    const anchor = await citedAnchor(source({ quote: " " }), file);
+
+    expect(selectors(anchor)).toHaveLength(1);
+  });
+
+  it("has no anchor when the file lacks the page", async () => {
+    geometry.mockResolvedValue(undefined);
+
+    expect(await citedAnchor(source({ resolution: "exact" }), file)).toBeUndefined();
+  });
+
+  it.each(["page_only", "not_resolved_for_demo"] as const)(
+    "reads nothing for a %s source",
+    async (kind) => {
+      expect(await citedAnchor(source({ resolution: kind }), file)).toBeUndefined();
+      expect(geometry).not.toHaveBeenCalled();
+    }
+  );
+
+  it("has no anchor when the read rejects", async () => {
+    geometry.mockRejectedValue(new Error("invalid"));
+
+    expect(await citedAnchor(source({ resolution: "exact" }), file)).toBeUndefined();
+  });
+});
+
 describe("pdfEvidence", () => {
-  it("marks an exact source's rects on its page, with its quote, on the file in hand", () => {
+  const anchor: PdfAnchor = {
+    "@context": "http://www.w3.org/ns/anno.jsonld",
+    type: "Annotation",
+    target: { source: { sha256: "abc" }, selector: [] },
+  };
+
+  it("marks an exact source's anchor and jumps to it", () => {
     const { resolution, marks, target } = pdfEvidence(
       source({ resolution: "exact" }),
-      file
+      anchor
     );
 
     expect(resolution).toBe("exact");
@@ -28,22 +118,7 @@ describe("pdfEvidence", () => {
         id: CITED_MARK,
         label: "Cited passage: 12 of 40 patients",
         look: "fill",
-        anchor: {
-          "@context": "http://www.w3.org/ns/anno.jsonld",
-          type: "Annotation",
-          target: {
-            source: { sha256: "abc" },
-            selector: [
-              {
-                type: "PdfQuadSelector",
-                quads: [
-                  { page: 2, points: [153, 198, 459, 198, 459, 396, 153, 396] },
-                ],
-              },
-              { type: "TextQuoteSelector", exact: "12 of 40 patients" },
-            ],
-          },
-        },
+        anchor,
       },
     ]);
   });
@@ -53,7 +128,7 @@ describe("pdfEvidence", () => {
     (kind) => {
       const { resolution, marks } = pdfEvidence(
         source({ resolution: kind }),
-        file
+        anchor
       );
 
       expect(resolution).toBe("approximate");
@@ -61,53 +136,48 @@ describe("pdfEvidence", () => {
     }
   );
 
-  it.each(["page_only", "not_resolved_for_demo"] as const)(
-    "opens a %s source at its page, with no mark",
-    (kind) => {
-      expect(pdfEvidence(source({ resolution: kind }), file)).toEqual({
-        resolution: "page",
-        marks: [],
-        target: { page: 2 },
-      });
-    }
-  );
-
-  it("measures rects on a rotated page as fractions of the page as displayed", () => {
-    const rotated = { sha256: "abc", pages: [letter, { ...letter, rotate: 90 }] };
-
-    const [mark] = pdfEvidence(source({ resolution: "exact" }), rotated).marks;
-
-    expect(mark.anchor.target.selector[0]).toEqual({
-      type: "PdfQuadSelector",
-      quads: [{ page: 2, points: [459, 198, 459, 594, 306, 594, 306, 198] }],
-    });
-  });
-
-  it("opens at the page when the rects fall on no page of the file", () => {
-    const short = { sha256: "abc", pages: [letter] };
-
-    expect(pdfEvidence(source({ resolution: "exact" }), short)).toEqual({
+  it("opens at the cited page, with no mark, when there is no anchor", () => {
+    expect(pdfEvidence(source({ resolution: "exact" }))).toEqual({
       resolution: "page",
       marks: [],
       target: { page: 2 },
     });
   });
 
-  it("marks a source with no resolution as approximate", () => {
-    expect(pdfEvidence(source({}), file).resolution).toBe("approximate");
-  });
-
   it("names a region with no quote by what it is", () => {
-    const [mark] = pdfEvidence(source({ quote: " " }), file).marks;
+    const [mark] = pdfEvidence(source({ quote: " " }), anchor).marks;
 
     expect(mark.label).toBe("Cited region");
-    expect(mark.anchor.target.selector).toHaveLength(1);
   });
 
   it("has nowhere to open for no source", () => {
-    expect(pdfEvidence(null, file)).toEqual({
-      resolution: "missing",
-      marks: [],
-    });
+    expect(pdfEvidence(null)).toEqual({ resolution: "missing", marks: [] });
+  });
+});
+
+describe("declaredResolution", () => {
+  it("reads a source with no resolution as approximate", () => {
+    expect(declaredResolution(source({}))).toBe("approximate");
+  });
+
+  it("reads page_only as page", () => {
+    expect(declaredResolution(source({ resolution: "page_only" }))).toBe("page");
+  });
+});
+
+describe("citedPage", () => {
+  it("is the first highlight with rects, else the first", () => {
+    expect(
+      citedPage(
+        source({
+          highlight: [
+            { page: 1, rects: [] },
+            { page: 3, rects: [rect] },
+          ],
+        })
+      )
+    ).toBe(3);
+    expect(citedPage(source({ highlight: [{ page: 4, rects: [] }] }))).toBe(4);
+    expect(citedPage(null)).toBeUndefined();
   });
 });
