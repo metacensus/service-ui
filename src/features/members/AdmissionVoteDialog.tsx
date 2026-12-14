@@ -1,4 +1,4 @@
-import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { topicVotesKey } from "@/hooks/useProps";
@@ -112,7 +112,7 @@ function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormPr
       </StatusLine>
       <div className="flex flex-col gap-2">
         <div>
-          <Button signs type="submit" disabled={!position || cast.isPending || !canSign}>
+          <Button signs type="submit" disabled={!position || cast.isPending} {...signsProps(canSign)}>
             Cast vote
           </Button>
         </div>

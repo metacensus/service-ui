@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
 import { KeyControl } from "@metacensus/library-ui";
+import type { MouseEvent } from "react";
 
 /**
  * The notice beside a signed write's passkey prompt. Each record is its own
@@ -15,6 +16,20 @@ export const SignPrompt = ({ signing }: { signing?: string }) => (
     {signing && `Signing ${signing}.`}
   </p>
 );
+
+/**
+ * Spread on a `signs` Button. Without the key it stays focusable, so the key
+ * control lights for a keyboard user, and `signsLabel` says why it does nothing.
+ * Pass the press handler here, so a keyless press never runs it.
+ */
+export function signsProps(canSign: boolean, onClick?: () => void) {
+  if (canSign) return { onClick };
+  return {
+    "aria-disabled": true as const,
+    signsLabel: `${passkeyReasons.unset} The key control explains.`,
+    onClick: (event: MouseEvent) => event.preventDefault(),
+  };
+}
 
 /**
  * Where this device's signing stands, mounted once in the authenticated
