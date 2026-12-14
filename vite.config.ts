@@ -3,7 +3,8 @@ import react from "@vitejs/plugin-react";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { loadEnv, type Plugin } from "vite";
+import { defineConfig } from "vitest/config";
 
 const contentTypes: Record<string, string> = {
   ".mjs": "text/javascript",
@@ -101,6 +102,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
         },
       },
+    },
+    test: {
+      // A fixed zone away from UTC, so a date shown in the host's zone instead
+      // of the user's, or in UTC, fails here whatever zone CI runs in.
+      env: { TZ: "America/Los_Angeles" },
     },
     optimizeDeps: {
       // Pre-bundle the lazy-loaded pdfjs-dist in the initial pass so opening a

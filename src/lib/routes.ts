@@ -12,37 +12,13 @@ import { apiPrefix } from "@metacensus/library-api";
 export const routes = {
   api: {
     // Topics
-    topicMyVotes: (topicId: string) => `${apiPrefix}/topic/${topicId}/my-votes`,
     workingSet: (topicId: string, runId: string) =>
       `${apiPrefix}/topic/${topicId}/runs/${runId}/working-set`,
     workingSetMembership: (topicId: string, runId: string) =>
       `${apiPrefix}/topic/${topicId}/runs/${runId}/working-set/membership`,
 
-    // Papers
-    paper: apiPrefix + "/paper",
-    paperAccept: (paperId: string) => `${apiPrefix}/paper/${paperId}/accept`,
-    paperCreate: apiPrefix + "/paper/create",
-    paperLookup: apiPrefix + "/paper/lookup",
-    paperPresignedUrl: (paperId: string) =>
-      `${apiPrefix}/paper/${paperId}/presigned-url`,
-
-    // Protocols
-    protocol: apiPrefix + "/protocol",
-    protocolCreate: apiPrefix + "/protocol/create",
-    protocolEdit: apiPrefix + "/protocol/edit",
-    protocolTemplate: apiPrefix + "/protocol-template",
-    protocolElement: apiPrefix + "/protocol-element",
-
     // Extraction
-    extraction: apiPrefix + "/extraction",
-    extractionCreate: apiPrefix + "/extraction/create",
-    extractionEdit: apiPrefix + "/extraction/edit",
-    extractionReview: apiPrefix + "/extraction-review",
     exploreQuery: apiPrefix + "/explore/query",
-
-    // Literature search
-    litSearch: apiPrefix + "/lit-search",
-    litSearchAbstract: (id: string) => `${apiPrefix}/lit-search/${id}/abstract`,
   },
 
   // The demo's own authored data, served beside the API but outside its contract.

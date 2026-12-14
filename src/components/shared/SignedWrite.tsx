@@ -4,13 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
 import { KeyControl } from "@metacensus/library-ui";
-import { useEffect, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 
-/**
- * The notice beside a signed write's passkey prompt. Each record is its own
- * signature, so while one is up `signing` names the record it signs, as "the
- * topic". Whether the device can sign at all is `KeyStatus`'s to say.
- */
+/** The notice beside a signed write's passkey prompt; `signing` names the record it signs, as "the topic". */
 export const SignPrompt = ({ signing }: { signing?: string }) => (
   <p role="status" className="text-xs text-muted-foreground">
     {signing && `Signing ${signing}.`}
@@ -31,37 +27,20 @@ export function signsProps(canSign: boolean, onClick?: () => void) {
   };
 }
 
-const KEY_STRIP = "3.5rem";
-
 /**
  * Where this device's signing stands, mounted once in the authenticated
- * layout. Unset, it names the way out: recovering a synced passkey at log-in.
- * The pill sits in a solid strip along the bottom of the viewport, so it never
- * covers a row or a control; the page keeps the strip's height free at its end
- * so the footer's last link clears it, and a focused control scrolls clear too.
+ * layout, in a solid strip along the viewport's bottom that globals.css keeps
+ * clear at the page's end.
  */
 export function KeyStatus() {
   // Not useCanSign, whose optimistic true would claim a key before the read lands.
   const { data: canSign } = useQuery(canSignQuery, queryClient);
-  const shown = canSign !== undefined;
-  useEffect(() => {
-    if (!shown) return;
-    const root = document.documentElement;
-    root.style.scrollPaddingBottom = KEY_STRIP;
-    document.body.style.paddingBottom = KEY_STRIP;
-    return () => {
-      root.style.removeProperty("scroll-padding-bottom");
-      document.body.style.removeProperty("padding-bottom");
-    };
-  }, [shown]);
-  if (!shown) return null;
+  if (canSign === undefined) return null;
   return (
     <>
       <div
         data-key-strip
-        aria-hidden
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background"
-        style={{ height: KEY_STRIP }}
+        className="fixed inset-x-0 bottom-0 z-30 h-(--key-strip) border-t border-border bg-background"
       />
       {canSign ? (
         <KeyControl state="ready" />
