@@ -26,6 +26,11 @@ const GATHERED = "Abstracts Gathered";
 export const stageOf = (props: readonly PropRecord[]): string =>
   [...SCREENINGS].reverse().find(({ type }) => props.some((prop) => prop.type === type))?.stage ?? GATHERED;
 
+/**
+ * Props by the paper their subject names. The server stores a subject
+ * unchecked, so a reader looks a paper up by its own id, and a subject naming
+ * any other paper reaches nothing.
+ */
 export const byPaper = (props: readonly PropRecord[]): Map<string, PropRecord[]> => {
   const papers = new Map<string, PropRecord[]>();
   for (const prop of props) {

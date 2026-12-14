@@ -93,6 +93,7 @@ describe("the papers list", () => {
     ]);
     queryClient.setQueryData(screeningQuery("t1").queryKey, [
       { id: "s1", topicId: "t1", type: Prop_Type.PaperScreen, description: "", authorId: "u1", subject: { paperId: "p1" } },
+      { id: "s2", topicId: "t1", type: Prop_Type.PaperEligible, description: "", authorId: "u1", subject: { paperId: "p9" } },
     ]);
 
     const rows = render(queryClient, <Papers topicId="t1" />)

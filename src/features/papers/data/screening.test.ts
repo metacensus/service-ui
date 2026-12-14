@@ -21,12 +21,17 @@ describe("screening reads and writes", () => {
     expect(props.map(({ id }) => id)).toEqual([Prop_Type.PaperScreen, Prop_Type.PaperEligible]);
   });
 
-  it("reads one paper's props by its id", async () => {
-    listProps.mockResolvedValue([]);
+  it("reads one paper's props by its id, and drops any whose subject is another paper", async () => {
+    listProps.mockResolvedValue([
+      { id: "mine", subject: { paperId: "p1" } },
+      { id: "other", subject: { paperId: "p2" } },
+      { id: "none" },
+    ]);
 
-    await paperScreeningQuery("t1", "p1").queryFn!({} as never);
+    const props = await paperScreeningQuery("t1", "p1").queryFn!({} as never);
 
     expect(listProps).toHaveBeenCalledWith({ topicId: "t1", paperId: "p1" });
+    expect(props.map(({ id }) => id)).toEqual(["mine"]);
   });
 
   it("proposes a screening about the paper", async () => {

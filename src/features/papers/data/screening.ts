@@ -13,10 +13,15 @@ export const screeningQuery = (topicId: string) =>
       (await Promise.all(SCREENINGS.map(({ type }) => apiClient.listProps({ topicId, type })))).flat(),
   });
 
+/**
+ * One paper's props. The server stores a prop's subject unchecked, so what the
+ * filter answers is held to the paper again.
+ */
 export const paperScreeningQuery = (topicId: string, paperId: string) =>
   queryOptions({
     queryKey: [...screeningKey(topicId), "paper", paperId],
-    queryFn: () => apiClient.listProps({ topicId, paperId }),
+    queryFn: async (): Promise<PropRecord[]> =>
+      (await apiClient.listProps({ topicId, paperId })).filter((prop) => prop.subject?.paperId === paperId),
   });
 
 /** A member proposes that the paper passes a screening. */
