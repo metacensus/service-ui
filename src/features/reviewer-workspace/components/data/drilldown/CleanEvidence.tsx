@@ -12,6 +12,7 @@
 
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
+import { Prose } from "@metacensus/library-ui";
 import EvidencePanel from "@/features/reviewer-workspace/components/EvidencePanel";
 import { pdfUrl } from "@/features/reviewer-workspace/data/snapshot";
 import {
@@ -322,7 +323,13 @@ export default function CleanEvidence({
         {provenance?.derivation && (
           <Section label={`How it was derived${explainedFor}`}>{provenance.derivation}</Section>
         )}
-        {provenance?.reasoning && <Section label={`Reasoning${explainedFor}`}>{provenance.reasoning}</Section>}
+        {provenance?.reasoning && (
+          <Section label={`Reasoning${explainedFor}`}>
+            <Prose size="compact">
+              <p>{provenance.reasoning}</p>
+            </Prose>
+          </Section>
+        )}
         {provenance?.source_components?.length ? (
           <Section label="Derivation inputs">
             <ul className="space-y-1">

@@ -1,0 +1,56 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import type { ComponentProps, ReactElement } from "react";
+import { describe, expect, it, vi } from "vitest";
+import type { Tree } from "@metacensus/library-ui";
+import { NO_LABELS } from "@/features/reviewer-workspace/data/snapshot";
+import { buildPaperTree } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
+import { CleanTree, findingKey } from "./CleanTree";
+
+const paper = { paper_id: "Paper_A", title: "Paper A" } as PaperMeta;
+
+const row = (rowIndex: number, entity: string, effect: number): Row => ({
+  row_index: rowIndex,
+  identity: {},
+  fields: { entity_id: entity, outcome_id: "neutropenia", effect_size: effect },
+  provenance: {},
+});
+
+const rows = [row(0, "c.1905+1G>A", 2.1), row(1, "c.2846A>T", 1.4), row(2, "c.1679T>G", 3.2)];
+
+function cleanTree(onSelect = vi.fn(), selected: string | null = null) {
+  const props: ComponentProps<typeof CleanTree> = {
+    paper,
+    tree: buildPaperTree(NO_LABELS, rows, undefined, "variant_first"),
+    expanded: [],
+    onExpandedChange: vi.fn(),
+    matched: new Set(),
+    filtering: false,
+    query: "",
+    selected,
+    onSelect,
+    labels: NO_LABELS,
+  };
+  return { props, tree: CleanTree(props) as ReactElement<ComponentProps<typeof Tree>> };
+}
+
+describe("CleanTree", () => {
+  it("draws each finding as a treeitem, the selected one marked", () => {
+    const { props } = cleanTree(vi.fn(), findingKey(1));
+    const html = renderToStaticMarkup(<CleanTree {...props} />);
+    expect(html).toContain('role="tree"');
+    expect(html.match(/role="treeitem"/g)).toHaveLength(3);
+    expect(html).toMatch(/aria-selected="true" aria-label="c\.2846A&gt;T · Effect 1\.4"/);
+    expect(html).not.toContain("<button");
+  });
+
+  it("reports a selected finding as its row Selection", () => {
+    const onSelect = vi.fn();
+    const { tree } = cleanTree(onSelect);
+    tree.props.onSelectionChange?.(findingKey(1));
+    expect(onSelect).toHaveBeenCalledWith(
+      { kind: "row", paperId: "Paper_A", rowIndex: 1, field: "effect_size" },
+      findingKey(1)
+    );
+  });
+});

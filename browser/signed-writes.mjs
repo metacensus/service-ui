@@ -11,7 +11,6 @@ async function createAccountAndLogIn(page, origin) {
   await page.getByLabel("Country").selectOption("US");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Re-enter password").fill(password);
-  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Register", exact: true }).click();
   try {
     await page.waitForURL("**/dashboard");

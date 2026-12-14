@@ -10,7 +10,7 @@ const refused = (status: number, code: string, error = "") =>
 
 describe("refusal", () => {
   it.each([
-    [refused(501, "unimplemented"), "Not available yet."],
+    [refused(503, "unavailable"), "Not available yet."],
     [refused(403, "not_member"), "Only the topic's members can answer this question."],
     [refused(403, "not_holder"), "Hold this question to answer it."],
     [refused(409, "submitted"), "You have submitted your review of this question, so it no longer changes."],
@@ -18,6 +18,13 @@ describe("refusal", () => {
     [refused(422, "invalid_content"), "The question's methodology doesn't hold that answer. Reload and try again."],
   ])("words %s", (error, expected) => {
     expect(refusal(error, words)).toBe(expected);
+  });
+
+  it("words a route's own not_member, invalid_content and uncoded 404 where it gives them", () => {
+    const own = { ...words, notMember: "Members only.", invalidContent: "Not on the scale.", notFound: "No such topic." };
+    expect(refusal(refused(403, "not_member"), own)).toBe("Members only.");
+    expect(refusal(refused(422, "invalid_content"), own)).toBe("Not on the scale.");
+    expect(refusal(new ApiError("POST", "/api/topic/t1/prop", 404, ""), own)).toBe("No such topic.");
   });
 
   it("names what an incomplete submission lacks: as the route says, else as the walk works it out", () => {
@@ -52,7 +59,7 @@ describe("refusal", () => {
   });
 
   it("words a hold's refusal in the hold's own words", () => {
-    expect(refusal(refused(501, "unimplemented"), HOLD_WORDS)).toBe("Claiming is not available yet.");
+    expect(refusal(refused(503, "unavailable"), HOLD_WORDS)).toBe("Claiming is not available yet.");
     expect(refusal(new Error("boom"), HOLD_WORDS)).toBe("We couldn't save that. Try again.");
   });
 });
@@ -61,8 +68,7 @@ describe("isRefusal", () => {
   it("holds for a final code, and not for a transient or unserved one, or none", () => {
     expect(isRefusal(refused(403, "not_member"))).toBe(true);
     expect(isRefusal(refused(500, "internal"))).toBe(false);
-    expect(isRefusal(refused(503, "unavailable"))).toBe(false);
-    expect(isRefusal(refused(501, "unimplemented"))).toBe(false);
+    expect(isRefusal(refused(503, "unavailable"))).toBe(true);
     expect(isRefusal(new ApiError("GET", "/api/topic/t1/question", 404, ""))).toBe(false);
   });
 });
