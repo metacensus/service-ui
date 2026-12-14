@@ -10,9 +10,9 @@ export type TopicRow = TopicRef & {
 /** The topic's live props the member has no vote on. */
 export const awaitingVote = (
   props: readonly { id: string; removal?: unknown }[],
-  myVotes: readonly { propId: string }[]
+  myVotes: readonly { propId: string; removal?: unknown }[]
 ): number => {
-  const voted = new Set(myVotes.map((vote) => vote.propId));
+  const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.propId));
   return props.filter((prop) => !prop.removal && !voted.has(prop.id)).length;
 };
 

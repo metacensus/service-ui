@@ -2,7 +2,7 @@ import { Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-a
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Prop } from "../../../types/Prop";
-import { POSITIONS, positionOf, statementsOf } from "./positions";
+import { POSITIONS, positionOf, statementsOf, votesOfProp } from "./positions";
 import { StatementCardView } from "./StatementCard";
 import { VoteList } from "./VotesDrawer";
 
@@ -70,6 +70,11 @@ describe("statement card", () => {
     expect(html).toContain('aria-label="1 for, 0 abstain, 1 against"');
     expect(html).toContain('<span class="mc-chip mc-chip-red">Your vote: Against</span>');
     expect(html).toContain("Change your vote");
+  });
+
+  it("takes only its own prop's votes from the topic's one read", () => {
+    const other = vote("user:3", Vote_Position.For, { propId: "s2" });
+    expect(votesOfProp([...votes, other], "s1")).toEqual(votes);
   });
 
   it("offers a first vote, and no votes to view, before anyone votes", () => {

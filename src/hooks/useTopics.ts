@@ -16,14 +16,6 @@ export const memberTopicsQuery = (memberId: string | undefined) =>
     enabled: !!memberId,
   });
 
-/** When `userId` joined the topic. */
-export const memberQuery = (topicId: string, userId: string | undefined) =>
-  queryOptions({
-    queryKey: ["member", topicId, userId],
-    queryFn: () => apiClient.getMember({ topicId, userId: userId! }),
-    enabled: !!userId,
-  });
-
 export const useTopics = () => useQuery(topicsQuery);
 
 export const useTopic = (topicId: string) =>

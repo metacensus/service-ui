@@ -45,6 +45,7 @@ describe("dashboard model", () => {
   it("counts the live props the member has not voted on", () => {
     const props = [{ id: "p1" }, { id: "p2" }, { id: "p3", removal: {} }, { id: "p4" }];
     expect(awaitingVote(props, [{ propId: "p2" }])).toBe(2);
+    expect(awaitingVote(props, [{ propId: "p2", removal: {} }])).toBe(3);
   });
 
   it("orders recently viewed newest first and drops topics no longer held", () => {

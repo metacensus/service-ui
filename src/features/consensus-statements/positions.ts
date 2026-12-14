@@ -44,3 +44,7 @@ export const statementsOf = (props: readonly Prop[]) =>
       (a, b) =>
         new Date(b.recorded ?? 0).getTime() - new Date(a.recorded ?? 0).getTime()
     );
+
+/** One prop's votes out of a topic's. */
+export const votesOfProp = <T extends { propId: string }>(votes: readonly T[], propId: string) =>
+  votes.filter((vote) => vote.propId === propId);

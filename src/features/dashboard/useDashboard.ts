@@ -1,6 +1,7 @@
 import { useQueries, useQuery, queryOptions } from "@tanstack/react-query";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
-import { memberQuery, memberTopicsQuery } from "@/hooks/useTopics";
+import { memberGetQuery } from "@/features/members";
+import { memberTopicsQuery, topicsQuery } from "@/hooks/useTopics";
 import { useSelf } from "@/hooks/useGetUserId";
 import { get } from "@/lib/indexdb";
 import { awaitingVote, recentTopics, type TopicRow } from "./model";
@@ -15,6 +16,7 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
   const self = useSelf();
   const memberId = self.data?.id;
   const topics = useQuery(memberTopicsQuery(memberId));
+  const allTopics = useQuery(topicsQuery);
   const recent = useQuery(recentQuery);
   const topicList = topics.data ?? [];
 
@@ -26,7 +28,7 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
     queries: topicList.map((topic) => topicVotesQuery(topic.id, memberId)),
   });
   const memberships = useQueries({
-    queries: topicList.map((topic) => memberQuery(topic.id, memberId)),
+    queries: topicList.map((topic) => memberGetQuery(topic.id, memberId)),
   });
 
   const rows: TopicRow[] = topicList.map((topic, i) => {
@@ -40,9 +42,9 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
     };
   });
 
-  const queries = [self, topics, ...propLists, ...voteLists, ...memberships];
+  const queries = [self, topics, allTopics, ...propLists, ...voteLists, ...memberships];
   const failed = queries.filter((query) => query.isError);
-  const pending = self.isPending || topics.isPending;
+  const pending = self.isPending || topics.isPending || allTopics.isPending;
 
   const retry = () => {
     for (const query of failed) void query.refetch();
@@ -56,7 +58,7 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
           kind: "ready",
           name: self.data?.name,
           rows,
-          recent: recentTopics(recent.data, topicList),
+          recent: recentTopics(recent.data, allTopics.data ?? []),
         };
   return { state, retry };
 }

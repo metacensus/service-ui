@@ -7,7 +7,7 @@ import { Button, Card, Chip, ErrorState, LoadingState } from "@metacensus/librar
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Prop } from "../../../types/Prop";
-import { positionOf } from "./positions";
+import { positionOf, votesOfProp } from "./positions";
 import { VoteDialog } from "./VoteDialog";
 import { VotesDrawer } from "./VotesDrawer";
 
@@ -81,7 +81,7 @@ type StatementCardProps = {
 export function StatementCard({ topicId, statement, author, votes: topicVotes, userId }: StatementCardProps) {
   const votes = {
     ...topicVotes,
-    data: topicVotes.data?.filter((vote) => vote.propId === statement.id),
+    data: topicVotes.data && votesOfProp(topicVotes.data, statement.id),
   };
   const [voting, setVoting] = useState(false);
   const [viewing, setViewing] = useState(false);
