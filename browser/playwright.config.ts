@@ -9,9 +9,20 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   use: { baseURL },
   projects: [
-    { name: "light", use: { ...devices["Desktop Chrome"], colorScheme: "light" } },
-    // Renders as light until the app has a dark theme.
-    { name: "dark", use: { ...devices["Desktop Chrome"], colorScheme: "dark" } },
+    // Chromium alone has the virtual authenticator `sign-up.pw.ts` drives.
+    {
+      name: "light",
+      use: { ...devices["Desktop Chrome"], colorScheme: "light" },
+    },
+    // Renders as light until the app has a dark theme. The passkey spec runs once in Chromium, in light.
+    {
+      name: "dark",
+      testIgnore: "passkey.pw.ts",
+      use: { ...devices["Desktop Chrome"], colorScheme: "dark" },
+    },
+    // The passkey spec also runs here, with no authenticator, as it does in light.
+    { name: "firefox", testMatch: "passkey.pw.ts", use: devices["Desktop Firefox"] },
+    { name: "webkit", testMatch: "passkey.pw.ts", use: devices["Desktop Safari"] },
   ],
   webServer: process.env.BASE_URL
     ? undefined

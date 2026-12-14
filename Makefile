@@ -7,8 +7,10 @@ help: ## — list the targets
 deps: ## — install from the lockfile
 	npm ci
 
-browsers: ## — install Chromium and, on Linux, its system libraries
-	npx playwright install --with-deps chromium
+BROWSERS ?= chromium firefox webkit
+
+browsers: ## — install the browsers in BROWSERS and, on Linux, their system libraries
+	npx playwright install --with-deps $(BROWSERS)
 
 typecheck: ## — tsc without emit
 	npm run -s tsc
@@ -19,7 +21,7 @@ test: ## — the Vitest tests
 build: ## — compile to dist
 	npm run -s build
 
-test-browser: build ## — the browser specs, against the build, in light and dark
+test-browser: build ## — the browser specs, against the build, in the light and dark Chromium projects, and Firefox and WebKit for the passkey spec
 	npm run -s test:browser
 
 e2e: ## — Chromium against the standard API and Postgres (requires Docker)
