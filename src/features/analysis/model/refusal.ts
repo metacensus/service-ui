@@ -2,14 +2,15 @@ import { ApiError } from "@metacensus/library-api";
 
 /** What a refusal says beyond its code: the route's `unimplemented`, the
  *  words for anything else, and what a submission lacks where the walk can
- *  work it out; and, where a route means more by them, its `not_member` and
- *  `invalid_content`. */
+ *  work it out; and, where a route means more by them, its `not_member`,
+ *  `invalid_content` and uncoded 404. */
 export type RefusalWords = {
   unavailable: string;
   fallback: string;
   missing?: readonly string[];
   notMember?: string;
   invalidContent?: string;
+  notFound?: string;
 };
 
 const detail = (error: string) => error.replace(/\.$/, "");
@@ -30,9 +31,9 @@ export const isRefusal = (error: unknown) =>
   error instanceof ApiError && FINAL.has(error.failure?.code ?? "");
 
 /** A refusal, in words, from its `Failure.code`. */
-export function refusal(error: unknown, { unavailable, fallback, missing = [], notMember, invalidContent }: RefusalWords): string {
+export function refusal(error: unknown, { unavailable, fallback, missing = [], notMember, invalidContent, notFound }: RefusalWords): string {
   const failure = error instanceof ApiError ? error.failure : undefined;
-  if (error instanceof ApiError && !failure && error.status === 404) return "This question no longer exists.";
+  if (error instanceof ApiError && !failure && error.status === 404) return notFound ?? "This question no longer exists.";
   switch (failure?.code) {
     case "unimplemented":
       return unavailable;

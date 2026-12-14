@@ -44,6 +44,13 @@ export const gradesQuery = (topicId: string, questionId: string, userId: string)
     queryFn: (): Promise<Grade[]> => apiClient.unsigned.listGrades({ topicId, questionId, userId }),
   });
 
+/** Every holder's grade of a question; readable to all once each has submitted. */
+export const questionGradesQuery = (topicId: string, questionId: string) =>
+  queryOptions({
+    queryKey: key(topicId, "grades", questionId),
+    queryFn: (): Promise<Grade[]> => apiClient.unsigned.listGrades({ topicId, questionId }),
+  });
+
 /** One save of the walk: an answer, or the grade, which with `submit` submits the review. */
 export type Save =
   | { answer: Omit<AnswerSetRequest, "topicId" | "questionId"> }

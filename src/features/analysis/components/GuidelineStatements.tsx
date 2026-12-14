@@ -14,7 +14,6 @@ import {
   Textarea,
 } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
@@ -24,7 +23,7 @@ import { useCanSign } from "@/hooks/useCanSign";
 import { useTopicVotes } from "@/hooks/useProps";
 import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
-import { methodologyQuery } from "../data/review";
+import { methodologyQuery, questionGradesQuery } from "../data/review";
 import { proposeError, useGuidelines, useProposeGuideline } from "../hooks/useGuidelines";
 import {
   answeredQuestions,
@@ -36,19 +35,23 @@ import {
   type GuidelineDraft,
   type Scales,
 } from "../model/guideline";
+import { isRefusal, refusal } from "../model/refusal";
+import { gradeOptions } from "../model/review";
+import { personName, type Person } from "./shared";
 
 const noScales: Scales = { levels: [], strengths: [] };
 
 type Props = {
   topicId: string;
   questions: readonly Question[];
+  people: readonly Person[];
   userId: string | undefined;
   /** Whether the caller is the topic's member; only a member proposes and votes. */
   member: boolean;
 };
 
 /** The topic's guideline statements, and a member's proposal of one. */
-const GuidelineStatements = ({ topicId, questions, userId, member }: Props) => {
+const GuidelineStatements = ({ topicId, questions, people, userId, member }: Props) => {
   const guidelines = useGuidelines(topicId);
   const votes = useTopicVotes(topicId);
   const methodologyIds = [...new Set(questions.map((q) => q.methodologyId))];
@@ -70,6 +73,7 @@ const GuidelineStatements = ({ topicId, questions, userId, member }: Props) => {
             topicId={topicId}
             statement={statement}
             questions={questions}
+            people={people}
             methodologyOf={methodologyOf}
             votes={votes.data?.filter((vote) => vote.propId === statement.id)}
             votesFailed={votes.isError}
@@ -87,6 +91,7 @@ type CardProps = {
   topicId: string;
   statement: PropRecord;
   questions: readonly Question[];
+  people: readonly Person[];
   methodologyOf: (methodologyId: string) => Methodology | undefined;
   /** Its votes; `undefined` while they load. */
   votes: readonly VoteRecord[] | undefined;
@@ -95,7 +100,7 @@ type CardProps = {
   member: boolean;
 };
 
-const GuidelineCard = ({ topicId, statement, questions, methodologyOf, votes, votesFailed, userId, member }: CardProps) => {
+const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, votesFailed, userId, member }: CardProps) => {
   const [voting, setVoting] = useState(false);
   const guideline = statement.guideline ?? blankGuideline;
   const rests = guideline.questionIds.map((id) => ({ id, question: questions.find((q) => q.id === id) }));
@@ -111,8 +116,8 @@ const GuidelineCard = ({ topicId, statement, questions, methodologyOf, votes, vo
         meta={statement.recorded && `Proposed ${formatDate(statement.recorded)}`}
         tags={
           <>
-            <Chip family="purple">Level: {labelOf(levels, guideline.level)}</Chip>
-            {guideline.strength && <Chip family="blue">Strength: {labelOf(strengths, guideline.strength)}</Chip>}
+            <Chip family="grey">Level: {labelOf(levels, guideline.level)}</Chip>
+            {guideline.strength && <Chip family="grey">Strength: {labelOf(strengths, guideline.strength)}</Chip>}
           </>
         }
         actions={
@@ -132,15 +137,16 @@ const GuidelineCard = ({ topicId, statement, questions, methodologyOf, votes, vo
           )}
           <div className="text-sm">
             <p className="font-bold">Rests on</p>
-            <ul className="list-disc pl-5">
+            <ul className="flex list-disc flex-col gap-2 pl-5">
               {rests.map(({ id, question }) => (
                 <li key={id}>
-                  <Link
-                    to="/topics/$topicId/topic-analysis/questions/$questionId/answer"
-                    params={{ topicId, questionId: id }}
-                  >
-                    {question?.text ?? id}
-                  </Link>
+                  {question?.text ?? id}
+                  <RestingGrades
+                    topicId={topicId}
+                    questionId={id}
+                    people={people}
+                    methodology={question && methodologyOf(question.methodologyId)}
+                  />
                 </li>
               ))}
             </ul>
@@ -165,6 +171,40 @@ const GuidelineCard = ({ topicId, statement, questions, methodologyOf, votes, vo
         />
       )}
     </>
+  );
+};
+
+type RestingGradesProps = {
+  topicId: string;
+  questionId: string;
+  people: readonly Person[];
+  methodology: Methodology | undefined;
+};
+
+/** Every holder's overall grade of a question a statement rests on, and their reason. */
+const RestingGrades = ({ topicId, questionId, people, methodology }: RestingGradesProps) => {
+  const grades = useQuery(questionGradesQuery(topicId, questionId));
+  const options = methodology ? gradeOptions(methodology) : [];
+  if (grades.isPending) return <LoadingState label="Loading the members' grades" lines={1} />;
+  if (grades.isError)
+    return (
+      <ErrorState onRetry={isRefusal(grades.error) ? undefined : () => void grades.refetch()}>
+        {refusal(grades.error, {
+          unavailable: "Members' grades are not available yet.",
+          fallback: "The members' grades could not be loaded.",
+          notMember: "Only this topic's members can see its grades.",
+        })}
+      </ErrorState>
+    );
+  return (
+    <ul className="mt-1 flex flex-col gap-1">
+      {grades.data.map((grade) => (
+        <li key={grade.userId}>
+          {personName(people, grade.userId)}: {labelOf(options, grade.grade)}
+          {grade.reason && <span className="text-muted-foreground"> — {grade.reason}</span>}
+        </li>
+      ))}
+    </ul>
   );
 };
 

@@ -1,19 +1,13 @@
-import { ApiError, Prop_Type, Vote_Position, type PropRecord, type Question, type VoteRecord } from "@metacensus/library-api";
+import { ApiError, Prop_Type, Vote_Position, type Grade, type PropRecord, type Question, type VoteRecord } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { createProp } = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, params, children }: { to: string; params: Record<string, string>; children: ReactNode }) => (
-    <a href={to.replace(/\$(\w+)/g, (_, key: string) => params[key]!)}>{children}</a>
-  ),
-}));
 
 import { topicVotesQuery } from "@/hooks/useProps";
-import { methodologyQuery } from "../data/review";
+import { methodologyQuery, questionGradesQuery } from "../data/review";
 import { guidelinesQuery, proposeError, proposeGuideline } from "../hooks/useGuidelines";
 import { methodology } from "../model/fixtures";
 import { answeredQuestions, blankGuideline, guidelineErrors, scalesOf, type GuidelineDraft } from "../model/guideline";
@@ -54,14 +48,26 @@ const draft: GuidelineDraft = {
   strength: "high",
 };
 
-function render(member: boolean) {
-  const client = new QueryClient();
+const grade = (userId: string, value: string, reason: string) =>
+  ({ topicId: "t1", questionId: "evq:1", userId, grade: value, reason, submitted: "2026-01-01T00:00:00Z" }) as Grade;
+
+function render(member: boolean, grades: Grade[] | Error = [grade("u1", "strong", "Two trials agree."), grade("u2", "weak", "")]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
+  if (grades instanceof Error) {
+    client.getQueryCache().build(client, { queryKey: [...questionGradesQuery("t1", "evq:1").queryKey] }).setState({ status: "error", error: grades });
+  } else client.setQueryData(questionGradesQuery("t1", "evq:1").queryKey, grades);
   client.setQueryData(guidelinesQuery("t1").queryKey, [statement]);
   client.setQueryData(topicVotesQuery("t1").queryKey, [vote]);
   client.setQueryData(methodologyQuery(methodology.id).queryKey, withStrength);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <GuidelineStatements topicId="t1" questions={[answered, open]} userId="u1" member={member} />
+      <GuidelineStatements
+        topicId="t1"
+        questions={[answered, open]}
+        people={[{ id: "u1", name: "Ada" }]}
+        userId="u1"
+        member={member}
+      />
     </QueryClientProvider>,
   );
 }
@@ -70,13 +76,17 @@ const refused = (status: number, code: string) =>
   new ApiError("POST", "/api/topic/t1/prop", status, JSON.stringify({ error: "", code }));
 
 describe("GuidelineStatements", () => {
-  it("lists each statement with its level, strength, votes and the answers it rests on", () => {
+  it("lists each statement with its level, strength, votes and every holder's grade of the questions it rests on", () => {
     const markup = render(true);
     expect(markup).toContain("Genotype before prescribing clopidogrel.");
     expect(markup).toContain("Level: Strong");
     expect(markup).toContain("Strength: High");
     expect(markup).toContain("The published guideline gives Weak: Newer trials.");
-    expect(markup).toContain('<a href="/topics/t1/topic-analysis/questions/evq:1/answer">Question evq:1</a>');
+    expect(markup).toContain("Question evq:1");
+    expect(markup).toContain("Ada: Strong");
+    expect(markup).toContain("Two trials agree.");
+    expect(markup).toContain("u2: Weak");
+    expect(markup).not.toContain("/answer");
     expect(markup).toContain("For");
     expect(markup).toContain(">Vote<");
   });
@@ -86,6 +96,12 @@ describe("GuidelineStatements", () => {
     expect(markup).toContain("Propose a guideline statement");
     expect(markup).toMatch(/<button[^>]*type="submit"/);
     expect(markup).not.toContain("Question evq:2");
+  });
+
+  it("says why the holders' grades are refused, with no Try again", () => {
+    const markup = render(false, refused(403, "not_member"));
+    expect(markup).toContain("Only this topic&#x27;s members can see its grades.");
+    expect(markup).not.toContain("Try again");
   });
 
   it("shows a non-member the list read-only", () => {

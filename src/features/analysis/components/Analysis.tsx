@@ -119,7 +119,21 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <h2 id="analysis-guidelines" className="text-lg font-bold">
           Guideline statements
         </h2>
-        <GuidelineStatements topicId={topicId} questions={questions.data ?? []} userId={self.data?.id} member={member} />
+        <Loaded
+          pending={questions.isPending}
+          failed={questions.isError}
+          onRetry={retry}
+          loading="Loading the guideline statements"
+          error={readError(questions.error, "The guideline statements could not be loaded.")}
+        >
+          <GuidelineStatements
+            topicId={topicId}
+            questions={questions.data ?? []}
+            people={people}
+            userId={self.data?.id}
+            member={member}
+          />
+        </Loaded>
       </section>
       <section aria-labelledby="analysis-found">
         <h2 id="analysis-found" className="text-lg font-bold">

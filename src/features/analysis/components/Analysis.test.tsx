@@ -92,7 +92,7 @@ describe("Analysis", () => {
       refetch: vi.fn(),
     });
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
-    expect(markup.match(/Only this topic&#x27;s members can see its evidence questions\./g)).toHaveLength(2);
+    expect(markup.match(/Only this topic&#x27;s members can see its evidence questions\./g)).toHaveLength(3);
     expect(markup).not.toContain("could not be loaded");
     expect(markup).not.toContain("Try again");
   });
