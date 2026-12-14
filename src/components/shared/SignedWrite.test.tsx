@@ -65,6 +65,10 @@ describe("KeyStatus", () => {
     expect(renderOn(true, <KeyStatus />)).toContain('data-state="ready"');
   });
 
+  it("seats the pill in the strip that keeps it off the page's content", () => {
+    expect(renderOn(true, <KeyStatus />)).toContain("data-key-strip");
+  });
+
   it("claims nothing while the device's signing is still being read", () => {
     expect(renderOn(undefined, <KeyStatus />)).toBe("");
   });

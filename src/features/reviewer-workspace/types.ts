@@ -2,6 +2,8 @@
 // These mirror the reviewer snapshot contract while keeping the non-visual
 // data/model layer independent from any one domain's frozen fixture.
 
+import type { PdfAnchor } from "@metacensus/library-ui/pdf";
+
 export type SourceRect = { x: number; y: number; w: number; h: number };
 export type SourceLocation = { page: number; rects: SourceRect[] }[];
 
@@ -269,7 +271,8 @@ export type ActionKind = "approve" | "correct" | "flag" | "adjudicate_gold";
 export interface CorrectedPayload {
   value: unknown;
   note?: string;
-  source?: { quote: string; location: string; page: number };
+  /** The passage the reviewer selected in the paper as the correction's evidence. */
+  evidence?: PdfAnchor;
 }
 
 export interface AdjudicationPayload {

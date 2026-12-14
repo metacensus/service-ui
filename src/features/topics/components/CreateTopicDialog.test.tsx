@@ -24,6 +24,8 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 import { createTopicMutation, type NewTopic } from "../data/createTopic";
 import { CreateTopicDialog } from "./CreateTopicDialog";
 
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+
 const render = () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
@@ -66,7 +68,7 @@ describe("creating a topic", () => {
     expect(createProp).toHaveBeenCalledWith(proposal);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["topics"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["props", "topic:1"] });
-    expect(onCreated).toHaveBeenCalledOnce();
+    expect(onCreated.mock.calls[0]?.[0]).toBe("topic:1");
   });
 
   it("keeps the dialog open on a failed create", async () => {

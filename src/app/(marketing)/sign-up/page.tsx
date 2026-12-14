@@ -5,12 +5,9 @@ import { LOGIN_PATH } from "@/lib/session";
 import { ApiError } from "@metacensus/library-api";
 import {
   Button,
-  Card,
-  Checkbox,
   Field,
   Input,
   Label,
-  Notice,
   Select,
   StatusLine,
 } from "@metacensus/library-ui";
@@ -18,7 +15,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useLoaderData } from "@tanstack/react-router";
 import { useRouter } from "@/lib/next-navigation-compat";
 import owasp from "owasp-password-strength-test";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { z } from "zod";
 import { countryOptions, isCountryCode } from "@/lib/countries";
@@ -42,7 +39,6 @@ export const SignUpFormSchema = z
       .min(10, { error: "Password is too short" })
       .max(72, { error: "Password is too long" }),
     passwordConfirmation: z.string(required("Password confirmation is required")),
-    verify: z.boolean(required("You must verify the information")),
   })
   .refine((data) => data.passwordConfirmation === data.password, {
     error: "Passwords do not match",
@@ -100,7 +96,6 @@ export default function SignUp() {
   const router = useRouter();
   const passkey = useLoaderData({ from: "/sign-up" });
   const pending = useRef<Passkey>(undefined);
-  const warning = useId();
   const [notice, setNotice] = useState<ReturnType<typeof signUpNotice>>();
 
   const form = useForm<SignUpFormInputs>({
@@ -111,7 +106,6 @@ export default function SignUp() {
       country: "",
       password: "",
       passwordConfirmation: "",
-      verify: false,
     },
   });
 
@@ -205,39 +199,11 @@ export default function SignUp() {
           />
         </Field>
 
-        <Card title="Create a passkey" level={2} as="section">
-          <p className="text-sm">
-            Registering asks your device twice: once to create the passkey,
-            then once to sign with it.
-          </p>
-          <p className="mt-4 text-sm leading-relaxed">
-            MetaCensus creates a passkey for each contributor, used to
-            attribute the data you contribute. It is stored on this device,
-            not on our servers, so we cannot help you recover it if it is lost.
-          </p>
-          <p className="mt-4 text-sm font-medium">
-            Before proceeding, please verify the following:
-          </p>
-          <ul className="mt-2 list-disc pl-5 text-sm">
-            <li>I am using a secure computer that is not shared with others</li>
-            <li>I am not using incognito or private mode in my browser</li>
-          </ul>
+        <p className="text-sm">
+          Registering asks your device twice: once to create the passkey, then once to sign with it.
+        </p>
 
-          <Notice id={warning} className="mt-6">
-            I am responsible for keeping my passkey safe. If I lose it, I will
-            not be able to contribute from this account, and the passkey
-            cannot be recovered.
-          </Notice>
-          <Checkbox
-            className="mt-4"
-            aria-describedby={warning}
-            label="I confirm that I have read and understood the information."
-            disabled={!form.watch("email")}
-            {...form.register("verify")}
-          />
-        </Card>
-
-        <Button type="submit" disabled={isSubmitting || !form.watch("verify")}>
+        <Button type="submit" disabled={isSubmitting}>
           Register
         </Button>
 
