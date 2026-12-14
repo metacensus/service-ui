@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AnalysisSandbox_Kind, type AnalysisSpec } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { Chat } from "../chat/Chat";
-import { specMessages, type Messages } from "../chat/seam";
+import { specMessages } from "../chat/seam";
 import { ChatThread } from "../chat/thread";
 import { startTarget, type Sandbox } from "../entry/model";
 import { analysesQuery } from "../entry/useExplorations";
@@ -29,28 +29,24 @@ export type WorkbenchProps = { topicId: string; sandbox?: Sandbox } & (
   | { runId: string }
 );
 
-/** `messages` whose send first waits on `before`. */
-const sendingAfter = (messages: Messages, before: () => Promise<unknown>): Messages => ({
-  ...messages,
-  send: async (message) => {
-    await before();
-    return messages.send(message);
-  },
-});
-
 /** The Workbench: the chat with the agent on the left, open until the member
  *  folds it, and the member's canvas on the right. */
 const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
   const navigate = useNavigate();
   const specId = "analysisSpecId" in at ? at.analysisSpecId : undefined;
-  // The agent's session opens in the spec's sandbox, so a spec naming none takes the one in view before its first send.
-  const nameSandbox = useRef<() => Promise<unknown>>(async () => {});
-  const [chat] = useState(
-    () =>
-      new ChatThread(
-        specId === undefined ? undefined : sendingAfter(specMessages(apiClient.unsigned, topicId, specId), () => nameSandbox.current()),
-      ),
-  );
+  // The agent's session opens in the spec's sandbox, so a spec naming none takes the one in view before each send.
+  const beforeSend = useRef<() => Promise<unknown>>(async () => {});
+  const [chat] = useState(() => {
+    if (specId === undefined) return new ChatThread(undefined);
+    const messages = specMessages(apiClient.unsigned, topicId, specId);
+    return new ChatThread({
+      ...messages,
+      send: async (message) => {
+        await beforeSend.current();
+        return messages.send(message);
+      },
+    });
+  });
   useEffect(() => {
     chat.open();
     return chat.close;
@@ -69,12 +65,16 @@ const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
   const proposals = useProposals(chat, spec);
   const analyses = useQuery(analysesQuery(topicId));
   const sandbox = sandboxInView(spec.latest?.sandbox, analyses.data ?? [], specId, address);
-  /** Writes `chosen` into a spec that names no sandbox yet, held or saved. */
-  const name = async (chosen: Sandbox | undefined) => {
-    if (chosen && spec.content?.sandbox === AnalysisSandbox_Kind.Unspecified) await spec.write({ sandbox: kindOf(chosen) });
+  // One write at a time, so a choice and a send, or two sends, name it once.
+  const naming = useRef<Promise<unknown>>(undefined);
+  const writeSandboxIfUnnamed = (chosen: Sandbox | undefined) => {
+    if (!chosen || spec.content?.sandbox !== AnalysisSandbox_Kind.Unspecified) return naming.current ?? Promise.resolve();
+    naming.current ??= spec.write({ sandbox: kindOf(chosen) }).finally(() => (naming.current = undefined));
+    return naming.current;
   };
+  // Every render's spec and sandbox, for the send the thread makes later.
   useEffect(() => {
-    nameSandbox.current = () => name(sandbox);
+    beforeSend.current = () => writeSandboxIfUnnamed(sandbox);
   });
 
   const sectionChat: SectionChat = {
@@ -90,7 +90,7 @@ const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
 
   const choose = (chosen: Sandbox) => {
     // A write that fails here is made again before the first send.
-    name(chosen).catch(() => undefined);
+    writeSandboxIfUnnamed(chosen).catch(() => undefined);
     void navigate({
       ...("analysisSpecId" in at ? specTarget(topicId, at.analysisSpecId, chosen) : startTarget(topicId, at.runId, chosen)),
       replace: true,

@@ -11,7 +11,7 @@ export const sandboxInView = (
   address: Sandbox | undefined,
 ): Sandbox | undefined => {
   const ran = specId === undefined ? undefined : analyses.filter((a) => a.analysisSpecId === specId).at(-1)?.sandbox;
-  const kind = named !== AnalysisSandbox_Kind.Unspecified && named !== undefined ? named : ran;
+  const kind = [named, ran].find((k) => k !== undefined && k !== AnalysisSandbox_Kind.Unspecified);
   return kind ? SANDBOXES.find((s) => s.kind === kind)?.value : address;
 };
 

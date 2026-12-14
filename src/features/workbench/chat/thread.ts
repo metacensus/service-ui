@@ -15,7 +15,6 @@ export const SUGGESTIONS = [
 /** What the thread says while a member's message has no agent message after it. */
 export const PENDING = "The agent will answer here.";
 export const NOT_SENT = "Your message was not sent. Send it again.";
-/** The session opens in the spec's sandbox, which none is chosen for yet. */
 export const NO_SANDBOX = "Choose a sandbox in the chat's header, then send your message again.";
 export const NOT_READ = "The thread could not be read. Reload the page to try again.";
 /** A new exploration has no spec yet, so no conversation. */

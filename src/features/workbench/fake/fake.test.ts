@@ -125,8 +125,10 @@ describe("the Analysis fake", () => {
     expect(await api.listAnalysisMessages({ ...at, after: 2 })).toEqual([]);
 
     const spec = (await api.getAnalysisSpec(at))!;
-    const moved = api.updateAnalysisSpec({ ...at, ...spec, expectedRevision: spec.revision, sandbox: AnalysisSandbox_Kind.StatsR });
-    expect([(await failure(moved)).status, (await failure(moved)).failure?.code]).toEqual([409, "sandbox_changed"]);
+    for (const sandbox of [AnalysisSandbox_Kind.StatsR, AnalysisSandbox_Kind.Unspecified]) {
+      const moved = await failure(api.updateAnalysisSpec({ ...at, ...spec, expectedRevision: spec.revision, sandbox }));
+      expect([moved.status, moved.failure?.code]).toEqual([409, "sandbox_changed"]);
+    }
   });
 
   it("refuses a send to a spec naming no sandbox", async () => {

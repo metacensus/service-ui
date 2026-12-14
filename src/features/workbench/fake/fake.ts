@@ -54,9 +54,7 @@ const RUN_ROUTE = new RegExp(
  *  keeping the rules the contract states: a write at a stale revision is a 409
  *  `stale_revision`, an analysis from an unconfirmed revision a 409
  *  `unconfirmed`, and an update replaces the spec whole as a new revision.
- *  The run routes are reads. A send to a spec naming no sandbox is a 409
- *  `sandbox_required`, and once a spec has messages an update to another
- *  sandbox is a 409 `sandbox_changed`. A send lists the member's message at once, and
+ *  The run routes are reads. A send lists the member's message at once, and
  *  its `replies` on the read after it, as the agent's worker replies later. */
 export function createFake({ fixture = sampleFixture(), replies = [], unavailable = false }: FakeOptions = {}): Fake {
   const specs = [...fixture.specs];

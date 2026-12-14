@@ -19,5 +19,7 @@ describe("the sandbox in view", () => {
     expect(sandboxInView(AnalysisSandbox_Kind.Unspecified, analyses, "as1", "r")).toBe("r");
     expect(sandboxInView(AnalysisSandbox_Kind.Unspecified, analyses, undefined, "python")).toBe("python");
     expect(sandboxInView(AnalysisSandbox_Kind.Unspecified, analyses, "as1", undefined)).toBeUndefined();
+    const unnamed = analyses.map((a) => ({ ...a, sandbox: AnalysisSandbox_Kind.Unspecified }));
+    expect(sandboxInView(AnalysisSandbox_Kind.Unspecified, unnamed, "as2", "r")).toBe("r");
   });
 });
