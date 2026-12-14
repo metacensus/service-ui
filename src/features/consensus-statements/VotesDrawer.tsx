@@ -1,4 +1,4 @@
-import formatIsoDate from "@/functions/formatIsoDate";
+import { formatDateTime } from "@/lib/date";
 import { useUsers } from "@/features/members";
 import { sameEntityId } from "@/lib/entityId";
 import type { UserRecord, VoteRecord } from "@metacensus/library-api";
@@ -34,7 +34,7 @@ export function VoteList({ statement, votes, users }: VoteListProps) {
             {excerpt && <q className="text-sm italic">{excerpt}</q>}
             {vote.recorded && (
               <span className="text-xs text-mc-ink-secondary">
-                {formatIsoDate(vote.recorded)}
+                {formatDateTime(vote.recorded)}
               </span>
             )}
           </li>

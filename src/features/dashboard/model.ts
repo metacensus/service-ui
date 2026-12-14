@@ -1,19 +1,23 @@
+import { Prop_Type } from "@metacensus/library-api";
+
 export type TopicRef = { id: string; name: string };
 
 export type TopicRow = TopicRef & {
-  /** Props waiting on the member's vote. */
+  /** Statements waiting on the member's vote. */
   awaiting: number | undefined;
   /** When the member joined the topic. */
   joined: string | undefined;
 };
 
-/** The topic's live props the member has no vote on. */
+/** The topic's live statements the member has no vote on. */
 export const awaitingVote = (
-  props: readonly { id: string; removal?: unknown }[],
+  props: readonly { id: string; type: Prop_Type; removal?: unknown }[],
   myVotes: readonly { propId: string; removal?: unknown }[]
 ): number => {
   const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.propId));
-  return props.filter((prop) => !prop.removal && !voted.has(prop.id)).length;
+  return props.filter(
+    (prop) => prop.type === Prop_Type.Statement && !prop.removal && !voted.has(prop.id)
+  ).length;
 };
 
 /** The stored ids are oldest first. */
