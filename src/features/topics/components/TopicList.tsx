@@ -61,19 +61,22 @@ export function TopicList({ topics, memberCounts, loading, filter, onFilterChang
   ];
 
   return (
-    <DataTable
-      label="Topics"
-      filterLabel="Search topics"
-      rows={topics}
-      columns={columns}
-      rowKey={(topic) => topic.id}
-      filter={filter}
-      onFilterChange={onFilterChange}
-      loading={loading}
-      empty={<EmptyState title="No topics yet">Create a topic to start a review.</EmptyState>}
-      onOpen={(topic) =>
-        void navigate({ to: "/topics/$topicId/topic-dashboard", params: { topicId: topic.id } })
-      }
-    />
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted-foreground">Search the topics by name or description.</p>
+      <DataTable
+        label="Topics"
+        filterLabel="Search topics"
+        rows={topics}
+        columns={columns}
+        rowKey={(topic) => topic.id}
+        filter={filter}
+        onFilterChange={onFilterChange}
+        loading={loading}
+        empty={<EmptyState title="No topics yet">Create a topic to start a review.</EmptyState>}
+        onOpen={(topic) =>
+          void navigate({ to: "/topics/$topicId/topic-dashboard", params: { topicId: topic.id } })
+        }
+      />
+    </div>
   );
 }
