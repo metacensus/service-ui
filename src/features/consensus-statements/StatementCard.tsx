@@ -80,7 +80,7 @@ type StatementCardProps = {
 export function StatementCard({ topicId, statement, author, votes: topicVotes, userId }: StatementCardProps) {
   const votes = {
     ...topicVotes,
-    data: topicVotes.data && votesOfProp(topicVotes.data, statement.id).filter((vote) => !vote.removal),
+    data: topicVotes.data && votesOfProp(topicVotes.data, statement.id),
   };
   const [voting, setVoting] = useState(false);
   const [viewing, setViewing] = useState(false);
