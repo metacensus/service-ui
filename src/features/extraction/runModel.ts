@@ -59,7 +59,7 @@ export function resultsIndex(paperIds: string[], papers: { id: string; publicati
 
 const titleOrder = new Intl.Collator(undefined, { numeric: true });
 
-/** The entries in the order the index's Title column shows them; the run's own order when no sort is chosen. */
+/** The entries in the order the index's Title column shows them, which is `DataTable`'s: its numeric collator, so the two must agree; the run's own order when no sort is chosen. */
 export function sortedEntries(entries: ResultsEntry[], sort: "ascending" | "descending" | undefined): ResultsEntry[] {
   if (!sort) return entries;
   const sign = sort === "descending" ? -1 : 1;

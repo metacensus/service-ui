@@ -13,6 +13,7 @@ test.use({
   tolerated: [
     `${api}/topic/t1/paper/missing`,
     `${api}/topic/t1/run`,
+    `${api}/topic/t1/protocol`,
     "/metacensus/demo/review-seed/r1.json",
     "/metacensus/demo/review-seed/r2.json",
   ],
@@ -240,4 +241,22 @@ test("Extraction's section nav has no Results tab for a topic without runs", asy
   await page.goto("/topics/t1/topic-review/schema");
   await expect(page.getByRole("link", { name: "Schema" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Results" })).toHaveCount(0);
+});
+
+test("the flow nav's Extraction link lands on the results index", async ({ page }) => {
+  await stubPaper(page);
+  // The dashboard's extraction card reads the run's parts, which this spec leaves empty.
+  await page.route(`**${api}/topic/t1/run/**`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/run`, (route) =>
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] }] })),
+  );
+  await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
+    route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 0 }] })),
+  );
+  await page.route(new RegExp(`${api}/topic/t1/(prop|vote|member)(\\?.*)?$`), (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/protocol`, (route) => route.fulfill({ status: 404, body: "" }));
+  await page.goto("/topics/t1/topic-dashboard");
+  await page.getByRole("navigation", { name: "Topic stages" }).getByRole("link", { name: "Extraction" }).click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-extraction$/);
+  await expect(page.getByRole("heading", { name: "Papers with results" })).toBeVisible();
 });

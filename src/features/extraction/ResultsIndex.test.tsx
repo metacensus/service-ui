@@ -41,7 +41,7 @@ describe("ResultsIndex", () => {
     expect(html).toContain("B cohort");
   });
 
-  it("lets the Title header sort, and shows the order the URL holds", () => {
+  it("lets the Title header sort, unsorted by default", () => {
     read(entries);
     useRunParam.mockReturnValue(undefined);
     const html = renderToStaticMarkup(<ResultsIndex topicId="t1" />);
