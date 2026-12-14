@@ -30,7 +30,6 @@ export const memberGetQuery = (topicId: string, userId: string | undefined) =>
 
 export type TopicMember = Member & { user?: UserRecord; userPending?: boolean };
 
-/** Someone who joined, proposed or voted on a topic. */
 export type Contributor = Member & { member: boolean };
 
 /** The topic's members, then each other author of its standing props and votes, once each. */

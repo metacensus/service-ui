@@ -28,7 +28,7 @@ const contributorColumns: DataTableColumn<Contributor & TopicMember>[] = [
   },
 ];
 
-/** Everyone who joined, proposed or voted on a topic, and the admissions its members vote on. */
+/** A topic's contributors, and the admissions its members vote on. */
 export function MembersPage({ topicId }: { topicId: string }) {
   const { contributors, isPending, isError, refetch } = useContributors(topicId);
 
