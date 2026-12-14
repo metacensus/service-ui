@@ -37,7 +37,7 @@ export function VoteDialog({ open, onClose, ...form }: VoteDialogProps) {
     <Dialog
       open={open}
       onClose={onClose}
-      title={voteSubject(form.statement.type).title}
+      title={`Vote on ${voteSubject(form.statement.type).noun}`}
       busy={busy}
       className="m-auto w-[40rem]"
     >

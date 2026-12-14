@@ -222,12 +222,18 @@ describe("vote dialog subject", () => {
   });
 
   it.each([
-    [Prop_Type.PaperScreen, "Vote on the screening", "in the screening above"],
-    [Prop_Type.PaperEligible, "Vote on the eligibility assessment", "in the eligibility assessment above"],
-  ])("words a %s prop as itself, with no statement", (type, title, help) => {
+    [Prop_Type.PaperScreen, "Vote on the screening", "in the screening above", "The paper does not pass the screening."],
+    [
+      Prop_Type.PaperEligible,
+      "Vote on the eligibility assessment",
+      "in the eligibility assessment above",
+      "The paper does not pass the eligibility assessment.",
+    ],
+  ])("words a %s prop as itself, with no statement", (type, title, help, against) => {
     const html = render(prop("p1", type, "2026-01-01"));
     expect(html).toContain(title);
     expect(html).toContain(help);
+    expect(html).toContain(against);
     expect(html).not.toMatch(/the statement/i);
   });
 });

@@ -10,26 +10,25 @@ type Choice = ComponentProps<typeof ChoiceCards<Position>>["options"][number] & 
   chip: NonNullable<ComponentProps<typeof Chip>["family"]>;
 };
 
-/** What a vote is on, in the words the dialog uses for each kind of prop; any other type reads as a statement. */
 export const voteSubject = (type: Prop_Type) => {
   switch (type) {
     case Prop_Type.PaperScreen:
       return {
-        title: "Vote on the screening",
         noun: "the screening",
         supports: "The paper passes the screening.",
+        opposes: "The paper does not pass the screening.",
       };
     case Prop_Type.PaperEligible:
       return {
-        title: "Vote on the eligibility assessment",
         noun: "the eligibility assessment",
         supports: "The paper passes the eligibility assessment.",
+        opposes: "The paper does not pass the eligibility assessment.",
       };
     default:
       return {
-        title: "Vote on the statement",
         noun: "the statement",
         supports: "The evidence supports the statement.",
+        opposes: "The evidence does not support it as written.",
       };
   }
 };
@@ -45,7 +44,7 @@ export const POSITIONS = [
   {
     value: Vote_Position.Against,
     label: "Against",
-    description: "The evidence does not support it as written.",
+    description: voteSubject(Prop_Type.Statement).opposes,
     tone: "problem",
     chip: "red",
   },
@@ -58,12 +57,13 @@ export const POSITIONS = [
   },
 ] as const satisfies readonly Choice[];
 
-/** The positions as a voter on this kind of prop reads them. */
 export const positionsFor = (type: Prop_Type) =>
   POSITIONS.map((choice) =>
     choice.value === Vote_Position.For
       ? { ...choice, description: voteSubject(type).supports }
-      : choice
+      : choice.value === Vote_Position.Against
+        ? { ...choice, description: voteSubject(type).opposes }
+        : choice
   );
 
 export const positionOf = (position: Vote_Position) =>
