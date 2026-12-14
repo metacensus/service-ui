@@ -2,6 +2,7 @@ import {
   ApiError,
   Identifier_Scheme,
   PublicationVersion_Stage as Stage,
+  type PublicationFileRecord,
   type PublicationVersion,
 } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,7 +20,7 @@ const client = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: client, is4xx: () => false }));
 
-import { type FileRecord, fileSource, filesQuery, uploadError, uploadFile, versionsQuery } from "./files";
+import { fileSource, filesQuery, uploadError, uploadFile, versionsQuery } from "./files";
 import { Versions } from "./Versions";
 
 const versions: PublicationVersion[] = [
@@ -32,7 +33,7 @@ const versions: PublicationVersion[] = [
     published: "2020 Dec 1",
   },
 ];
-const files: FileRecord[] = [
+const files: PublicationFileRecord[] = [
   { id: "f1", recorded: "2026-01-02T00:00:00Z", publicationVersionId: "v1", sha256: "ab" },
   {
     id: "f2",
@@ -87,6 +88,21 @@ describe("the versions section", () => {
     expect(markup).toContain("Version of record");
     expect(markup).not.toContain("Upload a file");
     expect(markup).not.toContain("Open the file");
+  });
+
+  it.each([
+    ["a 503", new ApiError("GET", "/publication/pub1/file", 503, "")],
+    ["a network error", new TypeError("Failed to fetch")],
+  ])("says the files could not be loaded on %s, not that they are unavailable", async (_, error) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
+    queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
+    client.listPublicationFiles.mockRejectedValue(error);
+    await queryClient.prefetchQuery({ ...filesQuery("pub1"), retry: false });
+
+    const markup = render(queryClient);
+
+    expect(markup).toContain("The files could not be loaded.");
+    expect(markup).not.toContain("not available yet");
   });
 
   it("says when the publication has no versions", () => {
@@ -149,8 +165,8 @@ describe("uploadError", () => {
     );
   });
 
-  it("falls back to the signed write's reason", () => {
-    expect(uploadError(failed(500))).toContain("The file was not uploaded:");
+  it.each([500, 503])("falls back to the signed write's reason on a %i", (status) => {
+    expect(uploadError(failed(status))).toContain("The file was not uploaded:");
   });
 });
 

@@ -30,6 +30,10 @@ const SCHEME_LABELS: Record<Identifier_Scheme, string> = {
 export const identifiersLine = (identifiers: Identifier[]): string =>
   identifiers.map(({ scheme, value }) => `${SCHEME_LABELS[scheme]} ${value}`.trim()).join(" · ");
 
+/** A work's PMID, as its identifiers hold it. */
+export const pmidOf = ({ identifiers }: Pick<Publication, "identifiers">): string | undefined =>
+  identifiers.find(({ scheme }) => scheme === Identifier_Scheme.Pmid)?.value;
+
 /** The identifier a work is resolved and keyed by: its PMID, else its DOI. */
 export const identifierOf = ({ identifiers }: Publication): Identifier | undefined =>
   identifiers.find(({ scheme }) => scheme === Identifier_Scheme.Pmid) ??
