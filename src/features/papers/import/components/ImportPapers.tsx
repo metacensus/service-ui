@@ -1,4 +1,5 @@
 import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
 import type { Author } from "@metacensus/library-api";
 import {
   Button,
@@ -105,6 +106,7 @@ type ImportPapersProps = {
 export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const canSign = useCanSign();
 
   const [field, setField] = useState<TermField>("all");
   const [text, setText] = useState("");
@@ -149,6 +151,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
         if ((await importHit(topicId, hit)) === "added") added += 1;
         state = { ...state, done: state.done + 1 };
       } catch (error) {
+        recheckSigning(error);
         failed.push(hitKey(hit));
         state = {
           ...state,
@@ -330,7 +333,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             <div>
               <Button
                 onClick={() => void addSelected()}
-                disabled={selected.length === 0 || importing}
+                disabled={selected.length === 0 || importing || !canSign}
               >
                 {selected.length > 0
                   ? `Add ${selected.length} selected`
