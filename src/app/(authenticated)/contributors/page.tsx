@@ -7,9 +7,11 @@ import {
 } from "@metacensus/library-ui";
 import type { UserRecord } from "@metacensus/library-api";
 
+const UNNAMED = "Unnamed contributor";
+
 const columns: DataTableColumn<UserRecord>[] = [
-  { key: "name", header: "Name", sortable: true },
-  { key: "email", header: "Email", sortable: true },
+  // A user's email is theirs to share: the page names them and never shows it.
+  { key: "name", header: "Name", value: (user) => user.name || UNNAMED, sortable: true },
   { key: "country", header: "Country", sortable: true, facet: true },
 ];
 
