@@ -57,6 +57,8 @@ export type StudiesViewProps = {
   notPoolable: AnalysisNotPoolable_Reason[];
   confirmation: AnalysisConfirmation | undefined;
   rows: StudyRow[];
+  /** Every agent choice inside the list: study rows, overlaps and variants. */
+  choices: number;
   name: (paperId: string) => string;
   run: Run | undefined;
   results: ReadonlyMap<string, Result>;
@@ -131,10 +133,9 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
 
 /** The list and its confirmation, from what has been read. */
 export function StudiesView(view: StudiesViewProps) {
-  const { inclusion, rows, name, confirmation, folded } = view;
+  const { inclusion, rows, name, confirmation, folded, choices } = view;
   const poolable = view.notPoolable.length === 0;
   const used = rows.filter((row) => row.state === "used");
-  const choices = agentChoices(rows);
 
   const columns: DataTableColumn<StudyRow>[] = [
     {
@@ -156,7 +157,7 @@ export function StudiesView(view: StudiesViewProps) {
         </span>
       ),
     },
-    { key: "estimate", header: "Estimate (95% CI)", value: (row) => estimateText(standing(row)) },
+    { key: "estimate", header: "Estimate (interval)", value: (row) => estimateText(standing(row)) },
     { key: "n", header: "n", value: (row) => nText(standing(row)) },
     {
       key: "value",
@@ -271,7 +272,6 @@ const Unsaved = () => (
 const Saved = ({ latest, view, spec, proposed, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
   const queryClient = useQueryClient();
   const self = useSelf();
-  const [held, setHeld] = useState<AnalysisConfirmation>();
   const [reopened, setReopened] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<StudiesViewProps["message"]>();
@@ -279,13 +279,16 @@ const Saved = ({ latest, view, spec, proposed, source, footer }: StudiesProps & 
   const inclusion = latest.preview?.inclusion;
   const known = { comparability: latest.comparability, inclusion };
   const ids = studyRows(view.content.comparability, known, new Map(), proposed).map((row) => row.paperId);
-  const data = useStudyData(latest.topicId, view.content.selection?.runId, ids);
+  const data = useStudyData(latest.topicId, view.content.selection?.runId, ids, latest.selection?.schemaVersion);
   if (!inclusion) return <Unsaved />;
 
   const rows = studyRows(view.content.comparability, known, data.results, proposed);
-  const confirmation = latest.confirmation ?? (held?.revision === latest.revision ? held : undefined);
+  const confirmation = latest.confirmation;
   const exclusions = latest.comparability?.exclusions ?? [];
-  const write = (next: AnalysisComparability_Exclusion[]) => void spec.write({ comparability: { exclusions: next } });
+  const write = (next: AnalysisComparability_Exclusion[]) => {
+    setMessage(undefined);
+    void spec.write({ comparability: { exclusions: next } });
+  };
 
   const confirm = async () => {
     setConfirming(true);
@@ -294,7 +297,6 @@ const Saved = ({ latest, view, spec, proposed, source, footer }: StudiesProps & 
     try {
       const outcome = await confirmRevision(apiClient.unsigned, latest);
       if (outcome.kind === "confirmed") {
-        setHeld(outcome.confirmation);
         setReopened(false);
         queryClient.setQueryData(key, { ...latest, confirmation: outcome.confirmation });
       } else {
@@ -314,6 +316,7 @@ const Saved = ({ latest, view, spec, proposed, source, footer }: StudiesProps & 
       notPoolable={latest.preview?.notPoolable ?? []}
       confirmation={confirmation}
       rows={rows}
+      choices={agentChoices(rows, view.content.comparability)}
       name={data.name}
       run={data.run}
       results={data.results}

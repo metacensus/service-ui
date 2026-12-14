@@ -8,6 +8,7 @@ import {
   type Result,
   type ResultRow,
 } from "@metacensus/library-api";
+import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { FixtureBuilder, RECORDED, RUN, type Fixture } from "../fake/fixtures";
 
 export const SPEC = "as-studies";
@@ -55,41 +56,38 @@ const result = (paperId: string, rows: ResultRow[]): Result => ({
   rows,
 });
 
-const FIELDS = ["outcome", "estimate", "estimate_derived", "ci_lower", "ci_upper", "n", "log_ratio", "se"];
+const FIELDS = [RESULT_FIELDS.measureType, RESULT_FIELDS.estimate, RESULT_FIELDS.ciLower, RESULT_FIELDS.ciUpper, RESULT_FIELDS.total];
+
+const type = () => ({ field: RESULT_FIELDS.measureType, values: [{ kind: Value_Kind.Text, text: "odds_ratio", number: "", flag: false, missing: "" }], evidenceKeys: [] });
+const effect = (estimate: string, lower: string, upper: string, n: string, evidence: string[] = []): ResultRow["cells"] => [
+  type(),
+  cell(RESULT_FIELDS.estimate, estimate, evidence),
+  cell(RESULT_FIELDS.ciLower, lower),
+  cell(RESULT_FIELDS.ciUpper, upper),
+  cell(RESULT_FIELDS.total, n),
+];
 
 /** A topic whose spec `as-studies` keeps five papers' rows: p1's two rows with
- *  one standing for it by the agent, p2 a derived estimate chosen by the
- *  member, p3 left out by the agent, p4 with no usable effect, and p5 used. */
+ *  one standing for it by the agent, p2 chosen by the member, p3 left out by the agent, p4 with no usable effect, and p5 used. The agent also decided a variant and the overlap of p3. */
 export const studiesFixture = (): Fixture => {
   const built = new FixtureBuilder()
     .run(RUN, { name: "PLUGS2 run 1", papers: { p1: 2, p2: 1, p3: 1, p4: 1, p5: 1 }, fields: FIELDS })
     .spec(SPEC, { question: "Does the variant raise toxicity?" })
     .build();
   const results = [
-    result("p1", [
-      row("p1-0", [cell("estimate", "1.8", ["q1"]), cell("ci_lower", "1.1"), cell("ci_upper", "2.9"), cell("n", "120")]),
-      row("p1-1", [cell("estimate", "1.2"), cell("ci_lower", "0.7"), cell("ci_upper", "2.0"), cell("n", "40")]),
-    ]),
-    result("p2", [
-      row("p2-0", [
-        cell("estimate_derived", "2.1"),
-        cell("ci_lower", "1.2"),
-        cell("ci_upper", "3.7"),
-        cell("n", "85"),
-        cell("log_ratio", "0.742"),
-        cell("se", "0.288"),
-      ]),
-    ]),
-    result("p3", [row("p3-0", [cell("estimate", "1.9"), cell("ci_lower", "1.0"), cell("ci_upper", "3.5"), cell("n", "118")])]),
+    result("p1", [row("p1-0", effect("1.8", "1.1", "2.9", "120", ["q1"])), row("p1-1", effect("1.2", "0.7", "2.0", "40"))]),
+    result("p2", [row("p2-0", effect("2.1", "1.2", "3.7", "85"))]),
+    result("p3", [row("p3-0", effect("1.9", "1.0", "3.5", "118"))]),
     result("p4", [row("p4-0", [cell("outcome", "0")])]),
-    result("p5", [row("p5-0", [cell("estimate", "1.5"), cell("ci_lower", "1.1"), cell("ci_upper", "2.0"), cell("n", "310")])]),
+    result("p5", [row("p5-0", effect("1.5", "1.1", "2.0", "310"))]),
   ];
   const [base] = built.specs as [AnalysisSpec];
   const spec: AnalysisSpec = {
     ...base!,
+    selection: { ...base!.selection!, schemaVersion: "s001" },
     comparability: {
-      variants: [],
-      overlaps: [],
+      variants: [{ name: "DPYD*2A", raw: ["DPYD*2A", "IVS14+1G>A"], why: "One variant under two spellings.", acts: [AGENT] }],
+      overlaps: [{ keptPaperId: "p2", droppedPaperId: "p3", why: "Same patients.", acts: [AGENT] }],
       studies: [
         { paperId: "p1", rowId: "p1-0", why: "The larger of the paper's two rows.", acts: [AGENT] },
         { paperId: "p2", rowId: "p2-0", why: "", acts: [MEMBER] },
@@ -112,14 +110,13 @@ export const studiesFixture = (): Fixture => {
       notPoolable: [],
     },
   };
-  const modes: Record<string, string> = { estimate_derived: "computed" };
   const runs = built.runs.map((run) => ({
     ...run,
     frames: run.frames.map((frame) => ({
       ...frame,
       entities: frame.entities.map((entity) => ({
         ...entity,
-        fields: entity.fields.map((field) => ({ ...field, mode: modes[field.name] ?? "stated" })),
+        fields: entity.fields.map((field) => ({ ...field, mode: "stated" })),
       })),
     })),
   }));

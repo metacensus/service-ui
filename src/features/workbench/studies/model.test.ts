@@ -3,16 +3,15 @@ import { describe, expect, it } from "vitest";
 import { AGENT, MEMBER, SPEC, studiesFixture } from "./fixtures";
 import {
   agentChoices,
-  cellOf,
   estimateText,
   isAgentAct,
   leaveOut,
   nText,
+  obtained,
   putBack,
   reportedOrDerived,
   standing,
   studyRows,
-  FIELD_NAMES,
 } from "./model";
 
 const fixture = studiesFixture();
@@ -44,23 +43,42 @@ describe("the study rows", () => {
     expect(row("p1")).toMatchObject({ agent: true, why: "The larger of the paper's two rows." });
     expect(row("p3")).toMatchObject({ agent: true });
     expect(row("p2").agent).toBe(false);
-    expect(agentChoices(rows)).toBe(2);
+    expect(agentChoices(rows, spec.comparability)).toBe(4);
     expect(isAgentAct(MEMBER)).toBe(false);
     expect(isAgentAct(AGENT)).toBe(true);
   });
 
   it("reads the estimate, interval and n from the standing row's cells, and the dash where there is none", () => {
-    expect(estimateText(standing(row("p1")))).toBe("1.8 (1.1–2.9)");
+    expect(estimateText(standing(row("p1")))).toBe("1.8 (95% CI 1.1–2.9)");
     expect(nText(standing(row("p1")))).toBe("120");
     expect(estimateText(standing(row("p4")))).toBe("—");
     expect(nText(standing(row("p4")))).toBe("—");
   });
 
   it("reads reported or derived from the estimate field's mode", () => {
-    expect(reportedOrDerived(run, standing(row("p1")))).toBe("Reported");
-    expect(reportedOrDerived(run, standing(row("p2")))).toBe("Derived");
-    expect(reportedOrDerived(run, standing(row("p4")))).toBeUndefined();
-    expect(cellOf(standing(row("p2")), FIELD_NAMES.logRatio)?.values[0]?.number).toBe("0.742");
+    expect(reportedOrDerived(run, standing(row("p1")), "s001")).toBe("Reported");
+    expect(reportedOrDerived(run, standing(row("p4")), "s001")).toBeUndefined();
+    const computed = {
+      ...run!,
+      frames: run!.frames.map((f) => ({
+        ...f,
+        entities: f.entities.map((e) => ({ ...e, fields: e.fields.map((field) => ({ ...field, mode: "computed" })) })),
+      })),
+    };
+    expect(reportedOrDerived(computed, standing(row("p2")), "s001")).toBe("Derived");
+    expect(reportedOrDerived(computed, standing(row("p2")), "other")).toBe("Reported");
+  });
+
+  it("labels a Bayesian interval as an HPD interval", () => {
+    const bayes = structuredClone(standing(row("p1"))!);
+    bayes.cells[0]!.values[0]!.text = "bayesian_posterior_odds_ratio";
+    expect(estimateText(bayes)).toBe("1.8 (HPD interval 1.1–2.9)");
+  });
+
+  it("describes how a field is obtained only from the frame of the result's version", () => {
+    expect(obtained(run, "effect_size", "s001")).toBe("Printed in the paper");
+    expect(obtained(run, "effect_size", "other")).toBe("");
+    expect(obtained(run, "no_such_field", "s001")).toBe("");
   });
 
   it("lists the row standing for a study and each candidate not used with its reason", () => {

@@ -33,8 +33,7 @@ test("the list counts what the revision keeps and draws a row per study, flaggin
   await expect(studies.getByText("Not confirmed", { exact: true })).toBeVisible();
   const table = studies.getByRole("grid", { name: "Studies" });
   await expect(table.getByRole("row")).toHaveCount(6);
-  await expect(table.getByText("1.8 (1.1–2.9)")).toBeVisible();
-  await expect(table.getByText("Derived")).toBeVisible();
+  await expect(table.getByText("1.8 (95% CI 1.1–2.9)")).toBeVisible();
   await expect(table.getByText("Reports the same patients as the second study.")).toBeVisible();
   await expect(studies.getByRole("img", { name: "Agent's choice" })).toHaveCount(2);
   await expect(studies.getByText("The larger of the paper's two rows.")).toBeVisible();
@@ -49,8 +48,8 @@ test("a row expands in place to its candidate rows, the values as printed and th
   await expect(band.getByText("Not used: Another row stands for its study")).toBeVisible();
   await expect(band.getByText("Printed in the paper").first()).toBeVisible();
   await expect(band.getByText("The odds ratio was 1.8", { exact: false })).toBeVisible();
-  const row = (await studies.getByRole("row", { name: new RegExp(TITLES.p1) }).boundingBox())!;
-  expect(row.height).toBeGreaterThan(150);
+  const table = (await studies.getByRole("grid", { name: "Studies" }).boundingBox())!;
+  expect((await band.boundingBox())!.width).toBeGreaterThan(table.width - 60);
 
   await studies.getByRole("button", { name: `Collapse ${TITLES.p1}` }).click();
   await expect(band).toHaveCount(0);
@@ -71,7 +70,7 @@ test("Leave out writes an exclusion as a new revision, and Put back removes it",
 test("confirming folds the list to one line of names that reopens it", async ({ page }) => {
   const { studies } = await open(page);
 
-  await expect(studies.getByText("You agree these rows stand for each study. 2 agent choices inside.")).toBeVisible();
+  await expect(studies.getByText("You agree these rows stand for each study. 4 agent choices inside.")).toBeVisible();
   await studies.getByRole("button", { name: "Confirm 3 studies as inputs" }).click();
 
   await expect(studies.getByText("confirmed · rev 1")).toBeVisible();

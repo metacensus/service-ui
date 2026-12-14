@@ -15,20 +15,8 @@ import {
   type Run,
   type Value,
 } from "@metacensus/library-api";
+import { intervalLabel, RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { changeOf, type Proposed } from "../shell/section";
-
-/** The fields a study's numbers are read from. The contract does not name a
- *  run's fields, so a row's estimate, interval, n, log ratio and standard error
- *  are the cells of these names, the first present; a row holding none shows
- *  a dash, and its expansion lists every cell it does hold. */
-export const FIELD_NAMES = {
-  estimate: ["estimate", "estimate_derived", "effect", "odds_ratio", "risk_ratio"],
-  lower: ["ci_lower", "ci95_lower", "lower"],
-  upper: ["ci_upper", "ci95_upper", "upper"],
-  n: ["n", "n_total", "sample_size"],
-  logRatio: ["log_ratio", "log_or", "log_rr"],
-  standardError: ["se", "se_log_ratio", "standard_error"],
-} as const;
 
 export type StudyState = "used" | "left out" | "not used";
 
@@ -137,8 +125,11 @@ export function studyRows(
   });
 }
 
-/** The agent's choices inside the list: rows whose standing or exclusion an agent made. */
-export const agentChoices = (rows: readonly StudyRow[]) => rows.filter((row) => row.agent).length;
+/** The agent's choices inside the list: the rows whose standing or exclusion an agent made, and each variant and overlap an agent decided. */
+export const agentChoices = (rows: readonly StudyRow[], comparability: AnalysisComparability | undefined) =>
+  rows.filter((row) => row.agent).length +
+  (comparability?.variants ?? []).filter((variant) => byAgent(variant.acts)).length +
+  (comparability?.overlaps ?? []).filter((overlap) => byAgent(overlap.acts)).length;
 
 /** The exclusions with the paper's added, by the member `userId`. */
 export function leaveOut(
@@ -189,33 +180,37 @@ export function printed(value: Value): string {
 export const printedCell = (cell: ResultCell | undefined) =>
   cell ? cell.values.map(printed).filter(Boolean).join(", ") : "";
 
-/** How a field's values come to be, in words, from the run's frame. */
-export function obtained(run: Run | undefined, field: string, schemaVersion?: string): string {
-  const frame = run?.frames.find((f) => f.version === schemaVersion) ?? run?.frames.at(-1);
+/** How a field's values come to be, in words, from the frame of the result's schema version; empty where the frame or its mode is not known. */
+export function obtained(run: Run | undefined, field: string, schemaVersion: string | undefined): string {
+  const frame = run?.frames.find((f) => f.version === schemaVersion);
   const found = frame?.entities.flatMap((entity) => entity.fields).find((f) => f.name === field);
   if (!found) return "";
   if (found.computed || found.mode === "computed") return "Derived by a rule";
   if (found.mode === "read") return "Read from the paper's words";
   if (found.mode === "stated") return "Printed in the paper";
-  return "Chosen by the extractor";
+  if (found.mode === "free") return "Chosen by the extractor";
+  return "";
 }
 
 /** Whether a row's estimate is as the paper reports it or derived from other values. */
-export function reportedOrDerived(run: Run | undefined, row: ResultRow | undefined, schemaVersion?: string): "Reported" | "Derived" | undefined {
-  const cell = cellOf(row, FIELD_NAMES.estimate);
-  if (!cell) return undefined;
-  return obtained(run, cell.field, schemaVersion) === "Derived by a rule" ? "Derived" : "Reported";
+export function reportedOrDerived(run: Run | undefined, row: ResultRow | undefined, schemaVersion: string | undefined): "Reported" | "Derived" | undefined {
+  if (!cellOf(row, [RESULT_FIELDS.estimate])) return undefined;
+  return obtained(run, RESULT_FIELDS.estimate, schemaVersion) === "Derived by a rule" ? "Derived" : "Reported";
 }
 
-/** "1.8 (1.1–2.9)": the estimate and its 95% interval, as printed; a dash where a row holds neither. */
+const idOf = (cell: ResultCell | undefined) => cell?.values[0]?.term?.id || cell?.values[0]?.text || "";
+
+/** "1.8 (95% CI 1.1–2.9)": the estimate and its interval, as printed, labelled for the measure; a dash where a row holds no estimate. */
 export function estimateText(row: ResultRow | undefined): string {
-  const estimate = printedCell(cellOf(row, FIELD_NAMES.estimate));
+  const estimate = printedCell(cellOf(row, [RESULT_FIELDS.estimate]));
   if (!estimate) return "—";
-  const [lower, upper] = [FIELD_NAMES.lower, FIELD_NAMES.upper].map((names) => printedCell(cellOf(row, names)));
-  return lower && upper ? `${estimate} (${lower}–${upper})` : estimate;
+  const lower = printedCell(cellOf(row, [RESULT_FIELDS.ciLower]));
+  const upper = printedCell(cellOf(row, [RESULT_FIELDS.ciUpper]));
+  const label = intervalLabel(idOf(cellOf(row, [RESULT_FIELDS.measureType])));
+  return lower && upper ? `${estimate} (${label} ${lower}–${upper})` : estimate;
 }
 
-export const nText = (row: ResultRow | undefined) => printedCell(cellOf(row, FIELD_NAMES.n)) || "—";
+export const nText = (row: ResultRow | undefined) => printedCell(cellOf(row, [RESULT_FIELDS.total])) || "—";
 
 /** The row standing for the study, which the table's numbers are read from. */
 export const standing = (row: StudyRow): ResultRow | undefined => row.candidates.find((c) => c.used)?.row ?? row.candidates[0]?.row;

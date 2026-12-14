@@ -15,6 +15,7 @@ const props = (over: Partial<StudiesViewProps> = {}): StudiesViewProps => ({
   notPoolable: [],
   confirmation: undefined,
   rows: studyRows(spec.comparability, known, results),
+  choices: 4,
   name: (id) => TITLES[id] ?? id,
   run: fixture.runs[0],
   results,
@@ -45,8 +46,7 @@ describe("the studies list", () => {
   it("draws a row per study with its estimate, n, value and state, and a left-out study's reason", () => {
     const html = markup();
     for (const title of Object.values(TITLES)) expect(html).toContain(title);
-    expect(html).toContain("1.8 (1.1–2.9)");
-    expect(html).toContain("Derived");
+    expect(html).toContain("1.8 (95% CI 1.1–2.9)");
     expect(html).toContain("Reported");
     expect(html).toContain("Reports the same patients as the second study.");
     expect(html).toContain("It holds no effect with its interval or counts");
@@ -67,22 +67,20 @@ describe("the studies list", () => {
   });
 
   it("expands a row to its candidate rows, the values as printed, how obtained and the quote", () => {
-    const html = markup({ defaultExpanded: ["p1", "p2"] });
+    const html = markup({ defaultExpanded: ["p1"] });
     expect(html).toContain("Data drawn from Nadir toxicity after fluorouracil");
     expect(html).toContain("Used");
     expect(html).toContain("Not used: Another row stands for its study");
     expect(html).toContain("row p1-1");
     expect(html).toContain("Printed in the paper");
     expect(html).toContain("The odds ratio was 1.8 (95% CI 1.1 to 2.9) among 120 patients.");
-    expect(html).toContain("log ratio");
-    expect(html).toContain("0.742");
-    expect(html).toContain("Derived by a rule");
+    expect(html).toContain("effect size ci lower");
   });
 
   it("draws a source through the slot where one is given, and plain where it is not", () => {
     const source = vi.fn(({ children }) => <span data-source>{children}</span>);
     const html = markup({ defaultExpanded: ["p1"], source });
-    expect(source).toHaveBeenCalledWith(expect.objectContaining({ reference: "p1-0/estimate" }));
+    expect(source).toHaveBeenCalledWith(expect.objectContaining({ reference: "p1-0/effect_size" }));
     expect(html).toContain("data-source");
     expect(markup({ defaultExpanded: ["p1"] })).not.toContain("data-source");
   });
@@ -99,7 +97,7 @@ describe("the studies list", () => {
   it("closes with the confirmation and its agreement, counting the agent's choices", () => {
     const html = markup();
     expect(html).toContain("Confirm 3 studies as inputs");
-    expect(html).toContain("You agree these rows stand for each study. 2 agent choices inside.");
+    expect(html).toContain("You agree these rows stand for each study. 4 agent choices inside.");
   });
 
   it("once confirmed, reads confirmed with its revision and folds to one line of the used studies' names", () => {
