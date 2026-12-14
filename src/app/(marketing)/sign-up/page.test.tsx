@@ -20,8 +20,6 @@ vi.mock("@/lib/passkeySigner", () => ({ passkeySigner: vi.fn(), signWith: vi.fn(
 const fetchMock = vi.fn<typeof fetch>(
   async () => new Response(JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }))
 );
-vi.stubGlobal("fetch", fetchMock);
-
 const input = {
   name: "Ada",
   email: "ada@example.com",
@@ -35,6 +33,7 @@ const registered: Passkey = { credentialId: new ArrayBuffer(1), publicKey: "regi
 const signer = vi.fn(async () => ({}) as Awaited<ReturnType<typeof passkeySigner>>);
 
 beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
   vi.resetAllMocks();
   vi.mocked(registerPasskey).mockResolvedValue(registered);
   vi.mocked(signWith).mockReturnValue(signer);
