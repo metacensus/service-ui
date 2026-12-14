@@ -1,5 +1,7 @@
 import "@/features/pdf-reader";
+import { isMember, useTopicMembers } from "@/features/members";
 import { identifiersLine } from "@/features/papers";
+import { useSelf } from "@/hooks/useGetUserId";
 import { formatDateTime } from "@/lib/date";
 import type { PublicationFileRecord } from "@metacensus/library-api";
 import {
@@ -23,12 +25,16 @@ import {
 } from "./files";
 import { Upload } from "./Upload";
 
-const uploaded = (file: PublicationFileRecord) =>
-  file.recorded ? `uploaded ${formatDateTime(file.recorded)}` : "uploaded";
+/** A file's label: the contract carries no file name, so each is a PDF, then its date. */
+const fileLabel = (file: PublicationFileRecord) =>
+  file.recorded ? `PDF · ${formatDateTime(file.recorded)}` : "PDF";
 
 /** A publication's versions, the files of each, a reader for the one opened, and the upload of another. */
-export function Versions({ publicationId }: { publicationId: string }) {
+export function Versions({ topicId, publicationId }: { topicId: string; publicationId: string }) {
   const heading = useId();
+  const self = useSelf().data?.id;
+  const members = useTopicMembers(topicId).members;
+  const canUpload = !!self && !!members && isMember(members, self);
   const versions = useQuery(versionsQuery(publicationId));
   const files = useQuery(filesQuery(publicationId));
   const [opened, setOpened] = useState<PublicationFileRecord>();
@@ -81,7 +87,7 @@ export function Versions({ publicationId }: { publicationId: string }) {
                         <li key={file.id}>
                           {file.removal ? (
                             <span className="text-sm text-muted-foreground">
-                              A file {uploaded(file)}, since removed
+                              {fileLabel(file)}, since removed
                             </span>
                           ) : (
                             <Button
@@ -89,7 +95,7 @@ export function Versions({ publicationId }: { publicationId: string }) {
                               aria-pressed={opened?.id === file.id}
                               onClick={() => setOpened(file)}
                             >
-                              Open the file {uploaded(file)}
+                              {fileLabel(file)}
                             </Button>
                           )}
                         </li>
@@ -115,7 +121,7 @@ export function Versions({ publicationId }: { publicationId: string }) {
                 <PdfReader source={source} className="min-h-0 flex-1" />
               </div>
             )}
-            <Upload publicationId={publicationId} versions={versions.data} />
+            {canUpload && <Upload publicationId={publicationId} versions={versions.data} />}
           </>
         )
       )}
