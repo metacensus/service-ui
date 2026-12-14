@@ -148,6 +148,7 @@ const ReviewTaskView = ({
 
   const focus = subjectQuestion(open) ?? 0;
   const focusDetail = questionDetail(doc, detail, focus);
+  const focusValue = displayValue(detail.questions[focus].values[0].value);
 
   const taskState = combinedState(states);
 
@@ -248,7 +249,7 @@ const ReviewTaskView = ({
         >
           {`Should ${detail.questions[focus].field} = `}
           <SourceRef evidence={evidence} subject={questionSubject(focus)}>
-            {displayValue(detail.questions[focus].values[0].value)}
+            {focusValue}
           </SourceRef>
           ?
         </p>
@@ -258,7 +259,7 @@ const ReviewTaskView = ({
         <ReviewValueDetail
           evidence={evidence}
           subject={questionSubject(focus)}
-          value={displayValue(focusDetail.value)}
+          value={focusValue}
           derivation={focusDetail.derivation}
           reasoning={focusDetail.reasoning}
         />
