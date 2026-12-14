@@ -8,7 +8,7 @@ import {
   type UserList,
   type UserSigned,
 } from "@metacensus/library-api";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 
 const json = (body: unknown) => ({
   contentType: "application/json",
@@ -113,3 +113,35 @@ export const axe = (page: Page) =>
     "wcag21aa",
     "wcag22aa",
   ]);
+
+/** A write is signed, so signing up registers a passkey on this authenticator. */
+export async function registerPasskey(context: BrowserContext, page: Page) {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  return { cdp, authenticatorId };
+}
+
+/** Signs up through the form, ending on the dashboard with the session refreshing across document loads. */
+export async function signUp(page: Page) {
+  await page.goto("/sign-up");
+  await page.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
+  await page.getByLabel("Email").fill("ada@example.com");
+  await page.getByLabel("Country").selectOption("GB");
+  await page.getByLabel("Password", { exact: true }).fill("Correct-horse-9-battery");
+  await page.getByLabel("Re-enter password").fill("Correct-horse-9-battery");
+  await page.getByRole("button", { name: "Register" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.route(`**${api}/refresh`, (route) =>
+    route.fulfill(json({ token: "t", expiresIn: 900, refreshToken: "" }))
+  );
+}

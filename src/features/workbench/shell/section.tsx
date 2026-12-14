@@ -8,7 +8,7 @@ import type { SpecHandle } from "../spec/useSpec";
  *  added, removed or changed, keyed as `AnalysisSpec.Change.key` keys it (a
  *  filter's field, a step's `step`, a study's paper), so a section can mark the
  *  one row it changes. `Canvas` derives it from `view.proposed` against
- *  `spec.latest`, and passes it only while a proposal is previewed. */
+ *  `spec.latest` through `changesOf`, and passes it only while a proposal is previewed. */
 export type Proposed = readonly AnalysisSpec_Change[];
 
 /** The proposed change to one part, and for a part the spec holds many of, to the one with `key`. */
@@ -29,8 +29,8 @@ export type SectionChat = {
 
 /** Every section's props. A section renders `view`, the spec in view, and
  *  writes only through `spec`. The canvas passes `proposed` while a proposal
- *  is previewed, and `source` where sources open; a section draws its sourced
- *  values through `source` when it is given. */
+ *  is previewed. The source layer passes `source` once sources open; a
+ *  section draws its sourced values through it when it is given. */
 export type SectionProps = {
   topicId: string;
   view: SpecView;

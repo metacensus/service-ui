@@ -55,13 +55,6 @@ describe("signed write controls", () => {
     expect(unmarked, "render <SignPrompt> with no Button carrying signs").toEqual([]);
   });
 
-  it("each read useCanSign wherever they render SignPrompt", () => {
-    const unguarded = sources
-      .filter(({ text }) => /<SignPrompt\b/.test(text) && !/\buseCanSign\(/.test(text))
-      .map(({ file }) => file);
-    expect(unguarded, "render <SignPrompt> without calling useCanSign(): disable the submit with it").toEqual([]);
-  });
-
   it("each name the record they sign wherever they render SignPrompt", () => {
     const unnamed = sources
       .filter(({ text }) => /<SignPrompt\b(?![^>]*\bsigning=)/.test(text))

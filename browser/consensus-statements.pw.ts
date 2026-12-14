@@ -4,7 +4,7 @@ import {
   type PropList,
   type VoteList,
 } from "@metacensus/library-api";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true });
@@ -17,6 +17,24 @@ const props: PropList = {
   ],
 };
 const votes: VoteList = { items: [] };
+const stubStatements = async (page: Page, origin: string) => {
+  await page.route(`${origin}${api}/topic/t1/prop`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(props) })
+  );
+  await page.route(`${origin}${api}/topic/t1/vote*`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(votes) })
+  );
+};
+const user = { id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } };
+const stubMembers = async (page: Page, origin: string, items: { id: string }[]) => {
+  await page.route(`${origin}${api}/topic/t1/member`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items }) })
+  );
+  if (items.length > 0)
+    await page.route(`${origin}${api}/user/u1`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(user) })
+    );
+};
 
 /** Where `words` start within the element's text, in the viewport. */
 const startOf = (element: Locator, words: string) =>
@@ -30,12 +48,8 @@ const startOf = (element: Locator, words: string) =>
 
 test("a drag past the statement's edge highlights the words it selected, whatever the position", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
-  await page.route(`${origin}${api}/topic/t1/prop`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(props) })
-  );
-  await page.route(`${origin}${api}/topic/t1/vote*`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(votes) })
-  );
+  await stubStatements(page, origin);
+  await stubMembers(page, origin, [{ id: "u1" }]);
   await page.goto("/topics/t1/topic-consensus-statements");
   await page.getByRole("button", { name: "Vote", exact: true }).click();
 
@@ -63,4 +77,27 @@ test("a drag past the statement's edge highlights the words it selected, whateve
   await expect(forVote).toBeChecked();
 
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+const propose = (page: Page) => page.getByRole("button", { name: "Propose a statement", exact: true });
+const vote = (page: Page) => page.getByRole("button", { name: "Vote", exact: true });
+
+test("a non-member cannot propose a statement, and can vote", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  await stubStatements(page, origin);
+  await stubMembers(page, origin, []);
+  const read = page.waitForResponse(`${origin}${api}/topic/t1/member`);
+  await page.goto("/topics/t1/topic-consensus-statements");
+  await read;
+  await expect(vote(page)).toBeVisible();
+  await expect(propose(page)).toHaveCount(0);
+});
+
+test("a member can propose a statement, and can vote", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  await stubStatements(page, origin);
+  await stubMembers(page, origin, [{ id: "u1" }]);
+  await page.goto("/topics/t1/topic-consensus-statements");
+  await expect(propose(page)).toBeVisible();
+  await expect(vote(page)).toBeVisible();
 });
