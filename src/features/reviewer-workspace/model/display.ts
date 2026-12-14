@@ -40,14 +40,7 @@ export function rawLabelFor(
   field: string,
   presentation?: SchemaPresentation
 ): string | null {
-  const configured = presentation?.reported_value_fields;
-  // Backward compatibility for historical snapshots that predate the explicit
-  // map. Once a map is present it is authoritative, including its omissions.
-  const rawField = configured
-    ? configured[field]
-    : field.endsWith("_id")
-      ? `${field.slice(0, -"_id".length)}_raw`
-      : undefined;
+  const rawField = presentation?.reported_value_fields?.[field];
   if (!rawField) return null;
   const raw = row.fields[rawField] ?? row.identity[rawField];
   return raw == null ? null : String(raw);
