@@ -1,7 +1,9 @@
 "use client";
 
 import DataModeShell from "@/features/reviewer-workspace/components/DataModeShell";
+import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
+import { resolveRunId } from "@/features/reviewer-workspace/data/runResolver";
 import { useSearchParams } from "@/lib/next-navigation-compat";
 import {
   parseDataMode,
@@ -20,10 +22,16 @@ const TopicReviewData = ({ params }: Props) => {
     readLastDataMode(localStorage)
   );
 
+  const runId = resolveRunId(params.topicId);
+
   return (
     <div>
       <ReviewSubNav topicId={params.topicId} dataMode={mode} />
-      <DataModeShell topicId={params.topicId} mode={mode} />
+      {runId ? (
+        <DataModeShell topicId={params.topicId} runId={runId} mode={mode} />
+      ) : (
+        <NoExtraction topicId={params.topicId} />
+      )}
     </div>
   );
 };

@@ -12,6 +12,7 @@ import {
   reviewBackLabel,
 } from "@/features/reviewer-workspace/model/returnContext";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
+import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { fetchSchemaSummary } from "@/features/reviewer-workspace/data/snapshot";
@@ -121,7 +122,7 @@ const TopicReviewUnit = ({ params }: Props) => {
     </div>
   );
 
-  if (!runId) return message("No Comparanda extraction run is linked to this topic yet.");
+  if (!runId) return frame(<NoExtraction topicId={topicId} />, { back: false });
   if (indexQuery.isPending) return loading;
   if (indexQuery.isError) {
     return message("The review index could not be loaded, so this task can't be shown.", "error");
