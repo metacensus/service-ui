@@ -139,7 +139,7 @@ function ProposeScreening({ topicId, paper }: { topicId: string; paper: PaperRow
       </StatusLine>
       <div className="flex flex-col gap-2">
         <div>
-          <Button type="submit" disabled={propose.isPending || !canSign || !description.trim()}>
+          <Button signs type="submit" disabled={propose.isPending || !canSign || !description.trim()}>
             Propose
           </Button>
         </div>

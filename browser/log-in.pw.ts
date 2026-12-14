@@ -132,7 +132,9 @@ test.describe("a browser without the account's passkey", () => {
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
 
-  test("with no passkey at all, Continue read-only reaches the dashboard", async ({ page }) => {
+  test("with no passkey at all, Continue read-only reaches the dashboard, whose key control names the way out", async ({
+    page,
+  }) => {
     await authenticator(page);
     await logInAs(page, (await passkey()).kid);
 
@@ -140,6 +142,11 @@ test.describe("a browser without the account's passkey", () => {
 
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("button", { name: "Test User" })).toBeVisible();
+    const key = page.getByRole("button", { name: "No key on this device" });
+    await key.click();
+    await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText(passkeyReasons.unset);
+    await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText("choose Use a passkey");
+    expect((await axe(page).analyze()).violations).toEqual([]);
   });
 
   test("Log out ends the session and returns to the form", async ({ page }) => {

@@ -1,6 +1,6 @@
+import type { Question } from "@metacensus/library-api";
 import { EmptyState, SegmentedControl } from "@metacensus/library-ui";
 import { useState } from "react";
-import type { EvidenceQuestion } from "../model/evidenceQuestion";
 import QuestionsByCategory from "./QuestionsByCategory";
 import QuestionsByPerson from "./QuestionsByPerson";
 import QuestionsByStatus from "./QuestionsByStatus";
@@ -15,12 +15,13 @@ type View = (typeof VIEWS)[number]["value"];
 
 type Props = {
   topicId: string;
-  questions: readonly EvidenceQuestion[];
+  questions: readonly Question[];
   people: readonly Person[];
+  userId: string | undefined;
   initialView?: View;
 };
 
-const AllQuestions = ({ topicId, questions, people, initialView = "category" }: Props) => {
+const AllQuestions = ({ topicId, questions, people, userId, initialView = "category" }: Props) => {
   const [view, setView] = useState<View>(initialView);
   if (questions.length === 0) {
     return <EmptyState>No evidence questions yet.</EmptyState>;
@@ -28,8 +29,8 @@ const AllQuestions = ({ topicId, questions, people, initialView = "category" }: 
   return (
     <div className="mt-2 flex flex-col gap-4">
       <SegmentedControl label="Group questions" options={VIEWS} value={view} onChange={setView} />
-      {view === "category" && <QuestionsByCategory topicId={topicId} questions={questions} people={people} />}
-      {view === "status" && <QuestionsByStatus topicId={topicId} questions={questions} people={people} />}
+      {view === "category" && <QuestionsByCategory topicId={topicId} questions={questions} people={people} userId={userId} />}
+      {view === "status" && <QuestionsByStatus topicId={topicId} questions={questions} people={people} userId={userId} />}
       {view === "person" && <QuestionsByPerson topicId={topicId} questions={questions} people={people} />}
     </div>
   );
