@@ -40,6 +40,15 @@ const NO_COUNTS = (): Record<LayerGroup, Record<string, never>> => ({
 
 export function manifestOf(run: Run, results: ResultSummary[], papers: PaperRecord[]): Manifest {
   const title = new Map(papers.map((p) => [p.id, p.publication?.title || p.id]));
+  const publication = new Map(papers.map((p) => [p.id, p.publicationId]));
+  const file = new Map(run.papers.map((p) => [p.paperId, p.publicationFileId]));
+  const pdfOf = (paperId: string): string => {
+    const publicationId = publication.get(paperId);
+    const publicationFileId = file.get(paperId);
+    return publicationId && publicationFileId
+      ? apiClient.getPublicationFile({ publicationId, publicationFileId })
+      : "";
+  };
   return {
     run_id: run.id,
     domain: "",
@@ -48,21 +57,23 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
     blind: false,
     schema_version: results[0]?.schemaVersion ?? "",
     has_eval: false,
-    papers: results.map(
-      (r): PaperMeta => ({
+    papers: results.map((r): PaperMeta => {
+      const pdf = pdfOf(r.paperId);
+      return {
         paper_id: r.paperId,
         document_id: r.paperId,
         title: title.get(r.paperId) ?? r.paperId,
-        pdf: "",
+        pdf,
         page_count: 0,
         row_count: r.rows,
         abstained_count: 0,
         field_fill_rate: 0,
         certainty_counts: {},
         tier_counts: {},
-        pdf_available: false,
-      })
-    ),
+        pdf_available: pdf !== "",
+        publication_id: publication.get(r.paperId) || undefined,
+      };
+    }),
     tier_totals: {},
     gate: { blocking_total: 0, by_tier: {} },
     rect_stats: {},

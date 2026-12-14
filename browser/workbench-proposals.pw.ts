@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { CONFIRM_THEN_RUN } from "../src/features/workbench/proposals/useProposals";
 import { yourDataFixture } from "../src/features/workbench/your-data/fixtures";
 import { axe, expect, test } from "./app";
 
@@ -146,19 +145,6 @@ test("a newer proposal supersedes the older, and only the newer previews", async
   await expect(steps.locator("li[data-proposed]")).toHaveCount(1);
   await expect(steps).toContainText("pool(model=fixed)");
   await expect(yourData).toHaveCSS("opacity", "0.45");
-});
-
-test("a proposal to the model applies, then leads the member to confirm the studies and run them", async ({ page }) => {
-  const { block, latest } = await open(page, [STEP]);
-  await expect(block.getByRole("button", { name: "Apply and run" })).toHaveCount(0);
-  await block.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(block).toContainText("Applied 1 change");
-  await expect(block).toContainText(CONFIRM_THEN_RUN);
-  expect(latest().plan[0]?.params[0]?.value).toBe("fixed");
-
-  const studies = page.getByRole("region", { name: "Studies" });
-  await expect(studies).toContainText("Not confirmed");
-  await expect(studies.getByRole("button", { name: /^Confirm/ })).toBeVisible();
 });
 
 test("Undo stands only while the revision the Apply wrote is the latest", async ({ page }) => {

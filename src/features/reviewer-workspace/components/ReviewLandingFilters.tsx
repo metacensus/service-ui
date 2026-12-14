@@ -18,7 +18,8 @@ type ReviewLandingFiltersProps = {
   visibleCount: number;
   totalCount: number;
   onChange: (filters: ReviewTaskFilters) => void;
-  useWorkingSet: boolean;
+  /** Null when no API serves the working set: the toggle is not offered. */
+  useWorkingSet: boolean | null;
   onUseWorkingSet: (use: boolean) => void;
 };
 
@@ -67,15 +68,17 @@ const ReviewLandingFilters = ({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-        <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
-          <input
-            type="checkbox"
-            className="h-4 w-4"
-            checked={useWorkingSet}
-            onChange={(event) => onUseWorkingSet(event.target.checked)}
-          />
-          Use working set
-        </label>
+        {useWorkingSet !== null && (
+          <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={useWorkingSet}
+              onChange={(event) => onUseWorkingSet(event.target.checked)}
+            />
+            Use working set
+          </label>
+        )}
         <span>
           Showing {visibleCount.toLocaleString("en-US")}/
           {totalCount.toLocaleString("en-US")}

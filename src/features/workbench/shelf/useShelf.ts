@@ -18,6 +18,8 @@ export type ShelfState = {
   select: (id: string) => void;
   /** Puts a just-started analysis on the shelf; it comes into view once it ends. */
   add: (analysis: Analysis) => void;
+  /** How many results are compared at once. */
+  most: number;
   /** The ids ticked to compare, in the order they were ticked, the first `most` of them. */
   ticked: readonly string[];
   /** Ticks these ids; with fewer than two, closes any comparison. */
@@ -75,6 +77,7 @@ export function useShelf(topicId: string, analysisSpecId: string | undefined, mo
       setChosen(id);
       setComparing(false);
     },
+    most,
     ticked,
     setTicked: (ids) => {
       setTicked(ids);

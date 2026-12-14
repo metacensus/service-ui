@@ -20,6 +20,7 @@ import { useSearchParams } from "@/lib/next-navigation-compat";
 import {
   parseReviewOrigin,
   unitHrefWithOrigin,
+  withRun,
 } from "@/features/reviewer-workspace/model/returnContext";
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewWorkspaceMenu from "@/features/reviewer-workspace/components/ReviewWorkspaceMenu";
@@ -37,7 +38,7 @@ import {
   type ReviewTaskRow,
 } from "@/features/reviewer-workspace/model/reviewTasks";
 import type { ReviewTaskKind } from "@/features/reviewer-workspace/data/reviewIndex";
-import { useSelectedRun } from "@/features/extraction";
+import { useRunParam, useSelectedRun } from "@/features/extraction";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import {
@@ -57,7 +58,7 @@ const TopicReview = ({ params }: Props) => {
   const searchParams = useSearchParams();
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
   const [filters, setFilters] = useState(REVIEW_TASK_DEFAULT_FILTERS);
-  const [workingSetOn, setWorkingSetOn] = useReviewSessionFlag("useWorkingSet");
+  const [workingSetChosen, setWorkingSetOn] = useReviewSessionFlag("useWorkingSet");
   const [includeNonAmbiguous, setIncludeNonAmbiguous] =
     useReviewSessionFlag("includeNonAmbiguous");
   const [expansion, setExpansionValue] = useSessionValue(
@@ -70,10 +71,13 @@ const TopicReview = ({ params }: Props) => {
     open: boolean
   ) => setExpansionValue({ ...expansion, [part]: { ...expansion[part], [kind]: open } });
 
+  const runParam = useRunParam();
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const workingSet = useWorkingSet(topicId, runId);
+  // With no API serving the working set, Review covers every paper of the run.
+  const workingSetOn = workingSetChosen && !workingSet.unserved;
   const {
     actions,
     actionHistory,
@@ -127,7 +131,7 @@ const TopicReview = ({ params }: Props) => {
   const emptyWorkingSet = landing?.scope.emptyWorkingSet ?? false;
   const listedCount =
     landing?.sections.reduce((n, s) => n + s.ambiguous.length + s.confident.length, 0) ?? 0;
-  const taskHref = (row: ReviewTaskRow) => unitHrefWithOrigin(base, row.task.id, origin);
+  const taskHref = (row: ReviewTaskRow) => unitHrefWithOrigin(base, row.task.id, origin, runParam);
   const decided = useMemo(
     () => (landing ? decidedTaskHistory(landing.rows, actions, reviewSeed) : []),
     [landing, actions, reviewSeed]
@@ -140,13 +144,13 @@ const TopicReview = ({ params }: Props) => {
       visibleCount={listedCount}
       totalCount={landing?.rows.length ?? 0}
       onChange={setFilters}
-      useWorkingSet={workingSetOn}
+      useWorkingSet={workingSet.unserved ? null : workingSetOn}
       onUseWorkingSet={setWorkingSetOn}
     />
   );
 
   const startNext = landing?.next ? routerLink(taskHref(landing.next)) : null;
-  const dataTable = routerLink(`${base}/data?mode=table`);
+  const dataTable = routerLink(withRun(`${base}/data?mode=table`, runParam));
 
   return (
     <div>

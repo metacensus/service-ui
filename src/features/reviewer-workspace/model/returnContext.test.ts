@@ -11,6 +11,7 @@ import {
   splitListParam,
   tableStateParams,
   unitHrefWithOrigin,
+  withRun,
   type TableState,
 } from "./returnContext";
 
@@ -196,5 +197,28 @@ describe("review navigation hrefs", () => {
         searchOf("paper=p1&q=hapb3&field=gene&status=open&sel=2%3Agene")
       )
     ).toBe("?from=table&paper=p1&q=hapb3&field=gene&status=open&sel=2%3Agene");
+  });
+});
+
+describe("run carried through review links", () => {
+  const base = "/topics/t/topic-review";
+
+  it("adds the selected run to unit and back hrefs, with or without an origin", () => {
+    expect(unitHrefWithOrigin(base, "u1", null, "run-2")).toBe(`${base}/units/u1?run=run-2`);
+    expect(unitHrefWithOrigin(base, "u1", { mode: "chat" }, "run-2")).toBe(
+      `${base}/units/u1?from=chat&run=run-2`
+    );
+    expect(reviewBackHref(base, null, "run-2")).toBe(`${base}?run=run-2`);
+    expect(reviewBackHref(base, { mode: "chat" }, "run-2")).toBe(`${base}/data?mode=chat&run=run-2`);
+  });
+
+  it("joins the run with ? or & as the href needs", () => {
+    expect(withRun(`${base}`, "r2")).toBe(`${base}?run=r2`);
+    expect(withRun(`${base}/data?mode=table`, "r2")).toBe(`${base}/data?mode=table&run=r2`);
+  });
+
+  it("leaves hrefs unchanged when no run is selected", () => {
+    expect(unitHrefWithOrigin(base, "u1", null)).toBe(`${base}/units/u1`);
+    expect(reviewBackHref(base, null)).toBe(base);
   });
 });

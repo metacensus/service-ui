@@ -18,6 +18,7 @@ export type SpecPatch = {
   selection?: Partial<AnalysisSelection>;
   comparability?: Partial<AnalysisComparability>;
   plan?: SpecContent["plan"];
+  sandbox?: AnalysisSandbox_Kind;
 };
 
 /** The spec the canvas renders: the latest revision, or a new exploration held
@@ -40,8 +41,8 @@ export const contentOf = ({ question, selection, comparability, plan, sandbox }:
 
 const EMPTY_COMPARABILITY: AnalysisComparability = { variants: [], studies: [], overlaps: [], exclusions: [] };
 
-/** A new exploration of a run, at the run's latest schema version, with nothing selected. */
-export const draftFor = (runId: string, schemaVersion: string): SpecContent => ({
+/** A new exploration of a run, at the run's latest schema version, in the sandbox the member chose, with nothing selected. */
+export const draftFor = (runId: string, schemaVersion: string, sandbox = AnalysisSandbox_Kind.Unspecified): SpecContent => ({
   question: "",
   selection: {
     runId,
@@ -52,7 +53,7 @@ export const draftFor = (runId: string, schemaVersion: string): SpecContent => (
   },
   comparability: EMPTY_COMPARABILITY,
   plan: [],
-  sandbox: AnalysisSandbox_Kind.Unspecified,
+  sandbox,
 });
 
 export const applyPatch = (content: SpecContent, patch: SpecPatch): SpecContent => ({
@@ -62,7 +63,7 @@ export const applyPatch = (content: SpecContent, patch: SpecPatch): SpecContent 
     ? { ...(content.comparability ?? EMPTY_COMPARABILITY), ...patch.comparability }
     : content.comparability,
   plan: patch.plan ?? content.plan,
-  sandbox: content.sandbox,
+  sandbox: patch.sandbox ?? content.sandbox,
 });
 
 /** Whether a selection can be created: its outcome, exposure, comparator and measure are set. */

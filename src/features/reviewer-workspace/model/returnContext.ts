@@ -1,3 +1,4 @@
+import { runSearch } from "@/features/extraction";
 import { DATA_MODE_LABEL, parseDataMode, type DataMode } from "./dataMode";
 import {
   isDataWorkspaceStatusFilter,
@@ -126,19 +127,27 @@ function originParams(origin: ReviewOrigin, key: "from" | "mode"): string {
   }).toString();
 }
 
-/** Unit href that remembers where it was opened from (mode + table snapshot). */
+/** An href that keeps the selected run: untouched when no run is named. */
+export function withRun(href: string, runId?: string): string {
+  const run = runSearch(runId).slice(1);
+  if (!run) return href;
+  return `${href}${href.includes("?") ? "&" : "?"}${run}`;
+}
+
+/** Unit href that remembers where it was opened from (mode + table snapshot) and the selected run. */
 export function unitHrefWithOrigin(
   base: string,
   unitId: string,
-  origin: ReviewOrigin | null
+  origin: ReviewOrigin | null,
+  runId?: string
 ): string {
   const path = `${base}/units/${encodeURIComponent(unitId)}`;
-  return origin ? `${path}?${originParams(origin, "from")}` : path;
+  return withRun(origin ? `${path}?${originParams(origin, "from")}` : path, runId);
 }
 
 /** Where Review (landing or unit) sends the user back — mode plus table state. */
-export function reviewBackHref(base: string, origin: ReviewOrigin | null): string {
-  return origin ? `${base}/data?${originParams(origin, "mode")}` : base;
+export function reviewBackHref(base: string, origin: ReviewOrigin | null, runId?: string): string {
+  return withRun(origin ? `${base}/data?${originParams(origin, "mode")}` : base, runId);
 }
 
 export function reviewSearchFromData(

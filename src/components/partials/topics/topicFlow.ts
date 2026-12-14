@@ -1,8 +1,8 @@
 export type TopicFlowStage = {
   name: string;
   href: string;
-  /** Path prefix that marks this stage active; defaults to `href`. */
-  activePrefix?: string;
+  /** Path prefixes that mark this stage active; defaults to `href`. */
+  activePrefixes?: string[];
 };
 
 export type TopicFlowState = "past" | "current" | "future";
@@ -15,8 +15,8 @@ export function topicFlowStages(topicId: string): TopicFlowStage[] {
     { name: "Papers", href: `${base}/topic-papers` },
     {
       name: "Extraction",
-      href: `${base}/topic-review/schema`,
-      activePrefix: `${base}/topic-review`,
+      href: `${base}/topic-extraction`,
+      activePrefixes: [`${base}/topic-extraction`, `${base}/topic-review`],
     },
     { name: "Analysis", href: `${base}/topic-analysis` },
     { name: "Workbench", href: `${base}/topic-workbench` },
@@ -33,7 +33,9 @@ export function activeStageIndex(
   pathname: string
 ): number {
   return stages.findIndex((stage) =>
-    matches(pathname, stage.activePrefix ?? stage.href)
+    (stage.activePrefixes ?? [stage.href]).some((prefix) =>
+      matches(pathname, prefix)
+    )
   );
 }
 

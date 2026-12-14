@@ -15,8 +15,7 @@ interface Props {
 
 const TopicReviewSchema = ({ params }: Props) => {
   const { topicId } = params;
-  const { runId, manifestQuery, demoConfigQuery, runLabelsQuery } =
-    useRunSnapshot(topicId);
+  const { runId, manifestQuery, demoConfigQuery } = useRunSnapshot(topicId);
   const schema = useApiSchemaSummary(topicId, runId);
 
   const manifest = manifestQuery.data;
@@ -54,12 +53,8 @@ const TopicReviewSchema = ({ params }: Props) => {
         </p>
       )}
 
-      {manifest && model && (
-        <SchemaDiagram
-          idLabels={runLabelsQuery.data?.id_labels}
-          model={model}
-          runId={runId}
-        />
+      {manifest && model && schema.groups && (
+        <SchemaDiagram groups={schema.groups} model={model} runId={runId} />
       )}
     </div>
   );

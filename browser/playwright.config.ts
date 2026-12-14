@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// The specs import app modules outside Vite, which defines this for the app;
+// a spec that reaches src/features/pdf-reader reads it, and never serves it.
+Object.assign(globalThis, { __PDFJS_VERSION__: "spec" });
+
 const port = 4173;
 const baseURL = process.env.BASE_URL ?? `http://localhost:${port}`;
 

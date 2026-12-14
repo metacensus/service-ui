@@ -60,6 +60,8 @@ const EvidencePanel = ({
       return;
     }
     setPdf("checking");
+    // No URL yet: the caller is still finding the paper's file.
+    if (!pdfUrl) return;
     fetchPdfFile(pdfUrl)
       .then((file) => alive && setPdf(file ?? "missing"))
       .catch(() => alive && setPdf("missing"));

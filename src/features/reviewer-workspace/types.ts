@@ -22,6 +22,8 @@ export interface PaperMeta {
   certainty_counts: CertaintyCounts;
   tier_counts: TierCounts;
   pdf_available?: boolean;
+  /** The paper's publication, whose files hold its PDF when the run names none. */
+  publication_id?: string;
   highlight_stats?: Partial<RectStats>;
 }
 

@@ -86,7 +86,9 @@ const body = ({ runId, summary, isPending, isError, refetch }: ExtractionRead) =
         items={[
           { label: "Papers extracted", value: fmt(summary.paperCount) },
           { label: "Data rows", value: fmt(summary.rowCount) },
-          { label: "Identity columns", value: fmt(summary.identityColumnCount) },
+          ...(summary.identityColumnCount === null
+            ? []
+            : [{ label: "Identity columns", value: fmt(summary.identityColumnCount) }]),
         ]}
       />
       <div className="flex flex-col gap-2">
