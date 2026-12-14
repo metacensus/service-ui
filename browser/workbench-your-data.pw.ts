@@ -7,7 +7,7 @@ import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
-// The canvas names the papers its studies come from.
+// A saved revision's studies, and as2's result, name their papers.
 test.beforeEach(({ page }) =>
   page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) })),
 );
