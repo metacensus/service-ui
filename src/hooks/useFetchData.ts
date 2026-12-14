@@ -9,6 +9,17 @@ import {
 
 type AllowedMethods = "GET" | "POST" | "PUT" | "DELETE";
 
+/** A non-2xx answer: the server's message, and the HTTP status it came with. */
+export class FetchError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "FetchError";
+    this.status = status;
+  }
+}
+
 export const fetchData = async <TBody, UResponse>(
   url: string,
   method?: AllowedMethods,
@@ -34,7 +45,7 @@ export const fetchData = async <TBody, UResponse>(
     } catch {
       message = undefined;
     }
-    throw new Error(message || "Request failed");
+    throw new FetchError(message || "Request failed", response.status);
   }
 
   return response.json();
