@@ -1,4 +1,5 @@
 import { ApiError, type Result, type ResultSummary, type ReviewSet, type Run } from "@metacensus/library-api";
+import { Excerpt } from "@metacensus/library-ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import resultJson from "./testdata/Result.json";
@@ -13,7 +14,17 @@ vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLS
 vi.mock("@/features/papers", () => ({ papersQuery: () => ({}) }));
 
 import { RunResults, RunResultsView } from "./RunResults";
-import { readRunResults, resultsIndex, resultsPapers, runEvidence, selectRun, valueText, type RunReader } from "./runModel";
+import {
+  pickerRuns,
+  readPaperResult,
+  resultsIndex,
+  resultsPapers,
+  runEvidence,
+  runResultsData,
+  selectRun,
+  valueText,
+  type RunReader,
+} from "./runModel";
 
 // library-api's golden examples at v0.34.0, `go/contract/testdata/run/`.
 const run: Run = runJson as Run;
@@ -29,14 +40,13 @@ const fakeReader = (list: ResultSummary[] = summaries): RunReader => ({
       if (req.resultId !== summaries[0].id) throw new Error(`unknown result ${req.resultId}`);
       return result;
     },
-    listReviewSets: async () => sets,
   },
 });
 
-const ready = (id = paperId) => readRunResults(fakeReader(), "t1", run, id);
+const ready = async (id = paperId) => runResultsData(run, await readPaperResult(fakeReader(), "t1", run.id, id), sets, id);
 
-describe("readRunResults", () => {
-  it("reads the paper's result, and the chosen items of the paper's set and of the run-wide set", async () => {
+describe("readPaperResult and runResultsData", () => {
+  it("read the paper's result, and the chosen items of the paper's set and of the run-wide set", async () => {
     const data = await ready();
     expect(data.result?.id).toBe(result.id);
     const selectedKeys = (set: ReviewSet) => set.reviewItems.filter((i) => i.selected).map((i) => i.key);
@@ -44,8 +54,24 @@ describe("readRunResults", () => {
     expect(data.runWideItems.map((i) => i.key)).toEqual(selectedKeys(runWideJson as ReviewSet));
   });
 
-  it("holds no result for a paper the run did not read", async () => {
-    expect((await ready("other")).result).toBeUndefined();
+  it("hold no result for a paper the run did not read", async () => {
+    expect((await ready("other")).result).toBeNull();
+  });
+});
+
+describe("pickerRuns", () => {
+  const named = (id: string, name: string, recorded: string) => ({ ...run, id, name, recorded });
+
+  it("lists the named runs newest first, then the loads a raw archive path names, newest first, hiding none", () => {
+    const runs = [
+      named("a", "run-1", "2026-10-01T00:00:00Z"),
+      named("b", "archive/2026-09/load", "2026-09-01T00:00:00Z"),
+      named("c", "run-2", "2026-12-01T00:00:00Z"),
+      named("d", "archive/2026-11/load", "2026-11-01T00:00:00Z"),
+    ];
+    const { named: recent, earlier } = pickerRuns(runs);
+    expect(recent.map((r) => r.id)).toEqual(["c", "a"]);
+    expect(earlier.map((r) => r.id)).toEqual(["d", "b"]);
   });
 });
 
@@ -81,6 +107,20 @@ describe("resultsIndex", () => {
 });
 
 describe("runEvidence", () => {
+  it("draws each place as approximate: a quote as quoted from the paper, a table by where the paper puts it, none as not found", async () => {
+    const ev = runEvidence(await ready(), { id: paperId, title: "A trial" });
+    const excerpt = (key: string) =>
+      renderToStaticMarkup(<Excerpt place={ev.places.find((p) => p.id === key)!} source={ev.sources[0]} />);
+    const [quote, table] = ["counts", "label"].map(excerpt);
+    expect(quote).toContain(`<q class="mc-excerpt-quote">${result.evidence[0].text}</q>`);
+    expect(table).toContain(result.evidence[1].text);
+    for (const markup of [quote, table]) {
+      expect(markup).toContain("Approximate");
+      expect(markup).not.toContain("Not found");
+      expect(markup).not.toContain("Nothing in this paper matches");
+    }
+  });
+
   it("links each cell to the places its evidence keys name", async () => {
     const data = await ready();
     const ev = runEvidence(data, { id: paperId, title: "A trial" });

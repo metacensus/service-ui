@@ -7,6 +7,7 @@ import {
   type Result,
   type ResultCell,
   type ReviewItem,
+  type ReviewSet,
   type Run,
   type UnsignedClient,
   type Value,
@@ -16,12 +17,12 @@ import {
 const RUN_WIDE = "";
 
 export type RunReader = Pick<Client, "listResults"> & {
-  unsigned: Pick<UnsignedClient, "getResult" | "listReviewSets">;
+  unsigned: Pick<UnsignedClient, "getResult">;
 };
 
 export type RunResultsData = {
   run: Run;
-  result: Result | undefined;
+  result: Result | null;
   paperItems: ReviewItem[];
   runWideItems: ReviewItem[];
 };
@@ -33,6 +34,14 @@ export function selectRun(runs: Run[], runId?: string): Run | null {
     (latest, r) => (latest === null || Date.parse(r.recorded ?? "") > Date.parse(latest.recorded ?? "") ? r : latest),
     null,
   );
+}
+
+const recordedAt = (run: Run) => Date.parse(run.recorded ?? "") || 0;
+
+/** The run picker's runs, each newest first: the named runs, then the earlier loads a raw archive path names. */
+export function pickerRuns(runs: Run[]): { named: Run[]; earlier: Run[] } {
+  const newest = [...runs].sort((a, b) => recordedAt(b) - recordedAt(a));
+  return { named: newest.filter((r) => !r.name.includes("/")), earlier: newest.filter((r) => r.name.includes("/")) };
 }
 
 /** The papers a run holds results for, once each, in the order it lists them. */
@@ -48,25 +57,22 @@ export function resultsIndex(paperIds: string[], papers: { id: string; publicati
   return paperIds.map((paperId) => ({ paperId, title: titles.get(paperId) ?? paperId }));
 }
 
-export async function readRunResults(
+/** The paper's result in the run, `null` for a paper the run did not read. */
+export async function readPaperResult(
   reader: RunReader,
   topicId: string,
-  run: Run,
+  runId: string,
   paperId: string,
-): Promise<RunResultsData> {
-  const [summaries, sets] = await Promise.all([
-    reader.listResults({ topicId, runId: run.id, paperId }),
-    reader.unsigned.listReviewSets({ topicId, runId: run.id }),
-  ]);
+): Promise<Result | null> {
+  const [summary] = await reader.listResults({ topicId, runId, paperId });
+  return summary ? reader.unsigned.getResult({ topicId, runId, resultId: summary.id }) : null;
+}
+
+/** The paper's result beside the chosen items of the paper's review set and of the run-wide one. */
+export function runResultsData(run: Run, result: Result | null, sets: ReviewSet[], paperId: string): RunResultsData {
   const selectedItems = (setPaper: string) =>
     sets.filter((s) => s.paperId === setPaper).flatMap((s) => s.reviewItems.filter((i) => i.selected));
-  const [summary] = summaries;
-  return {
-    run,
-    result: summary && (await reader.unsigned.getResult({ topicId, runId: run.id, resultId: summary.id })),
-    paperItems: selectedItems(paperId),
-    runWideItems: selectedItems(RUN_WIDE),
-  };
+  return { run, result, paperItems: selectedItems(paperId), runWideItems: selectedItems(RUN_WIDE) };
 }
 
 export const runResultsUnavailable = (error: unknown) =>
@@ -95,17 +101,27 @@ export const cellText = (c: ResultCell) => c.values.map(valueText).join(", ");
 export const cellSubject = (rowKey: string, field: string) => `cell:${rowKey}:${field}`;
 export const itemSubject = (key: string) => `item:${key}`;
 
-/** The run's text is the engine's rendering of the paper, so a place holds its quote and no anchor. */
+/** The run's text is the engine's rendering of the paper, not its PDF, so each place lands as approximate:
+ *  a quote holds its words as an anchor's quote, a table or figure says where the paper puts it. */
 export function runEvidence(
   data: RunResultsData,
   paper: { id: string; title: string },
 ): Evidence {
   const sha256 = data.run.papers.find((p) => p.paperId === paper.id)?.inputSha256 || paper.id;
-  const places: Place[] = (data.result?.evidence ?? []).map((e) =>
-    e.kind === ResultEvidence_Kind.Quote
-      ? { id: e.key, source: sha256, quote: e.text }
-      : { id: e.key, source: sha256, describes: [e.ref, e.at, e.text].filter(Boolean).join(", ") },
-  );
+  const places: Place[] = (data.result?.evidence ?? []).map((e) => ({
+    id: e.key,
+    source: sha256,
+    resolution: "approximate",
+    ...(e.kind === ResultEvidence_Kind.Quote
+      ? {
+          anchor: {
+            "@context": "http://www.w3.org/ns/anno.jsonld",
+            type: "Annotation",
+            target: { source: { sha256 }, selector: [{ type: "TextQuoteSelector", exact: e.text }] },
+          },
+        }
+      : { describes: [e.ref, e.at, e.text].filter(Boolean).join(", ") }),
+  }));
   const known = new Set(places.map((p) => p.id));
   const evidence: Evidence = {
     sources: [{ sha256, title: paper.title, cite: paper.title }],
