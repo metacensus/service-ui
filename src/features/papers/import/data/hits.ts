@@ -6,13 +6,16 @@ import {
   type Publication,
 } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
+import { identifierOf, resolveError } from "../../model/publication";
 
 /** A hit with the publication it found; the contract leaves it optional. */
 export type HitRow = Hit & { publication: Publication };
 
-/** A hit's key: the work's PMID, else its DOI. */
-export const hitKey = (hit: HitRow): string =>
-  hit.publication.pmid || hit.publication.doi;
+/** A hit's key: the identifier its work is resolved by. */
+export const hitKey = (hit: HitRow): string => {
+  const identifier = identifierOf(hit.publication);
+  return identifier ? `${identifier.scheme} ${identifier.value}` : "";
+};
 
 /** What PubMed finds for a term, each hit marked with the topic's paper when it holds one. */
 export const hitsQuery = (topicId: string, term: string) =>
@@ -30,8 +33,20 @@ export type Outcome = "added" | "already";
 
 type Writes = Pick<Client, "createPaper" | "unsigned">;
 
+/** The hit's publication: the stored one, else the one its identifier resolves to. */
+async function publicationOf(hit: HitRow, client: Writes): Promise<string> {
+  if (hit.publication.id) return hit.publication.id;
+  try {
+    const identifier = identifierOf(hit.publication);
+    return (await client.unsigned.createPublication({ doi: "", pmid: "", identifier })).id;
+  } catch (error) {
+    const reason = resolveError(error);
+    throw reason ? new Error(reason) : error;
+  }
+}
+
 /**
- * The topic takes up one hit: its publication stored first when the hit has
+ * The topic takes up one hit: its publication resolved first when the hit has
  * none, then the paper, one signed write. A 409 on the paper means the topic
  * already holds it.
  */
@@ -40,10 +55,8 @@ export async function importHit(
   hit: HitRow,
   client: Writes = apiClient,
 ): Promise<Outcome> {
+  const publicationId = await publicationOf(hit, client);
   try {
-    const { id, doi, pmid } = hit.publication;
-    const publicationId =
-      id || (await client.unsigned.createPublication({ doi, pmid })).id;
     await client.createPaper({ topicId, content: { topicId, publicationId } });
     return "added";
   } catch (error) {
