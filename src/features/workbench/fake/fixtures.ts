@@ -33,6 +33,8 @@ export type SpecOptions = {
   /** Whether a member has confirmed the latest revision. */
   confirmed?: boolean;
   recorded?: string;
+  /** The sandbox its revisions name; `Unspecified` by default. */
+  sandbox?: AnalysisSandbox_Kind;
 };
 
 export type AnalysisOptions = {
@@ -76,7 +78,7 @@ const specAt = (id: string, revision: number, options: SpecOptions, confirmed: R
   },
   comparability: { variants: [], studies: [], overlaps: [], exclusions: [] },
   plan: [{ step: "s1", call: "pool", params: [{ name: "model", value: "random_effects" }], why: "" }],
-  sandbox: AnalysisSandbox_Kind.Unspecified,
+  sandbox: options.sandbox ?? AnalysisSandbox_Kind.Unspecified,
   preview: {
     inclusion: { papers: 4, candidates: 9, studies: 4, dropped: [] },
     notPoolable: [],

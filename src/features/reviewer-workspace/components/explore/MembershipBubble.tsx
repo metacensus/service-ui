@@ -60,6 +60,8 @@ export function MembershipBubble({
     }
   }, [unavailable, open, onEditorOpenChange]);
 
+  if (workingSet?.unserved) return null;
+
   if (unavailable) {
     return (
       <button type="button" disabled className={`${BUBBLE_CLASS} cursor-default text-muted-foreground`}>

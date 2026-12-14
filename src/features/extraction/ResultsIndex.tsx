@@ -61,6 +61,7 @@ export function ResultsIndex({ topicId }: { topicId: string }) {
       key: "title",
       header: "Title",
       value: (row) => row.title,
+      sortable: true,
       render: (row) => {
         const to = link(paperPath(topicId, row.paperId, runId));
         return (
@@ -78,7 +79,15 @@ export function ResultsIndex({ topicId }: { topicId: string }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted-foreground">Search papers by title.</p>
-      <DataTable label="Papers with results" filterLabel="Search papers by title" rows={data} columns={columns} rowKey={(row) => row.paperId} />
+      <DataTable
+        label="Papers with results"
+        filterLabel="Search papers by title"
+        rows={data}
+        columns={columns}
+        rowKey={(row) => row.paperId}
+        // A single column leaves the Columns menu nothing to choose.
+        className="[&_.mc-data-table-toolbar>:last-child]:hidden"
+      />
     </div>
   );
 }

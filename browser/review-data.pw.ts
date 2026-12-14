@@ -1,13 +1,14 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./app";
+import { pdfSaying } from "./pdf";
 
 // The working set and the review seed are the demo's, which this spec leaves unserved.
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`, "/metacensus/demo/review-seed/r1.json"] });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
-const run = { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] };
+const run = { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }], frames: [] };
 const summary = { id: "res1", paperId: "p1", schemaVersion: "s1", rows: 2 };
 const result = {
   id: "res1",
@@ -22,7 +23,13 @@ const result = {
   ],
 };
 
-const stubRun = async (page: Page) => {
+/** Stubs the run's reads, and returns the Authorization each read of its paper's file bore. */
+const stubRun = async (page: Page): Promise<string[]> => {
+  const authorization: string[] = [];
+  await page.route(`**${api}/publication/pub1/file/f1`, (route) => {
+    authorization.push(route.request().headers().authorization ?? "");
+    return route.fulfill({ contentType: "application/pdf", body: pdfSaying("A synthetic page.") });
+  });
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) => route.fulfill(json({ items: [summary] })));
   await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) => route.fulfill(json(result)));
@@ -30,6 +37,7 @@ const stubRun = async (page: Page) => {
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill(json({ items: [{ id: "p1", content: { topicId: "t1", publicationId: "pub1" }, publication: { title: "A synthetic paper" } }] })),
   );
+  return authorization;
 };
 
 test("Data's table lists the run's papers from the API and opens a paper's findings", async ({ page }) => {
@@ -39,4 +47,48 @@ test("Data's table lists the run's papers from the API and opens a paper's findi
   await page.getByText("A synthetic paper").first().click();
   await page.getByText("outcome-a").click();
   await expect(page.getByText("Twelve of forty had the outcome.").first()).toBeVisible();
+});
+
+test("a finding's evidence opens its paper's PDF, read with the session's token", async ({ page }) => {
+  const authorization = await stubRun(page);
+  await page.goto("/topics/t1/topic-review/data?mode=table");
+  await page.getByText("A synthetic paper").first().click();
+  await page.getByText("outcome-a").click();
+  await expect(page.getByText("A synthetic page.").first()).toBeVisible();
+  expect(authorization[0]).toMatch(/^Bearer .+/);
+});
+
+test("a unit page opens its paper's PDF, read with the session's token", async ({ page }) => {
+  const authorization = await stubRun(page);
+  const item = {
+    key: "i1",
+    kind: "value",
+    selected: true,
+    contentSha256: "",
+    mandatory: false,
+    tier: "",
+    seconds: 0,
+    summary: "Check the event count.",
+    evidenceKeys: ["e1"],
+    covers: [],
+    rowKey: "f1",
+    field: "n_events",
+  };
+  await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
+    route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),
+  );
+  await page.route(`**${api}/topic/t1/runs/r1/working-set`, (route) =>
+    route.fulfill(
+      json({
+        topic_id: "t1",
+        run_id: "r1",
+        revision: 1,
+        members: [{ paper_id: "p1", membership: "active", decision_origin: "default", reason: null, actor: null, changed_at: null }],
+        history: [],
+      }),
+    ),
+  );
+  await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
+  await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
+  expect(authorization[0]).toMatch(/^Bearer .+/);
 });

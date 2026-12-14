@@ -108,6 +108,14 @@ describe("manifestOf", () => {
     ]);
   });
 
+  it("points a paper the run read from a file at that file", () => {
+    const read = { ...run, papers: [{ paperId: "paper-a", publicationFileId: "file-1" }] } as unknown as Run;
+    const withPublication = [{ ...papers[0], publicationId: "pub-1" }] as unknown as PaperRecord[];
+    expect(manifestOf(read, summaries, withPublication).papers[0]).toEqual(
+      expect.objectContaining({ pdf: "/metacensus/api/v1/publication/pub-1/file/file-1", pdf_available: true })
+    );
+  });
+
   it("names a paper without a record by its id", () => {
     expect(manifestOf(run, summaries, []).papers[0].title).toBe("paper-a");
   });

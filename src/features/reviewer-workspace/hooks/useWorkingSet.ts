@@ -11,6 +11,7 @@ import {
   saveWorkingSetMembership,
   saveWorkingSetMemberships,
   withSavedMembership,
+  WorkingSetReadError,
   type WorkingSet,
   type WorkingSetMember,
   type WorkingSetMembership,
@@ -30,6 +31,8 @@ export type MembershipsSaveResult =
 
 export type WorkingSetControls = {
   status: "loading" | "ready" | "error";
+  /** The read answered 404: no API serves the working set, so its controls stay out of view. */
+  unserved: boolean;
   active: ReadonlySet<string>;
   /** The server's read while `status` is "ready"; never a guessed set. */
   workingSet: WorkingSet | null;
@@ -69,6 +72,7 @@ export function useWorkingSet(topicId: string, runId: string | null): WorkingSet
   });
 
   const status = query.isPending ? "loading" : query.isError ? "error" : "ready";
+  const unserved = query.error instanceof WorkingSetReadError && query.error.status === 404;
 
   const active = useMemo(
     () => new Set(query.data ? activePaperIds(query.data) : []),
@@ -136,6 +140,7 @@ export function useWorkingSet(topicId: string, runId: string | null): WorkingSet
   return useMemo(
     () => ({
       status,
+      unserved,
       active,
       workingSet,
       revision: workingSet?.revision ?? null,
@@ -144,6 +149,6 @@ export function useWorkingSet(topicId: string, runId: string | null): WorkingSet
       saveMemberships,
       refresh,
     }),
-    [status, active, workingSet, members, saveMembership, saveMemberships, refresh]
+    [status, unserved, active, workingSet, members, saveMembership, saveMemberships, refresh]
   );
 }
