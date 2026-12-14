@@ -7,6 +7,7 @@ const { createProp } = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 
 import { topicVotesQuery } from "@/hooks/useProps";
+import { codedFailure } from "@/test/codedFailure";
 import { methodologyQuery, questionGradesQuery } from "../data/review";
 import { guidelinesQuery, proposeError, proposeGuideline } from "../hooks/useGuidelines";
 import { methodology } from "../model/fixtures";
@@ -73,7 +74,7 @@ function render(member: boolean, grades: Grade[] | Error = [grade("u1", "strong"
 }
 
 const refused = (status: number, code: string) =>
-  new ApiError("POST", "/api/topic/t1/prop", status, JSON.stringify({ error: "", code }));
+  codedFailure("POST", "/api/topic/t1/prop", status, code);
 
 describe("GuidelineStatements", () => {
   it("lists each statement with its level, strength, votes and every holder's grade of the questions it rests on", () => {

@@ -1,4 +1,5 @@
 import { ApiError } from "@metacensus/library-api";
+import { codedFailure } from "@/test/codedFailure";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +19,7 @@ describe("evidenceQuestionsQuery", () => {
 });
 
 const apiError = (status: number, code?: string) =>
-  new ApiError("GET", "/topic/t1/question", status, code ? JSON.stringify({ error: "", code }) : "");
+  code ? codedFailure("GET", "/topic/t1/question", status, code) : new ApiError("GET", "/topic/t1/question", status, "");
 
 describe("notServed", () => {
   it("is true for the code unavailable and for nothing else", () => {

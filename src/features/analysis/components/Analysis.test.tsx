@@ -25,6 +25,7 @@ vi.mock("@/hooks/useProps", () => ({
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 
 import { createQuestion } from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
+import { codedFailure } from "@/test/codedFailure";
 import Analysis from "./Analysis";
 
 const loaded = (data: unknown[]) => ({
@@ -71,7 +72,7 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue({
       data: undefined,
-      error: new ApiError("GET", "/topic/t1/question", 503, JSON.stringify({ error: "", code: "unavailable" })),
+      error: codedFailure("GET", "/topic/t1/question", 503, "unavailable"),
       isPending: false,
       isError: true,
       refetch: vi.fn(),
@@ -86,7 +87,7 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue({
       data: undefined,
-      error: new ApiError("GET", "/topic/t1/question", 403, JSON.stringify({ error: "", code: "not_member" })),
+      error: codedFailure("GET", "/topic/t1/question", 403, "not_member"),
       isPending: false,
       isError: true,
       refetch: vi.fn(),
@@ -101,7 +102,7 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue({
       data: undefined,
-      error: new ApiError("GET", "/topic/t1/question", 500, JSON.stringify({ error: "", code: "internal" })),
+      error: codedFailure("GET", "/topic/t1/question", 500, "internal"),
       isPending: false,
       isError: true,
       refetch: vi.fn(),
