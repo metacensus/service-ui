@@ -14,22 +14,19 @@ import { useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { useState } from "react";
 import { type PaperRow, papersQuery } from "../data/papers";
+import { screeningQuery } from "../data/screening";
 import { authorsLine, identifiersLine } from "../model/publication";
+import { byPaper, stageOf } from "../model/screening";
 import { AddPaperDialog } from "./AddPaper";
+import { Screening } from "./Screening";
 
-/**
- * Every paper's stage until the server owns it (library-api#135): the contract
- * carries none, so a paper is where adding puts it.
- */
-const GATHERED = "Abstracts Gathered";
-
-const columns = [
+const columns = (stage: (row: PaperRow) => string, screen: (row: PaperRow) => void) => [
   { key: "title", header: "Title", value: (row) => row.publication.title, sortable: true },
   { key: "authors", header: "Authors", value: (row) => authorsLine(row.publication.authors) },
   { key: "journal", header: "Journal", value: (row) => row.publication.journal, sortable: true },
   { key: "published", header: "Published", value: (row) => row.publication.published },
   { key: "identifiers", header: "Identifiers", value: (row) => identifiersLine(row.publication.identifiers) },
-  { key: "stage", header: "Stage", value: () => GATHERED, facet: true },
+  { key: "stage", header: "Stage", value: stage, facet: true },
   {
     key: "added",
     header: "Added",
@@ -37,16 +34,29 @@ const columns = [
     render: (row) => (row.recorded ? format(new Date(row.recorded), "d MMM yyyy") : ""),
     sortable: true,
   },
+  {
+    key: "screen",
+    header: "Screening",
+    value: () => "",
+    render: (row) => (
+      <Button variant="text" onClick={() => screen(row)} aria-label={`Screen ${row.publication.title}`}>
+        Screen
+      </Button>
+    ),
+  },
 ] satisfies DataTableColumn<PaperRow>[];
 
 /** A topic's papers: listed, opened, added one by DOI or PMID, or imported from PubMed. */
 export function Papers({ topicId }: { topicId: string }) {
   const papers = useQuery(papersQuery(topicId));
+  const screening = useQuery(screeningQuery(topicId));
+  const propsOf = byPaper(screening.data ?? []);
   const topic = useTopic(topicId);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [screened, setScreened] = useState<PaperRow>();
 
   const addButton = <Button onClick={() => setAdding(true)}>Add paper</Button>;
 
@@ -74,7 +84,7 @@ export function Papers({ topicId }: { topicId: string }) {
           label="Papers"
           filterLabel="Search papers"
           rows={papers.data}
-          columns={columns}
+          columns={columns((row) => stageOf(propsOf.get(row.id) ?? []), setScreened)}
           rowKey={(row) => row.id}
           defaultSort={{ column: "added", direction: "descending" }}
           onOpen={(row) =>
@@ -92,6 +102,15 @@ export function Papers({ topicId }: { topicId: string }) {
         topicId={topicId}
         topicName={topic.data?.name}
       />
+      <Drawer
+        open={screened !== undefined}
+        onClose={() => setScreened(undefined)}
+        side="end"
+        title={screened ? `Screen ${screened.publication.title}` : "Screen"}
+        className="w-[min(40rem,calc(100vw-3rem))]"
+      >
+        {screened && <Screening topicId={topicId} paper={screened} />}
+      </Drawer>
       <Drawer
         open={importing}
         onClose={() => setImporting(false)}

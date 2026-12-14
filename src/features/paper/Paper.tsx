@@ -18,14 +18,15 @@ export default function Paper({ topicId, paperId }: { topicId: string; paperId: 
   const { data, error, isPending, refetch } = useQuery(paperQuery(topicId, paperId));
 
   if (isPending) return <LoadingState label="Loading the paper" />;
-  if (error instanceof ApiError && error.status === 404)
+  if ((error instanceof ApiError && error.status === 404) || (data && !data.publication))
     return <EmptyState title="Paper not found">This topic has no such paper.</EmptyState>;
-  if (!data)
+  if (!data?.publication)
     return (
       <ErrorState onRetry={() => void refetch()}>The paper could not be loaded.</ErrorState>
     );
 
-  const { title, journal, published, identifiers, abstract, authors } = data.publication;
+  const { publication } = data;
+  const { title, journal, published, identifiers, abstract, authors } = publication;
   const items = [
     { label: "Authors", value: authors.map(name).filter(Boolean).join(", ") },
     { label: "Identifiers", value: identifiersLine(identifiers) },
@@ -40,7 +41,7 @@ export default function Paper({ topicId, paperId }: { topicId: string; paperId: 
       />
       {items.length > 0 && <DescriptionList items={items} />}
       {abstract && <p>{abstract}</p>}
-      <Versions publicationId={data.publication.id} />
+      <Versions publicationId={publication.id} />
     </div>
   );
 }

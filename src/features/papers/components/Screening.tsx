@@ -1,0 +1,124 @@
+import { SignPrompt, signedWriteError } from "@/components/shared/SignedWrite";
+import { useCanSign } from "@/hooks/useCanSign";
+import { topicVotesQuery } from "@/hooks/useProps";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Field,
+  Label,
+  LoadingState,
+  SegmentedControl,
+  StatusLine,
+  Textarea,
+  useToast,
+} from "@metacensus/library-ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { type FormEvent, useState } from "react";
+import type { PaperRow } from "../data/papers";
+import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
+import { SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
+
+/** One paper's screening: the props proposed on it, with their votes, and a form to propose another. */
+export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
+  const props = useQuery(paperScreeningQuery(topicId, paper.id));
+  const votes = useQuery(topicVotesQuery(topicId));
+  const screenings = (props.data ?? []).filter((prop) => screeningOf(prop.type));
+
+  return (
+    <div className="grid gap-6">
+      {props.isPending ? (
+        <LoadingState label="Loading the paper's screening" />
+      ) : props.isError ? (
+        <ErrorState onRetry={() => void props.refetch()}>
+          Could not load the paper&apos;s screening: {props.error.message}
+        </ErrorState>
+      ) : screenings.length === 0 ? (
+        <EmptyState title="Not screened yet">
+          Propose that the paper passes a screening, and the topic&apos;s members vote on it.
+        </EmptyState>
+      ) : (
+        <div className="grid gap-3">
+          {screenings.map((prop) => (
+            <Card
+              key={prop.id}
+              level={3}
+              title={screeningOf(prop.type)?.label}
+              meta={[
+                prop.recorded && `Proposed ${format(new Date(prop.recorded), "d MMM yyyy")}`,
+                votes.data && tallyLine(votes.data, prop.id),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
+              <p>{prop.description}</p>
+            </Card>
+          ))}
+        </div>
+      )}
+      <ProposeScreening topicId={topicId} paper={paper} />
+    </div>
+  );
+}
+
+function ProposeScreening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const canSign = useCanSign();
+  const [type, setType] = useState<ScreeningType>(SCREENINGS[0].type);
+  const [description, setDescription] = useState(SCREENINGS[0].motion(paper.publication.title));
+
+  const propose = useMutation({
+    mutationFn: () => proposeScreening(topicId, paper.id, type, description.trim()),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: screeningKey(topicId) });
+      toast.show({ title: "Screening proposed", body: "It is open for votes.", tone: "done" });
+    },
+  });
+
+  const choose = (next: ScreeningType) => {
+    setType(next);
+    setDescription(screeningOf(next)!.motion(paper.publication.title));
+    propose.reset();
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (description.trim()) propose.mutate();
+  };
+
+  return (
+    <form className="grid gap-4" onSubmit={submit}>
+      <SegmentedControl
+        label="Screening"
+        options={SCREENINGS.map(({ type: value, label }) => ({ value, label }))}
+        value={type}
+        onChange={choose}
+      />
+      <Field
+        error={description.trim() ? undefined : "Write what the members vote on."}
+        description="Members vote on these words, and cite them."
+      >
+        <Label>Proposal</Label>
+        <Textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} />
+      </Field>
+      <StatusLine state={propose.isPending ? "busy" : propose.isError ? "failed" : "idle"}>
+        {propose.isPending
+          ? "Proposing the screening…"
+          : propose.isError
+            ? `The screening was not proposed: ${signedWriteError(propose.error)}`
+            : "Members vote on it once it is proposed."}
+      </StatusLine>
+      <div className="flex flex-col gap-2">
+        <div>
+          <Button type="submit" disabled={propose.isPending || !canSign || !description.trim()}>
+            Propose
+          </Button>
+        </div>
+        <SignPrompt signing={propose.isPending ? "the screening" : undefined} />
+      </div>
+    </form>
+  );
+}
