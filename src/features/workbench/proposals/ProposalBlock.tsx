@@ -22,6 +22,8 @@ export type ProposalBlockProps = {
   failure?: string;
   /** Puts the ticked changes in view on the canvas, or, with undefined, the spec alone. */
   onPreview: (ticked: readonly AnalysisSpec_Change[] | undefined) => void;
+  /** Whether applying these ticked changes also confirms and runs the revision, which names the button **Apply and run**. */
+  runs: (ticked: readonly AnalysisSpec_Change[]) => boolean;
   onApply: (ticked: readonly AnalysisSpec_Change[]) => void;
   /** Given while the revision its Apply wrote is still the latest. */
   onUndo?: () => void;
@@ -87,7 +89,7 @@ export function ProposalBlock(props: ProposalBlockProps) {
 /** The live proposal: its changes, each ticked to apply, and its effect.
  *  Hovering it, focusing it or pressing Preview puts it in view on the
  *  canvas; Enter on the block applies it and Escape unpins it. */
-function Live({ effect, lines, busy, saving, failure, onPreview, onApply, onDismiss }: ProposalBlockProps) {
+function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, onDismiss }: ProposalBlockProps) {
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -157,7 +159,7 @@ function Live({ effect, lines, busy, saving, failure, onPreview, onApply, onDism
         <p>{effect}</p>
         <div className="flex flex-wrap gap-2">
           <Button size="compact" disabled={blocked} onClick={apply}>
-            Apply
+            {runs(ticked) ? "Apply and run" : "Apply"}
           </Button>
           <Button size="compact" variant="secondary" aria-pressed={pinned} onClick={() => setPinned(!pinned)}>
             Preview

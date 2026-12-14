@@ -145,7 +145,7 @@ export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, m
 
 /** The results this exploration keeps, one tab per run, a Draft tab while the
  *  latest revision is not the one in view, and every result in a drawer. */
-const Shelf = ({ topicId, spec, shelf, most }: SectionProps & { shelf: ShelfState; most: number }) => {
+const Shelf = ({ topicId, spec, shelf }: SectionProps & { shelf: ShelfState }) => {
   const revision = useRevisions(topicId, shelf.analyses);
   const [open, setOpen] = useState(false);
   const papers = useQuery({ ...papersQuery(topicId), enabled: open });
@@ -168,7 +168,7 @@ const Shelf = ({ topicId, spec, shelf, most }: SectionProps & { shelf: ShelfStat
         draft={draft}
         ticked={shelf.ticked}
         onTicked={shelf.setTicked}
-        most={most}
+        most={shelf.most}
         onCompare={compare}
         onAllResults={() => setOpen(true)}
       />
@@ -184,7 +184,7 @@ const Shelf = ({ topicId, spec, shelf, most }: SectionProps & { shelf: ShelfStat
         comparable={new Set(shelf.analyses.filter(comparable).map((a) => a.id))}
         ticked={shelf.ticked}
         onTicked={shelf.setTicked}
-        most={most}
+        most={shelf.most}
         onCompare={compare}
       />
     </>

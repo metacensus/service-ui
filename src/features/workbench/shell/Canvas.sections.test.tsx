@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { shelfOf } from "../shelf/fixtures";
 import { draftFor } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 import type { SectionProps } from "./section";
@@ -24,7 +25,7 @@ describe("the canvas's sections", () => {
     const chat = { fill: vi.fn(), explain: vi.fn() };
     renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <Canvas topicId="t1" spec={spec} chat={chat} />
+        <Canvas topicId="t1" spec={spec} chat={chat} shelf={shelfOf()} />
       </QueryClientProvider>,
     );
     expect([...seen.keys()].sort()).toEqual(["model-steps", "result", "shelf", "studies", "your-data"]);
