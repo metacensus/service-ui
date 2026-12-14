@@ -33,7 +33,7 @@ const loaded = (data: unknown[]) => ({
 describe("Analysis", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("shows the topic's question and says no results are stored", () => {
+  it("heads the page, shows the topic's question and says no results are stored", () => {
     useProps.mockReturnValue(
       loaded([
         { id: "p1", type: Prop_Type.Unspecified, description: "Other prop" },
@@ -45,6 +45,7 @@ describe("Analysis", () => {
       ]),
     );
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    expect(markup).toMatch(/<h1[^>]*>Analysis<\/h1>/);
     expect(markup).toContain("Does X reduce Y?");
     expect(markup).not.toContain("Other prop");
     expect(markup).not.toContain("<form");
