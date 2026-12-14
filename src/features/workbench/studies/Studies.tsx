@@ -3,8 +3,7 @@ import { Section, type SectionProps } from "../shell/section";
 
 /** The studies the selection keeps. The counts are the saved revision's, which
  *  the server computes: a held exploration or a previewed proposal has none
- *  until it is saved. A study a proposal changes is keyed by its paper, as
- *  `changeOf(proposed, AnalysisSpec_Part.Study, paperId)` finds it. */
+ *  until it is saved. */
 const Studies = ({ spec, proposed }: SectionProps) => {
   const inclusion = spec.latest?.preview?.inclusion;
   const changed = proposed?.some((change) => change.part === AnalysisSpec_Part.Study);

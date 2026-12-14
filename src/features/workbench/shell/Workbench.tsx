@@ -47,7 +47,6 @@ const Workbench = ({ topicId, sandbox: address, agent: given, ...at }: Workbench
   const sandbox = sandboxInView(analyses.data ?? [], specId, address);
 
   chat.spec = spec.view;
-  // A section's fill or Explain this opens a folded chat, where its words land.
   const sectionChat: SectionChat = {
     fill: (text) => {
       setFolded(false);
