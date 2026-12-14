@@ -7,6 +7,7 @@ import { canSignQuery } from "@/hooks/useCanSign";
 import { passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
+import { VoteMeters } from "@/features/topic-dashboard";
 import { VoteDialog } from ".";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { POSITIONS, positionOf, statementsOf, votesOfProp } from "./positions";
@@ -34,6 +35,11 @@ const vote = (userId: string, position: Vote_Position, extra: Partial<VoteRecord
 });
 
 const noop = () => {};
+
+/** Markup without the generated ids that differ per render. */
+const bare = (html: string) => bare(html);
+const metersOf = (votes: readonly VoteRecord[]) => bare(renderToStaticMarkup(<VoteMeters votes={votes} />));
+
 
 describe("statements", () => {
   it("lists only statements, newest first", () => {
@@ -75,9 +81,29 @@ describe("statement card", () => {
       />
     );
     expect(html).toContain("<h2 class=\"mc-card-title\">Statement s1</h2>");
-    expect(html).toContain('aria-label="1 for, 0 abstain, 1 against"');
+    expect(bare(html)).toContain(metersOf(votes));
     expect(html).toContain('<span class="mc-chip mc-chip-red">Your vote: Against</span>');
     expect(html).toContain("Change your vote");
+  });
+
+  it("shows the dashboard's totals, leaving a withdrawn vote out", () => {
+    const withdrawn = vote("user:3", Vote_Position.Against, {
+      removal: { userId: "user:3", recorded: "2026-01-02T00:00:00.000Z" },
+    });
+    const html = renderToStaticMarkup(
+      <StatementCardView
+        statement={statement}
+        votes={[...votes, withdrawn]}
+        status="success"
+        onRetry={noop}
+        mine={undefined}
+        onVote={noop}
+        onViewVotes={noop}
+      />
+    );
+    expect(bare(html)).toContain(metersOf(votes));
+    expect(html).toContain("1 of 2 votes");
+    expect(html).not.toContain("of 3 votes");
   });
 
   it("takes only its own prop's votes from the topic's one read", () => {

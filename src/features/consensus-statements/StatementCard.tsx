@@ -1,5 +1,4 @@
-import VoteBar from "@/components/partials/VoteBar";
-import { tallyVotes } from "@/components/partials/voteTally";
+import { VoteMeters } from "@/features/topic-dashboard";
 import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
 import type { VoteRecord } from "@metacensus/library-api";
@@ -63,7 +62,7 @@ export function StatementCardView({
           Could not load the votes: {error}
         </ErrorState>
       ) : (
-        <VoteBar tally={tallyVotes(votes ?? [])} />
+        <VoteMeters votes={votes ?? []} />
       )}
     </Card>
   );
@@ -81,7 +80,7 @@ type StatementCardProps = {
 export function StatementCard({ topicId, statement, author, votes: topicVotes, userId }: StatementCardProps) {
   const votes = {
     ...topicVotes,
-    data: topicVotes.data && votesOfProp(topicVotes.data, statement.id),
+    data: topicVotes.data && votesOfProp(topicVotes.data, statement.id).filter((vote) => !vote.removal),
   };
   const [voting, setVoting] = useState(false);
   const [viewing, setViewing] = useState(false);
