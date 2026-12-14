@@ -14,8 +14,6 @@ import type { ProvSource } from "../types";
 import SourceText from "./SourceText";
 
 type EvidencePanelProps = {
-  runId: string;
-  paperId: string;
   pdfUrl: string;
   source: ProvSource | null;
   pdfAvailable?: boolean;
@@ -24,17 +22,14 @@ type EvidencePanelProps = {
 type Tab = "pdf" | "source";
 
 // The provenance side of the two-pane review: the PDF with the cited region
-// highlighted, and the extracted source file (section text or table) with the
-// quote or cited cell marked. Every value under review keeps this one click
+// highlighted, and the cited passage. Every value under review keeps this one click
 // away — the reviewer decides while looking at the evidence.
 const EvidencePanel = ({
-  runId,
-  paperId,
   pdfUrl,
   source,
   pdfAvailable,
 }: EvidencePanelProps) => {
-  const [tab, setTab] = useState<Tab>("pdf");
+  const [tab, setTab] = useState<Tab>(pdfAvailable === false ? "source" : "pdf");
   const [pdf, setPdf] = useState<PdfFile | "checking" | "missing">(
     pdfAvailable === false ? "missing" : "checking"
   );
@@ -110,7 +105,7 @@ const EvidencePanel = ({
                 ? ` · article page ${source.page}`
                 : ""}
             </span>
-          ) : source?.page != null ? (
+          ) : source?.page ? (
             <span>page {source.page}</span>
           ) : null}
           {evidence && (
@@ -143,11 +138,10 @@ const EvidencePanel = ({
           {pdf === "missing" && (
             <div className="p-6">
               <p className="text-sm font-medium text-foreground">
-                PDF is not available in this snapshot.
+                PDF is not available for this paper.
               </p>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                The extracted source file and citation remain available in the
-                Source text tab. No PDF viewer was opened for the missing asset.
+                The cited passage remains available in the Source text tab.
               </p>
             </div>
           )}
@@ -165,7 +159,7 @@ const EvidencePanel = ({
 
       {tab === "source" && (
         <div className="flex-1 overflow-auto p-4">
-          <SourceText runId={runId} paperId={paperId} source={source} />
+          <SourceText source={source} />
         </div>
       )}
     </div>

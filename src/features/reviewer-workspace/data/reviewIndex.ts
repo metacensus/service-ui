@@ -115,18 +115,6 @@ export type ReviewTasksDocument = {
   tasks: ReviewTaskDetail[];
 };
 
-export class ReviewIndexNotFoundError extends Error {
-  status: number;
-  url: string;
-
-  constructor(url: string, status: number, statusText: string) {
-    super(`Review index file not found: ${status} ${statusText} (${url})`);
-    this.name = "ReviewIndexNotFoundError";
-    this.status = status;
-    this.url = url;
-  }
-}
-
 function reviewIndexBaseUrl(runId: string): string {
   const base =
     (import.meta.env.VITE_REVIEWER_INDEX_BASE_URL as string | undefined)?.replace(/\/+$/, "") ||
@@ -321,30 +309,4 @@ export function validateReviewTasks(
     }
   }
   return value as ReviewTasksDocument;
-}
-
-async function fetchJson(url: string, fetchFn: typeof fetch): Promise<unknown> {
-  const response = await fetchFn(url);
-  if (!response.ok) {
-    throw new ReviewIndexNotFoundError(url, response.status, response.statusText);
-  }
-  return response.json();
-}
-
-export async function fetchReviewIndex(
-  runId: string,
-  fetchFn: typeof fetch = fetch
-): Promise<ReviewIndex> {
-  return validateReviewIndex(await fetchJson(reviewIndexUrl(runId), fetchFn), runId);
-}
-
-export async function fetchReviewTasks(
-  runId: string,
-  paperId: string,
-  fetchFn: typeof fetch = fetch
-): Promise<ReviewTasksDocument> {
-  return validateReviewTasks(
-    await fetchJson(reviewTasksUrl(runId, paperId), fetchFn),
-    paperId
-  );
 }

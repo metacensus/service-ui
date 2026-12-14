@@ -3,9 +3,10 @@
 import { useMemo } from "react";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import type { Result } from "@metacensus/library-api";
-import { apiClient } from "@/lib/apiClient";
+import { fetchPaperResult } from "../data/api";
 import { fetchReviewSets, reviewIndexFromSets, reviewTasksFromSets } from "../data/api-units";
 import { reviewTasksFromIndex } from "../model/reviewTasks";
+import { reviewerWorkspaceQueryKeys } from "./useRunSnapshot";
 
 /** A run's sets and results never change once it completes. */
 const stored = { staleTime: Infinity, retry: false } as const;
@@ -34,14 +35,9 @@ async function limited<T>(read: () => Promise<T>): Promise<T> {
 
 const paperResultQuery = (topicId: string, runId: string, paperId: string) =>
   queryOptions({
-    queryKey: ["reviewer-workspace", runId, "result", paperId],
-    queryFn: () =>
-      limited(async (): Promise<Result | null> => {
-        const [summary] = await apiClient.listResults({ topicId, runId, paperId });
-        return summary
-          ? apiClient.unsigned.getResult({ topicId, runId, resultId: summary.id })
-          : null;
-      }),
+    /** The Data page's key, so the two share a paper's read. */
+    queryKey: reviewerWorkspaceQueryKeys.result(runId, paperId),
+    queryFn: () => limited(() => fetchPaperResult(topicId, runId, paperId)),
     ...stored,
   });
 

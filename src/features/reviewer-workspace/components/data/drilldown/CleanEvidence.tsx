@@ -14,7 +14,6 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { Prose } from "@metacensus/library-ui";
 import EvidencePanel from "@/features/reviewer-workspace/components/EvidencePanel";
-import { pdfUrl } from "@/features/reviewer-workspace/data/snapshot";
 import {
   dataWorkspaceFieldValue,
   dataWorkspaceValueText,
@@ -129,10 +128,12 @@ function SourceCard({
   // (`Source i of N · {location} · article page {page}`); a single source
   // keeps the mock-up's caption. The rest (resolution words, cell, note) is
   // unchanged.
+  // A source the API gives has no page (0): its location stands for it.
+  const page = source.page ? `article page ${source.page}` : null;
   const where = [
     total > 1
-      ? `Source ${index + 1} of ${total} · ${source.location} · article page ${source.page}`
-      : `Page ${source.page}`,
+      ? [`Source ${index + 1} of ${total}`, source.location, page].filter(Boolean).join(" · ")
+      : source.page ? `Page ${source.page}` : source.location,
     RESOLUTION_WORDS[source.resolution ?? ""] ?? source.resolution,
     source.cell ? `cell ${source.cell.row} × ${source.cell.column}` : null,
     note,
@@ -162,7 +163,6 @@ function SourceCard({
 }
 
 export default function CleanEvidence({
-  runId,
   paper,
   selection,
   rowsByIndex,
@@ -172,7 +172,6 @@ export default function CleanEvidence({
   onSourceSelect,
   onClose,
 }: {
-  runId: string;
   paper: PaperMeta;
   selection: Selection;
   rowsByIndex: Map<number, Row>;
@@ -357,9 +356,7 @@ export default function CleanEvidence({
 
       <div className="min-h-[620px] xl:h-[calc(100vh-8rem)]">
         <EvidencePanel
-          runId={runId}
-          paperId={paper.paper_id}
-          pdfUrl={pdfUrl(runId, paper.pdf)}
+          pdfUrl={paper.pdf}
           source={shown}
           pdfAvailable={paper.pdf_available}
         />

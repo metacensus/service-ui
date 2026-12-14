@@ -226,13 +226,6 @@ export interface ReviewUnit {
   suggested_action: SuggestedAction;
 }
 
-export interface ReviewUnits {
-  total_units: number;
-  total_items: number;
-  tier_counts: Record<string, number>;
-  units: ReviewUnit[];
-}
-
 export interface TopValue {
   value: string;
   count: number;

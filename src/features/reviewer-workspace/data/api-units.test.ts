@@ -151,9 +151,28 @@ describe("reviewTasksFromSets", () => {
     expect(doc.tasks[0].citations.map((c) => [c.label, c.quote, c.source])).toEqual([["Quote", "q1", 0]]);
   });
 
-  it("keeps each row's key and each piece of evidence as a source", () => {
-    expect(doc.rows).toEqual({ "0": { key: "r1" }, "1": { key: "r2" } });
+  it("keeps each row's paper and each piece of evidence as a source", () => {
+    expect(doc.rows).toEqual({ "0": { document_id: "P1" }, "1": { document_id: "P1" } });
     expect(doc.evidence.sources[1]).toEqual({ quote: "q2", location: "Table 2, row 1", page: 0 });
+  });
+});
+
+describe("a parent row's cell", () => {
+  const P3 = result("P3", [
+    { entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [] }] },
+    { entity: "arm", key: "c1", parentKey: "p", cells: [] },
+    { entity: "arm", key: "c2", parentKey: "p", cells: [] },
+  ]);
+  const sets = [set("P3", [item("d", { covers: [{ rowKey: "p", field: "design" }] })])];
+
+  it("is a member on every row beneath it, as the Data page shows it", () => {
+    const [task] = reviewIndexFromSets("R", sets, new Map([["P3", P3]])).papers[0].task_list;
+    expect(task.members).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
+    const [question] = reviewTasksFromSets("P3", sets, P3).tasks[0].questions;
+    expect(question.values).toEqual([{ field: "design", value: "RCT", sources: [], rows: [0, 1] }]);
   });
 });
 

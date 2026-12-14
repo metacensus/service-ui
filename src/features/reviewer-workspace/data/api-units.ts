@@ -16,7 +16,8 @@ import type {
 // certificate chose, and a run without one leaves every item unselected. A
 // task's members are the cells of the paper it covers, or else the cells that
 // cite its evidence; an item reaching no cell of the paper is no task there.
-// A run-wide item is a task in each paper it covers.
+// A run-wide item is a task in each paper it covers. Rows are indexed as
+// `rowsOf` in ./api indexes them, so a decision here is one on the Data page.
 
 type SetReader = Pick<UnsignedClient, "listReviewSets">;
 
@@ -43,23 +44,46 @@ function itemsFor(paperId: string, sets: readonly ReviewSet[]): ReviewItem[] {
   ].flatMap((s) => s.reviewItems);
 }
 
-function paperTasks(paperId: string, sets: readonly ReviewSet[], result: Result): PaperTask[] {
-  const rowIndex = new Map(result.rows.map((row, i) => [row.key, i]));
-  const citing = new Map<string, Member[]>();
-  result.rows.forEach((row, i) => {
-    for (const cell of row.cells)
-      for (const key of cell.evidenceKeys) {
-        const cells = citing.get(key) ?? [];
-        cells.push([i, cell.field]);
-        citing.set(key, cells);
-      }
+/** Data's rows: one per row without children, which also shows its ancestors' cells. */
+function leavesOf(result: Result) {
+  const byKey = new Map(result.rows.map((r) => [r.key, r]));
+  const parents = new Set(result.rows.map((r) => r.parentKey).filter(Boolean));
+  const lineages = result.rows
+    .filter((r) => !parents.has(r.key))
+    .map((leaf) => {
+      const chain: ResultRow[] = [];
+      for (let row = byKey.get(leaf.key); row; row = byKey.get(row.parentKey)) chain.push(row);
+      return chain;
+    });
+  /** The leaves showing a row's cells. */
+  const under = new Map<string, number[]>();
+  lineages.forEach((chain, i) => {
+    for (const row of chain) under.set(row.key, [...(under.get(row.key) ?? []), i]);
   });
+  return {
+    count: lineages.length,
+    under: (rowKey: string) => under.get(rowKey) ?? [],
+    /** A leaf's own cell for the field, or its nearest ancestor's. */
+    cell: (leaf: number, field: string) =>
+      lineages[leaf]?.flatMap((row) => row.cells).find((c) => c.field === field),
+  };
+}
+
+function paperTasks(paperId: string, sets: readonly ReviewSet[], result: Result): PaperTask[] {
+  const leaves = leavesOf(result);
+  const citing = new Map<string, Member[]>();
+  for (const row of result.rows)
+    for (const cell of row.cells)
+      for (const key of cell.evidenceKeys)
+        citing.set(key, [
+          ...(citing.get(key) ?? []),
+          ...leaves.under(row.key).map((i): Member => [i, cell.field]),
+        ]);
   const seen = new Set<string>();
   return itemsFor(paperId, sets).flatMap((item) => {
-    const covered = item.covers.flatMap(({ rowKey, field }): Member[] => {
-      const i = rowIndex.get(rowKey);
-      return i === undefined ? [] : [[i, field]];
-    });
+    const covered = item.covers.flatMap(({ rowKey, field }) =>
+      leaves.under(rowKey).map((i): Member => [i, field])
+    );
     const members = unique(
       covered.length > 0 ? covered : item.evidenceKeys.flatMap((key) => citing.get(key) ?? [])
     );
@@ -138,8 +162,7 @@ export function reviewTasksFromSets(
   }));
   const sourcesOf = (keys: readonly string[]) =>
     keys.flatMap((key) => sourceIndex.get(key) ?? []);
-  const cellOf = (row: ResultRow | undefined, field: string) =>
-    row?.cells.find((c) => c.field === field);
+  const leaves = leavesOf(result);
 
   const detail = (task: PaperTask): ReviewTaskDetail => {
     const byField = new Map<string, number[]>();
@@ -147,7 +170,7 @@ export function reviewTasksFromSets(
     const questions = [...byField].map(([field, rows]): ReviewTaskQuestion => {
       const byText = new Map<string, { rows: number[]; sources: number[] }>();
       for (const row of rows) {
-        const cell = cellOf(result.rows[row], field);
+        const cell = leaves.cell(row, field);
         const text = cell ? cellText(cell) : "";
         const value = byText.get(text) ?? { rows: [], sources: [] };
         value.rows.push(row);
@@ -190,7 +213,9 @@ export function reviewTasksFromSets(
     paper_id: paperId,
     study_wide: { context: [], full: [] },
     headers: [],
-    rows: Object.fromEntries(result.rows.map((row, i) => [String(i), { key: row.key }])),
+    rows: Object.fromEntries(
+      Array.from({ length: leaves.count }, (_, i) => [String(i), { document_id: paperId }])
+    ),
     evidence: { sources, reasoning: [], derivation: [] },
     tasks: paperTasks(paperId, sets, result).map(detail),
   };

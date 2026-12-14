@@ -37,7 +37,7 @@ import {
   type ReviewTaskRow,
 } from "@/features/reviewer-workspace/model/reviewTasks";
 import type { ReviewTaskKind } from "@/features/reviewer-workspace/data/reviewIndex";
-import { resolveRunId } from "@/features/reviewer-workspace/data/runResolver";
+import { useSelectedRun } from "@/features/extraction";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import {
@@ -70,7 +70,7 @@ const TopicReview = ({ params }: Props) => {
     open: boolean
   ) => setExpansionValue({ ...expansion, [part]: { ...expansion[part], [kind]: open } });
 
-  const runId = resolveRunId(topicId);
+  const runId = useSelectedRun(topicId).data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const workingSet = useWorkingSet(topicId, runId);
   const {
