@@ -30,7 +30,6 @@ import Contributors from "@/app/(authenticated)/contributors/page";
 import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
-import TopicContributors from "@/app/(authenticated)/topics/[topicId]/topic-contributors/page";
 import { ConsensusStatementsPage } from "@/features/consensus-statements";
 import TopicExtraction from "@/app/(authenticated)/topics/[topicId]/topic-extraction/[paperId]/page";
 import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
@@ -45,6 +44,7 @@ import {
   QuestionReview,
 } from "@/features/analysis";
 import { TopicDetailsPage, TopicsPage } from "@/features/topics";
+import { MembersPage } from "@/features/members";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
   parseDataMode,
@@ -241,7 +241,7 @@ const topicContributorsRoute = createRoute({
   head: topicHead("Contributors"),
   component: function TopicContributorsRoute() {
     const { topicId } = topicContributorsRoute.useParams();
-    return <TopicContributors params={{ topicId }} />;
+    return <MembersPage topicId={topicId} />;
   },
 });
 
