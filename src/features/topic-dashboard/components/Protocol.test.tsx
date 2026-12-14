@@ -25,6 +25,7 @@ describe("Protocol", () => {
   it("says protocols are not available when the read answers 503", () => {
     const html = render({ ...failed(), error: new ApiError("GET", "/protocol", 503, "") } as Query);
     expect(html).toContain("Protocols are not available yet.");
+    expect(html).toContain("Try again");
     expect(html).not.toContain("Could not load the protocol.");
   });
 
