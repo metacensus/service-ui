@@ -23,7 +23,14 @@ describe("local reviewer persistence", () => {
     const adapter = createLocalReviewerPersistence("topic-persistent", "run-1");
 
     expect(await adapter.getStorageMode()).toBe("persistent");
-    await adapter.setReviewerName("Reviewer");
+    await adapter.addComment({
+      run_id: "run-1",
+      paper_id: "paper-1",
+      row_index: null,
+      field: null,
+      author: "Reviewer",
+      text: "Note",
+    });
     expect(indexedDb.set).toHaveBeenCalledOnce();
     expect(await adapter.getStorageMode()).toBe("persistent");
   });
@@ -33,9 +40,16 @@ describe("local reviewer persistence", () => {
     indexedDb.set.mockRejectedValue(new Error("storage unavailable"));
     const adapter = createLocalReviewerPersistence("topic-memory", "run-1");
 
-    await adapter.setReviewerName("Session reviewer");
+    await adapter.addComment({
+      run_id: "run-1",
+      paper_id: "paper-1",
+      row_index: null,
+      field: null,
+      author: "Reviewer",
+      text: "Session note",
+    });
 
     expect(await adapter.getStorageMode()).toBe("memory");
-    expect(await adapter.getReviewerName()).toBe("Session reviewer");
+    expect(await adapter.listComments("run-1")).toHaveLength(1);
   });
 });

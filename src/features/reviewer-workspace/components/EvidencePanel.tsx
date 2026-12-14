@@ -1,6 +1,5 @@
 "use client";
 
-import "@metacensus/library-ui/pdf.css";
 import { MatchBadge } from "@metacensus/library-ui";
 import { PdfReader } from "@metacensus/library-ui/pdf";
 import { useEffect, useMemo, useState } from "react";

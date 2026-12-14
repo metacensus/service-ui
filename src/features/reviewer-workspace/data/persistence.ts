@@ -40,10 +40,6 @@ function parseState(raw: unknown): DemoReviewState {
 
     return {
       version: STORAGE_VERSION,
-      reviewerName:
-        typeof parsed.reviewerName === "string"
-          ? parsed.reviewerName
-          : undefined,
       actions: Array.isArray(parsed.actions) ? parsed.actions : [],
       actionHistory: Array.isArray(parsed.actionHistory)
         ? parsed.actionHistory
@@ -165,16 +161,6 @@ export function createLocalReviewerPersistence(
     async getStorageMode() {
       await readState();
       return useMemoryFallback ? "memory" : "persistent";
-    },
-
-    async getReviewerName() {
-      return (await readState()).reviewerName ?? null;
-    },
-
-    async setReviewerName(name) {
-      const state = await readState();
-      state.reviewerName = name;
-      await writeState(state);
     },
 
     async listActions(requestedRunId) {
