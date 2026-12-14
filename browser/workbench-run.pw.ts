@@ -24,13 +24,18 @@ async function run(page: Page) {
   await page.goto(`/topics/t1/topic-workbench/${SPEC}?sandbox=python`);
   const canvas = page.getByRole("region", { name: "Canvas" });
   await canvas.getByRole("button", { name: "Confirm 3 studies as inputs" }).click();
-  const studies = canvas.getByRole("heading", { name: "Studies", level: 2 });
-  const before = (await studies.boundingBox())!.y;
+  // Where the studies sit in the canvas's content, whatever it is scrolled to.
+  const studiesAt = () =>
+    canvas.getByRole("heading", { name: "Studies", level: 2 }).evaluate((heading) => {
+      const scroller = heading.closest("section[aria-label='Canvas']")!;
+      return heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    });
+  const before = await studiesAt();
   await canvas.getByRole("button", { name: "Run", exact: true }).click();
   const shelf = canvas.getByRole("tablist", { name: "Results" });
   await expect(shelf.getByRole("tab", { name: /Result 1/ })).toContainText("Running");
   await expect(shelf.getByRole("progressbar", { name: "Result 1 progress" })).toBeVisible();
-  expect((await studies.boundingBox())!.y).toBe(before);
+  expect(await studiesAt()).toBe(before);
   return { fake, canvas, shelf };
 }
 
