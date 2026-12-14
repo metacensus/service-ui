@@ -54,7 +54,7 @@ describe("the shelf", () => {
       ["Result 2", "Failed"],
       ["Result 3", "Running"],
     ]);
-    const html = renderToStaticMarkup(<ShelfView tabs={tabs} selected="a1" onSelect={vi.fn()} />);
+    const html = renderToStaticMarkup(<ShelfView tabs={tabs} selected="a1" onSelect={vi.fn()} draft={undefined} ticked={[]} onTicked={vi.fn()} most={2} onCompare={vi.fn()} onAllResults={vi.fn()} />);
     expect(html.match(/role="progressbar"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Result 3 progress"');
   });

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Analysis_Status, ApiError } from "@metacensus/library-api";
 import { ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
+import Compare from "../compare/Compare";
 import ModelSteps from "../model-steps/ModelSteps";
 import { PlanFold } from "../result/PlanFold";
 import Result from "../result/Result";
@@ -37,11 +38,26 @@ const failure = (error: unknown) =>
  *  from the latest revision, a held exploration having none to compare with,
  *  and the rest of the canvas dims. At rest, `marks` says what the live
  *  proposal touches and what an Apply just wrote. With a finished result in
- *  view the plan folds to one line per half. */
-const Canvas = ({ topicId, spec, chat, marks }: { topicId: string; spec: SpecHandle; chat: SectionChat; marks?: Marks }) => {
+ *  view the plan folds to one line per half. While results are compared, the
+ *  comparison takes the result's place: two at once, or three while the chat
+ *  is folded. */
+const Canvas = ({
+  topicId,
+  spec,
+  chat,
+  chatFolded = false,
+  marks,
+}: {
+  topicId: string;
+  spec: SpecHandle;
+  chat: SectionChat;
+  chatFolded?: boolean;
+  marks?: Marks;
+}) => {
   const { view, latest } = spec;
   const proposed: Proposed | undefined = view?.proposed && latest ? changesOf(contentOf(latest), view.content) : undefined;
-  const shelf = useShelf(topicId, latest?.id);
+  const most = chatFolded ? 3 : 2;
+  const shelf = useShelf(topicId, latest?.id, most);
   // The result the plan was opened beside; another result in view folds it again.
   const [planShownFor, setPlanShownFor] = useState<string>();
   const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
@@ -56,7 +72,7 @@ const Canvas = ({ topicId, spec, chat, marks }: { topicId: string; spec: SpecHan
       {spec.notice && <Notice tone="info">{spec.notice}</Notice>}
       {view ? (
         <>
-          <Shelf topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} />
+          <Shelf topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} most={most} />
           {folded ? (
             <PlanFold content={view.content} onShow={() => setPlanShownFor(shelf.selected?.id)} />
           ) : (
@@ -73,7 +89,11 @@ const Canvas = ({ topicId, spec, chat, marks }: { topicId: string; spec: SpecHan
             proposed={proposed}
             footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} onStarted={shelf.add} />}
           />
-          <Result topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} />
+          {shelf.comparing ? (
+            <Compare topicId={topicId} shelf={shelf} />
+          ) : (
+            <Result topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} />
+          )}
         </>
       ) : spec.error ? (
         <ErrorState onRetry={final(spec.error) ? undefined : spec.refetch}>{failure(spec.error)}</ErrorState>
