@@ -86,7 +86,7 @@ function SectionView({ section }: { section: ProtocolSection }) {
 export function ProtocolView({ topicId }: { topicId: string }) {
   const { data: protocol, isPending, isError, error, refetch } = useProtocol(topicId);
   if (isPending) return <LoadingState label="Loading the protocol" />;
-  if (unavailable(error)) return <NotAvailable />;
+  if (unavailable(error)) return <NotAvailable onRetry={() => void refetch()} />;
   if (isError)
     return (
       <ErrorState onRetry={() => void refetch()}>

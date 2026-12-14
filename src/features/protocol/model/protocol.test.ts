@@ -182,6 +182,17 @@ describe("toSections", () => {
     ]);
   });
 
+  it("keeps an element's id when it moves to another section", () => {
+    const moved: Protocol = {
+      ...saved,
+      sections: [
+        { ...population, elements: [participants] },
+        { ...outcome, elements: [design] },
+      ],
+    };
+    expect(toSections(moved)[1].elements[0].elementId).toBe(design.elementId);
+  });
+
   it("posts a new protocol with no ids at all", () => {
     const posted = toSections(copyProtocol(saved, saved.topicId));
     expect([

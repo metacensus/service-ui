@@ -41,6 +41,10 @@ export function useSaveProtocol(topicId: string) {
             sections: toSections(draft),
           }),
     onSuccess: (saved) => client.setQueryData(protocolQuery(topicId).queryKey, saved),
+    // A 409 means someone else created it: read theirs, so Edit is offered.
+    onError: (error) =>
+      status(error) === 409 &&
+      client.invalidateQueries({ queryKey: protocolQuery(topicId).queryKey }),
   });
 }
 
@@ -52,7 +56,7 @@ export function saveError(error: unknown): string {
     case 409:
       return "This topic has a protocol already. Close this and edit that one.";
     case 400:
-      return "The protocol changed since it was opened, or holds an element it can't. Reopen it and try again.";
+      return "It names a section or element the protocol doesn't hold, or holds an element it can't take. Reopen it and try again.";
     case 403:
       return "Only the topic's members can save its protocol.";
     case 404:

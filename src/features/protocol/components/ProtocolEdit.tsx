@@ -8,7 +8,7 @@ import { ProtocolEditor } from "./ProtocolEditor";
 export function ProtocolEdit({ topicId, onDone }: { topicId: string; onDone: () => void }) {
   const { data, isPending, isError, error, refetch } = useProtocol(topicId);
   if (isPending) return <LoadingState label="Loading the protocol" />;
-  if (unavailable(error)) return <NotAvailable />;
+  if (unavailable(error)) return <NotAvailable onRetry={() => void refetch()} />;
   if (isError)
     return (
       <ErrorState onRetry={() => void refetch()}>The protocol could not be loaded.</ErrorState>
