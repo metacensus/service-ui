@@ -1,6 +1,6 @@
 import { ApiError, type Author, Identifier_Scheme, type Publication } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { authorsLine, identifierOf, identifiersLine, requestOf, resolveError } from "./publication";
+import { authorsLine, identifierOf, identifiersLine, pmidOf, requestOf, resolveError } from "./publication";
 
 const person = (given: string, family: string): Author => ({ given, family, literal: "", orcid: "" });
 
@@ -34,6 +34,13 @@ describe("identifierOf", () => {
     expect(of([doi, pmcid, pmid])).toEqual(pmid);
     expect(of([pmcid, doi])).toEqual(doi);
     expect(of([pmcid])).toBeUndefined();
+  });
+});
+
+describe("pmidOf", () => {
+  it("reads the PMID from the identifiers", () => {
+    expect(pmidOf({ identifiers: [doi, pmid] })).toBe("31452104");
+    expect(pmidOf({ identifiers: [doi, pmcid] })).toBeUndefined();
   });
 });
 

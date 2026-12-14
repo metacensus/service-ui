@@ -11,14 +11,16 @@ import {
   progressForPaper,
   reviewPaperIdsByPmid,
   type PaperReviewProgress,
-  type PmidRecord,
 } from "@/functions/paperReviewProgress";
+import type { Publication } from "@metacensus/library-api";
+
+type Read = Pick<Publication, "identifiers">;
 
 export type PapersReview = {
   /** "unavailable": no run, or the index or the Review store failed; place by stored status. */
   status: "loading" | "ready" | "unavailable";
-  progressFor: (paper: PmidRecord) => PaperReviewProgress | null;
-  isAdjudicated: (paper: PmidRecord) => boolean;
+  progressFor: (publication: Read) => PaperReviewProgress | null;
+  isAdjudicated: (publication: Read) => boolean;
   actions: StoredReviewAction[];
   seed: ReviewSeed | null;
 };
@@ -57,11 +59,11 @@ export function usePaperReviewProgress(topicId: string): PapersReview {
     [status, tasks, actions, reviewSeed]
   );
   const progressFor = useCallback(
-    (paper: PmidRecord) => progressForPaper(paper, byPmid, progress),
+    (publication: Read) => progressForPaper(publication, byPmid, progress),
     [byPmid, progress]
   );
   const isAdjudicated = useCallback(
-    (paper: PmidRecord) => progressFor(paper)?.adjudicated ?? false,
+    (publication: Read) => progressFor(publication)?.adjudicated ?? false,
     [progressFor]
   );
   return { status, progressFor, isAdjudicated, actions, seed: reviewSeed };

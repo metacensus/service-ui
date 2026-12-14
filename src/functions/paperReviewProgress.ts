@@ -1,3 +1,4 @@
+import { pmidOf } from "@/features/papers";
 import type { ReviewSeed } from "@/features/reviewer-workspace/model/rowStatus";
 import {
   decidedTaskHistory,
@@ -6,6 +7,7 @@ import {
   type ReviewTaskRow,
 } from "@/features/reviewer-workspace/model/reviewTasks";
 import type { StoredReviewAction } from "@/features/reviewer-workspace/types";
+import type { Publication } from "@metacensus/library-api";
 
 export type TierProgress = {
   decided: number;
@@ -90,15 +92,14 @@ export function reviewPaperIdsByPmid(paperIds: Iterable<string>): Map<string, st
   return byPmid;
 }
 
-/** Any record carrying a PMID: the legacy `Paper` and the contract's `Publication` both are one. */
-export type PmidRecord = { pmid?: string | null };
-
+/** The Review progress of a publication, matched by its PMID. */
 export function progressForPaper(
-  paper: PmidRecord,
+  publication: Pick<Publication, "identifiers">,
   byPmid: ReadonlyMap<string, string>,
   progress: ReadonlyMap<string, PaperReviewProgress>
 ): PaperReviewProgress | null {
-  const paperId = paper.pmid ? byPmid.get(String(paper.pmid).trim()) : undefined;
+  const pmid = pmidOf(publication);
+  const paperId = pmid && byPmid.get(pmid);
   return (paperId && progress.get(paperId)) || null;
 }
 

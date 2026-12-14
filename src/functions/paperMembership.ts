@@ -1,4 +1,6 @@
-import type { Paper, PaperLifecycleStage } from "../../types/Paper";
+import { pmidOf } from "@/features/papers";
+import type { Publication } from "@metacensus/library-api";
+import type { PaperLifecycleStage } from "../../types/Paper";
 import { showsWorkingSetMembership } from "./getPaperStatusCount";
 
 /** One paper's working-set membership as the Papers page shows it; lifecycle never reads it. */
@@ -22,10 +24,13 @@ export type WorkingSetRead = {
  * Matches by pmid only, never by title. With no run the read is disabled (and
  * reports "loading" forever), so no run is unavailable, as is a failed read.
  */
-export function membershipOfPaper(paper: Pick<Paper, "pmid">, read: WorkingSetRead): PaperMembershipStatus {
+export function membershipOfPaper(
+  publication: Pick<Publication, "identifiers">,
+  read: WorkingSetRead
+): PaperMembershipStatus {
   if (read.runId === null || read.status === "error") return "unavailable";
   if (read.status === "loading") return "loading";
-  const pmid = paper.pmid ? String(paper.pmid).trim() : "";
+  const pmid = pmidOf(publication);
   return pmid && read.activeByPmid.has(pmid) ? "in" : "out";
 }
 

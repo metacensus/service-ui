@@ -13,21 +13,32 @@ import { reviewTasksFromIndex } from "@/features/reviewer-workspace/model/review
 import type { ReviewSeed } from "@/features/reviewer-workspace/model/rowStatus";
 import type { ReviewAction } from "@/features/reviewer-workspace/types";
 import type { ReviewIndex } from "@/features/reviewer-workspace/data/reviewIndex";
-import type { Publication } from "@metacensus/library-api";
+import { Identifier_Scheme, type Publication } from "@metacensus/library-api";
 import type { Paper } from "../../types/Paper";
 import { getPaperLifecycleStage } from "./getPaperStatusCount";
 import {
   computePaperReviewProgress,
   progressForPaper,
   reviewPaperIdsByPmid,
-  type PmidRecord,
   seededTaskIds,
 } from "./paperReviewProgress";
 
-// Both records carry a PMID, so review progress reads either.
-type Satisfies = [Paper, Publication] extends [PmidRecord, PmidRecord] ? true : never;
-const _bothCarryAPmid: Satisfies = true;
-void _bothCarryAPmid;
+/** A publication as the server writes it, its DOI and PMID among its identifiers. */
+const publication = (pmid: string): Publication => ({
+  id: `publ:${pmid}`,
+  recorded: "2026-01-01T00:00:00Z",
+  doi: `10.1000/${pmid}`,
+  pmid,
+  identifiers: [
+    { scheme: Identifier_Scheme.Doi, value: `10.1000/${pmid}` },
+    { scheme: Identifier_Scheme.Pmid, value: pmid },
+  ],
+  title: "A paper",
+  journal: "",
+  published: "",
+  abstract: "",
+  authors: [],
+});
 
 const tasks = reviewTasksFromIndex(fixtureIndex());
 const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -79,11 +90,17 @@ describe("paper adjudication from Review tasks", () => {
     });
     expect(progress.has("Empty_2020_111")).toBe(false);
     const byPmid = reviewPaperIdsByPmid(index.papers.map((p) => p.paper_id));
-    expect(progressForPaper({ pmid: "111" }, byPmid, progress)).toBeNull();
-    expect(progressForPaper({ pmid: "999" }, byPmid, progress)).toBeNull();
-    expect(progressForPaper({ pmid: "" }, byPmid, progress)).toBeNull();
-    expect(progressForPaper({ pmid: null }, byPmid, progress)).toBeNull();
-    expect(progressForPaper({}, byPmid, progress)).toBeNull();
+    expect(progressForPaper(publication("111"), byPmid, progress)).toBeNull();
+    expect(progressForPaper(publication("999"), byPmid, progress)).toBeNull();
+    expect(progressForPaper({ identifiers: [] }, byPmid, progress)).toBeNull();
+  });
+
+  it("finds a publication's progress by the PMID its identifiers hold", () => {
+    const progress = computePaperReviewProgress(tasks, stored(approve(...P1_TASKS)));
+    const byPmid = new Map([["222", "P1"]]);
+    const onlyInIdentifiers = { ...publication("222"), pmid: "" };
+
+    expect(progressForPaper(onlyInIdentifiers, byPmid, progress)).toBe(progress.get("P1"));
   });
 
   it("working-set membership plays no part", () => {
