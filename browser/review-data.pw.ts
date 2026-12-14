@@ -73,6 +73,46 @@ test("a finding's evidence falls back to its publication's file when the run nam
   expect(authorization[0]).toMatch(/^Bearer .+/);
 });
 
+const listed = (files: unknown[]) => json({ items: files });
+const file = (id: string, sha256: string) => ({ id, recorded: "2026-12-01T00:00:00Z", authorId: "u1", content: { publicationVersionId: "v1", sha256, name: `${id}.pdf` } });
+
+/** Opens the first paper's first finding from Data's table. */
+const openFinding = async (page: Page) => {
+  await page.goto("/topics/t1/topic-review/data?mode=table");
+  await page.getByText("A synthetic paper").first().click();
+  await page.getByText("outcome-a").click();
+};
+
+test("a finding's evidence says the PDF is not available when the publication lists no file", async ({ page }) => {
+  await stubRun(page, unread);
+  await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill(listed([])));
+  await openFinding(page);
+  // With no file the evidence opens on its Source text tab.
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  await expect(page.getByText("PDF is not available for this paper.")).toBeVisible();
+});
+
+test("the file list is read once a finding is open, and once across two opens", async ({ page }) => {
+  await stubRun(page, unread);
+  let reads = 0;
+  await page.route(`**${api}/publication/pub1/file`, (route) => {
+    reads++;
+    return route.fulfill(listed([file("f1", "")]));
+  });
+  await page.goto("/topics/t1/topic-review/data?mode=table");
+  await page.getByText("A synthetic paper").first().click();
+  await expect(page.getByRole("treeitem", { name: /outcome-a/ })).toBeVisible();
+  expect(reads).toBe(0);
+  await page.getByText("outcome-a").click();
+  await expect(page.getByText("A synthetic page.").first()).toBeVisible();
+  // Closing the evidence and opening the finding again mounts it anew.
+  await page.getByRole("button", { name: "Close evidence" }).click();
+  await expect(page.getByText("A synthetic page.")).toHaveCount(0);
+  await page.getByRole("treeitem", { name: /outcome-a/ }).click();
+  await expect(page.getByText("A synthetic page.").first()).toBeVisible();
+  expect(reads).toBe(1);
+});
+
 test.describe("when the paper's file route fails", () => {
   test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, "/metacensus/demo/review-seed/r1.json", `${api}/publication/pub1/file/f1`] });
 

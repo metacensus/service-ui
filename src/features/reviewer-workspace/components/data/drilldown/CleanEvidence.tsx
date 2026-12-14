@@ -358,10 +358,9 @@ export default function CleanEvidence({
 
       <div className="min-h-[620px] xl:h-[calc(100vh-8rem)]">
         <EvidencePanel
-          key={pdf.pending ? "finding" : "found"}
-          pdfUrl={pdf.pdf}
+          key={pdf === undefined ? "finding" : "found"}
+          pdfUrl={pdf}
           source={shown}
-          pdfAvailable={pdf.pdf_available}
         />
       </div>
     </div>

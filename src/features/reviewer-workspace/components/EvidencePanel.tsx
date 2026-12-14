@@ -15,9 +15,9 @@ import type { ProvSource } from "../types";
 import SourceText from "./SourceText";
 
 type EvidencePanelProps = {
-  pdfUrl: string;
+  /** The PDF's URL, `undefined` while the caller is still finding it and "" where there is none. */
+  pdfUrl: string | undefined;
   source: ProvSource | null;
-  pdfAvailable?: boolean;
 };
 
 type Tab = "pdf" | "source";
@@ -28,11 +28,9 @@ type Tab = "pdf" | "source";
 const EvidencePanel = ({
   pdfUrl,
   source,
-  pdfAvailable,
 }: EvidencePanelProps) => {
-  const [tab, setTab] = useState<Tab>(pdfAvailable === false ? "source" : "pdf");
-  // No URL yet: the caller is still finding the paper's file.
-  const pdf = usePdfFile(pdfAvailable === false ? "" : pdfUrl || undefined);
+  const [tab, setTab] = useState<Tab>(pdfUrl === "" ? "source" : "pdf");
+  const pdf = usePdfFile(pdfUrl);
   // The reader opens at the cited page at once; the anchor, measured on the
   // file's own pages, follows and moves it to the passage. A measurement
   // counts only for the source and file it was taken on.
