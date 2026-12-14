@@ -3,8 +3,8 @@ import { Vote_Position } from "@metacensus/library-api";
 import { Button, DataTable, ErrorState, PlusIcon, type DataTableColumn } from "@metacensus/library-ui";
 import { useState } from "react";
 import { AdmissionVoteDialog, positionLabel } from "./AdmissionVoteDialog";
-import type { Admission } from "./admissions";
-import { useAdmissions, useTopicMembers, useUserNames, useUsers } from "./hooks";
+import { admissionCandidates, type Admission } from "./admissions";
+import { useAdmissions, useTopicMembers, useUsers } from "./hooks";
 import { ProposeAdmissionDialog } from "./ProposeAdmissionDialog";
 import { memberName, type TopicMember } from "./queries";
 
@@ -13,7 +13,6 @@ const formatDate = (iso: string | undefined) => (iso ? date.format(new Date(iso)
 
 const memberColumns: DataTableColumn<TopicMember>[] = [
   { key: "name", header: "Name", value: memberName, sortable: true },
-  { key: "email", header: "Email", value: (member) => member.user?.email ?? "", sortable: true },
   {
     key: "joined",
     header: "Joined",
@@ -30,11 +29,11 @@ export function MembersPage({ topicId }: { topicId: string }) {
   return (
     <div className="mt-6 flex w-full flex-col gap-8">
       {isError && !members ? (
-        <ErrorState onRetry={() => void refetch()}>The members did not load.</ErrorState>
+        <ErrorState onRetry={() => void refetch()}>The contributors did not load.</ErrorState>
       ) : (
         <DataTable
-          label="Members"
-          filterLabel="Filter members"
+          label="Contributors"
+          filterLabel="Filter contributors"
           rows={members ?? []}
           columns={memberColumns}
           rowKey={(member) => member.id}
@@ -43,31 +42,26 @@ export function MembersPage({ topicId }: { topicId: string }) {
           empty="No one has joined this topic yet."
         />
       )}
-      <Admissions topicId={topicId} members={members ?? []} />
+      <Admissions topicId={topicId} />
     </div>
   );
 }
 
-function Admissions({ topicId, members }: { topicId: string; members: TopicMember[] }) {
-  const { pending, isPending, isError, refetch, self, standing } = useAdmissions(topicId);
+function Admissions({ topicId }: { topicId: string }) {
+  const { pending, members, isPending, isError, refetch, self, isMember } = useAdmissions(topicId);
   const votes = useTopicVotes(topicId);
   const users = useUsers();
-  const names = useUserNames((pending ?? []).flatMap((a) => [a.target.userId, a.authorId ?? ""]).filter(Boolean));
   const [proposing, setProposing] = useState(false);
   const [voting, setVoting] = useState<Admission>();
 
-  const isMember = standing === "member";
-  const nameOf = (userId: string | undefined) => (userId ? (names[userId] ?? userId) : "");
+  const names = new Map((users.data ?? []).map((user) => [user.id, user.name]));
+  const nameOf = (userId: string | undefined) => (userId ? names.get(userId) || userId : "");
   const votesOf = (admission: Admission) => (votes.data ?? []).filter((vote) => vote.propId === admission.id);
   const mineOf = (admission: Admission) => votesOf(admission).find((vote) => vote.userId === self);
   const tally = (admission: Admission, position: Vote_Position) =>
     votesOf(admission).filter((vote) => vote.position === position).length;
-
-  const excluded = new Set([
-    ...members.map((member) => member.id),
-    ...(pending ?? []).map((admission) => admission.target.userId),
-  ]);
-  const candidates = (users.data ?? []).filter((user) => !excluded.has(user.id));
+  const candidates =
+    users.data && members && pending ? admissionCandidates(users.data, members, pending) : undefined;
 
   const columns: DataTableColumn<Admission>[] = [
     { key: "name", header: "Person", value: (a) => nameOf(a.target.userId), sortable: true },
@@ -84,7 +78,12 @@ function Admissions({ topicId, members }: { topicId: string; members: TopicMembe
       key: "votes",
       header: "Votes",
       value: (a) => tally(a, Vote_Position.For) - tally(a, Vote_Position.Against),
-      render: (a) => `${tally(a, Vote_Position.For)} for, ${tally(a, Vote_Position.Against)} against`,
+      render: (a) =>
+        votes.data
+          ? `${tally(a, Vote_Position.For)} for, ${tally(a, Vote_Position.Against)} against`
+          : votes.isError
+            ? "Votes did not load"
+            : "",
     },
     ...(isMember
       ? [
@@ -109,7 +108,7 @@ function Admissions({ topicId, members }: { topicId: string; members: TopicMembe
           Pending admissions
         </h2>
         {isMember && (
-          <Button onClick={() => setProposing(true)} disabled={!users.data}>
+          <Button onClick={() => setProposing(true)} disabled={!candidates}>
             <PlusIcon /> Propose an admission
           </Button>
         )}
@@ -128,7 +127,7 @@ function Admissions({ topicId, members }: { topicId: string; members: TopicMembe
           empty="No admission is waiting on a vote."
         />
       )}
-      {isMember && (
+      {isMember && candidates && (
         <ProposeAdmissionDialog
           open={proposing}
           onClose={() => setProposing(false)}

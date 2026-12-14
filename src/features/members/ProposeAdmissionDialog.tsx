@@ -12,7 +12,6 @@ type ProposeAdmissionDialogProps = {
   open: boolean;
   onClose: () => void;
   topicId: string;
-  /** The users who are neither members nor already proposed. */
   candidates: UserRecord[];
 };
 
@@ -66,7 +65,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
           <option value="">Choose a person</option>
           {candidates.map((user) => (
             <option key={user.id} value={user.id}>
-              {user.name} ({user.email})
+              {user.name || user.id}
             </option>
           ))}
         </Select>

@@ -23,6 +23,19 @@ export const pendingAdmissions = (
   );
 };
 
+/** The users a member may propose: neither members nor already proposed. */
+export const admissionCandidates = <U extends { id: string }>(
+  users: readonly U[],
+  members: readonly Member[],
+  pending: readonly Admission[]
+): U[] => {
+  const excluded = new Set([
+    ...members.map((member) => member.id),
+    ...pending.map((admission) => admission.target.userId),
+  ]);
+  return users.filter((user) => !excluded.has(user.id));
+};
+
 export type NewAdmission = { userId: string; description: string };
 
 /** Proposes admitting `userId`, signed by the caller; the server records the caller as its author. */

@@ -9,8 +9,12 @@ const state = vi.hoisted(() => ({
 vi.mock("./hooks", () => ({
   useTopicMembers: () => state.members,
   useAdmissions: () => state.admissions,
-  useUsers: () => ({ data: [] }),
-  useUserNames: () => ({ u1: "Ada", u3: "Cy" }),
+  useUsers: () => ({
+    data: [
+      { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" },
+      { id: "u3", name: "Cy", email: "cy@example.org", country: "FR" },
+    ],
+  }),
 }));
 vi.mock("@/hooks/useProps", () => ({
   useTopicVotes: () => ({
@@ -42,12 +46,21 @@ describe("MembersPage", () => {
         { id: "u2" },
       ],
     };
-    state.admissions = { pending: [admission], isPending: false, isError: false, refetch: vi.fn(), self: "u1", standing: "member" };
+    state.admissions = {
+      pending: [admission],
+      members: [{ id: "u1" }, { id: "u2" }],
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+      self: "u1",
+      isMember: true,
+    };
   });
 
-  it("lists each member's name, email and joined date, naming one whose user failed by its id", () => {
+  it("lists each member's name and joined date, naming one whose user failed by its id, and never an email", () => {
     const markup = render();
-    for (const text of ["Ada", "ada@example.org", "Mar 4, 2026", "u2"]) expect(markup).toContain(text);
+    for (const text of ["Ada", "Mar 4, 2026", "u2"]) expect(markup).toContain(text);
+    expect(markup).not.toMatch(/@example\.org|Email/);
   });
 
   it("lists a pending admission by the user it names and its author, with its votes", () => {
@@ -61,7 +74,7 @@ describe("MembersPage", () => {
   });
 
   it("offers a non-member neither a proposal nor a vote", () => {
-    state.admissions = { ...state.admissions, standing: "outside" };
+    state.admissions = { ...state.admissions, isMember: false };
     const markup = render();
     expect(markup).not.toContain("Propose an admission");
     expect(markup).not.toContain("Your vote");
