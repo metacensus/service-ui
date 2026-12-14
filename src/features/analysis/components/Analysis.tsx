@@ -6,6 +6,7 @@ import { useProps } from "@/hooks/useProps";
 import { memberName, useTopicMembers } from "@/features/members";
 import { questionOf } from "@/features/topic-dashboard";
 import { notServed, useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
+import { refusal, refused } from "../model/refusal";
 import AllQuestions from "./AllQuestions";
 import MyQueue from "./MyQueue";
 
@@ -13,10 +14,19 @@ const noop = () => {};
 
 const UNAVAILABLE = "Evidence questions are not available yet.";
 
+const readError = (error: unknown, fallback: string) =>
+  notServed(error)
+    ? UNAVAILABLE
+    : refusal(error, {
+        unavailable: UNAVAILABLE,
+        fallback,
+        notMember: "Only this topic's members can see its evidence questions.",
+      });
+
 type LoadedProps = {
   pending: boolean;
   failed: boolean;
-  onRetry: () => void;
+  onRetry?: () => void;
   loading: string;
   error: string;
   children: ReactNode;
@@ -73,9 +83,9 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <Loaded
           pending={questions.isPending}
           failed={questions.isError}
-          onRetry={() => void questions.refetch()}
+          onRetry={refused(questions.error) ? undefined : () => void questions.refetch()}
           loading="Loading the questions"
-          error={notServed(questions.error) ? UNAVAILABLE : "The evidence questions could not be loaded."}
+          error={readError(questions.error, "The evidence questions could not be loaded.")}
         >
           <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} userId={self.data?.id} />
         </Loaded>
@@ -87,12 +97,16 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <Loaded
           pending={questions.isPending || self.isPending}
           failed={questions.isError || self.isError}
-          onRetry={() => {
-            void questions.refetch();
-            void self.refetch();
-          }}
+          onRetry={
+            refused(questions.error)
+              ? undefined
+              : () => {
+                  void questions.refetch();
+                  void self.refetch();
+                }
+          }
           loading="Loading your queue"
-          error={notServed(questions.error) ? UNAVAILABLE : "Your queue could not be loaded."}
+          error={readError(questions.error, "Your queue could not be loaded.")}
         >
           <MyQueue topicId={topicId} questions={questions.data ?? []} userId={self.data?.id} />
         </Loaded>
