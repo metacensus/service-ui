@@ -5,7 +5,7 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { useProps } from "@/hooks/useProps";
 import { memberName, useTopicMembers } from "@/features/members";
 import { questionOf } from "@/features/topic-dashboard";
-import { notServed, useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
+import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import { isRefusal, refusal } from "../model/refusal";
 import AllQuestions from "./AllQuestions";
 import MyQueue from "./MyQueue";
@@ -15,9 +15,7 @@ const noop = () => {};
 const UNAVAILABLE = "Evidence questions are not available yet.";
 
 const readError = (error: unknown, fallback: string) =>
-  notServed(error)
-    ? UNAVAILABLE
-    : isRefusal(error)
+  isRefusal(error)
     ? refusal(error, {
         unavailable: UNAVAILABLE,
         fallback,

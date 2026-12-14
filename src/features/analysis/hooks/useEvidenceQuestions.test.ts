@@ -17,12 +17,14 @@ describe("evidenceQuestionsQuery", () => {
   });
 });
 
-const apiError = (status: number) => new ApiError("GET", "/topic/t1/question", status, "");
+const apiError = (status: number, code?: string) =>
+  new ApiError("GET", "/topic/t1/question", status, code ? JSON.stringify({ error: "", code }) : "");
 
 describe("notServed", () => {
-  it("is true for a 501 and for nothing else", () => {
-    expect(notServed(apiError(501))).toBe(true);
+  it("is true for the code unavailable and for nothing else", () => {
+    expect(notServed(apiError(503, "unavailable"))).toBe(true);
     expect(notServed(apiError(503))).toBe(false);
+    expect(notServed(apiError(500, "internal"))).toBe(false);
     expect(notServed(new Error("boom"))).toBe(false);
   });
 });
