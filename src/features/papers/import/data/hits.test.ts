@@ -4,12 +4,10 @@ import { type HitRow, importHit } from "./hits";
 
 const publication = (id: string): Publication => ({
   id,
-  doi: "10.1000/xyz123",
   identifiers: [
     { scheme: Identifier_Scheme.Doi, value: "10.1000/xyz123" },
     { scheme: Identifier_Scheme.Pmid, value: "31452104" },
   ],
-  pmid: "31452104",
   title: "Sleep",
   journal: "",
   published: "2021",
@@ -47,8 +45,6 @@ describe("importHit", () => {
 
     expect(await importHit("t1", hit(""), client as never)).toBe("added");
     expect(client.unsigned.createPublication).toHaveBeenCalledWith({
-      doi: "",
-      pmid: "",
       identifier: { scheme: Identifier_Scheme.Pmid, value: "31452104" },
     });
     expect(client.createPaper).toHaveBeenCalledWith({

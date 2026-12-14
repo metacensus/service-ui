@@ -27,8 +27,6 @@ import {
 const publication = (pmid: string): Publication => ({
   id: `publ:${pmid}`,
   recorded: "2026-01-01T00:00:00Z",
-  doi: `10.1000/${pmid}`,
-  pmid,
   identifiers: [
     { scheme: Identifier_Scheme.Doi, value: `10.1000/${pmid}` },
     { scheme: Identifier_Scheme.Pmid, value: pmid },
@@ -98,9 +96,9 @@ describe("paper adjudication from Review tasks", () => {
   it("finds a publication's progress by the PMID its identifiers hold", () => {
     const progress = computePaperReviewProgress(tasks, stored(approve(...P1_TASKS)));
     const byPmid = new Map([["222", "P1"]]);
-    const onlyInIdentifiers = { ...publication("222"), pmid: "" };
+    const own = publication("222");
 
-    expect(progressForPaper(onlyInIdentifiers, byPmid, progress)).toBe(progress.get("P1"));
+    expect(progressForPaper(own, byPmid, progress)).toBe(progress.get("P1"));
   });
 
   it("working-set membership plays no part", () => {
