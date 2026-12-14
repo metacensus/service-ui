@@ -26,7 +26,6 @@ const input = {
   country: "GB",
   password: "a long password",
   passwordConfirmation: "a long password",
-  verify: true,
 };
 const cancelled = new PasskeyError("cancelled");
 const registered: Passkey = { credentialId: new ArrayBuffer(1), publicKey: "registered" };

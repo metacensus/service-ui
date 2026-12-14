@@ -93,7 +93,6 @@ async function signUpAndOpen(page: Page) {
   await page.getByLabel("Country").selectOption("GB");
   await page.getByLabel("Password", { exact: true }).fill("Correct-horse-9-battery");
   await page.getByLabel("Re-enter password").fill("Correct-horse-9-battery");
-  await page.getByLabel("I confirm that I have read and understood the information.").check();
   await page.getByRole("button", { name: "Register" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   // Signed up, the session refreshes across the document load below.
