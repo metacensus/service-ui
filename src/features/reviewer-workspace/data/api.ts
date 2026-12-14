@@ -33,7 +33,6 @@ const NO_COUNTS = (): Record<LayerGroup, Record<string, never>> => ({
   Results: {},
 });
 
-/** A paper's run, its results and its papers' records, as the manifest is built from. */
 export function manifestOf(run: Run, results: ResultSummary[], papers: PaperRecord[]): Manifest {
   const title = new Map(papers.map((p) => [p.id, p.publication?.title || p.id]));
   return {
@@ -66,7 +65,7 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
 }
 
 /** The Data table's paper index: every paper of the manifest, without category counts. */
-export const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
+const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
   run_id: manifest.run_id,
   layers: LAYERS,
   papers: manifest.papers.map((p) => ({

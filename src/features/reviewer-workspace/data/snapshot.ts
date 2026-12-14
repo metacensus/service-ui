@@ -1,5 +1,5 @@
-// The run's reads the API does not serve yet: each answers its not-found or
-// empty state, so its page shows that state. `api-units.ts` replaces them.
+// The run's reads the API does not serve yet: each answers its empty state,
+// so its page shows that state.
 
 import type { DemoConfig, ReviewUnits, RunLabels } from "../types";
 

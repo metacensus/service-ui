@@ -70,7 +70,8 @@ const TopicReview = ({ params }: Props) => {
     open: boolean
   ) => setExpansionValue({ ...expansion, [part]: { ...expansion[part], [kind]: open } });
 
-  const runId = useSelectedRun(topicId).data?.id ?? null;
+  const run = useSelectedRun(topicId);
+  const runId = run.data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(runId);
   const workingSet = useWorkingSet(topicId, runId);
   const {
@@ -189,7 +190,8 @@ const TopicReview = ({ params }: Props) => {
         }
       />
 
-      {!runId && <NoExtraction topicId={topicId} />}
+      {run.isPending && <LoadingState className="mt-6" label="Loading the run" />}
+      {!run.isPending && !runId && <NoExtraction topicId={topicId} />}
 
       {loading && <LoadingState className="mt-6" label="Loading the review" />}
 

@@ -19,7 +19,6 @@ const ReviewSubNav = ({ topicId, dataMode }: ReviewSubNavProps) => {
   const base = `/topics/${topicId}/topic-review`;
   const reviewSearch = reviewSearchFromData(dataMode, searchParams);
   const hasResults = (useResultsPapers(topicId).data?.length ?? 0) > 0;
-  // Every section keeps the chosen run.
   const run = runSearch(useRunParam());
   const withRun = (search: string) => (search && run ? `${search}&${run.slice(1)}` : search || run);
   const sections = [

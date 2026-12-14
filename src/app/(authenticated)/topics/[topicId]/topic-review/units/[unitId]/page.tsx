@@ -38,7 +38,8 @@ const TopicReviewUnit = ({ params }: Props) => {
   const backLabel = reviewBackLabel(origin);
   const backLink = useRouterLink()(backHref);
 
-  const runId = useSelectedRun(topicId).data?.id ?? null;
+  const run = useSelectedRun(topicId);
+  const runId = run.data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(runId);
   const workingSet = useWorkingSet(topicId, runId);
   const [workingSetOn] = useReviewSessionFlag("useWorkingSet");
@@ -116,6 +117,7 @@ const TopicReviewUnit = ({ params }: Props) => {
     </div>
   );
 
+  if (run.isPending) return loading;
   if (!runId) return frame(<NoExtraction topicId={topicId} />, { back: false });
   if (indexQuery.isPending) return loading;
   if (indexQuery.isError) {
