@@ -22,6 +22,11 @@ describe("joinMembers", () => {
     expect(joined.map(memberName)).toEqual(["Ada", "u2"]);
   });
 
+  it("names a member whose user has no name by its id", () => {
+    const joined = joinMembers([{ id: "u1" }], [{ data: { ...ada, name: "" } }]);
+    expect(joined.map(memberName)).toEqual(["u1"]);
+  });
+
   it("names a member whose user is loading with a placeholder", () => {
     const joined = joinMembers([{ id: "u1" }], [{ isPending: true }]);
     expect(joined.map(memberName)).toEqual(["Loading…"]);

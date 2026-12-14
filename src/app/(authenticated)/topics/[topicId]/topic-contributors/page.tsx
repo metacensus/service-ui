@@ -17,12 +17,6 @@ interface Props {
 const columns: DataTableColumn<TopicMember>[] = [
   { key: "name", header: "Name", value: memberName, sortable: true },
   {
-    key: "email",
-    header: "Email",
-    value: (member) => member.user?.email ?? "",
-    sortable: true,
-  },
-  {
     key: "joined",
     header: "Joined",
     value: (member) => member.joined ?? "",
