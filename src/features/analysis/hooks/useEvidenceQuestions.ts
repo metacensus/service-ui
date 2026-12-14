@@ -1,4 +1,4 @@
-import { ApiError, type Question } from "@metacensus/library-api";
+import { type Question } from "@metacensus/library-api";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
 
@@ -10,9 +10,6 @@ export const evidenceQuestionsQuery = (topicId: string) =>
   });
 
 export const useEvidenceQuestions = (topicId: string) => useQuery(evidenceQuestionsQuery(topicId));
-
-/** A review route answers `unavailable` until the API's store holds the review. */
-export const notServed = (error: unknown) => error instanceof ApiError && error.failure?.code === "unavailable";
 
 export function useSetHold(topicId: string) {
   const client = useQueryClient();

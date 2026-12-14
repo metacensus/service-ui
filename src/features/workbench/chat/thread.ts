@@ -1,6 +1,7 @@
 import { ApiError, type AnalysisMessage } from "@metacensus/library-api";
 import { POLL_MS } from "../run/query";
-import { isAgent, isNotConnected, NOT_CONNECTED, replyOf, type AgentReply, type MemberMessage, type Messages, type Quote } from "./seam";
+import { isUnserved } from "@/lib/apiClient";
+import { isAgent, NOT_CONNECTED, replyOf, type AgentReply, type MemberMessage, type Messages, type Quote } from "./seam";
 
 /** One entry of the thread. */
 export type Entry = { from: "member"; text: string } | { from: "agent"; reply: AgentReply };
@@ -21,7 +22,7 @@ export const NOT_READ = "The thread could not be read. Reload the page to try ag
 export const NOT_SAVED = "The agent answers here once this exploration is saved: pick its outcome, exposure, comparator and measure.";
 
 const notSent = (error: unknown) =>
-  isNotConnected(error)
+  isUnserved(error)
     ? NOT_CONNECTED
     : error instanceof ApiError && error.failure?.code === "sandbox_required"
       ? NO_SANDBOX
@@ -121,7 +122,7 @@ export class ChatThread {
         this.#after = Math.max(this.#after, message.seq);
       }
     } catch (error) {
-      if (!first || !isNotConnected(error)) this.#failure = isNotConnected(error) ? NOT_CONNECTED : NOT_READ;
+      if (!first || !isUnserved(error)) this.#failure = isUnserved(error) ? NOT_CONNECTED : NOT_READ;
     }
     this.#set({});
     this.#poll();

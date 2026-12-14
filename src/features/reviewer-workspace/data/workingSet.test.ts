@@ -4,6 +4,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { routes } from "@/lib/routes";
+import { ApiError } from "@metacensus/library-api";
 import { RUN, TOPIC } from "../model/__fixtures__/reviewTaskFixtures";
 import { workingSetFixture } from "../model/__fixtures__/workingSetFixture";
 import {
@@ -13,7 +14,6 @@ import {
   saveWorkingSetMemberships,
   validateWorkingSet,
   withSavedMembership,
-  WorkingSetReadError,
   WorkingSetSaveError,
   type WorkingSet,
   type WorkingSetMember,
@@ -82,7 +82,7 @@ function stubFetch(...replies: Reply[]) {
   const fetchFn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), init, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const { status, body } = replies[calls.length - 1];
-    return { ok: status >= 200 && status < 300, status, statusText: "", json: async () => body } as Response;
+    return { ok: status >= 200 && status < 300, status, statusText: "", json: async () => body, text: async () => JSON.stringify(body) } as Response;
   });
   return { calls, fetchFn };
 }
@@ -133,8 +133,8 @@ describe("working set read", () => {
         () => null,
         (error: unknown) => error
       );
-      expect(failure).toBeInstanceOf(WorkingSetReadError);
-      expect((failure as WorkingSetReadError).status).toBe(status);
+      expect(failure).toBeInstanceOf(ApiError);
+      expect((failure as ApiError).status).toBe(status);
       // No fallback list: the read rejects instead of resolving papers.
       expect(failure).not.toHaveProperty("members");
     }

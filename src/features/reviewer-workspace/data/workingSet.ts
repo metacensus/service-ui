@@ -3,6 +3,7 @@
 
 import { getAuthHeaders } from "@/functions/getAuthHeaders";
 import { routes } from "@/lib/routes";
+import { ApiError } from "@metacensus/library-api";
 
 export type WorkingSetMembership = "active" | "excluded";
 export type WorkingSetDecisionOrigin = "default" | "manual" | "agent_confirmed";
@@ -34,18 +35,6 @@ export type WorkingSet = {
   members: WorkingSetMember[];
   history: WorkingSetHistoryEntry[];
 };
-
-export class WorkingSetReadError extends Error {
-  status: number;
-  url: string;
-
-  constructor(url: string, status: number, statusText: string) {
-    super(`Working-set read failed: ${status} ${statusText} (${url})`);
-    this.name = "WorkingSetReadError";
-    this.status = status;
-    this.url = url;
-  }
-}
 
 const MEMBERSHIPS: ReadonlySet<string> = new Set(["active", "excluded"]);
 const ORIGINS: ReadonlySet<string> = new Set(["default", "manual", "agent_confirmed"]);
@@ -96,7 +85,7 @@ export type WorkingSetDeps = {
 
 /**
  * Read the working set: exactly one GET to `routes.api.workingSet`. A
- * non-2xx response throws a `WorkingSetReadError` carrying the HTTP status —
+ * non-2xx response throws an `ApiError` carrying the HTTP status —
  * never a fallback member list.
  */
 export async function fetchWorkingSet(
@@ -109,7 +98,7 @@ export async function fetchWorkingSet(
   const fetchFn = deps.fetchFn ?? fetch;
   const response = await fetchFn(url, { method: "GET", headers });
   if (!response.ok) {
-    throw new WorkingSetReadError(url, response.status, response.statusText);
+    throw new ApiError("GET", url, response.status, await response.text());
   }
   return validateWorkingSet(await response.json());
 }

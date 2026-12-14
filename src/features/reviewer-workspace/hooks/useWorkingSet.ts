@@ -11,11 +11,11 @@ import {
   saveWorkingSetMembership,
   saveWorkingSetMemberships,
   withSavedMembership,
-  WorkingSetReadError,
   type WorkingSet,
   type WorkingSetMember,
   type WorkingSetMembership,
 } from "../data/workingSet";
+import { isUnserved } from "@/lib/apiClient";
 import { membershipChanges } from "../model/workingSetControls";
 import { reviewerWorkspaceQueryKeys } from "./useRunSnapshot";
 
@@ -31,7 +31,7 @@ export type MembershipsSaveResult =
 
 export type WorkingSetControls = {
   status: "loading" | "ready" | "error";
-  /** The read answered 404: no API serves the working set, so its controls stay out of view. */
+  /** No API serves the working set, so its controls stay out of view. */
   unserved: boolean;
   active: ReadonlySet<string>;
   /** The server's read while `status` is "ready"; never a guessed set. */
@@ -72,7 +72,7 @@ export function useWorkingSet(topicId: string, runId: string | null): WorkingSet
   });
 
   const status = query.isPending ? "loading" : query.isError ? "error" : "ready";
-  const unserved = query.error instanceof WorkingSetReadError && query.error.status === 404;
+  const unserved = isUnserved(query.error, true);
 
   const active = useMemo(
     () => new Set(query.data ? activePaperIds(query.data) : []),

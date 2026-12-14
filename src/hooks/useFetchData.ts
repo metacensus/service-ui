@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@metacensus/library-api";
 import { getAuthHeaders } from "@/functions/getAuthHeaders";
 import {
   QueryKey,
@@ -8,17 +9,6 @@ import {
 } from "@tanstack/react-query";
 
 type AllowedMethods = "GET" | "POST" | "PUT" | "DELETE";
-
-/** A non-2xx answer: the server's message, and the HTTP status it came with. */
-export class FetchError extends Error {
-  status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "FetchError";
-    this.status = status;
-  }
-}
 
 export const fetchData = async <TBody, UResponse>(
   url: string,
@@ -34,19 +24,7 @@ export const fetchData = async <TBody, UResponse>(
 
   const response = await fetch(url, requestInit);
 
-  if (!response.ok) {
-    // Parse inside its own try: throwing the parsed message from within the
-    // try block meant the catch swallowed it and every failure — including a
-    // 429 rate limit — surfaced as the generic "Request failed".
-    let message: string | undefined;
-    try {
-      const responseJson = await response.json();
-      message = responseJson.error || responseJson.message;
-    } catch {
-      message = undefined;
-    }
-    throw new FetchError(message || "Request failed", response.status);
-  }
+  if (!response.ok) throw new ApiError(requestInit.method!, url, response.status, await response.text());
 
   return response.json();
 };
