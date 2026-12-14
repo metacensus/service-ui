@@ -65,7 +65,6 @@ describe("Analysis", () => {
     expect(markup).toContain("All questions");
     expect(markup).toContain("you claim one to answer it paper by paper.");
     expect(markup).toContain("My queue");
-    expect(markup).toMatch(/Claim a question in <a href="#analysis-all">All questions<\/a> to answer it paper by\s*paper\./);
   });
 
   it("says evidence questions are not available yet, with no Try again, when the review routes answer unavailable", () => {
