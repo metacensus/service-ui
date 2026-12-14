@@ -49,7 +49,7 @@ test("the extraction page shows the publication's title and what extraction need
     page.getByRole("heading", { name: "Sleep and memory" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Extraction needs the topic's protocol and the paper's PDF"),
+    page.getByText("Once this paper's data is extracted, it appears here for review."),
   ).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

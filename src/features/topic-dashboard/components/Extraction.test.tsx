@@ -35,7 +35,9 @@ const render = (state: Partial<ExtractionRead>) =>
 
 describe("Extraction", () => {
   it("says when no run is linked", () => {
-    expect(render({ runId: null })).toContain("No Comparanda extraction run");
+    const html = render({ runId: null });
+    expect(html).toContain("No extraction yet");
+    expect(html).not.toContain("Review");
   });
 
   it("is loading while the run is pending", () => {

@@ -1,30 +1,47 @@
+import type { PaperRow } from "@/features/papers/data/papers";
+import { Prop_Type, type PropRecord } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Paper } from "../../../../types/Paper";
 import { failed, loaded, pending } from "../queryFixtures";
 import Papers from "./Papers";
 
-const render = (query = loaded<Paper[]>([])) =>
-  renderToStaticMarkup(<Papers papersQuery={query} onBulkImport={() => {}} onSubmit={() => {}} />);
+const paper = (id: string) => ({ id, topicId: "t1", publicationId: id, recorded: "", publication: { id, title: id } }) as PaperRow;
+const screening = (type: Prop_Type, paperId: string): PropRecord =>
+  ({ id: `${type}-${paperId}`, authorId: "u1", type, recorded: "", topicId: "t1", description: "", subject: { paperId } });
+
+const render = (papers = loaded<PaperRow[]>([]), props = loaded<PropRecord[]>([])) =>
+  renderToStaticMarkup(<Papers papersQuery={papers} screeningQuery={props} onBulkImport={() => {}} onSubmit={() => {}} />);
 
 describe("Papers", () => {
-  it("is loading while the papers are pending", () => {
+  it("is loading while a read is pending", () => {
     expect(render(pending())).toContain("Loading the papers");
+    expect(render(loaded([paper("p1")]), pending())).toContain("Loading the papers");
   });
 
-  it("offers a retry when the papers fail", () => {
-    const html = render(failed());
-    expect(html).toContain("Could not load the papers.");
-    expect(html).toContain("Try again");
+  it("offers a retry when a read fails", () => {
+    for (const html of [render(failed()), render(loaded([paper("p1")]), failed())]) {
+      expect(html).toContain("Could not load the papers.");
+      expect(html).toContain("Try again");
+    }
   });
 
   it("says when no paper is in", () => {
     expect(render()).toContain("No papers have been submitted");
   });
 
-  it("counts the papers at each status", () => {
-    const html = render(loaded([{ id: 1, status: "Being Reviewed" } as Paper, { id: 2, status: "Being Reviewed" } as Paper]));
-    expect(html).toMatch(/In review<\/dt><dd[^>]*>2</);
+  it("counts the papers at each screening stage, each at its furthest", () => {
+    const html = render(
+      loaded([paper("p1"), paper("p2"), paper("p3"), paper("p4")]),
+      loaded([
+        screening(Prop_Type.PaperScreen, "p2"),
+        screening(Prop_Type.PaperScreen, "p3"),
+        screening(Prop_Type.PaperEligible, "p3"),
+        screening(Prop_Type.PaperScreen, "p4"),
+      ])
+    );
+    expect(html).toMatch(/Not yet screened<\/dt><dd[^>]*>1</);
+    expect(html).toMatch(/Title and abstract<\/dt><dd[^>]*>2</);
+    expect(html).toMatch(/Full text<\/dt><dd[^>]*>1</);
     expect(html).toContain("Bulk import");
     expect(html).toContain("Submit paper");
   });
