@@ -46,6 +46,14 @@ describe("pdfFileState", () => {
     expect(pdfFileState(result)).toMatchObject({ data: expect.any(Uint8Array) });
   });
 
+  it("reads an unserved file store as failed, without retrying", async () => {
+    const { state, fetchMock } = await settled(
+      () => new Response(JSON.stringify({ error: "", code: "unavailable" }), { status: 503 })
+    );
+    expect(state).toBe("failed");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("reads a file once for every page that asks", async () => {
     const { fetchMock, queryClient } = await settled(served);
     await queryClient.prefetchQuery(pdfFileQuery(url));
