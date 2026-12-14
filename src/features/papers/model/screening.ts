@@ -36,7 +36,6 @@ export const latestScreening = (props: readonly PropRecord[]): PropRecord | unde
       undefined
     );
 
-/** What a screening prop proposes, "Full text proposed", or that none is. */
 export const proposalLine = (prop: PropRecord | undefined): string => {
   const screening = prop && screeningOf(prop.type);
   return screening ? `${screening.label} proposed` : "No screening proposed";
