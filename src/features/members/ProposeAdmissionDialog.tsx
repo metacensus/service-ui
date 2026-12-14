@@ -8,6 +8,14 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { proposeAdmissionMutation, type NewAdmission } from "./admissions";
 
+/** A person's name, with their id where it is missing or another candidate shares it. */
+export const optionLabel = (user: UserRecord, candidates: readonly UserRecord[]) =>
+  !user.name
+    ? user.id
+    : candidates.some((other) => other.id !== user.id && other.name === user.name)
+      ? `${user.name} (${user.id})`
+      : user.name;
+
 type ProposeAdmissionDialogProps = {
   open: boolean;
   onClose: () => void;
@@ -65,7 +73,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
           <option value="">Choose a person</option>
           {candidates.map((user) => (
             <option key={user.id} value={user.id}>
-              {user.name || user.id}
+              {optionLabel(user, candidates)}
             </option>
           ))}
         </Select>
