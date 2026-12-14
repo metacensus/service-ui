@@ -98,9 +98,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <h2 id="analysis-found" className="text-lg font-bold">
           What the papers found
         </h2>
-        <EmptyState>
-          No run&rsquo;s results are stored for this topic yet.
-        </EmptyState>
+        <EmptyState>Results across the papers appear here once their analyses are run.</EmptyState>
       </section>
     </article>
   );

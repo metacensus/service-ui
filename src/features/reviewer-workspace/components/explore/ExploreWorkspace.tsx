@@ -10,7 +10,6 @@ import { fetchData } from "@/hooks/useFetchData";
 import { routes } from "@/lib/routes";
 import EvidencePanel from "../EvidencePanel";
 import { fetchManifest, pdfUrl } from "../../data/snapshot";
-import { resolveRunId } from "../../data/runResolver";
 import { useReviewState } from "../../hooks/useReviewState";
 import { reviewerWorkspaceQueryKeys } from "../../hooks/useRunSnapshot";
 import { useWorkingSet } from "../../hooks/useWorkingSet";
@@ -344,17 +343,13 @@ const browserSessionStorage = () => window.sessionStorage;
 /** Tailwind `xl`: chat and source lens sit side by side in fixed-height panes. */
 const isTwoColumn = () => window.matchMedia("(min-width: 1280px)").matches;
 
-const ExploreWorkspace = ({ topicId }: { topicId: string }) => {
-  // `resolveRunId` is a synchronous env lookup. Reading the run id off
-  // `useRunSnapshot` would start four snapshot queries this view never uses.
-  const runId = useMemo(() => resolveRunId(topicId), [topicId]);
+const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }) => {
   const { actions } = useReviewState(topicId, runId);
   // Same query key as Data → Table, so both views read and update one cache.
   const workingSet = useWorkingSet(topicId, runId);
   const manifestQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.manifest(runId ?? "unresolved"),
-    queryFn: () => fetchManifest(runId!),
-    enabled: Boolean(runId),
+    queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
+    queryFn: () => fetchManifest(runId),
   });
   const titles = useMemo(
     () => new Map((manifestQuery.data?.papers ?? []).map((paper) => [paper.paper_id, displayTitle(paper.title)])),
@@ -368,8 +363,8 @@ const ExploreWorkspace = ({ topicId }: { topicId: string }) => {
   );
   // A trip to Review unmounts this view; coming back restores the same
   // conversation, Explore session and open source for this topic and run.
-  const storageKey = runId ? chatSessionKey(topicId, runId) : null;
-  const [restored] = useState(() => (storageKey ? readChatSession(browserSessionStorage, storageKey) : null));
+  const storageKey = chatSessionKey(topicId, runId);
+  const [restored] = useState(() => readChatSession(browserSessionStorage, storageKey));
   const [sessionId, setSessionId] = useState(() => restored?.sessionId ?? crypto.randomUUID());
   const sourceLensRef = useRef<HTMLElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
@@ -427,7 +422,7 @@ const ExploreWorkspace = ({ topicId }: { topicId: string }) => {
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     const nextQuestion = question.trim();
-    if (!nextQuestion || !runId || loading) return;
+    if (!nextQuestion || loading) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setLoading(true);
@@ -611,26 +606,17 @@ const ExploreWorkspace = ({ topicId }: { topicId: string }) => {
               {error && <div className="rounded-md border border-mc-alert-border bg-mc-alert-fill p-4 text-sm text-mc-alert-ink">{error}</div>}
               <div ref={transcriptEndRef} />
             </div>
-            {!runId && (
-              <div className="border-t bg-white px-5 py-4">
-                <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-                  Explore is available for the pinned DPYD reviewer release. No
-                  snapshot is configured for this topic, so there is nothing to
-                  ask about here.
-                </div>
-              </div>
-            )}
             <form onSubmit={submit} className="border-t bg-secondary/50 p-4">
               <label htmlFor="explore-question" className="sr-only">Ask the reviewed evidence</label>
               <div className="flex items-end gap-2 rounded-md border border-mc-line-input bg-white p-2 shadow-sm focus-within:border-mc-line-accent">
                 <textarea id="explore-question" rows={2} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submit(); } }} placeholder="Ask about variants, outcomes, effect estimates, or extraction quality…" className="min-h-12 flex-1 resize-none px-2 py-2 text-sm focus:outline-hidden" />
-                <button disabled={!question.trim() || !runId || loading} className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Search the evidence"><ArrowRight className="h-4 w-4" /></button>
+                <button disabled={!question.trim() || loading} className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Search the evidence"><ArrowRight className="h-4 w-4" /></button>
               </div>
             </form>
           </section>
 
           <aside ref={sourceLensRef} data-membership-scope="lens" className="min-h-[620px] scroll-mt-4 bg-secondary/50 p-4 xl:min-h-0 xl:overflow-hidden">
-            {runId && active && source ? (
+            {active && source ? (
               <div className="flex h-full flex-col">
                 <div className="mb-3 flex items-center justify-between gap-3 px-1"><div className="min-w-0"><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground"><Quote className="h-3.5 w-3.5" /> Source lens</div><div className="mt-1 flex flex-wrap items-center gap-2"><span className="max-w-md truncate text-sm font-bold text-foreground">{displayTitle(active.title)}</span><MembershipBubble paperId={active.paper_id} title={displayTitle(active.title)} /></div></div>{active.pdf_page && <div className="shrink-0 text-xs text-muted-foreground">PDF page {active.pdf_page}</div>}</div>
                 {lensNote && <p data-lens-note className="mb-3 rounded-md border border-orange-300 bg-orange-50 px-3 py-1.5 text-xs text-orange-900">{lensNote}</p>}
