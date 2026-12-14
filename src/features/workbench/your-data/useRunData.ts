@@ -1,0 +1,43 @@
+import { useMemo } from "react";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import type { AnalysisSelection } from "@metacensus/library-api";
+import { apiClient } from "@/lib/apiClient";
+import { retryUnlessRefused, runsQuery } from "../entry/useDataSets";
+import { dataOf, readRunResults } from "./model";
+
+/** A stored result never changes, and the key names the run and its schema version. */
+export const runResultsQuery = (topicId: string, runId: string, schemaVersion: string) =>
+  queryOptions({
+    queryKey: ["workbench-run-results", topicId, runId, schemaVersion],
+    queryFn: () =>
+      readRunResults(
+        {
+          listVocabularies: (req) => apiClient.unsigned.listVocabularies(req),
+          getResult: (req) => apiClient.unsigned.getResult(req),
+          listResults: (req) => apiClient.listResults(req),
+        },
+        topicId,
+        runId,
+        schemaVersion,
+      ),
+    retry: retryUnlessRefused,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+/** The fields, values and rows of the run a selection reads: its fields from
+ *  the topic's cached runs, its values and rows from the run's results. */
+export function useRunData(topicId: string, selection: AnalysisSelection | undefined) {
+  const runs = useQuery(runsQuery(topicId));
+  const run = runs.data?.find((r) => r.id === selection?.runId);
+  const schemaVersion = selection?.schemaVersion ?? "";
+  const reads = useQuery({
+    ...runResultsQuery(topicId, run?.id ?? "", schemaVersion),
+    enabled: run !== undefined && schemaVersion !== "",
+  });
+  const data = useMemo(
+    () => (run && reads.data ? dataOf(run, schemaVersion, reads.data.vocabularies, reads.data.results) : undefined),
+    [run, schemaVersion, reads.data],
+  );
+  return { data, error: reads.error ?? runs.error };
+}
