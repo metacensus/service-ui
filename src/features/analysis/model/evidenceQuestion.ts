@@ -1,16 +1,4 @@
-/** One member's hold on an evidence question: held while open, answered once their overall answer is in. */
-export type Holder = { userId: string; answered: boolean };
-
-/** An evidence question of a topic, shaped like the record the review's route will serve. */
-export type EvidenceQuestion = {
-  id: string;
-  text: string;
-  category: string;
-  /** The papers it rests on, as `ListPapers`'s `paperId`. */
-  paperIds: readonly string[];
-  /** Several members may hold one question. */
-  holders: readonly Holder[];
-};
+import type { Hold, Question } from "@metacensus/library-api";
 
 export type QuestionState = "unclaimed" | "held" | "answered";
 
@@ -22,21 +10,27 @@ export const stateLabel: Record<QuestionState, string> = {
   answered: "Answered",
 };
 
-const holderState = (h: Holder): QuestionState => (h.answered ? "answered" : "held");
+/** A hold is answered once its member has submitted their review, else held. */
+const holdState = (h: Hold): QuestionState => (h.submitted ? "answered" : "held");
 
-export function stateOf(q: EvidenceQuestion): QuestionState {
+/** `Question.holders` holds only the holds still held, so no holders is unclaimed. */
+export function stateOf(q: Question): QuestionState {
   if (q.holders.length === 0) return "unclaimed";
-  return q.holders.every((h) => h.answered) ? "answered" : "held";
+  return q.holders.every((h) => holdState(h) === "answered") ? "answered" : "held";
 }
 
+/** The caller's hold on the question; `undefined` when they hold none of it. */
+export const holdOf = (q: Question, userId: string | undefined): Hold | undefined =>
+  q.holders.find((h) => h.userId === userId);
+
 /** The question as one member holds it; `undefined` when they hold none of it. */
-export function stateFor(q: EvidenceQuestion, userId: string | undefined): QuestionState | undefined {
-  const holder = q.holders.find((h) => h.userId === userId);
-  return holder && holderState(holder);
+export function stateFor(q: Question, userId: string | undefined): QuestionState | undefined {
+  const hold = holdOf(q, userId);
+  return hold && holdState(hold);
 }
 
 /** A member's questions as they hold them, open and answered apart; every holder keeps their own. */
-export function heldBy(questions: readonly EvidenceQuestion[], userId: string | undefined) {
+export function heldBy(questions: readonly Question[], userId: string | undefined) {
   const mine = questions.flatMap((q) => {
     const state = stateFor(q, userId);
     return state ? [{ q, state }] : [];
@@ -47,16 +41,16 @@ export function heldBy(questions: readonly EvidenceQuestion[], userId: string | 
   };
 }
 
-export const categoriesOf = (questions: readonly EvidenceQuestion[]): string[] => [
+export const categoriesOf = (questions: readonly Question[]): string[] => [
   ...new Set(questions.map((q) => q.category)),
 ];
 
 export function groupBy<K extends string>(
-  questions: readonly EvidenceQuestion[],
+  questions: readonly Question[],
   keys: readonly K[],
-  keyOf: (q: EvidenceQuestion) => K,
-): Record<K, EvidenceQuestion[]> {
-  const groups = Object.fromEntries(keys.map((k) => [k, [] as EvidenceQuestion[]])) as Record<K, EvidenceQuestion[]>;
+  keyOf: (q: Question) => K,
+): Record<K, Question[]> {
+  const groups = Object.fromEntries(keys.map((k) => [k, [] as Question[]])) as Record<K, Question[]>;
   for (const q of questions) groups[keyOf(q)].push(q);
   return groups;
 }

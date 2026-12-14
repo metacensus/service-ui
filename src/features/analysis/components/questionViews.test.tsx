@@ -1,3 +1,5 @@
+import type { Hold, Question } from "@metacensus/library-api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -9,7 +11,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { CATEGORY_HUES, categoryHues } from "../model/colour";
-import { QUESTION_STATES, stateLabel, stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
+import { QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
 import AllQuestions from "./AllQuestions";
 import { StateChip } from "./shared";
 import MyQueue from "./MyQueue";
@@ -17,33 +19,46 @@ import QuestionsByCategory from "./QuestionsByCategory";
 import QuestionsByPerson from "./QuestionsByPerson";
 import QuestionsByStatus from "./QuestionsByStatus";
 
+const markupOf = (node: ReactNode) =>
+  renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
+
+const hold = (userId: string, submitted?: string): Hold => ({
+  topicId: "t1",
+  questionId: "",
+  userId,
+  held: true,
+  submitted,
+});
+const question = (q: Pick<Question, "id" | "text" | "category" | "paperIds" | "holders">): Question => ({
+  topicId: "t1",
+  methodologyId: "m1",
+  ...q,
+});
+
 const people = [
   { id: "u1", name: "Ada" },
   { id: "u2", name: "Bo" },
 ];
-const questions: EvidenceQuestion[] = [
-  { id: "q1", text: "Is dose tracked?", category: "Methods", paperIds: ["a", "b"], holders: [] },
-  { id: "q2", text: "Is blinding stated?", category: "Methods", paperIds: ["a"], holders: [{ userId: "u1", answered: false }] },
-  {
+const questions: Question[] = [
+  question({ id: "q1", text: "Is dose tracked?", category: "Methods", paperIds: ["a", "b"], holders: [] }),
+  question({ id: "q2", text: "Is blinding stated?", category: "Methods", paperIds: ["a"], holders: [hold("u1")] }),
+  question({
     id: "q3",
     text: "Is the effect large?",
     category: "Outcomes",
     paperIds: ["a", "b", "c"],
-    holders: [
-      { userId: "u1", answered: true },
-      { userId: "u2", answered: true },
-    ],
-  },
+    holders: [hold("u1", "2026-01-01T00:00:00Z"), hold("u2", "2026-01-02T00:00:00Z")],
+  }),
 ];
 
 describe("state and colour", () => {
-  it("derives a question's state from its holders", () => {
+  it("derives a question's state from its holders' `submitted`", () => {
     expect(questions.map(stateOf)).toEqual(["unclaimed", "held", "answered"]);
   });
 
   it("draws every state as a neutral chip with no hue", () => {
     for (const state of QUESTION_STATES) {
-      const markup = renderToStaticMarkup(<StateChip state={state} />);
+      const markup = markupOf(<StateChip state={state} />);
       expect(markup).toContain("mc-status-chip-neutral");
       expect(markup).toContain(stateLabel[state]);
       expect(markup).not.toMatch(/mc-status-chip-(positive|progress|caution|problem)|--mc-series/);
@@ -60,16 +75,34 @@ describe("state and colour", () => {
 
 describe("QuestionsByCategory", () => {
   it("groups by category with a claim per section and a tick per row", () => {
-    const markup = renderToStaticMarkup(<QuestionsByCategory topicId="t1" questions={questions} people={people} />);
+    const markup = markupOf(<QuestionsByCategory topicId="t1" questions={questions} people={people} userId="u1" />);
     expect(markup).toContain("Methods questions");
     expect(markup).toContain("Outcomes questions");
     expect(markup).toContain("Is blinding stated?");
   });
 });
 
+describe("claiming", () => {
+  it("offers Claim, Join and Leave, and nothing to a member who has submitted", () => {
+    const category = markupOf(<QuestionsByCategory topicId="t1" questions={questions} people={people} userId="u1" />);
+    expect(category).toContain('aria-label="Claim: Is dose tracked?"');
+    expect(category).toContain('aria-label="Leave: Is blinding stated?"');
+    expect(category).not.toContain("Leave: Is the effect large?");
+    expect(category).toContain('aria-label="Claim all Methods questions"');
+    expect(category).not.toContain("Claim all Outcomes questions");
+    const other = markupOf(<QuestionsByStatus topicId="t1" questions={questions} people={people} userId="u2" />);
+    expect(other).toContain('aria-label="Join: Is blinding stated?"');
+  });
+
+  it("offers Leave in the queue to a member whose review is open", () => {
+    const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="u1" />);
+    expect(markup).toContain('aria-label="Leave: Is blinding stated?"');
+  });
+});
+
 describe("QuestionsByStatus", () => {
   it("lists a question in the band of its state", () => {
-    const markup = renderToStaticMarkup(<QuestionsByStatus topicId="t1" questions={questions} people={people} />);
+    const markup = markupOf(<QuestionsByStatus topicId="t1" questions={questions} people={people} userId="u1" />);
     for (const band of ["Unclaimed", "Held", "Answered"]) expect(markup).toContain(`aria-label="${band}"`);
     expect(markup).toContain("Is dose tracked?");
     expect(markup).toContain("Ada, Bo");
@@ -78,7 +111,7 @@ describe("QuestionsByStatus", () => {
 
 describe("QuestionsByPerson", () => {
   it("gives each member a column, open and answered apart, and keeps every holder's tile", () => {
-    const markup = renderToStaticMarkup(<QuestionsByPerson topicId="t1" questions={questions} people={people} />);
+    const markup = markupOf(<QuestionsByPerson topicId="t1" questions={questions} people={people} />);
     expect(markup).toContain('aria-label="Ada, open"');
     expect(markup).toContain('aria-label="Ada, answered"');
     expect(markup).toContain('aria-label="Bo, answered"');
@@ -90,26 +123,26 @@ describe("QuestionsByPerson", () => {
 
 describe("AllQuestions", () => {
   it("opens on by category and offers the three views", () => {
-    const markup = renderToStaticMarkup(<AllQuestions topicId="t1" questions={questions} people={people} />);
+    const markup = markupOf(<AllQuestions topicId="t1" questions={questions} people={people} userId="u1" />);
     for (const label of ["By category", "By status", "By person"]) expect(markup).toContain(label);
     expect(markup).toContain("Methods questions");
   });
 
   it("says there are none when the list is empty", () => {
-    const markup = renderToStaticMarkup(<AllQuestions topicId="t1" questions={[]} people={people} />);
+    const markup = markupOf(<AllQuestions topicId="t1" questions={[]} people={people} userId="u1" />);
     expect(markup).toContain("No evidence questions yet.");
   });
 });
 
 describe("MyQueue", () => {
   it("lists the member's questions, open first", () => {
-    const markup = renderToStaticMarkup(<MyQueue topicId="t1" questions={questions} userId="u1" />);
+    const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="u1" />);
     expect(markup).not.toContain("Is dose tracked?");
     expect(markup.indexOf("Is blinding stated?")).toBeLessThan(markup.indexOf("Is the effect large?"));
   });
 
   it("says the queue is empty when the member holds none", () => {
-    const markup = renderToStaticMarkup(<MyQueue topicId="t1" questions={questions} userId="nobody" />);
+    const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="nobody" />);
     expect(markup).toContain("No evidence questions are waiting for you.");
   });
 });
@@ -117,12 +150,12 @@ describe("MyQueue", () => {
 describe("a question's link", () => {
   it("leads from the queue and every view to the question's root", () => {
     const root = (id: string) => `href="/topics/t1/topic-analysis/questions/${id}"`;
-    const queue = renderToStaticMarkup(<MyQueue topicId="t1" questions={questions} userId="u1" />);
+    const queue = markupOf(<MyQueue topicId="t1" questions={questions} userId="u1" />);
     expect(queue).toContain(root("q2"));
     expect(queue).toContain(root("q3"));
     for (const initialView of ["category", "status", "person"] as const) {
-      const markup = renderToStaticMarkup(
-        <AllQuestions topicId="t1" questions={questions} people={people} initialView={initialView} />,
+      const markup = markupOf(
+        <AllQuestions topicId="t1" questions={questions} people={people} userId="u1" initialView={initialView} />,
       );
       expect(markup).toContain(root("q2"));
       expect(markup).toContain(root("q3"));

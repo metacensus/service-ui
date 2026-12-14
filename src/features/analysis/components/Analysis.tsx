@@ -5,7 +5,7 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { useProps } from "@/hooks/useProps";
 import { memberName, useTopicMembers } from "@/features/members";
 import { questionOf } from "@/features/topic-dashboard";
-import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
+import { notServed, useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import AllQuestions from "./AllQuestions";
 import MyQueue from "./MyQueue";
 
@@ -14,15 +14,18 @@ const noop = () => {};
 type LoadedProps = {
   pending: boolean;
   failed: boolean;
+  unserved: boolean;
   onRetry: () => void;
   loading: string;
   error: string;
   children: ReactNode;
 };
 
-const Loaded = ({ pending, failed, onRetry, loading, error, children }: LoadedProps) =>
+const Loaded = ({ pending, failed, unserved, onRetry, loading, error, children }: LoadedProps) =>
   pending ? (
     <LoadingState label={loading} lines={2} />
+  ) : unserved ? (
+    <ErrorState onRetry={onRetry}>Evidence questions are not available yet.</ErrorState>
   ) : failed ? (
     <ErrorState onRetry={onRetry}>{error}</ErrorState>
   ) : (
@@ -71,11 +74,12 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <Loaded
           pending={questions.isPending}
           failed={questions.isError}
+          unserved={notServed(questions.error)}
           onRetry={() => void questions.refetch()}
           loading="Loading the questions"
           error="The evidence questions could not be loaded."
         >
-          <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} />
+          <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} userId={self.data?.id} />
         </Loaded>
       </section>
       <section aria-labelledby="analysis-queue">
@@ -85,6 +89,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <Loaded
           pending={questions.isPending || self.isPending}
           failed={questions.isError || self.isError}
+          unserved={notServed(questions.error)}
           onRetry={() => {
             void questions.refetch();
             void self.refetch();

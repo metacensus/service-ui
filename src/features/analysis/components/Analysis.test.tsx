@@ -1,13 +1,15 @@
-import { Prop_Type } from "@metacensus/library-api";
+import { ApiError, Prop_Type } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { useProps, createProp } = vi.hoisted(() => ({
+const { useProps, createProp, useEvidenceQuestions } = vi.hoisted(() => ({
   useProps: vi.fn(),
   createProp: vi.fn(),
+  useEvidenceQuestions: vi.fn(),
 }));
-vi.mock("../hooks/useEvidenceQuestions", () => ({
-  useEvidenceQuestions: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+vi.mock("../hooks/useEvidenceQuestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hooks/useEvidenceQuestions")>()),
+  useEvidenceQuestions,
 }));
 vi.mock("@/features/members", () => ({
   useTopicMembers: () => ({ members: [] }),
@@ -31,7 +33,10 @@ const loaded = (data: unknown[]) => ({
 });
 
 describe("Analysis", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useEvidenceQuestions.mockReturnValue(loaded([]));
+  });
 
   it("heads the page, shows the topic's question and says no results are stored", () => {
     useProps.mockReturnValue(
@@ -59,6 +64,20 @@ describe("Analysis", () => {
     expect(markup).toContain("No evidence questions yet.");
     expect(markup).toContain("My queue");
     expect(markup).toContain("No evidence questions are waiting for you.");
+  });
+
+  it("says evidence questions are not available yet when the review routes answer 501", () => {
+    useProps.mockReturnValue(loaded([]));
+    useEvidenceQuestions.mockReturnValue({
+      data: undefined,
+      error: new ApiError("GET", "/topic/t1/question", 501, ""),
+      isPending: false,
+      isError: true,
+      refetch: vi.fn(),
+    });
+    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    expect(markup).toContain("Evidence questions are not available yet.");
+    expect(markup).not.toContain("could not be loaded");
   });
 
   it("shows the question form in place when there is no question", () => {

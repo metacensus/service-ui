@@ -1,10 +1,12 @@
-import { CheckIcon, PlusIcon, ProgressIcon, StatusChip } from "@metacensus/library-ui";
+import type { Question } from "@metacensus/library-api";
+import { Button, CheckIcon, PlusIcon, ProgressIcon, StatusChip } from "@metacensus/library-ui";
 import { Link } from "@tanstack/react-router";
-import { stateLabel, type EvidenceQuestion, type QuestionState } from "../model/evidenceQuestion";
+import { holdError, useSetHold } from "../hooks/useEvidenceQuestions";
+import { holdOf, stateLabel, type QuestionState } from "../model/evidenceQuestion";
 
 export type Person = { id: string; name: string };
 
-export const QuestionLink = ({ topicId, question }: { topicId: string; question: EvidenceQuestion }) => (
+export const QuestionLink = ({ topicId, question }: { topicId: string; question: Question }) => (
   <Link to="/topics/$topicId/topic-analysis/questions/$questionId" params={{ topicId, questionId: question.id }}>
     {question.text}
   </Link>
@@ -31,5 +33,57 @@ export const CategoryMark = ({ category, hue }: { category: string; hue: string 
   </span>
 );
 
-export const holderNames = (q: EvidenceQuestion, people: readonly Person[]): string =>
+export const holderNames = (q: Question, people: readonly Person[]): string =>
   q.holders.map((h) => people.find((p) => p.id === h.userId)?.name ?? h.userId).join(", ");
+
+/** Claims, joins or leaves one question for the signed-in member. A member who has submitted cannot leave, so it offers nothing then. */
+export const HoldButton = ({ topicId, question, userId }: { topicId: string; question: Question; userId: string | undefined }) => {
+  const setHold = useSetHold(topicId);
+  const hold = holdOf(question, userId);
+  if (hold?.submitted) return null;
+  const held = !hold;
+  const label = hold ? "Leave" : question.holders.length === 0 ? "Claim" : "Join";
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <Button
+        variant="secondary"
+        aria-label={`${label}: ${question.text}`}
+        disabled={setHold.isPending}
+        onClick={() => setHold.mutate({ questionIds: [question.id], held })}
+      >
+        {label}
+      </Button>
+      {setHold.isError && <span role="alert">{holdError(setHold.error)}</span>}
+    </span>
+  );
+};
+
+/** Claims every question of a section the member holds no part of. */
+export const ClaimSection = ({
+  topicId,
+  category,
+  questions,
+  userId,
+}: {
+  topicId: string;
+  category: string;
+  questions: readonly Question[];
+  userId: string | undefined;
+}) => {
+  const setHold = useSetHold(topicId);
+  const open = questions.filter((q) => !holdOf(q, userId));
+  if (open.length === 0) return null;
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <Button
+        variant="secondary"
+        aria-label={`Claim all ${category} questions`}
+        disabled={setHold.isPending}
+        onClick={() => setHold.mutate({ questionIds: open.map((q) => q.id), held: true })}
+      >
+        Claim all
+      </Button>
+      {setHold.isError && <span role="alert">{holdError(setHold.error)}</span>}
+    </span>
+  );
+};
