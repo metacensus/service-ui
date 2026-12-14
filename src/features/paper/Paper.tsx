@@ -6,8 +6,8 @@ import {
   LoadingState,
   PageHeader,
 } from "@metacensus/library-ui";
+import { identifiersLine } from "@/features/papers";
 import { useQuery } from "@tanstack/react-query";
-import { identifiersLine } from "./identifiers";
 import { paperQuery } from "./queries";
 import { Versions } from "./Versions";
 

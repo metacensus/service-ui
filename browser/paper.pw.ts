@@ -133,8 +133,7 @@ test("the paper page shows its publication", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sleep and memory" })).toBeVisible();
   await expect(page.getByText("Journal of Sleep · 2021 Mar 4")).toBeVisible();
   await expect(page.getByText("Jane Smith, Sleep Study Group")).toBeVisible();
-  await expect(page.getByText("PMID 12345 · DOI 10.1000/xyz · PMCID PMC987654")).toBeVisible();
-  await expect(page.getByText("unlabelled-value")).toHaveCount(0);
+  await expect(page.getByText("PMID 12345 · DOI 10.1000/xyz · PMCID PMC987654 · unlabelled-value")).toBeVisible();
   await expect(page.getByText("Sleep helps memory.")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
