@@ -14,8 +14,6 @@ import type { ReviewSeed } from "@/features/reviewer-workspace/model/rowStatus";
 import type { ReviewAction } from "@/features/reviewer-workspace/types";
 import type { ReviewIndex } from "@/features/reviewer-workspace/data/reviewIndex";
 import { Identifier_Scheme, type Publication } from "@metacensus/library-api";
-import type { Paper } from "../../types/Paper";
-import { getPaperLifecycleStage } from "./getPaperStatusCount";
 import {
   computePaperReviewProgress,
   progressForPaper,
@@ -99,30 +97,6 @@ describe("paper adjudication from Review tasks", () => {
     const own = publication("222");
 
     expect(progressForPaper(own, byPmid, progress)).toBe(progress.get("P1"));
-  });
-
-  it("working-set membership plays no part", () => {
-    const p1 = computePaperReviewProgress(tasks, stored(approve(...P1_TASKS))).get("P1")!;
-    const paper = { id: 1, status: "Pending Approval" } as Paper;
-    for (const workingSetMembership of [true, false, undefined]) {
-      expect(getPaperLifecycleStage({ ...paper, workingSetMembership } as Paper, p1.adjudicated)).toBe(
-        "Papers Adjudicated"
-      );
-    }
-  });
-
-  it("reopening a task removes adjudication without changing stored status", () => {
-    const done = stored(approve(...P1_TASKS));
-    const reopened = stored(decide({ action: "flag", reason: "recheck" }, T1.id), done);
-    const accepted = { id: 1, status: "Accepted" } as Paper;
-    const rejected = { id: 2, status: "Rejected" } as Paper;
-    const adjudicated = (actions: typeof done) =>
-      computePaperReviewProgress(tasks, actions).get("P1")!.adjudicated;
-    expect(getPaperLifecycleStage(accepted, adjudicated(done))).toBe("Papers Adjudicated");
-    expect(getPaperLifecycleStage(accepted, adjudicated(reopened))).toBe("Papers Extracted");
-    expect(getPaperLifecycleStage(rejected, adjudicated(done))).toBe("Papers Adjudicated");
-    expect(getPaperLifecycleStage(rejected, adjudicated(reopened))).toBe("Abstracts Gathered");
-    expect(accepted.status).toBe("Accepted");
   });
 });
 

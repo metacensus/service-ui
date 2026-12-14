@@ -6,13 +6,11 @@ export const SCREENINGS = [
   {
     type: Prop_Type.PaperScreen,
     label: "Title and abstract",
-    stage: "Screening",
     motion: (title: string) => `"${title}" meets the topic's criteria on its title and abstract.`,
   },
   {
     type: Prop_Type.PaperEligible,
     label: "Full text",
-    stage: "Eligibility",
     motion: (title: string) => `"${title}" meets the topic's eligibility criteria on its full text.`,
   },
 ] as const;
@@ -20,12 +18,6 @@ export const SCREENINGS = [
 export type ScreeningType = (typeof SCREENINGS)[number]["type"];
 
 export const screeningOf = (type: Prop_Type) => SCREENINGS.find((screening) => screening.type === type);
-
-/** Where a paper stands before any screening is proposed. */
-const GATHERED = "Abstracts Gathered";
-
-export const stageOf = (props: readonly PropRecord[]): string =>
-  [...SCREENINGS].reverse().find(({ type }) => props.some((prop) => prop.type === type))?.stage ?? GATHERED;
 
 /** A paper's latest screening prop, by when it was recorded, the later listed of a tie, or none. */
 export const latestScreening = (props: readonly PropRecord[]): PropRecord | undefined =>
@@ -36,10 +28,13 @@ export const latestScreening = (props: readonly PropRecord[]): PropRecord | unde
       undefined
     );
 
-export const proposalLine = (prop: PropRecord | undefined): string => {
-  const screening = prop && screeningOf(prop.type);
-  return screening ? `${screening.label} proposed` : "No screening proposed";
-};
+const lineOf = (screening?: (typeof SCREENINGS)[number]): string =>
+  screening ? `${screening.label} proposed` : "No screening proposed";
+
+export const proposalLine = (prop: PropRecord | undefined): string => lineOf(prop && screeningOf(prop.type));
+
+/** Every line `proposalLine` gives, none proposed first. */
+export const PROPOSAL_LINES = [lineOf(), ...SCREENINGS.map(lineOf)];
 
 /**
  * Props by the paper their subject names. The server stores a subject
