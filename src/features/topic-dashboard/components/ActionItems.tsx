@@ -42,7 +42,7 @@ const Groups = ({ groups }: { groups: ActionGroup[] }) => {
   );
 };
 
-/** What the user can act on in this topic, listed in place; only its members vote. */
+/** What the user can act on in this topic, listed in place. */
 const ActionItems = ({ topicId, selfQuery, membersQuery, propsQuery, myVotesQuery, papersQuery, screeningQuery }: ActionItemsProps) => {
   const loading = <LoadingState label="Loading your action items" />;
   const failed = (query: { refetch: () => unknown }) => (
