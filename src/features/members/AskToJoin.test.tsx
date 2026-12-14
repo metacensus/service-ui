@@ -36,5 +36,4 @@ describe("AskToJoin", () => {
     state.standing = "member";
     expect(render()).toBe("");
   });
-
 });

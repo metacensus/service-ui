@@ -2,6 +2,9 @@ import { AskToJoin } from "@/features/members";
 import { DataTable, EmptyState, type DataTableColumn } from "@metacensus/library-ui";
 import type { TopicRecord } from "@metacensus/library-api";
 import { Link, useNavigate } from "@tanstack/react-router";
+import type { SyntheticEvent } from "react";
+
+const own = (event: SyntheticEvent) => event.stopPropagation();
 
 export type TopicListProps = {
   topics: TopicRecord[];
@@ -44,7 +47,16 @@ export function TopicList({ topics, memberCounts, loading, filter, onFilterChang
       sortable: true,
       render: (topic) => memberCounts[topic.id] ?? "—",
     },
-    { key: "join", header: "Joining", value: () => "", render: (topic) => <AskToJoin topicId={topic.id} /> },
+    {
+      key: "join",
+      header: "Joining",
+      // A press on the ask is not the row's.
+      render: (topic) => (
+        <span onPointerDown={own} onClick={own} onKeyDown={own}>
+          <AskToJoin topicId={topic.id} />
+        </span>
+      ),
+    },
   ];
 
   return (
