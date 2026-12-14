@@ -9,7 +9,7 @@ import TopicHeader from "./TopicHeader";
 
 /** Wraps a topic's pages with its header and step bar; a topic that does not exist gets a message in their place. */
 const TopicLayout = ({ topicId, children }: { topicId: string; children: ReactNode }) => {
-  const { error } = useTopic(topicId);
+  const { data, error } = useTopic(topicId);
   const link = useRouterLink();
 
   if (error instanceof ApiError && error.status === 404) {
@@ -32,7 +32,7 @@ const TopicLayout = ({ topicId, children }: { topicId: string; children: ReactNo
     <>
       <TopicHeader topicId={topicId} />
       <TopicFlowNav topicId={topicId} />
-      <PushRecentlyViewedTopic topicId={topicId} />
+      {data && <PushRecentlyViewedTopic topicId={topicId} />}
       {children}
     </>
   );

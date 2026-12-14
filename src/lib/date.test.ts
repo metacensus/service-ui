@@ -1,17 +1,26 @@
-import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime } from "./date";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const zone = process.env.TZ;
+afterEach(() => {
+  process.env.TZ = zone;
+  vi.resetModules();
+});
+
+const load = async (tz: string) => {
+  process.env.TZ = tz;
+  vi.resetModules();
+  return import("./date");
+};
 
 describe("date", () => {
-  it("shows a moment as the local date, not the UTC one", () => {
-    const iso = "2026-12-13T23:30:00Z";
-    const local = new Date(iso);
-    expect(formatDate(iso)).toBe(
-      new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(local)
-    );
-    expect(formatDate(iso)).toContain(String(local.getFullYear()));
+  it("shows a moment on the local day, not the UTC one", async () => {
+    const { formatDate } = await load("America/Denver");
+    expect(formatDate("2026-12-14T03:00:00Z")).toContain("13");
+    expect(formatDate("2026-12-14T03:00:00Z")).not.toContain("14");
   });
 
-  it("adds the time", () => {
-    expect(formatDateTime("2026-12-13T21:35:46Z")).toMatch(/\d{1,2}:\d{2}/);
+  it("adds the local time", async () => {
+    const { formatDateTime } = await load("America/Denver");
+    expect(formatDateTime("2026-12-14T03:35:00Z")).toContain("8:35");
   });
 });

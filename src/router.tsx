@@ -52,7 +52,6 @@ import {
   resolveDataMode,
 } from "@/features/reviewer-workspace/model/dataMode";
 
-// Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
 import TopicLayout from "@/components/partials/TopicLayout";
 
 // ---------------------------------------------------------------------------
@@ -93,12 +92,7 @@ const authenticatedLayoutRoute = createRoute({
   ),
 });
 
-// ---------------------------------------------------------------------------
-// Topic layout — ports `app/(authenticated)/topics/[topicId]/layout.tsx`.
-// Wraps every topic sub-page with the topic title header, the sub-navigation
-// tab bar, and the recently-viewed side effect. (topicId is already decoded by
-// TanStack Router — do NOT decodeURIComponent it again.)
-// ---------------------------------------------------------------------------
+// A topic's pages share its layout. topicId arrives decoded: do not decode it again.
 const topicLayoutRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: "/topics/$topicId",

@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@metacensus/library-api";
 import TopicLayout from "./TopicLayout";
 
-const state = vi.hoisted(() => ({ error: undefined as unknown }));
+const state = vi.hoisted(() => ({ data: undefined as unknown, error: undefined as unknown }));
 
 vi.mock("@/hooks/useTopics", () => ({
-  useTopic: () => ({ data: undefined, error: state.error }),
+  useTopic: () => ({ data: state.data, error: state.error }),
 }));
 vi.mock("@/lib/routerLink", () => ({
   useRouterLink: () => (to: string) => ({ href: to, linkProps: {} }),
@@ -26,6 +26,7 @@ const render = () =>
 
 describe("TopicLayout", () => {
   it("wraps the page with the header and step bar and records the visit", () => {
+    state.data = { id: "topc:nope" };
     state.error = undefined;
     const html = render();
     expect(html).toContain("header");
@@ -34,7 +35,16 @@ describe("TopicLayout", () => {
     expect(html).toContain("page");
   });
 
+  it("records no visit while the topic loads", () => {
+    state.data = undefined;
+    state.error = undefined;
+    const html = render();
+    expect(html).toContain("steps");
+    expect(html).not.toContain("pushed");
+  });
+
   it("answers an unknown topic with a message and a link back, and records nothing", () => {
+    state.data = undefined;
     state.error = new ApiError("GET", "/topic/topc%3Anope", 404, "");
     const html = render();
     expect(html).toContain("Topic not found");
