@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
 import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
-import { placeSource, questionSubject, reviewEvidence, subjectQuestion } from "./reviewEvidence";
+import { fetchManifest } from "../data/api";
+import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
+import { paperState, placeSource, questionSubject, reviewEvidence, subjectQuestion, useReviewEvidence } from "./reviewEvidence";
+
+vi.mock("../data/api", () => ({ fetchManifest: vi.fn(async () => Promise.reject(new Error("manifest refused"))) }));
 
 const rect = { x: 0.1, y: 0.2, w: 0.3, h: 0.1 };
 const source = (quote: string, overrides: Partial<ReviewSource> = {}): ReviewSource => ({
@@ -111,5 +117,36 @@ describe("reviewEvidence", () => {
     expect(placeSource(doc, "src-4")).toBe(doc.evidence.sources[4]);
     expect(placeSource(doc, "src-9")).toBeNull();
     expect(placeSource(doc, undefined)).toBeNull();
+  });
+});
+
+describe("paperState", () => {
+  it("fails when the manifest fails, whatever the files say", () => {
+    expect(paperState("error", false, ["missing"])).toBe("failed");
+  });
+
+  it("is missing only when every file is missing", () => {
+    expect(paperState("ready", false, ["missing"])).toBe("missing");
+    expect(paperState("ready", false, ["missing", "failed"])).toBe("failed");
+    expect(paperState("pending", false, [])).toBe("loading");
+  });
+});
+
+describe("useReviewEvidence", () => {
+  it("reads the paper as failed when the manifest fails to load", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
+    await queryClient.prefetchQuery({
+      queryKey: reviewerWorkspaceQueryKeys.manifest("r1"),
+      queryFn: () => fetchManifest("t1", "r1"),
+    });
+    const Probe = () => <p>{useReviewEvidence("t1", "r1", doc, detail, "Lecomte 2004").paper}</p>;
+
+    const markup = renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <Probe />
+      </QueryClientProvider>
+    );
+
+    expect(markup).toBe("<p>failed</p>");
   });
 });
