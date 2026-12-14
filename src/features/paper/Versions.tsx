@@ -1,9 +1,9 @@
 import "@/features/pdf-reader";
-import { isMember, useTopicMembers } from "@/features/members";
+import { isMember, memberName, useTopicMembers, useUsers } from "@/features/members";
 import { identifiersLine } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
 import { formatDateTime } from "@/lib/date";
-import type { PublicationFileRecord } from "@metacensus/library-api";
+import type { PublicationFileRecord, UserRecord } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -25,15 +25,27 @@ import {
 } from "./files";
 import { Upload } from "./Upload";
 
-/** The contract carries no file name, so a file is "PDF" and its date. */
-const fileLabel = (file: PublicationFileRecord) =>
-  file.recorded ? `PDF · ${formatDateTime(file.recorded)}` : "PDF";
+/** A file's upload name, its uploader and its date, each left out when empty; a missing name reads "PDF". */
+const fileLabel = (
+  { name, authorId, recorded }: PublicationFileRecord,
+  users: readonly UserRecord[] | undefined
+) => {
+  const user = users?.find((candidate) => candidate.id === authorId);
+  return [
+    name || "PDF",
+    authorId && memberName({ id: authorId, user, userPending: !users }),
+    recorded && formatDateTime(recorded),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
 
 /** A publication's versions, the files of each, a reader for the one opened, and the upload of another. */
 export function Versions({ topicId, publicationId }: { topicId: string; publicationId: string }) {
   const heading = useId();
   const self = useSelf().data?.id;
   const members = useTopicMembers(topicId).members;
+  const users = useUsers().data;
   const canUpload = !!self && !!members && isMember(members, self);
   const versions = useQuery(versionsQuery(publicationId));
   const files = useQuery(filesQuery(publicationId));
@@ -87,7 +99,7 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
                         <li key={file.id}>
                           {file.removal ? (
                             <span className="text-sm text-muted-foreground">
-                              {fileLabel(file)}, since removed
+                              {fileLabel(file, users)}, since removed
                             </span>
                           ) : (
                             <Button
@@ -95,7 +107,7 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
                               aria-pressed={opened?.id === file.id}
                               onClick={() => setOpened(file)}
                             >
-                              {fileLabel(file)}
+                              {fileLabel(file, users)}
                             </Button>
                           )}
                         </li>
