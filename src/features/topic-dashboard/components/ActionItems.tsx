@@ -2,13 +2,14 @@ import AsyncSection from "@/components/shared/AsyncSection";
 import type { PaperRow } from "@/features/papers/data/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import { Card, EmptyState, EntityRef, ErrorState, LoadingState } from "@metacensus/library-ui";
-import type { PropRecord, UserRecord, VoteRecord } from "@metacensus/library-api";
+import type { Member, PropRecord, UserRecord, VoteRecord } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { actionItems, type ActionGroup } from "../model";
 
 type ActionItemsProps = {
   topicId: string;
   selfQuery: UseQueryResult<UserRecord, Error>;
+  membersQuery: UseQueryResult<Member[], Error>;
   propsQuery: UseQueryResult<PropRecord[], Error>;
   myVotesQuery: UseQueryResult<VoteRecord[], Error>;
   papersQuery: UseQueryResult<PaperRow[], Error>;
@@ -40,8 +41,8 @@ const Groups = ({ groups }: { groups: ActionGroup[] }) => {
   );
 };
 
-/** What the user can act on in this topic, listed in place. */
-const ActionItems = ({ topicId, selfQuery, propsQuery, myVotesQuery, papersQuery, screeningQuery }: ActionItemsProps) => {
+/** What the user can act on in this topic, listed in place; only its members vote. */
+const ActionItems = ({ topicId, selfQuery, membersQuery, propsQuery, myVotesQuery, papersQuery, screeningQuery }: ActionItemsProps) => {
   const loading = <LoadingState label="Loading your action items" />;
   const failed = (query: { refetch: () => unknown }) => (
     <ErrorState onRetry={() => void query.refetch()}>Could not load your action items.</ErrorState>
@@ -52,30 +53,38 @@ const ActionItems = ({ topicId, selfQuery, propsQuery, myVotesQuery, papersQuery
   return (
     <Card title="Action items" level={2}>
       <AsyncSection query={selfQuery} {...ready} error={failed(selfQuery)}>
-        {() => (
-          <AsyncSection query={propsQuery} {...ready} error={failed(propsQuery)}>
-            {(props) => (
-              <AsyncSection query={myVotesQuery} {...ready} error={failed(myVotesQuery)}>
-                {(myVotes) => (
-                  <AsyncSection query={papersQuery} {...ready} error={failed(papersQuery)}>
-                    {(papers) => {
-                      const groups = (screening: PropRecord[]) => actionItems(topicId, props, myVotes, papers, screening);
-                      return (
-                        <AsyncSection
-                          query={screeningQuery}
-                          isEmpty={(screening) => groups(screening).length === 0}
-                          empty={<EmptyState title="You're all caught up">No actions need your attention right now.</EmptyState>}
-                          loading={loading}
-                          error={failed(screeningQuery)}
-                        >
-                          {(screening) => <Groups groups={groups(screening)} />}
+        {(self) => (
+          <AsyncSection query={membersQuery} {...ready} error={failed(membersQuery)}>
+            {(members) =>
+              !members.some((member) => member.id === self.id) ? (
+                <p className="text-sm text-muted-foreground">Only the topic&apos;s members vote on its statements and papers.</p>
+              ) : (
+                <AsyncSection query={propsQuery} {...ready} error={failed(propsQuery)}>
+                  {(props) => (
+                    <AsyncSection query={myVotesQuery} {...ready} error={failed(myVotesQuery)}>
+                      {(myVotes) => (
+                        <AsyncSection query={papersQuery} {...ready} error={failed(papersQuery)}>
+                          {(papers) => {
+                            const groups = (screening: PropRecord[]) => actionItems(topicId, props, myVotes, papers, screening);
+                            return (
+                              <AsyncSection
+                                query={screeningQuery}
+                                isEmpty={(screening) => groups(screening).length === 0}
+                                empty={<EmptyState title="You're all caught up">No actions need your attention right now.</EmptyState>}
+                                loading={loading}
+                                error={failed(screeningQuery)}
+                              >
+                                {(screening) => <Groups groups={groups(screening)} />}
+                              </AsyncSection>
+                            );
+                          }}
                         </AsyncSection>
-                      );
-                    }}
-                  </AsyncSection>
-                )}
-              </AsyncSection>
-            )}
+                      )}
+                    </AsyncSection>
+                  )}
+                </AsyncSection>
+              )
+            }
           </AsyncSection>
         )}
       </AsyncSection>
