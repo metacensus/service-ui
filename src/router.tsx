@@ -43,7 +43,7 @@ import {
   OpenWalkPage,
   QuestionReview,
 } from "@/features/analysis";
-import { WorkbenchEntry, WorkbenchOpening, sandboxOf } from "@/features/workbench";
+import { Workbench, WorkbenchEntry, sandboxOf } from "@/features/workbench";
 import { TopicDetailsPage, TopicsPage } from "@/features/topics";
 import { MembersPage } from "@/features/members";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
@@ -366,23 +366,36 @@ const topicWorkbenchRoute = createRoute({
   },
 });
 
-// A new exploration: the run and the sandbox ride in the address until its first run.
+// A new exploration: the run and the sandbox ride in the address until its
+// first run. Without a run there is nothing to explore, so it is the entry page.
 const topicWorkbenchNewRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-workbench/new",
   head: topicHead("Workbench"),
   validateSearch: (search: Record<string, unknown>) => ({
-    run: typeof search.run === "string" ? search.run : undefined,
+    run: typeof search.run === "string" ? search.run : "",
     sandbox: sandboxOf(search.sandbox),
   }),
-  component: WorkbenchOpening,
+  beforeLoad: ({ search, params }) => {
+    if (!search.run) throw redirect({ to: "/topics/$topicId/topic-workbench", params, replace: true });
+  },
+  component: function TopicWorkbenchNewRoute() {
+    const { topicId } = topicWorkbenchNewRoute.useParams();
+    const { run, sandbox } = topicWorkbenchNewRoute.useSearch();
+    return <Workbench key={run} topicId={topicId} runId={run} sandbox={sandbox} />;
+  },
 });
 
 const topicWorkbenchSpecRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-workbench/$analysisSpecId",
   head: topicHead("Workbench"),
-  component: WorkbenchOpening,
+  validateSearch: (search: Record<string, unknown>) => ({ sandbox: sandboxOf(search.sandbox) }),
+  component: function TopicWorkbenchSpecRoute() {
+    const { topicId, analysisSpecId } = topicWorkbenchSpecRoute.useParams();
+    const { sandbox } = topicWorkbenchSpecRoute.useSearch();
+    return <Workbench key={analysisSpecId} topicId={topicId} analysisSpecId={analysisSpecId} sandbox={sandbox} />;
+  },
 });
 
 // ---------------------------------------------------------------------------

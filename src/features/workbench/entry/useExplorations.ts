@@ -12,7 +12,7 @@ const specsQuery = (topicId: string) =>
     retry: retryUnlessRefused,
   });
 
-const analysesQuery = (topicId: string) =>
+export const analysesQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["analyses", topicId],
     queryFn: () => apiClient.unsigned.listAnalyses({ topicId }),

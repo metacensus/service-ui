@@ -5,7 +5,7 @@ import { dataSetOf } from "./model";
 
 export const retryUnlessRefused = (count: number, error: unknown) => !isRefusal(error) && count < 2;
 
-const runsQuery = (topicId: string) =>
+export const runsQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["runs", topicId],
     queryFn: () => apiClient.unsigned.listRuns({ topicId }),
