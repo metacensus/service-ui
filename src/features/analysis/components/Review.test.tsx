@@ -1,9 +1,11 @@
-import { ApiError, MethodologyCriterion_Reason, type Answer, type Grade } from "@metacensus/library-api";
+import { MethodologyCriterion_Reason, type Answer, type Grade } from "@metacensus/library-api";
 import type { PdfMark, PdfTarget } from "@metacensus/library-ui/pdf";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { codedFailure } from "@/test/codedFailure";
 
 type ButtonProps = ComponentProps<"button">;
 type MenuProps = { trigger: ReactNode; onAction?: (id: string) => void };
@@ -82,7 +84,7 @@ const click = (label: string) =>
   button(label).onClick?.({ preventDefault: () => {} } as Parameters<NonNullable<ButtonProps["onClick"]>>[0]);
 
 const refusal = (status: number, code: string) =>
-  new ApiError("POST", "/api/topic/topc:1/question/evq:1/grade", status, JSON.stringify({ error: code, code }));
+  codedFailure("POST", "/api/topic/topc:1/question/evq:1/grade", status, code, code);
 
 beforeEach(() => {
   vi.clearAllMocks();

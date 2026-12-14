@@ -1,4 +1,4 @@
-import type { PaperRow } from "@/features/papers/data/papers";
+import type { PaperRow } from "@/features/papers";
 import { Prop_Type, Vote_Position, type PropRecord, type VoteRecord } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { actionItems, dashboardStatements, questionOf, voteMeters } from "./model";

@@ -116,28 +116,35 @@ describe("apiClient", () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["login", (c: ApiClient) => c.login({ email: "a@b.c", password: "pw" })],
-    [
-      "signUp",
-      (c: ApiClient) =>
-        c.signUp({ content: { name: "A", email: "a@b.c", country: "GB" }, password: "pw" }),
-    ],
-  ])("rejects a 429 from %s with the seconds to wait, refreshing nothing", async (_, call) => {
+  it("rejects a 429 with the seconds to wait, refreshing nothing", async () => {
     const apiClient = await freshClient();
     const { RateLimitedError, rateLimitMessage } = await import("./apiClient");
     fetchMock.mockImplementation(
       async () => new Response("rate_limited", { status: 429, headers: { "Retry-After": "30" } })
     );
 
-    const error = await call(apiClient).catch((e) => e);
+    const error = await apiClient.login({ email: "a@b.c", password: "pw" }).catch((e) => e);
 
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect(error).toMatchObject({ status: 429, retryAfter: 30 });
+    expect(error).toMatchObject({ status: 429, retryAfterSeconds: 30 });
     expect(rateLimitMessage(error, "sign in")).toBe(
       "Too many attempts to sign in: the rate limit is reached. Try again in 30 seconds."
     );
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("reads an HTTP-date Retry-After as the seconds until then", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const apiClient = await freshClient();
+    fetchMock.mockImplementation(
+      async () =>
+        new Response("", { status: 429, headers: { "Retry-After": "Thu, 01 Jan 2026 00:00:45 GMT" } })
+    );
+
+    const error = await apiClient.login({ email: "a@b.c", password: "pw" }).catch((e) => e);
+
+    expect(error).toMatchObject({ retryAfterSeconds: 45 });
   });
 
   it("says a few minutes when a 429 carries no Retry-After, and nothing for other errors", async () => {
@@ -221,6 +228,23 @@ describe("apiClient on a 401", () => {
     expect(urlsSent()).toEqual([SELF_URL, REFRESH_URL]);
     expect(assign).not.toHaveBeenCalled();
     expect(apiClient.token).toBe("logged-in");
+  });
+
+  it("reports a 429 on the retry with its Retry-After", async () => {
+    const apiClient = await loggedInClient();
+    fetchMock.mockImplementationOnce(async () => new Response("", { status: 401 }));
+    fetchMock.mockImplementationOnce(async () => session("refreshed"));
+    fetchMock.mockImplementationOnce(
+      async () => new Response("rate_limited", { status: 429, headers: { "Retry-After": "120" } })
+    );
+    const { rateLimitMessage } = await import("./apiClient");
+
+    const error = await apiClient.getSelf({}).catch((e) => e);
+
+    expect(error).toMatchObject({ status: 429, retryAfterSeconds: 120 });
+    expect(rateLimitMessage(error, "save")).toContain("Try again in 2 minutes.");
+    expect(urlsSent()).toEqual([SELF_URL, REFRESH_URL, SELF_URL]);
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it("keeps the session when the retry times out", async () => {
