@@ -20,6 +20,9 @@ export type ReviewTask = {
   kind: ReviewTaskKind;
   /** As `ReviewIndexTask.certainty`. */
   level?: ReviewTaskLevel;
+  /** Mandatory items open the default list, then the selected ones; the rest are candidates. */
+  selected: boolean;
+  mandatory: boolean;
   title: string;
   sourceLine: string;
   fieldCount: number;
@@ -31,6 +34,12 @@ export type ReviewTask = {
 const levelRank = (level: ReviewTaskLevel | undefined) =>
   level === "ambiguous" ? 0 : level === undefined ? 1 : 2;
 
+const listRank = (task: ReviewTask) => (task.mandatory ? 0 : task.selected ? 1 : 2);
+
+/** The default list is the mandatory and the selected tasks; the rest are candidates, shown on request. */
+export const isListed = (task: ReviewTask, showCandidates: boolean): boolean =>
+  showCandidates || task.mandatory || task.selected;
+
 /** A task is queued unless it is clean and clean tasks are left out. */
 export const isQueued = (task: ReviewTask, includeNonAmbiguous: boolean): boolean =>
   includeNonAmbiguous || task.level !== "clean";
@@ -38,6 +47,7 @@ export const isQueued = (task: ReviewTask, includeNonAmbiguous: boolean): boolea
 /** The builder orders each paper this way; this orders across papers. */
 function compareReviewTasks(a: ReviewTask, b: ReviewTask): number {
   return (
+    listRank(a) - listRank(b) ||
     compareKinds(a.kind, b.kind) ||
     levelRank(a.level) - levelRank(b.level) ||
     b.questionCount - a.questionCount ||
@@ -60,6 +70,8 @@ export function reviewTasksFromIndex(index: ReviewIndex): ReviewTask[] {
         paperLabel,
         kind: t.kind,
         level: t.certainty,
+        selected: t.selected ?? true,
+        mandatory: t.mandatory ?? false,
         title: t.title,
         sourceLine: t.source_line,
         fieldCount: new Set(t.members.map(([, fi]) => fi)).size,
@@ -290,10 +302,13 @@ export function buildReviewLanding(input: {
   actions: StoredReviewAction[];
   filters: ReviewTaskFilters;
   includeNonAmbiguous: boolean;
+  /** Unselected candidates are left out unless shown. */
+  showCandidates?: boolean;
   /** The seed baseline; none by default. */
   seed?: ReviewSeed | null;
 }): ReviewLanding {
-  const rows = reviewTaskRows(input.tasks, input.scope, input.actions, input.seed);
+  const listed = input.tasks.filter((task) => isListed(task, input.showCandidates ?? false));
+  const rows = reviewTaskRows(listed, input.scope, input.actions, input.seed);
   const kinds = kindsOf(input.tasks);
   const paperOptions = input.scope.paperIds.map((paperId) => ({
     value: paperId,

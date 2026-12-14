@@ -371,3 +371,51 @@ describe("decided history", () => {
     expect(decidedTaskHistory(landing(p2Only, flagged).rows, flagged)).toEqual([]);
   });
 });
+
+describe("the default list", () => {
+  const flagged = (id: string, selected: boolean, mandatory: boolean) => ({
+    ...fixtureIndex().papers[0].task_list[0],
+    id,
+    selected,
+    mandatory,
+  });
+  const index = {
+    run_id: RUN,
+    papers: [
+      {
+        paper_id: "P1",
+        fields: ["a", "b", "c"],
+        task_list: [flagged("cand", false, false), flagged("sel", true, false), flagged("must", true, true)],
+      },
+    ],
+  };
+  const flaggedTasks = reviewTasksFromIndex(index);
+  const scope = resolveReviewScope(index, false, null);
+  const build = (showCandidates?: boolean) =>
+    buildReviewLanding({
+      tasks: flaggedTasks,
+      scope,
+      actions: [],
+      filters: REVIEW_TASK_DEFAULT_FILTERS,
+      includeNonAmbiguous: true,
+      showCandidates,
+    });
+
+  it("orders mandatory, then selected, then candidates", () => {
+    expect(flaggedTasks.map((t) => t.id)).toEqual(["must", "sel", "cand"]);
+  });
+
+  it("lists mandatory and selected tasks, and leaves candidates out of the list, counts and queue", () => {
+    const landing = build();
+    expect(ids(landing.rows)).toEqual(["must", "sel"]);
+    expect(landing.panel.total).toBe(2);
+  });
+
+  it("lists the candidates last when shown", () => {
+    expect(ids(build(true).rows)).toEqual(["must", "sel", "cand"]);
+  });
+
+  it("reads an index without the flags as selected", () => {
+    expect(tasks.every((t) => t.selected && !t.mandatory)).toBe(true);
+  });
+});
