@@ -6,8 +6,6 @@ import { describe, expect, it } from "vitest";
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
 import { ProposeStatementDialog } from "@/features/consensus-statements/ProposeStatementDialog";
 import { VoteDialog } from "@/features/consensus-statements/VoteDialog";
-import { ProtocolEditor } from "@/features/protocol/components/ProtocolEditor";
-import { newProtocol } from "@/features/protocol/model/protocol";
 import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialog";
 import { canSignQuery } from "@/hooks/useCanSign";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
@@ -65,7 +63,6 @@ describe("signed write controls", () => {
         mine={{ position: Vote_Position.For, explanation: "" } as VoteRecord}
       />,
     ],
-    ["save a protocol", <ProtocolEditor topicId="t" initial={newProtocol("t")} exists={false} onDone={noop} />],
   ])("%s is disabled only on a device that can't sign", (_, control) => {
     expect(submitDisabled(renderOn(false, control))).toBe(true);
     expect(submitDisabled(renderOn(true, control))).toBe(false);

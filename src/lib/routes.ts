@@ -12,8 +12,6 @@ import { apiPrefix } from "@metacensus/library-api";
 export const routes = {
   api: {
     // Topics
-    topicProtocol: (topicId: string) =>
-      `${apiPrefix}/topic/${topicId}/protocol`,
     topicMyVotes: (topicId: string) => `${apiPrefix}/topic/${topicId}/my-votes`,
     workingSet: (topicId: string, runId: string) =>
       `${apiPrefix}/topic/${topicId}/runs/${runId}/working-set`,

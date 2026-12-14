@@ -1,4 +1,4 @@
-import { ApiError } from "@metacensus/library-api";
+import { ApiError, type Protocol } from "@metacensus/library-api";
 import {
   queryOptions,
   useMutation,
@@ -6,40 +6,63 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import type { Protocol } from "../model/protocol";
-import {
-  createProtocol,
-  getProtocol,
-  updateProtocol,
-  type ProtocolRecord,
-} from "./protocolApi";
+import { apiClient } from "@/lib/apiClient";
+import { toSections } from "../model/protocol";
+
+const status = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
+
+/** Every protocol route answers 503 while the API's store holds no protocols. */
+export const unavailable = (error: unknown) => status(error) === 503;
 
 /** A topic's protocol, or `null` when it has none. */
 export const protocolQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["protocol", topicId],
-    queryFn: (): Promise<ProtocolRecord | null> =>
-      getProtocol({ topicId }).catch((error: unknown) => {
-        if (error instanceof ApiError && error.status === 404) return null;
+    queryFn: (): Promise<Protocol | null> =>
+      apiClient.unsigned.getProtocol({ topicId }).catch((error: unknown) => {
+        if (status(error) === 404) return null;
         throw error;
       }),
   });
 
 export const useProtocol = (topicId: string) => useQuery(protocolQuery(topicId));
 
-/** Saves `topicId`'s protocol: a create when it has none, else an update. */
-export function useSaveProtocol(topicId: string, exists: boolean) {
+/** Saves a draft of `topicId`'s protocol: a create when the draft has no id,
+ *  else an update. The answer, every id minted, replaces the cached protocol. */
+export function useSaveProtocol(topicId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (content: Protocol) =>
-      exists
-        ? updateProtocol({ topicId, protocolId: content.protocolId, content })
-        : createProtocol({ topicId, content }),
-    onSuccess: async (saved) => {
-      client.setQueryData(protocolQuery(topicId).queryKey, saved);
-      // The topic pages read the protocol under this key until
-      // metacensus/service-ui-app#104 moves them to `protocolQuery`.
-      await client.invalidateQueries({ queryKey: [`topic-protocol-${topicId}`] });
-    },
+    mutationFn: (draft: Protocol) =>
+      draft.id === ""
+        ? apiClient.unsigned.createProtocol({ topicId, sections: toSections(draft) })
+        : apiClient.unsigned.updateProtocol({
+            topicId,
+            protocolId: draft.id,
+            sections: toSections(draft),
+          }),
+    onSuccess: (saved) => client.setQueryData(protocolQuery(topicId).queryKey, saved),
+    // A 409 means someone else created it: read theirs, so Edit is offered.
+    onError: (error) =>
+      status(error) === 409 &&
+      client.invalidateQueries({ queryKey: protocolQuery(topicId).queryKey }),
   });
+}
+
+/** Why a save failed, in words. */
+export function saveError(error: unknown): string {
+  switch (status(error)) {
+    case 503:
+      return "Saving protocols is not available yet.";
+    case 409:
+      return "This topic has a protocol already. Close this and edit that one.";
+    case 400:
+      return "It names a section or element the protocol doesn't hold, or holds an element it can't take. Reopen it and try again.";
+    case 403:
+      return "Only the topic's members can save its protocol.";
+    case 404:
+      return "This topic or its protocol no longer exists.";
+    case undefined:
+      if (error instanceof Error) return error.message;
+  }
+  return "We couldn't save the protocol. Try again.";
 }
