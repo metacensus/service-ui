@@ -4,11 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  members: {} as Record<string, unknown>,
+  contributors: {} as Record<string, unknown>,
   admissions: {} as Record<string, unknown>,
 }));
 vi.mock("./hooks", () => ({
-  useTopicMembers: () => state.members,
+  useContributors: () => state.contributors,
   useAdmissions: () => state.admissions,
   useUsers: () => ({
     data: [
@@ -38,13 +38,14 @@ const admission = {
 
 describe("MembersPage", () => {
   beforeEach(() => {
-    state.members = {
+    state.contributors = {
       isPending: false,
       isError: false,
       refetch: vi.fn(),
-      members: [
-        { id: "u1", joined: "2026-03-04T00:00:00Z", user: { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" } },
-        { id: "u2" },
+      contributors: [
+        { id: "u1", member: true, joined: "2026-03-04T00:00:00Z", user: { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" } },
+        { id: "u2", member: true },
+        { id: "u4", member: false, user: { id: "u4", name: "Dee", email: "dee@example.org", country: "DE" } },
       ],
     };
     state.admissions = {
@@ -58,9 +59,9 @@ describe("MembersPage", () => {
     };
   });
 
-  it("lists each member's name and joined date, naming one whose user failed by its id, and never an email", () => {
+  it("lists each contributor's name, whether a member, and when a member joined, naming one whose user failed by its id, and never an email", () => {
     const markup = render();
-    for (const text of ["Ada", formatDate("2026-03-04T00:00:00Z"), "u2"]) expect(markup).toContain(text);
+    for (const text of ["Ada", formatDate("2026-03-04T00:00:00Z"), "u2", "Dee", "Member", "Not a member"]) expect(markup).toContain(text);
     expect(markup).not.toMatch(/@example\.org|Email/);
   });
 
@@ -81,8 +82,8 @@ describe("MembersPage", () => {
     expect(markup).not.toContain("Your vote");
   });
 
-  it("offers a retry when the members did not load", () => {
-    state.members = { isPending: false, isError: true, members: undefined, refetch: vi.fn() };
+  it("offers a retry when the contributors did not load", () => {
+    state.contributors = { isPending: false, isError: true, contributors: undefined, refetch: vi.fn() };
     expect(render()).toContain("Try again");
   });
 });

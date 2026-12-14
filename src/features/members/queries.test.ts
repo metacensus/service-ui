@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ getUser: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
 
-import { joinMembers, memberName, userQuery } from "./queries";
+import type { PropRecord, VoteRecord } from "@metacensus/library-api";
+import { contributors, joinMembers, memberName, userQuery } from "./queries";
 
 const ada = { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" };
 
@@ -30,6 +31,28 @@ describe("joinMembers", () => {
   it("names a member whose user is loading with a placeholder", () => {
     const joined = joinMembers([{ id: "u1" }], [{ isPending: true }]);
     expect(joined.map(memberName)).toEqual(["Loading…"]);
+  });
+});
+
+describe("contributors", () => {
+  const prop = (authorId: string) => ({ id: `p-${authorId}`, authorId }) as PropRecord;
+  const vote = (userId: string) => ({ propId: "p1", userId }) as VoteRecord;
+
+  it("lists the members, then each other author of a prop or a vote once, marking who is a member", () => {
+    const people = contributors(
+      [{ id: "u1", joined: "2026-03-04T00:00:00Z" }],
+      [prop("u1"), prop("u2")],
+      [vote("u1"), vote("u2"), vote("u3"), vote("u3")]
+    );
+    expect(people).toEqual([
+      { id: "u1", joined: "2026-03-04T00:00:00Z", member: true },
+      { id: "u2", member: false },
+      { id: "u3", member: false },
+    ]);
+  });
+
+  it("keeps a member who has neither proposed nor voted", () => {
+    expect(contributors([{ id: "u1" }], [], [])).toEqual([{ id: "u1", member: true }]);
   });
 });
 

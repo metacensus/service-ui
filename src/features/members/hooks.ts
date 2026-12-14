@@ -1,8 +1,8 @@
 import { useSelf } from "@/hooks/useGetUserId";
-import { useProps } from "@/hooks/useProps";
+import { useProps, useTopicVotes } from "@/hooks/useProps";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { pendingAdmissions } from "./admissions";
-import { joinMembers, memberListQuery, userQuery, usersQuery } from "./queries";
+import { contributors, joinMembers, memberListQuery, userQuery, usersQuery } from "./queries";
 
 export const useUsers = () => useQuery(usersQuery());
 
@@ -16,6 +16,24 @@ export const useTopicMembers = (topicId: string) => {
   return {
     ...list,
     members: list.data ? joinMembers(list.data, users) : undefined,
+  };
+};
+
+/** Everyone who joined, proposed or voted on a topic, each joined to its user
+ *  and marked a member or not. `isPending` and `isError` speak for the three
+ *  reads it is drawn from. */
+export const useContributors = (topicId: string) => {
+  const list = useQuery(memberListQuery(topicId));
+  const props = useProps(topicId);
+  const votes = useTopicVotes(topicId);
+  const people = list.data && props.data && votes.data && contributors(list.data, props.data, votes.data);
+  const users = useQueries({ queries: (people || []).map((person) => userQuery(person.id)) });
+  const reads = [list, props, votes];
+  return {
+    contributors: people ? joinMembers(people, users) : undefined,
+    isPending: reads.some((read) => read.isPending),
+    isError: reads.some((read) => read.isError),
+    refetch: () => void Promise.all(reads.map((read) => read.refetch())),
   };
 };
 
