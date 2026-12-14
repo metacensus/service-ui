@@ -46,7 +46,11 @@ const Papers = ({ papersQuery, screeningQuery, onBulkImport, onSubmit, member }:
       <AsyncSection
         query={papersQuery}
         isEmpty={(papers) => papers.length === 0}
-        empty={<EmptyState>No papers have been submitted to this topic yet.</EmptyState>}
+        empty={
+          <EmptyState>
+            {member ? "No papers have been submitted to this topic yet." : "The topic's members add its papers."}
+          </EmptyState>
+        }
         loading={loading}
         error={failed(papersQuery)}
       >

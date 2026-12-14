@@ -25,8 +25,11 @@ describe("Question", () => {
     expect(html).toContain("Try again");
   });
 
-  it("offers to propose a question when there is none", () => {
-    expect(render(loaded([]))).toContain("Propose a scientific question");
+  it("offers a member, and only a member, to propose a question when there is none", () => {
+    expect(render(loaded([]), undefined, true)).toContain("Propose a scientific question");
+    const html = render(loaded([]));
+    expect(html).toContain("No scientific question has been set for this topic.");
+    expect(html).not.toContain("Propose a scientific question");
   });
 
   it("shows the question and its tally, and no outcome", () => {

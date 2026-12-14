@@ -34,7 +34,8 @@ describe("Papers", () => {
     }
   });
 
-  it("says when no paper is in", () => {
+  it("says when no paper is in, and to a non-member who adds them", () => {
+    expect(render(loaded([]), loaded([]), false)).toContain("members add its papers.");
     expect(render()).toContain("No papers have been submitted");
   });
 
