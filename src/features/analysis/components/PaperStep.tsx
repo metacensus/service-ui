@@ -13,7 +13,7 @@ import {
 import { PdfReader, type PdfMark, type PdfSource } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import {
   criteriaQuery,
   pdfSourceQuery,
@@ -35,9 +35,12 @@ import {
 } from "../model/review";
 import { useReview } from "./QuestionReview";
 
-// Names where Next leads from where the member stands, answered or not.
-const nextLabel = (index: number, count: number, at: number, papers: number) =>
-  index < count - 1 ? "Next" : at < papers - 1 ? "Next paper" : "Answer the question overall";
+// Names where Next leads: where the step goes, else, unanswered, where an
+// answer would lead from this position.
+const nextLabel = (step: Step | undefined, index: number, count: number, at: number, papers: number) => {
+  const to = step?.to ?? (index < count - 1 ? "criterion" : at < papers - 1 ? "paper" : "overall");
+  return to === "criterion" ? "Next" : to === "paper" ? "Next paper" : "Answer the question overall";
+};
 
 const markId = (elementId: string, index: number) => `${elementId}#${index}`;
 
@@ -93,6 +96,10 @@ type PaperStepProps = {
   onStep: (step: Step) => void;
   data: QuestionData | null;
   source: PdfSource | null;
+  /** The evidence mark the PDF shows; `jump` counts each request, so asking
+   *  again for the same mark scrolls back to it. */
+  shown?: { mark: string; jump: number };
+  onShow: (mark: string) => void;
   className?: string;
 };
 
@@ -110,14 +117,10 @@ export function PaperStep({
   onStep,
   data,
   source,
+  shown,
+  onShow,
   className,
 }: PaperStepProps) {
-  const [current, setCurrent] = useState<string>();
-  const [jump, setJump] = useState(0);
-  const show = (mark: string) => {
-    setCurrent(mark);
-    setJump((n) => n + 1);
-  };
 
   const marks = useMemo(
     () =>
@@ -136,9 +139,11 @@ export function PaperStep({
   const paperIds = question?.paperIds ?? [];
   const at = paperIds.indexOf(paperId);
   const criterion = criteria?.[index];
-  const step = criteria && next(criteria, choices, paperIds, paperId, index);
+  const step = criteria ? next(criteria, choices, paperIds, paperId, index) : undefined;
 
-  const submit = (event: FormEvent) => {
+  // A form's implicit submission clicks its default button, so Enter and a
+  // click both arrive here.
+  const go = (event: MouseEvent) => {
     event.preventDefault();
     if (step) onStep(step);
   };
@@ -157,10 +162,12 @@ export function PaperStep({
         )}
       </header>
       {question && <p className="font-semibold">{question.text}</p>}
-      {!criteria || !criterion ? (
+      {question && at === -1 ? (
+        <EmptyState>This paper is not among the question&rsquo;s papers.</EmptyState>
+      ) : !criteria || !criterion ? (
         <EmptyState>This question&rsquo;s criteria are not set yet.</EmptyState>
       ) : (
-        <form className="flex flex-col gap-4" onSubmit={submit}>
+        <form className="flex flex-col gap-4" onSubmit={(event) => event.preventDefault()}>
           <Menu
             trigger={`Question ${index + 1} of ${criteria.length}`}
             variant="text"
@@ -179,14 +186,14 @@ export function PaperStep({
             onChange={(value) => onChoose(criterion.criterionId, value)}
           />
           <StickyBar side="bottom" className="flex items-center gap-3">
-            <Button type="submit" disabled={!step}>
-              {nextLabel(index, criteria.length, at, paperIds.length)}
+            <Button type="submit" disabled={!step} onClick={go}>
+              {nextLabel(step, index, criteria.length, at, paperIds.length)}
             </Button>
             {!step && <span>Answer this question to go on.</span>}
           </StickyBar>
         </form>
       )}
-      {data && <DataElements data={data} onShow={show} />}
+      {data && <DataElements data={data} onShow={onShow} />}
     </div>
   );
 
@@ -199,10 +206,10 @@ export function PaperStep({
           <PdfReader
             source={source}
             marks={marks}
-            current={current}
-            target={current ? { mark: current } : undefined}
-            jump={jump}
-            onMarkActivate={show}
+            current={shown?.mark}
+            target={shown ? { mark: shown.mark } : undefined}
+            jump={shown?.jump}
+            onMarkActivate={onShow}
             className="h-full"
           />
         ) : (
@@ -227,6 +234,7 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
   const data = useQuery(questionDataQuery(topicId, questionId, paperId));
   const source = useQuery(pdfSourceQuery(topicId, paperId));
   const [index, setIndex] = useState<number>();
+  const [shown, setShown] = useState<{ mark: string; jump: number }>();
 
   const ordered = useMemo(() => (criteria.data ? criteriaInOrder(criteria.data) : null), [criteria.data]);
 
@@ -261,6 +269,8 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
       }}
       data={data.data ?? null}
       source={source.data ?? null}
+      shown={shown}
+      onShow={(mark) => setShown((last) => ({ mark, jump: (last?.jump ?? 0) + 1 }))}
     />
   );
 }

@@ -79,6 +79,8 @@ export const criteriaInOrder = (criteria: QuestionCriteria): Criterion[] => [
  *  option's value. */
 export type Choices = Record<string, Record<string, string>>;
 
+/** Assumes `answers` are the caller's own, as the answers route returns them,
+ *  so no other member's answer reaches the walk. */
 export const choicesOf = (answers: readonly CriterionAnswer[]): Choices => {
   const choices: Choices = {};
   for (const { paperId, criterionId, value } of answers)
@@ -106,9 +108,8 @@ export const paperDone = (criteria: readonly Criterion[], choices: Choices, pape
   criteria.every((c) => !!choiceOf(choices, paperId, c.criterionId));
 
 /** Where Next leads from criterion `index` of `paperId`: the paper's next
- *  criterion, else the question's next paper, else the overall answer; none
- *  while the criterion, or on leaving the paper any of its criteria, is
- *  unanswered. */
+ *  criterion, else its first still open, else the question's next paper,
+ *  else the overall answer; none while the criterion is unanswered. */
 export type Step =
   | { to: "criterion"; index: number }
   | { to: "paper"; paperId: string }
@@ -124,11 +125,8 @@ export const next = (
   const criterion = criteria[index];
   if (!criterion || !choiceOf(choices, paperId, criterion.criterionId)) return undefined;
   if (index < criteria.length - 1) return { to: "criterion", index: index + 1 };
-  if (!paperDone(criteria, choices, paperId)) return undefined;
+  if (!paperDone(criteria, choices, paperId))
+    return { to: "criterion", index: firstOpen(criteria, choices, paperId) };
   const after = paperIds[paperIds.indexOf(paperId) + 1];
   return after ? { to: "paper", paperId: after } : { to: "overall" };
 };
-
-/** Every paper's every criterion answered: the overall answer may be given. */
-export const allDone = (criteria: readonly Criterion[], choices: Choices, paperIds: readonly string[]) =>
-  paperIds.every((paperId) => paperDone(criteria, choices, paperId));

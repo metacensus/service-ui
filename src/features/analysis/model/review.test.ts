@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { criteria, ordered } from "../components/fixtures";
-import { allDone, choicesOf, choose, criteriaInOrder, firstOpen, next, type Choices } from "./review";
+import { choicesOf, choose, criteriaInOrder, firstOpen, next, type Choices } from "./review";
 
 const papers = ["papr:1", "papr:2"];
 
@@ -24,16 +24,15 @@ describe("next", () => {
     expect(next(ordered, choices, papers, "papr:1", 0)).toEqual({ to: "criterion", index: 1 });
   });
 
-  it("leaves a paper only once every criterion on it is answered", () => {
+  it("leaves a paper only once every criterion on it is answered, else leads to the first open", () => {
     const jumped = choose({}, "papr:1", "crit:own", "yes");
-    expect(next(ordered, jumped, papers, "papr:1", 2)).toBeUndefined();
+    expect(next(ordered, jumped, papers, "papr:1", 2)).toEqual({ to: "criterion", index: 0 });
     expect(next(ordered, done({}, "papr:1"), papers, "papr:1", 2)).toEqual({ to: "paper", paperId: "papr:2" });
   });
 
   it("leads from the last paper to the overall answer", () => {
     const choices = done(done({}, "papr:1"), "papr:2");
     expect(next(ordered, choices, papers, "papr:2", 2)).toEqual({ to: "overall" });
-    expect(allDone(ordered, choices, papers)).toBe(true);
   });
 });
 

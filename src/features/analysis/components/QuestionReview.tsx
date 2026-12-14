@@ -39,9 +39,11 @@ export function QuestionReview({
   const answers = useQuery(answersQuery(topicId, questionId));
   const overall = useQuery(overallAnswerQuery(topicId, questionId));
 
-  if (answers.isPending || overall.isPending)
-    return <LoadingState label="Loading your answers" lines={2} />;
-  if (answers.isError || overall.isError)
+  // Only the first load gates the walk: once Held is mounted, a failed
+  // refetch must not unmount it and drop the answers it holds.
+  if (answers.data === undefined || overall.data === undefined) {
+    if (!answers.isError && !overall.isError)
+      return <LoadingState label="Loading your answers" lines={2} />;
     return (
       <ErrorState
         onRetry={() => {
@@ -52,6 +54,7 @@ export function QuestionReview({
         Your answers could not be loaded.
       </ErrorState>
     );
+  }
 
   return (
     <Held

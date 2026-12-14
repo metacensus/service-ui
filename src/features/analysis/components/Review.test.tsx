@@ -1,22 +1,42 @@
-import type { PdfMark } from "@metacensus/library-ui/pdf";
+import type { PdfMark, PdfTarget } from "@metacensus/library-ui/pdf";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getPaper, getPublication } = vi.hoisted(() => ({
+type ButtonProps = ComponentProps<"button">;
+type MenuProps = { trigger: ReactNode; onAction?: (id: string) => void };
+
+const { getPaper, getPublication, navigate, seen } = vi.hoisted(() => ({
   getPaper: vi.fn(),
   getPublication: vi.fn(),
+  navigate: vi.fn(),
+  // A server render runs no handler: the elements' props are kept to call.
+  seen: { buttons: [] as ButtonProps[], menus: [] as MenuProps[] },
 }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { getPaper, unsigned: { getPublication } } }));
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
-// pdf.js needs a browser; the stub lists the marks it is given.
+vi.mock("@metacensus/library-ui", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@metacensus/library-ui")>();
+  return {
+    ...actual,
+    Button: (props: ComponentProps<typeof actual.Button>) => {
+      seen.buttons.push(props as ButtonProps);
+      return <actual.Button {...props} />;
+    },
+    Menu: (props: ComponentProps<typeof actual.Menu<string>>) => {
+      seen.menus.push(props as MenuProps);
+      return <actual.Menu {...props} />;
+    },
+  };
+});
+// pdf.js needs a browser; the stub lists the marks it is given and its target.
 vi.mock("@metacensus/library-ui/pdf", () => ({
-  PdfReader: ({ marks }: { marks: PdfMark[] }) => (
-    <ul data-testid="reader">
+  PdfReader: ({ marks, target }: { marks: PdfMark[]; target?: PdfTarget }) => (
+    <ul data-testid="reader" data-target={target && "mark" in target ? target.mark : ""}>
       {marks.map((mark) => (
         <li key={mark.id}>{mark.label}</li>
       ))}
@@ -43,7 +63,26 @@ import { Held, QuestionReview } from "./QuestionReview";
 
 const heading = { title: "Clopidogrel and CYP2C19", authors: "Ada Smith", year: "2021" };
 
-const step = (choices: Choices, index: number, paperId = "papr:1") =>
+const button = (label: string) => {
+  const found = [...seen.buttons].reverse().find((props) => props.children === label);
+  if (!found) throw new Error(`no button ${label}`);
+  return found;
+};
+const click = (label: string) =>
+  button(label).onClick?.({ preventDefault: () => {} } as Parameters<NonNullable<ButtonProps["onClick"]>>[0]);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  seen.buttons = [];
+  seen.menus = [];
+});
+
+const step = (
+  choices: Choices,
+  index: number,
+  paperId = "papr:1",
+  more: Partial<ComponentProps<typeof PaperStep>> = {},
+) =>
   renderToStaticMarkup(
     <PaperStep
       question={question}
@@ -57,12 +96,50 @@ const step = (choices: Choices, index: number, paperId = "papr:1") =>
       onStep={() => {}}
       data={data}
       source={{ url: "/paper.pdf", sha256: "abc" }}
+      onShow={() => {}}
+      {...more}
     />,
   );
 
 const disabledSubmit = (html: string) => /<button[^>]*type="submit"[^>]*disabled/.test(html);
 
 describe("PaperStep", () => {
+  it("jumps to the criterion the menu names", () => {
+    const onJump = vi.fn();
+    step({}, 0, "papr:1", { onJump });
+    seen.menus.at(-1)?.onAction?.("2");
+    expect(onJump).toHaveBeenCalledWith(2);
+  });
+
+  it("asks the PDF to show a value's evidence, and points the reader at it", () => {
+    const onShow = vi.fn();
+    step({}, 0, "papr:1", { onShow });
+    click("Show in the PDF");
+    expect(onShow).toHaveBeenCalledWith("pelm:genotyped#0");
+    expect(step({}, 0, "papr:1", { shown: { mark: "pelm:genotyped#0", jump: 1 } })).toContain(
+      'data-target="pelm:genotyped#0"',
+    );
+  });
+
+  it("steps where Next leads", () => {
+    const onStep = vi.fn();
+    step(choose({}, "papr:1", "crit:bias", "low"), 0, "papr:1", { onStep });
+    click("Next");
+    expect(onStep).toHaveBeenCalledWith({ to: "criterion", index: 1 });
+  });
+
+  it("keeps Next the default after a jump, leading back to the first open criterion", () => {
+    const html = step(choose({}, "papr:1", "crit:own", "yes"), 2);
+    expect(disabledSubmit(html)).toBe(false);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
+  });
+
+  it("says when the paper is not among the question's papers", () => {
+    const html = step({}, 0, "papr:9");
+    expect(html).toContain("not among the question");
+    expect(html).not.toContain("Next paper");
+  });
+
   it("shows the paper, its count, the question and its data beside the PDF", () => {
     const html = step({}, 0);
     expect(html).toContain("Paper 1 of 2");
@@ -121,6 +198,7 @@ describe("PaperStep", () => {
         onStep={() => {}}
         data={null}
         source={null}
+        onShow={() => {}}
       />,
     );
     expect(html).toContain("criteria are not set yet.");
@@ -234,5 +312,36 @@ describe("the review's pages, while no route serves the review", () => {
     // The walk opens at the paper's first unanswered criterion.
     expect(html).toContain("Question 2 of 3");
     expect(html).toContain("Sample size adequate");
+  });
+
+  it("goes to the next paper, then the overall answer, once a paper is answered", () => {
+    const client = new QueryClient();
+    client.setQueryData(reviewQuestionQuery("topc:1", "evq:1").queryKey, question);
+    client.setQueryData(criteriaQuery("topc:1", "evq:1").queryKey, criteria);
+    let choices: Choices = {};
+    for (const paperId of question.paperIds)
+      for (const c of ordered) choices = choose(choices, paperId, c.criterionId, c.options[0].value);
+    const walk = (paperId: string) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={client}>
+          <Held topicId="topc:1" questionId="evq:1" initialChoices={choices} initialOverall={{ gradeId: null, reason: "" }}>
+            <PaperStepPage paperId={paperId} />
+          </Held>
+        </QueryClientProvider>,
+      );
+
+    walk("papr:1");
+    click("Next paper");
+    expect(navigate).toHaveBeenCalledWith({
+      to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
+      params: { topicId: "topc:1", questionId: "evq:1", paperId: "papr:2" },
+    });
+
+    walk("papr:2");
+    click("Answer the question overall");
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: "/topics/$topicId/topic-analysis/questions/$questionId/answer",
+      params: { topicId: "topc:1", questionId: "evq:1" },
+    });
   });
 });
