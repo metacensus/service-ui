@@ -32,12 +32,14 @@ type VoteDialogProps = {
 export function VoteDialog({ open, onClose, ...form }: VoteDialogProps) {
   const [busy, setBusy] = useState(false);
   return (
+    // Tailwind's preflight zeroes the margin the native dialog centers by, and
+    // the dialog shrinks to its content, so it sets a width its fields read at.
     <Dialog
       open={open}
       onClose={onClose}
       title="Vote on the statement"
       busy={busy}
-      className="m-auto"
+      className="m-auto w-[40rem]"
     >
       {open && <VoteForm {...form} onDone={onClose} onBusy={setBusy} />}
     </Dialog>
