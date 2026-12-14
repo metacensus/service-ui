@@ -5,6 +5,7 @@ import CreateProtocol from "@/components/forms/CreateProtocol/CreateProtocol";
 import EditProtocol from "@/components/forms/EditProtocol/EditProtocol";
 import TopicGroupMembers from "@/components/partials/topics/TopicGroupMembers";
 import TopicProtocolView from "@/components/partials/topics/TopicProtocolView";
+import { useProtocol } from "@/features/protocol";
 import { memberName, useTopicMembers } from "@/features/members";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { useProps, useVotes } from "@/hooks/useProps";
@@ -18,7 +19,7 @@ import Papers from "./components/Papers";
 import Protocol from "./components/Protocol";
 import Question from "./components/Question";
 import Statements from "./components/Statements";
-import { useExtraction, useMyVotes, usePapers, useProtocol } from "./data/reads";
+import { useExtraction, useMyVotes, usePapers } from "./data/reads";
 import { questionOf } from "./model";
 
 type Form = "question" | "createProtocol" | "viewProtocol" | "editProtocol" | "bulkImport" | "submitPaper";
@@ -52,7 +53,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
     viewProtocol: { title: `Protocol${forTopic}`, body: () => <TopicProtocolView topicId={topicId} /> },
     editProtocol: {
       title: `Edit protocol${forTopic}`,
-      body: () => protocol && <EditProtocol topicId={topicId} protocol={protocol} setDrawerOpen={close} />,
+      body: () => protocol && <EditProtocol topicId={topicId} setDrawerOpen={close} />,
     },
     bulkImport: { title: `Bulk import papers${forTopic}`, body: () => <BulkImportPapers topicId={topicId} onSuccess={close} /> },
     submitPaper: { title: `Submit paper${forTopic}`, body: () => <CreatePaper topicId={topicId} setDrawerOpen={close} /> },

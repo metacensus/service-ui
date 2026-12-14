@@ -1,5 +1,6 @@
 import CreateProtocol from "@/components/forms/CreateProtocol/CreateProtocol";
 import EditProtocol from "@/components/forms/EditProtocol/EditProtocol";
+import { useProtocol } from "@/features/protocol";
 import MyDrawer from "@/components/shared/Drawer";
 import IconButton from "@/components/shared/IconButton";
 import TextBubble from "@/components/shared/TextBubble";
@@ -7,7 +8,6 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { styles } from "@/styles";
 import { useState } from "react";
-import { Protocol } from "../../../../types/Protocol";
 import TopicProtocolView from "./TopicProtocolView";
 import { Eye, Plus, SquarePen } from "lucide-react";
 
@@ -26,16 +26,15 @@ const ProtocolRow = ({ label, children }: ProtocolRowProps) => {
 };
 
 type TopicAdministratorsProps = {
-  protocol: Protocol;
   topicName: string;
   topicId: string;
 };
 
 const TopicProtocolCard = ({
-  protocol,
   topicName,
   topicId,
 }: TopicAdministratorsProps) => {
+  const { data: protocol } = useProtocol(topicId);
   const [createProtocolOpen, setCreateProtocolOpen] = useState(false);
   const [viewProtocolOpen, setViewProtocolOpen] = useState(false);
   const [editProtocolOpen, setEditProtocolOpen] = useState(false);
@@ -46,12 +45,12 @@ const TopicProtocolCard = ({
         <h1 className={cn(styles.h4, "font-bold")}>Protocol</h1>
       </div>
       <div className="flex flex-col mt-6 gap-6 text-sm">
-        {protocol?.protocolSections?.map((section) => (
-          <ProtocolRow key={section.id} label={section.title}>
+        {protocol?.sections.map((section) => (
+          <ProtocolRow key={section.sectionId} label={section.title}>
             <div className="flex gap-2 flex-wrap">
-              {section.protocolElements.map((item) => (
+              {section.elements.map((item) => (
                 <TextBubble
-                  key={item.id}
+                  key={item.elementId}
                   text={item.name || item.label || ""}
                   color="gray"
                   className="w-fit"
@@ -125,7 +124,6 @@ const TopicProtocolCard = ({
         >
           <EditProtocol
             topicId={topicId}
-            protocol={protocol}
             setDrawerOpen={() => setEditProtocolOpen(false)}
           />
         </MyDrawer>
