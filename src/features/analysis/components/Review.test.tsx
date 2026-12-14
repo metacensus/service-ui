@@ -73,7 +73,7 @@ import { OverallStep, OverallStepPage } from "./OverallStep";
 import { PaperStep, PaperStepPage } from "./PaperStep";
 import { Held, QuestionReview, useReview } from "./QuestionReview";
 
-const heading = { title: "Clopidogrel and CYP2C19", authors: "Ada Smith", year: "2021" };
+const heading = { title: "Clopidogrel and CYP2C19", authors: "Ada Smith", year: "2021", publicationId: "pub:1" };
 
 const button = (label: string) => {
   const found = [...seen.buttons].reverse().find((props) => props.children === label);
