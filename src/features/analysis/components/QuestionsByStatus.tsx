@@ -1,17 +1,20 @@
+import type { Question } from "@metacensus/library-api";
 import { EmptyState } from "@metacensus/library-ui";
-import { QUESTION_STATES, groupBy, stateLabel, stateOf, type EvidenceQuestion } from "../model/evidenceQuestion";
+import { QUESTION_STATES, groupBy, stateLabel, stateOf } from "../model/evidenceQuestion";
 import { categoryHues } from "../model/colour";
-import { CategoryMark, holderNames, QuestionLink, referenceCount, StateChip, type Person } from "./shared";
+import { CategoryMark, holderNames, HoldButton, QuestionLink, referenceCount, StateChip, type Person } from "./shared";
 
 type Props = {
   topicId: string;
-  questions: readonly EvidenceQuestion[];
+  questions: readonly Question[];
   people: readonly Person[];
+  userId: string | undefined;
 };
 
-const QuestionsByStatus = ({ topicId, questions, people }: Props) => {
+const QuestionsByStatus = ({ topicId, questions, people, userId }: Props) => {
   const bands = groupBy(questions, QUESTION_STATES, stateOf);
   const hues = categoryHues(questions);
+  const holders = (q: Question) => holderNames(q, people);
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {QUESTION_STATES.map((state) => (
@@ -32,7 +35,10 @@ const QuestionsByStatus = ({ topicId, questions, people }: Props) => {
                   <p className="mt-1 text-sm text-muted-foreground">
                     <CategoryMark category={q.category} hue={hues.get(q.category)!} />
                     {` · ${referenceCount(q.paperIds.length)}`}
-                    {q.holders.length > 0 && ` · ${holderNames(q, people)}`}
+                    {holders(q) !== "" && ` · ${holders(q)}`}
+                  </p>
+                  <p className="mt-2">
+                    <HoldButton topicId={topicId} question={q} userId={userId} />
                   </p>
                 </li>
               ))}

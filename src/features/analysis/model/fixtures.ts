@@ -1,10 +1,11 @@
-import { ProtocolElement_Type } from "@metacensus/library-api";
+import { ProtocolElement_Type, type Question } from "@metacensus/library-api";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
-import type { EvidenceQuestion } from "./evidenceQuestion";
 import { criteriaInOrder, type EvidenceGrade, type QuestionCriteria, type QuestionData } from "./review";
 
-export const question: EvidenceQuestion = {
+export const question: Question = {
   id: "evq:1",
+  topicId: "topc:1",
+  methodologyId: "meth:1",
   text: "Does CYP2C19 genotype change clopidogrel response?",
   category: "Pharmacogenomics",
   paperIds: ["papr:1", "papr:2"],
