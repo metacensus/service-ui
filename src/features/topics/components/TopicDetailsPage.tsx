@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/date";
 import { AskToJoin } from "@/features/members";
 import { groupMembers } from "@/components/partials/topics/TopicGroupMembers";
 import { useProps } from "@/hooks/useProps";
@@ -56,7 +57,7 @@ export function TopicDetails({
         ...(question ? [{ label: "Question", value: question }] : []),
         {
           label: "Created",
-          value: topic.recorded ? new Date(topic.recorded).toLocaleDateString() : "—",
+          value: topic.recorded ? formatDate(topic.recorded) : "—",
         },
         { label: "Members", value: memberCount ?? "—" },
       ]}

@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/date";
 import { AskToJoin } from "@/features/members";
 import { DataTable, EmptyState, type DataTableColumn } from "@metacensus/library-ui";
 import type { TopicRecord } from "@metacensus/library-api";
@@ -38,7 +39,7 @@ export function TopicList({ topics, memberCounts, loading, filter, onFilterChang
       header: "Created",
       value: (topic) => topic.recorded ?? "",
       sortable: true,
-      render: (topic) => (topic.recorded ? new Date(topic.recorded).toLocaleDateString() : "—"),
+      render: (topic) => (topic.recorded ? formatDate(topic.recorded) : "—"),
     },
     {
       key: "members",

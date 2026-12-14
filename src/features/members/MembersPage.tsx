@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/date";
 import { useTopicVotes } from "@/hooks/useProps";
 import { Vote_Position } from "@metacensus/library-api";
 import { Button, DataTable, ErrorState, PlusIcon, type DataTableColumn } from "@metacensus/library-ui";
@@ -8,8 +9,7 @@ import { useAdmissions, useTopicMembers, useUsers } from "./hooks";
 import { ProposeAdmissionDialog } from "./ProposeAdmissionDialog";
 import { memberName, type TopicMember } from "./queries";
 
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-const formatDate = (iso: string | undefined) => (iso ? date.format(new Date(iso)) : "");
+const day = (iso: string | undefined) => (iso ? formatDate(iso) : "");
 
 const memberColumns: DataTableColumn<TopicMember>[] = [
   { key: "name", header: "Name", value: memberName, sortable: true },
@@ -17,7 +17,7 @@ const memberColumns: DataTableColumn<TopicMember>[] = [
     key: "joined",
     header: "Joined",
     value: (member) => member.joined ?? "",
-    render: (member) => formatDate(member.joined),
+    render: (member) => day(member.joined),
     sortable: true,
   },
 ];
@@ -72,7 +72,7 @@ function Admissions({ topicId }: { topicId: string }) {
       key: "proposed",
       header: "Proposed",
       value: (a) => a.recorded ?? "",
-      render: (a) => formatDate(a.recorded),
+      render: (a) => day(a.recorded),
       sortable: true,
     },
     {
