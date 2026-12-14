@@ -89,8 +89,7 @@ export const newElement = (
   options: hasOptions(type) ? [blankOption()] : [],
 });
 
-/** A new protocol for `topicId`, opening on one empty section. Its empty id
- *  makes its save a create. */
+/** A new protocol for `topicId`, opening on one empty section. */
 export const newProtocol = (topicId: string): Protocol => ({
   id: "",
   topicId,
@@ -112,8 +111,7 @@ export const copyProtocol = (source: Protocol, topicId: string): Protocol => ({
   })),
 });
 
-/** `draft`'s sections as a save posts them: the ids it read, and an empty id
- *  for each section and element added since. */
+/** `draft`'s sections as a save posts them. */
 export const toSections = (draft: Protocol): ProtocolSection[] =>
   draft.sections.map((section) => ({
     ...section,

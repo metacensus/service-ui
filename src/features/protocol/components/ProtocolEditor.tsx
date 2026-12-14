@@ -12,7 +12,6 @@ export function ProtocolEditor({
   onDone,
 }: {
   topicId: string;
-  /** The protocol as read, or a new one with no id. */
   initial: Protocol;
   onDone: () => void;
 }) {
