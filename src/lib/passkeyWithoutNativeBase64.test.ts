@@ -26,8 +26,6 @@ import { getPasskey, passkeyKeyId, registerPasskey } from "./passkey";
 import { recoverPasskey } from "./passkeyRecovery";
 import { signWith } from "./passkeySigner";
 
-// Browsers below Safari 18.2 and Chrome 140 have neither; every path here
-// must run on library-api's btoa/atob fallback.
 const codec = {
   toBase64: Object.getOwnPropertyDescriptor(Uint8Array.prototype, "toBase64"),
   fromBase64: Object.getOwnPropertyDescriptor(Uint8Array, "fromBase64"),

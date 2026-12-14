@@ -6,6 +6,13 @@ import {
 
 import { getPasskey, type Passkey, passkeyCeremony, PasskeyError, passkeyKeyId } from "@/lib/passkey";
 
+/** A passkey's assertion as the contract carries it. */
+export const assertionOf = (response: AuthenticatorAssertionResponse) => ({
+  authenticatorData: encodeBase64(new Uint8Array(response.authenticatorData), true),
+  clientDataJson: encodeBase64(new Uint8Array(response.clientDataJSON), true),
+  signature: encodeBase64(new Uint8Array(response.signature), true),
+});
+
 /** Signs with this device's stored passkey. */
 export const passkeySigner: Signer = async (content, contentType) => {
   const passkey = await getPasskey();
@@ -38,11 +45,7 @@ export const signWith = (passkey: Passkey): Signer => async (content, contentTyp
     signature: {
       keyId: kid,
       time,
-      assertion: {
-        authenticatorData: encodeBase64(new Uint8Array(response.authenticatorData), true),
-        clientDataJson: encodeBase64(new Uint8Array(response.clientDataJSON), true),
-        signature: encodeBase64(new Uint8Array(response.signature), true),
-      },
+      assertion: assertionOf(response),
     },
   };
 };
