@@ -154,7 +154,7 @@ describe("MyQueue", () => {
 
   it("says the queue is empty when the member holds none", () => {
     const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="nobody" />);
-    expect(markup).toContain("Claim a question in All questions to answer it paper by paper.");
+    expect(markup).toContain('Claim a question in <a href="#analysis-all">All questions</a> to answer it paper by paper.');
   });
 });
 

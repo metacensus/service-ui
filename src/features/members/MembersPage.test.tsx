@@ -68,6 +68,10 @@ describe("MembersPage", () => {
     expect(markup).not.toMatch(/@example\.org|Email/);
   });
 
+  it("labels the contributors' filter with a visible line", () => {
+    expect(render()).toContain("Search contributors.");
+  });
+
   it("lists a pending admission by the user it names and its author, with its votes", () => {
     const markup = render();
     for (const text of ["Cy", "Cy screens papers.", formatDate("2026-03-05T00:00:00Z"), "1 for, 0 against", "Admit"])
