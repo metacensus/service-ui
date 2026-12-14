@@ -41,8 +41,9 @@ const json = (body: unknown) => ({ contentType: "application/json", body: JSON.s
 /** The papers page's reads and Add paper's lookup, answered; each write is logged in `writes`. */
 async function answerPapers(page: Page, fileStatus: () => number) {
   const writes: string[] = [];
-  // The list's stage reads the topic's screening props.
+  // The list's Screening column reads the topic's screening props and votes.
   await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/paper`, (route) => {
     if (route.request().method() !== "POST") return route.fulfill(json({ items: [] }));
     writes.push("paper");
@@ -210,7 +211,7 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
   await expect(drawer.getByText("It fits the topic's criteria.")).toBeVisible();
   await expect(drawer.getByText("About another paper.")).toHaveCount(0);
-  await expect(drawer.getByText("For 0 · Against 0 · Abstain 0")).toBeVisible();
+  await expect(drawer.getByText(/· no votes$/)).toBeVisible();
 
   await drawer.getByRole("button", { name: "Vote", exact: true }).click();
   const vote = page.getByRole("dialog", { name: "Vote on the screening" });
@@ -218,10 +219,13 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   await vote.getByRole("button", { name: "Cast vote" }).click();
 
   await expect(vote).toHaveCount(0);
-  await expect(drawer.getByText("For 1 · Against 0 · Abstain 0")).toBeVisible();
+  await expect(drawer.getByText(/· 1 for$/)).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Change your vote" })).toBeVisible();
   expect(votes).toHaveLength(1);
   expect(votes[0].content).toMatchObject({ propId: "s1", position: "For" });
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("row", { name: /Sleep and memory/ })).toContainText("Title and abstract proposed · 1 for");
 });
 
 test("a screening the server refuses with a 422 says the paper isn't the topic's", async ({ context, page }) => {
