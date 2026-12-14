@@ -19,12 +19,13 @@ import {
 /** The version select's value for a version not yet named. */
 const another = "";
 
-/** The version a file goes to unless another is picked: the version of record, else the first. */
 const preferred = (versions: PublicationVersion[]) =>
   (versions.find((version) => version.stage === Stage.VersionOfRecord) ?? versions[0])?.id ?? another;
 
+type Named = Exclude<Stage, Stage.Unspecified>;
+
 const stageOptions = Object.entries(stageLabels).map(([value, label]) => ({
-  value: value as Exclude<Stage, Stage.Unspecified>,
+  value: value as Named,
   label,
 }));
 
@@ -46,7 +47,7 @@ export function Upload({
   const [file, setFile] = useState<File>();
   const [picked, setPicked] = useState<string>();
   const versionId = picked ?? preferred(versions);
-  const [stage, setStage] = useState<Stage>(Stage.Unspecified);
+  const [stage, setStage] = useState<Named | null>(null);
   const [published, setPublished] = useState("");
   const [tried, setTried] = useState(false);
 
@@ -62,7 +63,7 @@ export function Upload({
       if (input.current) input.current.value = "";
       setFile(undefined);
       setPicked(undefined);
-      setStage(Stage.Unspecified);
+      setStage(null);
       setPublished("");
       setTried(false);
     },
@@ -76,7 +77,7 @@ export function Upload({
         ? "The file is larger than 32 MiB."
         : undefined;
   const stageError =
-    versionId === another && stage === Stage.Unspecified ? "Choose the version's stage." : undefined;
+    versionId === another && stage === null ? "Choose the version's stage." : undefined;
 
   const choose = (chosen: File | undefined) => {
     setFile(chosen);
@@ -86,11 +87,10 @@ export function Upload({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (fileError || stageError || !file) return;
-    upload.mutate({
-      version: versionId === another ? { stage, published: published.trim() } : { id: versionId },
-      file,
-    });
+    const version =
+      versionId !== another ? { id: versionId } : stage && { stage, published: published.trim() };
+    if (fileError || !version || !file) return;
+    upload.mutate({ version, file });
   };
 
   // A dropped file goes into the input, which then names it as a chosen one would.
@@ -137,7 +137,7 @@ export function Upload({
             <RadioGroup
               label="Stage"
               options={stageOptions}
-              value={stage === Stage.Unspecified ? null : stage}
+              value={stage}
               onChange={setStage}
             />
           </Field>

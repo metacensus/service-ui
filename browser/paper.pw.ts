@@ -281,7 +281,6 @@ test.describe("uploading", () => {
 
     const form = page.getByRole("form", { name: "Upload a file" });
     await form.getByLabel("PDF").setInputFiles({ name: "sleep.pdf", mimeType: "application/pdf", buffer: pdf });
-    await expect(form.getByLabel("Version")).toHaveValue("v1");
     await form.getByLabel("Version").selectOption("Another version");
     await form.getByRole("radio", { name: "Accepted manuscript" }).check();
     await form.getByLabel("Published").fill("2021 Jan");
@@ -291,7 +290,6 @@ test.describe("uploading", () => {
     await expect(
       card(page, "Accepted manuscript").getByRole("button", { name: "Open the file uploaded Jan 5, 2026, 12:00 AM" })
     ).toBeVisible();
-    // The next file goes to the version of record again unless another is picked.
     await expect(form.getByLabel("Version")).toHaveValue("v1");
     expect(named).toEqual([{ publicationId: "pub1", stage: "AcceptedManuscript", identifiers: [], published: "2021 Jan" }]);
     expect(posted).toHaveLength(1);

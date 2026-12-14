@@ -23,7 +23,6 @@ import {
 } from "./files";
 import { Upload } from "./Upload";
 
-// To the minute, so two files of a version uploaded on one day read apart.
 const uploaded = (file: PublicationFileRecord) =>
   file.recorded ? `uploaded ${formatDateTime(file.recorded)}` : "uploaded";
 
