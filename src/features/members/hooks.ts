@@ -3,7 +3,7 @@ import { useProps, useTopicVotes } from "@/hooks/useProps";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { pendingAdmissions } from "./admissions";
 import type { Member } from "@metacensus/library-api";
-import { contributors, joinMembers, memberListQuery, userQuery, usersQuery } from "./queries";
+import { contributors, isMember, joinMembers, memberListQuery, userQuery, usersQuery } from "./queries";
 
 export const useUsers = () => useQuery(usersQuery());
 
@@ -49,7 +49,7 @@ export const useAdmissions = (topicId: string) => {
   const standing: Standing | undefined =
     !self || !pending
       ? undefined
-      : members.data?.some((member) => member.id === self)
+      : isMember(members.data ?? [], self)
         ? "member"
         : pending.some((admission) => admission.target.userId === self)
           ? "asking"

@@ -16,10 +16,14 @@ vi.mock("@/hooks/useTopics", async () => {
   const { loaded } = await import("./queryFixtures");
   return { useTopic: () => loaded({ id: "t1", name: "Creatine" }) };
 });
-vi.mock("@/features/members", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/members")>()),
-  useTopicMembers: () => ({ members: [{ id: "user:7", user: { name: "Sophia Taylor" } }] }),
-}));
+vi.mock("@/features/members", async (importOriginal) => {
+  const { loaded } = await import("./queryFixtures");
+  const member = { id: "7", user: { name: "Sophia Taylor" } };
+  return {
+    ...(await importOriginal<typeof import("@/features/members")>()),
+    useTopicMembers: () => ({ ...loaded([member]), members: [member] }),
+  };
+});
 vi.mock("@/hooks/useProps", async (importOriginal) => {
   const { loaded } = await import("./queryFixtures");
   const prop = (id: string, type: Prop_Type) => ({ id, type, recorded: "", topicId: "t1", description: `${id} text` });

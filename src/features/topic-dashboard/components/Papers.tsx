@@ -37,10 +37,10 @@ const Papers = ({ papersQuery, screeningQuery, onBulkImport, onSubmit }: PapersP
       actions={
         <>
           <Button variant="secondary" onClick={onBulkImport}>
-            Bulk import
+            Import from PubMed
           </Button>
           <Button variant="secondary" onClick={onSubmit}>
-            Submit paper
+            Add paper
           </Button>
         </>
       }

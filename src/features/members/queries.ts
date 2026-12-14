@@ -28,6 +28,9 @@ export const memberGetQuery = (topicId: string, userId: string | undefined) =>
     enabled: !!userId,
   });
 
+export const isMember = (members: readonly Member[], userId: string): boolean =>
+  members.some((member) => member.id === userId);
+
 export type TopicMember = Member & { user?: UserRecord; userPending?: boolean };
 
 export type Contributor = Member & { member: boolean };
@@ -38,12 +41,11 @@ export const contributors = (
   props: readonly PropRecord[],
   votes: readonly VoteRecord[]
 ): Contributor[] => {
-  const joined = new Set(members.map((member) => member.id));
   const others = new Set(
     [
       ...props.filter((prop) => !prop.removal).map((prop) => prop.authorId),
       ...votes.filter((vote) => !vote.removal).map((vote) => vote.userId),
-    ].filter((id) => id && !joined.has(id))
+    ].filter((id) => id && !isMember(members, id))
   );
   return [
     ...members.map((member) => ({ ...member, member: true })),

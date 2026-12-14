@@ -1,5 +1,5 @@
 import type { PaperRow } from "@/features/papers/data/papers";
-import { Prop_Type, Vote_Position, type PropRecord, type UserRecord, type VoteRecord } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type Member, type PropRecord, type UserRecord, type VoteRecord } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
@@ -19,10 +19,11 @@ const render = (
   myVotes = loaded<VoteRecord[]>([]),
   papers = loaded<PaperRow[]>([]),
   screening = loaded<PropRecord[]>([]),
-  selfQuery = loaded(self)
+  selfQuery = loaded(self),
+  membersQuery = loaded([{ id: "7" } as Member])
 ) =>
   renderToStaticMarkup(
-    <ActionItems topicId="t1" selfQuery={selfQuery} propsQuery={props} myVotesQuery={myVotes} papersQuery={papers} screeningQuery={screening} />
+    <ActionItems topicId="t1" selfQuery={selfQuery} membersQuery={membersQuery} propsQuery={props} myVotesQuery={myVotes} papersQuery={papers} screeningQuery={screening} />
   );
 
 describe("ActionItems", () => {
@@ -47,6 +48,21 @@ describe("ActionItems", () => {
       expect(html).toContain("Could not load your action items.");
       expect(html).toContain("Try again");
     }
+  });
+
+  it("asks a non-member for no vote, saying only members vote", () => {
+    const html = render(loaded([statement]), loaded([]), loaded([paper]), loaded([screen]), loaded(self), loaded([{ id: "8" } as Member]));
+    expect(html).toContain("Only the topic&#x27;s members vote on its statements and papers.");
+    expect(html).not.toContain("Dose matters");
+    expect(html).not.toContain("Screen papers");
+  });
+
+  it("is loading while the members read is pending", () => {
+    expect(render(loaded([statement]), loaded([]), loaded([]), loaded([]), loaded(self), pending<Member[]>())).toContain("Loading your action items");
+  });
+
+  it("offers a retry when the members read fails", () => {
+    expect(render(loaded([statement]), loaded([]), loaded([]), loaded([]), loaded(self), failed<Member[]>())).toContain("Try again");
   });
 
   it("is caught up with nothing to act on", () => {

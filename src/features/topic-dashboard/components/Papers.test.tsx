@@ -42,7 +42,7 @@ describe("Papers", () => {
     expect(html).toMatch(/Not yet screened<\/dt><dd[^>]*>1</);
     expect(html).toMatch(/Title and abstract<\/dt><dd[^>]*>2</);
     expect(html).toMatch(/Full text<\/dt><dd[^>]*>1</);
-    expect(html).toContain("Bulk import");
-    expect(html).toContain("Submit paper");
+    expect(html).toContain("Import from PubMed");
+    expect(html).toContain("Add paper");
   });
 });
