@@ -21,6 +21,17 @@ const exempt = new Set(
 export const is4xx = (error: unknown): boolean =>
   error instanceof ApiError && error.status >= 400 && error.status < 500;
 
+/**
+ * A route the API does not serve: 501, or 503 coded `unavailable` while it has no store behind it.
+ * `unmounted` also reads a 404 as unserved, for the routes whose path staging answers 404 until the API mounts it
+ * (metacensus/library-api#204 is where the working set's goes); every other 404 names a record that is not there.
+ */
+export const isUnserved = (error: unknown, unmounted = false): boolean =>
+  error instanceof ApiError &&
+  (error.status === 501 ||
+    (error.status === 503 && error.failure?.code === "unavailable") ||
+    (unmounted && error.status === 404));
+
 /** The API's refusal for rate: a 429, with `Retry-After` when it says when to try again. */
 export class RateLimitedError extends ApiError {
   readonly retryAfterSeconds?: number;

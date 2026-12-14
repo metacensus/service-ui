@@ -2,6 +2,7 @@ import { pmidOf } from "@/features/papers";
 import type { ReviewSeed } from "@/features/reviewer-workspace/model/rowStatus";
 import {
   decidedTaskHistory,
+  isListed,
   isQueued,
   reviewTaskRows,
   type ReviewTask,
@@ -27,7 +28,7 @@ export type PaperReviewTier = (typeof PAPER_REVIEW_TIERS)[number]["tier"];
 export type PaperReviewProgress = {
   /** The Review paper id, e.g. `Northfield_2018_11111111`. */
   paperId: string;
-  /** Every Review task of the paper, both levels, in display order. */
+  /** Every listed Review task of the paper, both levels, in display order. */
   rows: ReviewTaskRow[];
   tiers: Record<PaperReviewTier, TierProgress>;
   decided: number;
@@ -41,14 +42,15 @@ const emptyTier = (): TierProgress => ({ decided: 0, total: 0, ambiguousDecided:
 export const tierOf = (row: ReviewTaskRow): PaperReviewTier =>
   row.task.kind === "verbatim" ? "tier2" : "tier1";
 
-/** Per Review paper, over every task in the index; the working set plays no part. */
+/** Per Review paper, over the mandatory and selected tasks of the index, as Review's default list; the working set plays no part. */
 export function computePaperReviewProgress(
   tasks: readonly ReviewTask[],
   actions: StoredReviewAction[],
   seed?: ReviewSeed | null
 ): Map<string, PaperReviewProgress> {
-  const paperIds = [...new Set(tasks.map((task) => task.paperId))];
-  const rows = reviewTaskRows(tasks, { paperIds, emptyWorkingSet: false }, actions, seed);
+  const listed = tasks.filter((task) => isListed(task, false));
+  const paperIds = [...new Set(listed.map((task) => task.paperId))];
+  const rows = reviewTaskRows(listed, { paperIds, emptyWorkingSet: false }, actions, seed);
   const byPaper = new Map<string, PaperReviewProgress>();
   for (const row of rows) {
     const paperId = row.task.paperId;

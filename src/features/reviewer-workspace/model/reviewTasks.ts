@@ -44,11 +44,11 @@ export const isListed = (task: ReviewTask, showCandidates: boolean): boolean =>
 export const isQueued = (task: ReviewTask, includeNonAmbiguous: boolean): boolean =>
   includeNonAmbiguous || task.level !== "clean";
 
-/** The builder orders each paper this way; this orders across papers. */
+/** Kinds in section order, then mandatory, selected and candidates within a kind, as the page shows them, then the most questions. */
 function compareReviewTasks(a: ReviewTask, b: ReviewTask): number {
   return (
-    listRank(a) - listRank(b) ||
     compareKinds(a.kind, b.kind) ||
+    listRank(a) - listRank(b) ||
     levelRank(a.level) - levelRank(b.level) ||
     b.questionCount - a.questionCount ||
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)

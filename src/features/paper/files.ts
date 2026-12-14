@@ -1,5 +1,5 @@
 import { signedWriteError } from "@/components/shared/SignedWrite";
-import { apiClient, is4xx, sessionHeaders } from "@/lib/apiClient";
+import { apiClient, is4xx, isUnserved, sessionHeaders } from "@/lib/apiClient";
 import {
   ApiError,
   PublicationVersion_Stage as Stage,
@@ -21,10 +21,6 @@ export const filesQuery = (publicationId: string) =>
     // As the app's default, and an unavailable route is not retried either.
     retry: (count, error) => !is4xx(error) && !isUnserved(error) && count < 2,
   });
-
-/** The file routes answer `unavailable` while the API has no file store. */
-export const isUnserved = (error: unknown): boolean =>
-  error instanceof ApiError && error.failure?.code === "unavailable";
 
 /** Each stage as NISO's Journal Article Versions names it. */
 export const stageLabels: Record<Exclude<Stage, Stage.Unspecified>, string> = {

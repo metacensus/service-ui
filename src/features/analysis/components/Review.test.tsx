@@ -26,7 +26,10 @@ const { api, navigate, seen } = vi.hoisted(() => ({
   // A server render runs no handler: the elements' props are kept to call.
   seen: { buttons: [] as ButtonProps[], menus: [] as MenuProps[] },
 }));
-vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
+vi.mock("@/lib/apiClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/apiClient")>()),
+  apiClient: api,
+}));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,

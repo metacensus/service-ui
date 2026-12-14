@@ -373,9 +373,10 @@ describe("decided history", () => {
 });
 
 describe("the default list", () => {
-  const flagged = (id: string, selected: boolean, mandatory: boolean) => ({
+  const flagged = (id: string, kind: string, selected: boolean, mandatory: boolean) => ({
     ...fixtureIndex().papers[0].task_list[0],
     id,
+    kind,
     selected,
     mandatory,
   });
@@ -385,7 +386,13 @@ describe("the default list", () => {
       {
         paper_id: "P1",
         fields: ["a", "b", "c"],
-        task_list: [flagged("cand", false, false), flagged("sel", true, false), flagged("must", true, true)],
+        task_list: [
+          flagged("d-cand", "derived", false, false),
+          flagged("i-cand", "inferred", false, false),
+          flagged("d-sel", "derived", true, false),
+          flagged("i-must", "inferred", true, true),
+          flagged("i-sel", "inferred", true, false),
+        ],
       },
     ],
   };
@@ -401,18 +408,18 @@ describe("the default list", () => {
       showCandidates,
     });
 
-  it("orders mandatory, then selected, then candidates", () => {
-    expect(flaggedTasks.map((t) => t.id)).toEqual(["must", "sel", "cand"]);
+  it("orders each kind mandatory, then selected, then candidates", () => {
+    expect(flaggedTasks.map((t) => t.id)).toEqual(["i-must", "i-sel", "i-cand", "d-sel", "d-cand"]);
   });
 
   it("lists mandatory and selected tasks, and leaves candidates out of the list, counts and queue", () => {
     const landing = build();
-    expect(ids(landing.rows)).toEqual(["must", "sel"]);
-    expect(landing.panel.total).toBe(2);
+    expect(ids(landing.rows)).toEqual(["i-must", "i-sel", "d-sel"]);
+    expect(landing.panel.total).toBe(3);
   });
 
   it("lists the candidates last when shown", () => {
-    expect(ids(build(true).rows)).toEqual(["must", "sel", "cand"]);
+    expect(ids(build(true).rows)).toEqual(["i-must", "i-sel", "i-cand", "d-sel", "d-cand"]);
   });
 
   it("reads an index without the flags as selected", () => {
