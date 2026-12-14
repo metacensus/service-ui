@@ -42,7 +42,7 @@ production:
 
 ## Browsers
 
-The app supports the browsers that have WebAuthn and `Uint8Array.prototype.toBase64`: Safari 18.2, Chrome and Edge 140, and Firefox 133 or later.
+The app supports the browsers that have WebAuthn.
 
 ## Scripts
 

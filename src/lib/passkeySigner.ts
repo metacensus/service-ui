@@ -1,4 +1,4 @@
-import type { Signer } from "@metacensus/library-api";
+import { encodeBase64, type Signer } from "@metacensus/library-api";
 import {
   interpretation,
   userChallenge,
@@ -6,11 +6,12 @@ import {
 
 import { getPasskey, type Passkey, passkeyCeremony, PasskeyError, passkeyKeyId } from "@/lib/passkey";
 
-export const base64url = (bytes: ArrayBuffer) =>
-  btoa(String.fromCharCode(...new Uint8Array(bytes)))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
+/** A passkey's assertion as the contract carries it. */
+export const assertionOf = (response: AuthenticatorAssertionResponse) => ({
+  authenticatorData: encodeBase64(new Uint8Array(response.authenticatorData), true),
+  clientDataJson: encodeBase64(new Uint8Array(response.clientDataJSON), true),
+  signature: encodeBase64(new Uint8Array(response.signature), true),
+});
 
 /** Signs with this device's stored passkey. */
 export const passkeySigner: Signer = async (content, contentType) => {
@@ -44,11 +45,7 @@ export const signWith = (passkey: Passkey): Signer => async (content, contentTyp
     signature: {
       keyId: kid,
       time,
-      assertion: {
-        authenticatorData: base64url(response.authenticatorData),
-        clientDataJson: base64url(response.clientDataJSON),
-        signature: base64url(response.signature),
-      },
+      assertion: assertionOf(response),
     },
   };
 };

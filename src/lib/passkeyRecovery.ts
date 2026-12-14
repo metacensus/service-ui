@@ -2,7 +2,7 @@ import { encodePublicKey, keyId, participantPolicy, verifyAssertion } from "@met
 
 import { apiClient } from "@/lib/apiClient";
 import { passkeyCeremony, PasskeyError, storePasskey } from "@/lib/passkey";
-import { base64url } from "@/lib/passkeySigner";
+import { assertionOf } from "@/lib/passkeySigner";
 
 /**
  * The keyId of the key the signed-in account signed up with, as the server
@@ -135,12 +135,7 @@ export async function recoverPasskey(): Promise<void> {
   ]);
   const ids = await Promise.all(candidates.map(keyId));
   const key = account === undefined ? undefined : candidates[ids.indexOf(account)];
-  const assertion = {
-    authenticatorData: base64url(response.authenticatorData),
-    clientDataJson: base64url(response.clientDataJSON),
-    signature: base64url(response.signature),
-  };
-  if (!key || !(await verifyAssertion(key, assertion, challenge, participantPolicy(location.origin))))
+  if (!key || !(await verifyAssertion(key, assertionOf(response), challenge, participantPolicy(location.origin))))
     throw new PasskeyError("notAccount");
 
   await storePasskey({ credentialId: credential.rawId, publicKey: await encodePublicKey(key) });
