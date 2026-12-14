@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { ApiError } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import type { useProtocol } from "@/features/protocol";
+import { codedFailure } from "@/test/codedFailure";
 import { failed, loaded, pending } from "../queryFixtures";
 import Protocol from "./Protocol";
 
@@ -23,7 +23,7 @@ describe("Protocol", () => {
   });
 
   it("says protocols are not available when the read answers 503 coded unavailable", () => {
-    const unavailable = new ApiError("GET", "/protocol", 503, JSON.stringify({ error: "", code: "unavailable" }));
+    const unavailable = codedFailure("GET", "/protocol", 503, "unavailable");
     const html = render({ ...failed(), error: unavailable } as Query);
     expect(html).toContain("Protocols are not available yet.");
     expect(html).toContain("Try again");

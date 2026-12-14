@@ -1,4 +1,5 @@
 import { ApiError } from "@metacensus/library-api";
+import { codedFailure } from "@/test/codedFailure";
 import { describe, expect, it } from "vitest";
 import { HOLD_WORDS } from "../hooks/useEvidenceQuestions";
 import { isRefusal, refusal } from "./refusal";
@@ -6,7 +7,7 @@ import { isRefusal, refusal } from "./refusal";
 const words = { unavailable: "Not available yet.", fallback: "Try again." };
 
 const refused = (status: number, code: string, error = "") =>
-  new ApiError("POST", "/api/topic/t1/question/q1/grade", status, JSON.stringify({ error, code }));
+  codedFailure("POST", "/api/topic/t1/question/q1/grade", status, code, error);
 
 describe("refusal", () => {
   it.each([

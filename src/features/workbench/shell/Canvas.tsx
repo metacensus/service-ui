@@ -9,8 +9,10 @@ import { RunButton } from "../run/RunButton";
 import Shelf from "../shelf/Shelf";
 import { useShelf } from "../shelf/useShelf";
 import Studies from "../studies/Studies";
+import { changesOf } from "../spec/changes";
+import { contentOf } from "../spec/model";
 import { UnusableRun, type SpecHandle } from "../spec/useSpec";
-import type { SectionChat } from "./section";
+import type { Proposed, SectionChat } from "./section";
 import YourData from "../your-data/YourData";
 
 const missing = (error: unknown) => error instanceof ApiError && error.status === 404;
@@ -29,10 +31,13 @@ const failure = (error: unknown) =>
       });
 
 /** The member's canvas: the spec in view, each section mounted from its own
- *  folder. With a finished result in view the plan folds to one line per half. */
+ *  folder. While a proposal is previewed, each section is told what it changes
+ *  from the latest revision; a held exploration has none to compare with. With
+ *  a finished result in view the plan folds to one line per half. */
 const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; chat: SectionChat }) => {
-  const { view } = spec;
-  const shelf = useShelf(topicId, spec.latest?.id);
+  const { view, latest } = spec;
+  const proposed: Proposed | undefined = view?.proposed && latest ? changesOf(contentOf(latest), view.content) : undefined;
+  const shelf = useShelf(topicId, latest?.id);
   // The result the plan was opened beside; another result in view folds it again.
   const [planShownFor, setPlanShownFor] = useState<string>();
   const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
@@ -42,13 +47,13 @@ const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; ch
       {spec.notice && <Notice tone="info">{spec.notice}</Notice>}
       {view ? (
         <>
-          <Shelf topicId={topicId} view={view} spec={spec} chat={chat} shelf={shelf} />
+          <Shelf topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} />
           {folded ? (
             <PlanFold content={view.content} onShow={() => setPlanShownFor(shelf.selected?.id)} />
           ) : (
             <div className="grid grid-cols-2 gap-8">
-              <YourData topicId={topicId} view={view} spec={spec} chat={chat} />
-              <ModelSteps topicId={topicId} view={view} spec={spec} chat={chat} />
+              <YourData topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} />
+              <ModelSteps topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} />
             </div>
           )}
           <Studies
@@ -56,9 +61,10 @@ const Canvas = ({ topicId, spec, chat }: { topicId: string; spec: SpecHandle; ch
             view={view}
             spec={spec}
             chat={chat}
+            proposed={proposed}
             footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} onStarted={shelf.add} />}
           />
-          <Result topicId={topicId} view={view} spec={spec} chat={chat} shelf={shelf} />
+          <Result topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} />
         </>
       ) : spec.error ? (
         <ErrorState onRetry={final(spec.error) ? undefined : spec.refetch}>{failure(spec.error)}</ErrorState>
