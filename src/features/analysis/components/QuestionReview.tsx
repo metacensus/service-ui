@@ -11,7 +11,7 @@ import {
   walkQuestionQuery,
   type Save,
 } from "../data/review";
-import { notServed } from "../hooks/useEvidenceQuestions";
+import { isUnserved } from "@/lib/apiClient";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { refusal } from "../model/refusal";
 import type { Answer, Grade, Methodology, Question } from "@metacensus/library-api";
@@ -67,7 +67,7 @@ export function useWalk(
     ...methodologyQuery(methodologyId ?? ""),
     enabled: methodologyId !== undefined,
   });
-  if (notServed(question.error) || notServed(methodology.error)) return { gate: <ReviewNotAvailable /> };
+  if (isUnserved(question.error) || isUnserved(methodology.error)) return { gate: <ReviewNotAvailable /> };
   if (question.isError || methodology.isError)
     return { gate: <ErrorState>The question could not be loaded.</ErrorState> };
   if (!question.data || !methodology.data) return { gate: <LoadingState label="Loading the question" /> };
@@ -97,7 +97,7 @@ export function QuestionReview({
   // Only the first load gates the walk: once Held is mounted, a failed
   // refetch must not unmount it and drop the changes it holds.
   if (answers.data === undefined || grades.data === undefined || userId === undefined) {
-    if (notServed(answers.error) || notServed(grades.error)) return <ReviewNotAvailable />;
+    if (isUnserved(answers.error) || isUnserved(grades.error)) return <ReviewNotAvailable />;
     if (!answers.isError && !grades.isError) return <LoadingState label="Loading your answers" lines={2} />;
     return <ErrorState onRetry={retry}>Your answers could not be loaded.</ErrorState>;
   }

@@ -11,7 +11,8 @@ import {
 } from "@metacensus/library-ui";
 import { useId } from "react";
 
-import { unavailable, useProtocol } from "../data/queries";
+import { isUnserved } from "@/lib/apiClient";
+import { useProtocol } from "../data/queries";
 import {
   ProtocolElement_Type,
   type ProtocolElement,
@@ -86,7 +87,7 @@ function SectionView({ section }: { section: ProtocolSection }) {
 export function ProtocolView({ topicId }: { topicId: string }) {
   const { data: protocol, isPending, isError, error, refetch } = useProtocol(topicId);
   if (isPending) return <LoadingState label="Loading the protocol" />;
-  if (unavailable(error)) return <NotAvailable onRetry={() => void refetch()} />;
+  if (isUnserved(error)) return <NotAvailable onRetry={() => void refetch()} />;
   if (isError)
     return (
       <ErrorState onRetry={() => void refetch()}>

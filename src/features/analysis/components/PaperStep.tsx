@@ -1,5 +1,6 @@
 import "@/features/pdf-reader";
-import { fileSource, filesQuery, isUnserved } from "@/features/paper";
+import { fileSource, filesQuery } from "@/features/paper";
+import { isUnserved } from "@/lib/apiClient";
 import {
   Button,
   EmptyState,
