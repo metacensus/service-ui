@@ -107,7 +107,6 @@ export function RunResultsView({ data, paperId, paperTitle }: { data: RunResults
   );
 }
 
-/** A Comparanda run's results for one paper, read-only: its rows with their quoted evidence, and the run's review set. */
 export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ["run-results", topicId, paperId],

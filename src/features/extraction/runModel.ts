@@ -12,12 +12,13 @@ import {
   type Value,
 } from "@metacensus/library-api";
 
-/** The run routes' reads, as the generated client serves them. */
+/** The `paperId` of the review set that holds the items spanning papers. */
+const RUN_WIDE = "";
+
 export type RunReader = Pick<Client, "listResults"> & {
   unsigned: Pick<UnsignedClient, "listRuns" | "getResult" | "listReviewSets">;
 };
 
-/** The review items a person judges: those a paper's certificate chose. */
 export type RunResultsData = {
   run: Run;
   result: Result | undefined;
@@ -25,7 +26,6 @@ export type RunResultsData = {
   runWideItems: ReviewItem[];
 };
 
-/** The topic's latest run, read for one paper. */
 export async function readRunResults(
   reader: RunReader,
   topicId: string,
@@ -41,18 +41,17 @@ export async function readRunResults(
     reader.listResults({ topicId, runId: run.id, paperId }),
     reader.unsigned.listReviewSets({ topicId, runId: run.id }),
   ]);
-  const chosen = (setPaper: string) =>
+  const selectedItems = (setPaper: string) =>
     sets.filter((s) => s.paperId === setPaper).flatMap((s) => s.reviewItems.filter((i) => i.selected));
   const [summary] = summaries;
   return {
     run,
     result: summary && (await reader.unsigned.getResult({ topicId, runId: run.id, resultId: summary.id })),
-    paperItems: chosen(paperId),
-    runWideItems: chosen(""),
+    paperItems: selectedItems(paperId),
+    runWideItems: selectedItems(RUN_WIDE),
   };
 }
 
-/** The run routes answer `unimplemented` until a backend serves them, `unavailable` when its store is out. */
 export const runResultsUnavailable = (error: unknown) =>
   error instanceof ApiError && ["unimplemented", "unavailable"].includes(error.failure?.code ?? "");
 

@@ -31,20 +31,18 @@ const publication: Publication = {
   authors: [],
 };
 
+const json = (body: unknown, status = 200) => ({
+  status,
+  contentType: "application/json",
+  body: JSON.stringify(body),
+});
+
 const stubPaper = async (page: Page) => {
   await page.route(`**${api}/topic/t1/paper/p1`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(paper),
-    }),
+    route.fulfill(json(paper)),
   );
   await page.route(`**${api}/publication/pub1`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(publication),
-    }),
+    route.fulfill(json(publication)),
   );
 };
 
@@ -53,11 +51,7 @@ test("the extraction page shows the publication's title and says run results are
 }) => {
   await stubPaper(page);
   await page.route(`**${api}/topic/t1/run`, (route) =>
-    route.fulfill({
-      status: 501,
-      contentType: "application/json",
-      body: JSON.stringify({ error: "not implemented", code: "unimplemented" }),
-    }),
+    route.fulfill(json({ error: "not implemented", code: "unimplemented" }, 501)),
   );
   await page.goto("/topics/t1/topic-extraction/p1");
   await expect(
@@ -82,11 +76,6 @@ test("a missing paper says so", async ({ page }) => {
 
 test("the extraction page shows a run's rows and its review set", async ({ page }) => {
   await stubPaper(page);
-  const json = (body: unknown) => ({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify(body),
-  });
   await page.route(`**${api}/topic/t1/run`, (route) =>
     route.fulfill(
       json({

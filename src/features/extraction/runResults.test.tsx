@@ -14,7 +14,7 @@ import { RunResults, RunResultsView } from "./RunResults";
 import { readRunResults, runEvidence, valueText, type RunReader } from "./runModel";
 
 // library-api's golden examples at v0.34.0, `go/contract/testdata/run/`.
-const run = runJson as Run;
+const run: Run = runJson as Run;
 const result = resultJson as Result;
 const summaries = resultListJson.items as ResultSummary[];
 const paperId = result.paperId;
@@ -24,7 +24,10 @@ const fakeReader = (runs: Run[] = [run]): RunReader => ({
   listResults: async (req) => summaries.filter((s) => !req.paperId || s.paperId === req.paperId),
   unsigned: {
     listRuns: async () => runs,
-    getResult: async () => result,
+    getResult: async (req) => {
+      if (req.resultId !== summaries[0].id) throw new Error(`unknown result ${req.resultId}`);
+      return result;
+    },
     listReviewSets: async () => sets,
   },
 });
@@ -37,10 +40,9 @@ describe("readRunResults", () => {
     const data = (await readRunResults(fakeReader([older, run]), "t1", paperId))!;
     expect(data.run.id).toBe(run.id);
     expect(data.result?.id).toBe(result.id);
-    expect(data.paperItems.length).toBeGreaterThan(0);
-    expect(data.paperItems.every((i) => i.selected)).toBe(true);
-    expect(data.runWideItems.map((i) => i.kind)).toContain("vocabEntry");
-    expect(data.runWideItems.every((i) => i.selected)).toBe(true);
+    const selectedKeys = (set: ReviewSet) => set.reviewItems.filter((i) => i.selected).map((i) => i.key);
+    expect(data.paperItems.map((i) => i.key)).toEqual(selectedKeys(reviewSetJson as ReviewSet));
+    expect(data.runWideItems.map((i) => i.key)).toEqual(selectedKeys(runWideJson as ReviewSet));
   });
 
   it("holds no result for a paper the run did not read", async () => {
@@ -102,6 +104,11 @@ describe("RunResults", () => {
     const markup = view();
     expect(markup).toContain("Run results are not available yet.");
     expect(markup).not.toContain("could not be loaded");
+  });
+
+  it("reads a refusal by its code, not its status", () => {
+    useQuery.mockReturnValue({ data: undefined, error: failure(503, "other"), isPending: false, refetch: vi.fn() });
+    expect(view()).toContain("could not be loaded");
   });
 
   it("says the topic has no run", () => {
