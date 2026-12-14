@@ -2,8 +2,7 @@ import { ApiError } from "@metacensus/library-api";
 
 /** What a refusal says beyond its code: the route's `unimplemented`, the
  *  words for anything else, and what a submission lacks where the walk can
- *  work it out; and, where a route means more by them, its `not_member`,
- *  `invalid_content` and uncoded 404. */
+ *  work it out. */
 export type RefusalWords = {
   unavailable: string;
   fallback: string;

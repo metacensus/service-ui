@@ -1,4 +1,4 @@
-import type { Methodology, PropRecord, Question, VoteRecord } from "@metacensus/library-api";
+import type { Methodology, MethodologyOption, PropRecord, Question, VoteRecord } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -32,25 +32,21 @@ import {
   labelOf,
   needsGuidelineReason,
   scalesOf,
+  noScales,
   type GuidelineDraft,
-  type Scales,
 } from "../model/guideline";
 import { isRefusal, refusal } from "../model/refusal";
 import { gradeOptions } from "../model/review";
 import { personName, type Person } from "./shared";
-
-const noScales: Scales = { levels: [], strengths: [] };
 
 type Props = {
   topicId: string;
   questions: readonly Question[];
   people: readonly Person[];
   userId: string | undefined;
-  /** Whether the caller is the topic's member; only a member proposes and votes. */
   member: boolean;
 };
 
-/** The topic's guideline statements, and a member's proposal of one. */
 const GuidelineStatements = ({ topicId, questions, people, userId, member }: Props) => {
   const guidelines = useGuidelines(topicId);
   const votes = useTopicVotes(topicId);
@@ -93,7 +89,6 @@ type CardProps = {
   questions: readonly Question[];
   people: readonly Person[];
   methodologyOf: (methodologyId: string) => Methodology | undefined;
-  /** Its votes; `undefined` while they load. */
   votes: readonly VoteRecord[] | undefined;
   votesFailed: boolean;
   userId: string | undefined;
@@ -181,7 +176,6 @@ type RestingGradesProps = {
   methodology: Methodology | undefined;
 };
 
-/** Every holder's overall grade of a question a statement rests on, and their reason. */
 const RestingGrades = ({ topicId, questionId, people, methodology }: RestingGradesProps) => {
   const grades = useQuery(questionGradesQuery(topicId, questionId));
   const options = methodology ? gradeOptions(methodology) : [];
@@ -210,7 +204,6 @@ const RestingGrades = ({ topicId, questionId, people, methodology }: RestingGrad
 
 type ProposeProps = {
   topicId: string;
-  /** The questions it may rest on: every holder has submitted. */
   questions: readonly Question[];
 };
 
@@ -234,7 +227,8 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
     : methodology.isError
       ? "The scale could not be loaded"
       : "Loading the scale";
-  const errors = checked ? guidelineErrors(draft, scales) : {};
+  const problems = guidelineErrors(draft, scales);
+  const errors = checked ? problems : {};
   const set = (change: Partial<GuidelineDraft>) => setDraft((d) => ({ ...d, ...change }));
   const toggle = (id: string, on: boolean) => {
     const questionIds = on ? [...draft.questionIds, id] : draft.questionIds.filter((q) => q !== id);
@@ -258,7 +252,7 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
       onSubmit={(event) => {
         event.preventDefault();
         setChecked(true);
-        if (Object.keys(guidelineErrors(draft, scales)).length === 0) propose.mutate(draft);
+        if (Object.keys(problems).length === 0) propose.mutate(draft);
       }}
     >
       <h3 id="propose-guideline" className="font-bold">
@@ -338,9 +332,8 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
 type ScaleFieldProps = {
   label: string;
   none: string;
-  /** What it says while the methodology's scale is not at hand. */
   waiting: string;
-  options: Scales["levels"];
+  options: readonly MethodologyOption[];
   value: string;
   error?: string;
   onChange: (value: string) => void;

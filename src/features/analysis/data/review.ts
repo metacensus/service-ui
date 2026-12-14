@@ -44,7 +44,7 @@ export const gradesQuery = (topicId: string, questionId: string, userId: string)
     queryFn: (): Promise<Grade[]> => apiClient.unsigned.listGrades({ topicId, questionId, userId }),
   });
 
-/** Every holder's grade of a question; readable to all once each has submitted. */
+/** Every holder's grade of a question. */
 export const questionGradesQuery = (topicId: string, questionId: string) =>
   queryOptions({
     queryKey: key(topicId, "grades", questionId),

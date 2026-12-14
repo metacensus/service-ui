@@ -29,6 +29,8 @@ export const scalesOf = (methodology: Methodology) => ({
 
 export type Scales = ReturnType<typeof scalesOf>;
 
+export const noScales: Scales = { levels: [], strengths: [] };
+
 /** Whether the level differs from a published one, and so takes a reason. */
 export const needsGuidelineReason = ({ level, publishedLevel }: Pick<PropGuideline, "level" | "publishedLevel">) =>
   publishedLevel !== "" && publishedLevel !== level;
@@ -48,7 +50,7 @@ export function guidelineErrors(draft: GuidelineDraft, { levels, strengths }: Sc
   return errors;
 }
 
-/** The CreateProp request for a draft; a reason travels only where the level differs from the published one. */
+/** The CreateProp request for a draft. */
 export const guidelineRequest = (topicId: string, { text, ...guideline }: GuidelineDraft) => ({
   topicId,
   content: {
@@ -57,7 +59,6 @@ export const guidelineRequest = (topicId: string, { text, ...guideline }: Guidel
     description: text,
     guideline: {
       ...guideline,
-      questionIds: [...new Set(guideline.questionIds)],
       reason: needsGuidelineReason(guideline) ? guideline.reason : "",
     },
   },
