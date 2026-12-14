@@ -3,11 +3,12 @@ import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/li
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
 import { useSelf } from "@/hooks/useGetUserId";
 import { useProps } from "@/hooks/useProps";
-import { memberName, useTopicMembers } from "@/features/members";
+import { isMember, memberName, useTopicMembers } from "@/features/members";
 import { questionOf } from "@/features/topic-dashboard";
 import { notServed, useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import { isRefusal, refusal } from "../model/refusal";
 import AllQuestions from "./AllQuestions";
+import GuidelineStatements from "./GuidelineStatements";
 import MyQueue from "./MyQueue";
 
 const noop = () => {};
@@ -49,6 +50,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
   const questions = useEvidenceQuestions(topicId);
   const { members } = useTopicMembers(topicId);
   const self = useSelf();
+  const member = !!members && !!self.data && isMember(members, self.data.id);
   const people = (members ?? []).map((m) => ({ id: m.id, name: memberName(m) }));
   const retry = isRefusal(questions.error) ? undefined : () => void questions.refetch();
   const retryQueue =
@@ -112,6 +114,12 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         >
           <MyQueue topicId={topicId} questions={questions.data ?? []} userId={self.data?.id} />
         </Loaded>
+      </section>
+      <section aria-labelledby="analysis-guidelines">
+        <h2 id="analysis-guidelines" className="text-lg font-bold">
+          Guideline statements
+        </h2>
+        <GuidelineStatements topicId={topicId} questions={questions.data ?? []} userId={self.data?.id} member={member} />
       </section>
       <section aria-labelledby="analysis-found">
         <h2 id="analysis-found" className="text-lg font-bold">

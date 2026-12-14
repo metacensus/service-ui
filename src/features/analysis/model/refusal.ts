@@ -2,12 +2,14 @@ import { ApiError } from "@metacensus/library-api";
 
 /** What a refusal says beyond its code: the route's `unimplemented`, the
  *  words for anything else, and what a submission lacks where the walk can
- *  work it out. */
+ *  work it out; and, where a route means more by them, its `not_member` and
+ *  `invalid_content`. */
 export type RefusalWords = {
   unavailable: string;
   fallback: string;
   missing?: readonly string[];
   notMember?: string;
+  invalidContent?: string;
 };
 
 const detail = (error: string) => error.replace(/\.$/, "");
@@ -28,7 +30,7 @@ export const isRefusal = (error: unknown) =>
   error instanceof ApiError && FINAL.has(error.failure?.code ?? "");
 
 /** A refusal, in words, from its `Failure.code`. */
-export function refusal(error: unknown, { unavailable, fallback, missing = [], notMember }: RefusalWords): string {
+export function refusal(error: unknown, { unavailable, fallback, missing = [], notMember, invalidContent }: RefusalWords): string {
   const failure = error instanceof ApiError ? error.failure : undefined;
   if (error instanceof ApiError && !failure && error.status === 404) return "This question no longer exists.";
   switch (failure?.code) {
@@ -52,7 +54,7 @@ export function refusal(error: unknown, { unavailable, fallback, missing = [], n
     case "guideline_invalid":
       return "The guideline can't be saved as it is. Check its fields and try again.";
     case "invalid_content":
-      return "The question's methodology doesn't hold that answer. Reload and try again.";
+      return invalidContent ?? "The question's methodology doesn't hold that answer. Reload and try again.";
   }
   return fallback;
 }

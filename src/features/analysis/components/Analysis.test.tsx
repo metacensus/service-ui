@@ -14,7 +14,9 @@ vi.mock("../hooks/useEvidenceQuestions", async (importOriginal) => ({
 vi.mock("@/features/members", () => ({
   useTopicMembers: () => ({ members: [] }),
   memberName: (m: { id: string }) => m.id,
+  isMember: () => false,
 }));
+vi.mock("./GuidelineStatements", () => ({ default: () => null }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1" } }) }));
 vi.mock("@/hooks/useProps", () => ({
   useProps,
