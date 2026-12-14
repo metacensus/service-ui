@@ -1,4 +1,6 @@
 import { BulkImportPapers } from "@/components/forms/CreateProtocol/BulkImportPapers";
+import { isMember, useTopicMembers } from "@/features/members";
+import { useSelf } from "@/hooks/useGetUserId";
 import { topicVotesQuery } from "@/hooks/useProps";
 import { useTopic } from "@/hooks/useTopics";
 import { formatDate } from "@/lib/date";
@@ -12,7 +14,7 @@ import {
   LoadingState,
 } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { type PaperRow, papersQuery } from "../data/papers";
 import { screeningQuery } from "../data/screening";
@@ -21,13 +23,28 @@ import { byPaper, latestScreening, proposalLine, tallyLine } from "../model/scre
 import { AddPaperDialog } from "./AddPaper";
 import { Screening } from "./Screening";
 
-/** Each is empty until the screening loads, and `tally` until the votes do. */
+/** `proposal` and `tally` are empty until the screening loads, and `tally` until the votes do; `screen` is a member's alone. */
 const columns = (
+  topicId: string,
   proposal: (row: PaperRow) => string,
   tally: (row: PaperRow) => string | undefined,
-  screen: (row: PaperRow) => void
-) => [
-  { key: "title", header: "Title", value: (row) => row.publication.title, sortable: true },
+  screen: ((row: PaperRow) => void) | undefined
+): DataTableColumn<PaperRow>[] => [
+  {
+    key: "title",
+    header: "Title",
+    value: (row) => row.publication.title,
+    render: (row) => (
+      <Link
+        className="block min-w-80 font-semibold text-mc-ink-accent underline decoration-mc-line-accent underline-offset-2 hover:decoration-mc-ink-accent"
+        to="/topics/$topicId/topic-papers/$paperId"
+        params={{ topicId, paperId: row.id }}
+      >
+        {row.publication.title}
+      </Link>
+    ),
+    sortable: true,
+  },
   { key: "authors", header: "Authors", value: (row) => authorsLine(row.publication.authors) },
   { key: "journal", header: "Journal", value: (row) => row.publication.journal, sortable: true },
   { key: "published", header: "Published", value: (row) => row.publication.published },
@@ -46,17 +63,21 @@ const columns = (
     render: (row) => (row.recorded ? formatDate(row.recorded) : ""),
     sortable: true,
   },
-  {
-    key: "screen",
-    header: "Screen",
-    value: () => "",
-    render: (row) => (
-      <Button variant="text" onClick={() => screen(row)} aria-label={`Screen ${row.publication.title}`}>
-        Screen
-      </Button>
-    ),
-  },
-] satisfies DataTableColumn<PaperRow>[];
+  ...(screen
+    ? [
+        {
+          key: "screen",
+          header: "Screen",
+          value: () => "",
+          render: (row: PaperRow) => (
+            <Button variant="text" onClick={() => screen(row)} aria-label={`Screen ${row.publication.title}`}>
+              Screen
+            </Button>
+          ),
+        },
+      ]
+    : []),
+];
 
 /** A topic's papers: listed, opened, added one by DOI or PMID, or imported from PubMed. */
 export function Papers({ topicId }: { topicId: string }) {
@@ -71,6 +92,9 @@ export function Papers({ topicId }: { topicId: string }) {
     return prop && votes.data && tallyLine(votes.data, prop.id);
   };
   const topic = useTopic(topicId);
+  const { data: members } = useTopicMembers(topicId);
+  const self = useSelf().data?.id;
+  const member = !!members && !!self && isMember(members, self);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
@@ -81,12 +105,14 @@ export function Papers({ topicId }: { topicId: string }) {
 
   return (
     <div className="mt-6 grid gap-4">
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={() => setImporting(true)}>
-          Import from PubMed
-        </Button>
-        {addButton}
-      </div>
+      {member && (
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setImporting(true)}>
+            Import from PubMed
+          </Button>
+          {addButton}
+        </div>
+      )}
 
       {papers.isPending ? (
         <LoadingState label="Loading papers" />
@@ -95,15 +121,17 @@ export function Papers({ topicId }: { topicId: string }) {
           Could not load this topic&apos;s papers: {papers.error.message}
         </ErrorState>
       ) : papers.data.length === 0 ? (
-        <EmptyState title="No papers yet" action={addButton}>
-          Add a paper by its DOI or PMID, or import papers from PubMed.
+        <EmptyState title="No papers yet" action={member ? addButton : undefined}>
+          {member ? "Add a paper by its DOI or PMID, or import papers from PubMed." : "The topic's members add its papers."}
         </EmptyState>
       ) : (
         <DataTable
+          // The table takes its columns once, so a member's Screen column remounts it.
+          key={member ? "member" : "visitor"}
           label="Papers"
           filterLabel="Search papers"
           rows={papers.data}
-          columns={columns(proposal, tally, setScreened)}
+          columns={columns(topicId, proposal, tally, member ? setScreened : undefined)}
           rowKey={(row) => row.id}
           defaultSort={{ column: "added", direction: "descending" }}
           onOpen={(row) =>

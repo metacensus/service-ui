@@ -38,9 +38,18 @@ const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buff
 
 const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
 
+/** The signed-in user, u1, a member of t1: only a member adds and screens papers. */
+async function asMember(page: Page) {
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }] })));
+  await page.route(`**${api}/user/u1`, (route) =>
+    route.fulfill(json({ id: "u1", recorded: "2026-01-01T00:00:00Z", content: { name: "Test User", email: "test@example.com", country: "US" } }))
+  );
+}
+
 /** The papers page's reads and Add paper's lookup, answered; each write is logged in `writes`. */
 async function answerPapers(page: Page, fileStatus: () => number) {
   const writes: string[] = [];
+  await asMember(page);
   // The list's Screening column reads the topic's screening props and votes.
   await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
@@ -169,6 +178,7 @@ test("a paper is added, then its PDF uploaded, and a failed upload is offered ag
 
 test("a member votes on a paper's screening, and its counts refresh", async ({ context, page }) => {
   await registerPasskey(context, page);
+  await asMember(page);
   const paper: PaperSigned = {
     id: "p1",
     recorded: "2026-01-02T00:00:00Z",
@@ -219,8 +229,9 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   await vote.getByRole("button", { name: "Cast vote" }).click();
 
   await expect(vote).toHaveCount(0);
-  await expect(drawer.getByText(/· 1 for$/)).toBeVisible();
+  await expect(drawer.getByText(/· 1 for · Your vote: For$/)).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Change your vote" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Propose", exact: true })).toHaveCount(0);
   expect(votes).toHaveLength(1);
   expect(votes[0].content).toMatchObject({ propId: "s1", position: "For" });
 
@@ -230,6 +241,7 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
 
 test("a screening the server refuses with a 422 says the paper isn't the topic's", async ({ context, page }) => {
   await registerPasskey(context, page);
+  await asMember(page);
   const paper: PaperSigned = {
     id: "p1",
     recorded: "2026-01-02T00:00:00Z",
