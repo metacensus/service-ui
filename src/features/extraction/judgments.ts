@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { mutationOptions, queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Provenance_Act, type Judgment, type JudgmentCreateRequest, type Value } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { useGetUserId } from "@/hooks/useGetUserId";
@@ -40,8 +40,8 @@ export type JudgmentDecision = { itemKey: string; note?: string } & (
 
 const acts = { confirmed: Provenance_Act.Confirmed, corrected: Provenance_Act.Corrected, rejected: Provenance_Act.Rejected };
 
-/** The request that records `decision` by `userId`: one act read from the item, the reason as its note. */
-export function judgmentRequest(topicId: string, runId: string, userId: string, decision: JudgmentDecision): JudgmentCreateRequest {
+/** The request that records `decision` by `userId` at `now`: one act read from the item, the reason as its note. */
+export function judgmentRequest(topicId: string, runId: string, userId: string, decision: JudgmentDecision, now: Date): JudgmentCreateRequest {
   return {
     topicId,
     runId,
@@ -52,21 +52,26 @@ export function judgmentRequest(topicId: string, runId: string, userId: string, 
         act: acts[decision.act],
         method: "read",
         note: decision.note ?? "",
+        time: now.toISOString(),
       },
     ],
     corrected: decision.act === "corrected" ? [decision.corrected] : [],
   };
 }
 
-/** Records the signed-in member's decision on a run's item, then rereads the run's judgments. */
-export function useCreateJudgment(topicId: string, runId: string) {
-  const { userId } = useGetUserId();
-  const queryClient = useQueryClient();
-  return useMutation({
+/** Records `userId`'s decision on a run's item, then rereads the run's judgments. */
+export const createJudgmentMutation = (queryClient: QueryClient, topicId: string, runId: string, userId: string | undefined) =>
+  mutationOptions({
     mutationFn: (decision: JudgmentDecision) => {
       if (!userId) throw new Error("The signed-in member is not known yet.");
-      return apiClient.unsigned.createJudgment(judgmentRequest(topicId, runId, userId, decision));
+      return apiClient.unsigned.createJudgment(judgmentRequest(topicId, runId, userId, decision, new Date()));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: judgmentsQuery(topicId, runId).queryKey }),
   });
+
+/** Records the signed-in member's decision on a run's item. */
+export function useCreateJudgment(topicId: string, runId: string) {
+  const { userId } = useGetUserId();
+  const queryClient = useQueryClient();
+  return useMutation(createJudgmentMutation(queryClient, topicId, runId, userId));
 }
