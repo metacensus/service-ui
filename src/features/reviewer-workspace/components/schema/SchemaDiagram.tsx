@@ -6,14 +6,13 @@ import { cn } from "@/lib/utils";
 import {
   buildDiagramSections,
   buildFieldStatsView,
-  withOtherFields,
-  type SchemaDiagramGroup,
   type SchemaDiagramNode,
 } from "../../model/schemaDiagram";
 import {
   spaceSchemaFieldName,
   type SchemaExplorerModel,
 } from "../../model/schemaView";
+import type { SchemaGroup } from "../../types";
 
 export function SchemaDiagram({
   groups,
@@ -21,7 +20,7 @@ export function SchemaDiagram({
   model,
   runId,
 }: {
-  groups: SchemaDiagramGroup[];
+  groups: SchemaGroup[];
   /** The group open at first, by name. */
   initialGroup?: string | null;
   model: SchemaExplorerModel;
@@ -34,15 +33,14 @@ export function SchemaDiagram({
 }
 
 function SchemaDiagramBody({
-  groups: runGroups,
+  groups,
   initialGroup,
   model,
 }: {
-  groups: SchemaDiagramGroup[];
+  groups: SchemaGroup[];
   initialGroup: string | null;
   model: SchemaExplorerModel;
 }) {
-  const groups = withOtherFields(runGroups, model);
   const [groupName, setGroupName] = useState<string | null>(initialGroup);
   const group = groups.find((entry) => entry.name === groupName) ?? null;
   const [nodeKey, setNodeKey] = useState<string | null>(null);
@@ -130,21 +128,22 @@ function SchemaDiagramBody({
           ref={svgRef}
         />
         <div className="relative z-10 flex flex-row flex-wrap gap-2.5 md:flex-col md:gap-[13px] md:pt-1.5">
-          {groups.map(({ name }) => (
+          {groups.map(({ name, title, depth }) => (
             <button
               aria-pressed={groupName === name}
               className={cn(
-                "flex min-h-[60px] items-center justify-center rounded-[10px] border px-2 py-2.5 text-center text-sm font-semibold leading-[1.5] text-foreground shadow-sm transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:whitespace-nowrap md:px-4 md:py-3",
+                "flex min-h-[60px] items-center justify-center rounded-[10px] border px-2 py-2.5 text-center text-sm font-semibold leading-[1.5] text-foreground shadow-sm transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
                 groupName === name
                   ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
                   : "border-border bg-white hover:border-mc-blue-mid"
               )}
               data-group={name}
               key={name}
+              style={{ marginLeft: `${depth}rem` }}
               type="button"
               onClick={() => pickGroup(name)}
             >
-              {spaceSchemaFieldName(name)}
+              {title}
             </button>
           ))}
         </div>

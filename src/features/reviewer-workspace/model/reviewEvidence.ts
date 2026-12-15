@@ -1,6 +1,6 @@
 import type { Evidence, Place, Source } from "@metacensus/library-ui";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
@@ -116,9 +116,10 @@ export function useReviewEvidence(
   detail: ReviewTaskDetail,
   cite: string
 ): { evidence: Evidence; paper: PaperState } {
+  const queryClient = useQueryClient();
   const manifest = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
-    queryFn: () => fetchManifest(topicId, runId),
+    queryFn: () => fetchManifest(queryClient, topicId, runId),
   });
   const meta = manifest.data?.papers.find((p) => p.paper_id === task.paper_id);
   const title = meta?.title ?? "";

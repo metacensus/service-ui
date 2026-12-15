@@ -1,9 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { demoJson, demoReachable, EXPORT_RUN, exportJson, loadExportRows, schemaIndexUrl } from "../../data/loadExportRows.testutil";
+import { demoReachable, exportJson, loadExportRows } from "../../data/loadExportRows.testutil";
 import { NO_LABELS } from "../../data/snapshot";
 import type { Manifest, Row, SchemaPresentation } from "../../types";
 import { hasTextHighlight } from "../highlight";
-import type { LayerGroup, SchemaIndex } from "../schemaSelect";
 import { buildPaperTree, isPopulated, type TreeNode } from "./groupedFindings";
 import { clickableResultFields } from "./highlightOrder";
 import {
@@ -451,35 +450,6 @@ withExport("text highlight export-backed", () => {
     for (const paperId of PAPERS) {
       for (const order of ORDERS) {
         visit(buildPaperTree(NO_LABELS, hideUnhighlightedValues(rowsOf(paperId)), presentation, order), `${paperId} ${order}`);
-      }
-    }
-  });
-});
-
-withExport("text highlight index cross-check", () => {
-  it("the index counts only shown findings for the 10 demo papers", async () => {
-    const index = await demoJson<SchemaIndex>(schemaIndexUrl(EXPORT_RUN));
-    for (const paperId of PAPERS) {
-      const entry = index.papers.find((paper) => paper.paper_id === paperId)!;
-      const shown = hideUnhighlightedValues(await loadExportRows(paperId));
-      expect(entry.row_count, paperId).toBe(shown.length);
-      for (const [group, layer] of Object.entries(index.layers) as [LayerGroup, SchemaIndex["layers"][LayerGroup]][]) {
-        const categories: Record<string, number> = {};
-        const items: Record<string, Record<string, number>> = {};
-        for (const row of shown) {
-          const category = row.fields[layer.category_field];
-          if (category === undefined || category === null || category === "") continue;
-          const key = String(category);
-          categories[key] = (categories[key] ?? 0) + 1;
-          if (!layer.item_field) continue;
-          const item = row.fields[layer.item_field];
-          if (item === undefined || item === null || item === "") continue;
-          items[key] ??= {};
-          items[key][String(item)] = (items[key][String(item)] ?? 0) + 1;
-        }
-        const label = `${paperId} ${group}`;
-        expect(entry.categories[group], label).toEqual(categories);
-        expect(entry.items[group], label).toEqual(items);
       }
     }
   });

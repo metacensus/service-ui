@@ -2,6 +2,7 @@
 // the workspace's snapshot types, and gives a field the API does not carry the
 // empty value the components already handle.
 
+import type { QueryClient } from "@tanstack/react-query";
 import {
   Value_Kind,
   type Client,
@@ -11,32 +12,16 @@ import {
   type ResultRow,
   type ResultSummary,
   type Run,
-  type UnsignedClient,
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import type { LayerGroup, SchemaIndex } from "../model/schemaSelect";
+import { runsQuery } from "@/features/extraction";
+import type { SchemaIndex } from "../model/schemaSelect";
 import type { Manifest, PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels } from "../types";
+import { vocabulariesQuery } from "./api-schema";
 
-export type ReviewReader = Pick<Client, "listResults" | "listPapers"> & {
-  unsigned: Pick<UnsignedClient, "listRuns" | "listVocabularies">;
-};
-
-/** The fields the Data table's schema layers select on. */
-const LAYERS: SchemaIndex["layers"] = {
-  Variants: { category_field: "entity_locus_type", item_field: "entity_id" },
-  "Study context": { category_field: "study_design_id", item_field: null },
-  Outcomes: { category_field: "outcome_category", item_field: "outcome_id" },
-  Results: { category_field: "effect_size_type", item_field: null },
-};
-
-const NO_COUNTS = (): Record<LayerGroup, Record<string, never>> => ({
-  Variants: {},
-  "Study context": {},
-  Outcomes: {},
-  Results: {},
-});
+export type ReviewReader = Pick<Client, "listResults" | "listPapers">;
 
 export function manifestOf(run: Run, results: ResultSummary[], papers: PaperRecord[]): Manifest {
   const title = new Map(papers.map((p) => [p.id, p.publication?.title || p.id]));
@@ -81,13 +66,11 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
 /** The Data table's paper index: every paper of the manifest, without category counts. */
 const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
   run_id: manifest.run_id,
-  layers: LAYERS,
   papers: manifest.papers.map((p) => ({
     paper_id: p.paper_id,
     title: p.title,
     row_count: p.row_count,
-    categories: NO_COUNTS(),
-    items: NO_COUNTS(),
+    categories: {},
   })),
 });
 
@@ -181,24 +164,34 @@ async function readManifest(reader: ReviewReader, topicId: string, run: Run): Pr
   return manifestOf(run, results, papers);
 }
 
-async function readRun(reader: ReviewReader, topicId: string, runId: string): Promise<Run> {
-  const run = (await reader.unsigned.listRuns({ topicId })).find((r) => r.id === runId);
+async function readRun(queryClient: QueryClient, topicId: string, runId: string): Promise<Run> {
+  const run = (await queryClient.ensureQueryData(runsQuery(topicId))).find((r) => r.id === runId);
   if (!run) throw new Error(`No run ${runId} in topic ${topicId}`);
   return run;
 }
 
-export async function fetchManifest(topicId: string, runId: string, reader: ReviewReader = apiClient): Promise<Manifest> {
-  return readManifest(reader, topicId, await readRun(reader, topicId, runId));
+export async function fetchManifest(
+  queryClient: QueryClient,
+  topicId: string,
+  runId: string,
+  reader: ReviewReader = apiClient
+): Promise<Manifest> {
+  return readManifest(reader, topicId, await readRun(queryClient, topicId, runId));
 }
 
-export async function fetchSchemaIndex(topicId: string, runId: string, reader: ReviewReader = apiClient): Promise<SchemaIndex> {
-  return schemaIndexOf(await fetchManifest(topicId, runId, reader));
+export async function fetchSchemaIndex(
+  queryClient: QueryClient,
+  topicId: string,
+  runId: string,
+  reader: ReviewReader = apiClient
+): Promise<SchemaIndex> {
+  return schemaIndexOf(await fetchManifest(queryClient, topicId, runId, reader));
 }
 
-export async function fetchRunLabels(topicId: string, runId: string, reader: ReviewReader = apiClient): Promise<RunLabels> {
+export async function fetchRunLabels(queryClient: QueryClient, topicId: string, runId: string): Promise<RunLabels> {
   const [run, vocabularies] = await Promise.all([
-    readRun(reader, topicId, runId),
-    reader.unsigned.listVocabularies({ topicId, runId }),
+    readRun(queryClient, topicId, runId),
+    queryClient.ensureQueryData(vocabulariesQuery(topicId, runId)),
   ]);
   return labelsOf(run, vocabularies);
 }

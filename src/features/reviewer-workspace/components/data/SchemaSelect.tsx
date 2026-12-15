@@ -5,7 +5,7 @@ import { Check, ChevronRight, Info } from "lucide-react";
 import { Button, Chip, Combobox, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
 import { MembershipEditor, type MembershipEditorOutcome } from "@/features/reviewer-workspace/components/MembershipEditor";
 import type { WorkingSetControls } from "@/features/reviewer-workspace/hooks/useWorkingSet";
-import { demoLabel, orderFeatured } from "@/features/reviewer-workspace/model/drilldown/demoLabels";
+import { orderFeatured } from "@/features/reviewer-workspace/model/drilldown/demoLabels";
 import {
   batchSaveMessage,
   canSelectAll,
@@ -24,15 +24,12 @@ import {
 import { QUIET_LEGEND } from "./drilldown/parts";
 import type { RunLabels } from "@/features/reviewer-workspace/types";
 import {
-  GROUPS,
+  PAPER,
   categoriesFor,
-  hasItemLayer,
-  itemLabel,
   termCount,
   type CategoryDef,
+  type Catalog,
   type Combine,
-  type Group,
-  type LayerGroup,
   type PaperIndex,
   type SchemaIndex,
   type SelectionState,
@@ -44,7 +41,8 @@ import {
 export type SelectState = {
   scope: "all" | "one";
   scopePaper: string;
-  group: Group;
+  /** An entity name or `Paper`; empty until chosen, and when unknown the first group shows. */
+  group: string;
   selection: SelectionState;
   combine: Combine;
   sort: SortMode;
@@ -57,7 +55,7 @@ export type SelectState = {
 export const INITIAL_SELECT_STATE: SelectState = {
   scope: "all",
   scopePaper: "",
-  group: "Variants",
+  group: "",
   selection: {},
   combine: "any",
   sort: "custom",
@@ -65,7 +63,6 @@ export const INITIAL_SELECT_STATE: SelectState = {
   onlySelection: true,
 };
 
-const ITEM_PREVIEW = 12;
 const TEXT_BUTTON_CLASS =
   "text-sm font-medium text-muted-foreground underline-offset-2 enabled:hover:text-foreground enabled:hover:underline disabled:cursor-default disabled:text-mc-ink-secondary";
 
@@ -150,7 +147,7 @@ function TermToggle({
 export default function SchemaSelect({
   index,
   labels,
-  curated,
+  catalog,
   state,
   setState,
   terms,
@@ -161,7 +158,7 @@ export default function SchemaSelect({
 }: {
   index: SchemaIndex;
   labels: RunLabels;
-  curated: Map<string, string>;
+  catalog: Catalog;
   state: SelectState;
   setState: (update: (state: SelectState) => SelectState) => void;
   terms: Term[];
@@ -182,54 +179,28 @@ export default function SchemaSelect({
   const [view, setView] = useState<TableView>("all");
   const effectiveView: TableView = workingSet.status === "ready" ? view : "all";
   const scoped = state.scope === "one" ? allPapers.filter((paper) => paper.paper_id === state.scopePaper) : allPapers;
-  const group = state.group;
-  const layerGroup = group === "Paper" ? null : (group as LayerGroup);
-  const categories = layerGroup ? categoriesFor(labels, layerGroup, scoped, curated) : [];
-  const chosen = layerGroup ? state.selection[layerGroup] ?? {} : {};
-  const tag = labels.tag_variant;
+  const group =
+    state.group === PAPER || catalog.some((entry) => entry.name === state.group)
+      ? state.group
+      : (catalog[0]?.name ?? PAPER);
+  const categories = categoriesFor(catalog, group);
+  const chosen = state.selection[group] ?? [];
   const termByKey = new Map(terms.map((term) => [term.key, term]));
 
-  const papersWith = (category: CategoryDef, item?: string) =>
-    scoped.filter((paper) =>
-      category.values.some((value) =>
-        item === undefined
-          ? (paper.categories[layerGroup!]?.[value] ?? 0) > 0
-          : (paper.items[layerGroup!]?.[value]?.[item] ?? 0) > 0
-      )
-    ).length;
-
-  const update = (fn: (selection: SelectionState) => SelectionState) =>
-    setState((current) => ({ ...current, selection: fn(current.selection) }));
-
-  const toggleCategory = (category: CategoryDef) =>
-    update((selection) => {
-      const current = { ...(selection[layerGroup!] ?? {}) };
-      if (current[category.key]) delete current[category.key];
-      else current[category.key] = [];
-      return { ...selection, [layerGroup!]: current };
-    });
+  const papersWith = (category: CategoryDef) =>
+    scoped.filter((paper) => (paper.categories[group]?.[category.key] ?? 0) > 0).length;
 
   const toggled = (list: string[], id: string) => (list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]);
+  const update = (fn: (selection: SelectionState) => SelectionState) =>
+    setState((current) => ({ ...current, selection: fn(current.selection) }));
+  const toggleIn = (group: string, id: string) =>
+    update((selection) => ({ ...selection, [group]: toggled(selection[group] ?? [], id) }));
   const colorOfKey = (key: string) => {
     const term = termByKey.get(key);
     return term && colorOf(term);
   };
-  const toggleItem = (categoryKey: string, item: string) =>
-    update((selection) => {
-      const current = { ...(selection[layerGroup!] ?? {}) };
-      current[categoryKey] = toggled(current[categoryKey] ?? [], item);
-      return { ...selection, [layerGroup!]: current };
-    });
 
-  const removeTerm = (term: Term) =>
-    update((selection) => {
-      if (term.group === "Paper") return { ...selection, Paper: (selection.Paper ?? []).filter((id) => id !== term.item) };
-      const group = term.group as LayerGroup;
-      const current = { ...(selection[group] ?? {}) };
-      if (term.item === undefined) delete current[term.category.key];
-      else current[term.category.key] = (current[term.category.key] ?? []).filter((entry) => entry !== term.item);
-      return { ...selection, [group]: current };
-    });
+  const removeTerm = (term: Term) => toggleIn(term.group, term.category.key);
 
   /* results */
   const results = useMemo(() => {
@@ -339,30 +310,29 @@ export default function SchemaSelect({
           className={QUIET_LEGEND}
           label="Schema group"
           value={group}
-          options={GROUPS.map((value) => {
-            const count = terms.filter((term) => term.group === value).length;
-            return { value, label: count > 0 ? `${value} · ${count}` : value };
+          options={[...catalog, { name: PAPER, title: PAPER }].map(({ name, title }) => {
+            const count = terms.filter((term) => term.group === name).length;
+            return { value: name, label: count > 0 ? `${title} · ${count}` : title };
           })}
           onChange={(value) => setState((current) => ({ ...current, group: value }))}
         />
 
         {/* 2. categories */}
-        {layerGroup ? (
+        {group !== PAPER ? (
           <div className="mt-5">
             <StepLabel n={2}>Category</StepLabel>
             <div className="flex flex-wrap gap-2">
               {categories.map((category) => {
-                const selected = Boolean(chosen[category.key]);
                 const papers = papersWith(category);
                 return (
                   <TermToggle
                     key={category.key}
                     label={category.label}
                     count={papers}
-                    chosen={selected}
-                    color={colorOfKey(`${layerGroup}|${category.key}`)}
-                    title={`${papers} ${papers === 1 ? "paper" : "papers"} · stored as ${category.values.join(", ")}`}
-                    onClick={() => toggleCategory(category)}
+                    chosen={chosen.includes(category.key)}
+                    color={colorOfKey(`${group}|${category.key}`)}
+                    title={`${papers} ${papers === 1 ? "paper" : "papers"} · stored as ${category.id}`}
+                    onClick={() => toggleIn(group, category.key)}
                   />
                 );
               })}
@@ -375,54 +345,11 @@ export default function SchemaSelect({
               papers={scoped}
               picked={state.selection.Paper ?? []}
               colorFor={(id) => colorOfKey(`Paper|${id}`)}
-              onToggle={(id) => update((selection) => ({ ...selection, Paper: toggled(selection.Paper ?? [], id) }))}
+              onToggle={(id) => toggleIn(PAPER, id)}
               badgeOf={badgeOf}
             />
           </div>
         )}
-
-        {/* 3. items, one panel per chosen category */}
-        {layerGroup && hasItemLayer(layerGroup) &&
-          categories
-            .filter((category) => chosen[category.key])
-            .map((category) => (
-              <ItemPanel
-                key={category.key}
-                group={layerGroup}
-                category={category}
-                papers={scoped}
-                corpus={allPapers}
-                picked={chosen[category.key] ?? []}
-                labels={labels}
-                curated={curated}
-                colorFor={(item) => colorOfKey(`${layerGroup}|${category.key}|${item}`)}
-                onToggle={(item) => toggleItem(category.key, item)}
-                tagOffer={
-                  tag &&
-                  layerGroup === "Variants" &&
-                  category.key !== tag.category &&
-                  (chosen[category.key] ?? []).some((item) => tag.offered_for.includes(item))
-                    ? {
-                        name: tag.name,
-                        under: tag.values.map((value) => demoLabel(labels, "entity_locus_type", value) ?? value),
-                        label: itemLabel(labels, "Variants", "tag", tag.item, curated),
-                        papers: scoped.filter((paper) =>
-                          Object.values(paper.items.Variants ?? {}).some((items) => (items[tag.item] ?? 0) > 0)
-                        ).length,
-                        included: (state.selection.Variants?.[tag.category] ?? []).includes(tag.item),
-                        color: colorOfKey(`Variants|${tag.category}|${tag.item}`),
-                        onToggle: () => toggleItem(tag.category, tag.item),
-                      }
-                    : undefined
-                }
-                onClear={() =>
-                  update((selection) => ({
-                    ...selection,
-                    [layerGroup]: { ...(selection[layerGroup] ?? {}), [category.key]: [] },
-                  }))
-                }
-              />
-            ))}
       </div>
 
       {/* legend + result controls */}
@@ -435,7 +362,7 @@ export default function SchemaSelect({
                 color={colorOf(term)}
                 onRemove={() => removeTerm(term)}
               >
-                {term.item !== undefined ? term.label : `Any ${/^.[a-z]/.test(term.label) ? term.label.replace(/^./, (c) => c.toLowerCase()) : term.label}`}
+                {term.label}
               </TermChip>
             ))}
             <button
@@ -687,149 +614,6 @@ function WorkingSetIcon({ inSet }: { inSet: boolean }) {
         inSet ? "border-mc-fill-solid bg-mc-fill-solid" : "border-mc-alert-border bg-white"
       }`}
     />
-  );
-}
-
-/* ------------------------------------------------------------ item panel */
-
-function itemStats(papers: PaperIndex[], group: LayerGroup, values: string[]) {
-  const byItem = new Map<string, { papers: number; findings: number }>();
-  for (const paper of papers) {
-    const seen = new Set<string>();
-    for (const value of values) {
-      for (const [item, count] of Object.entries(paper.items[group]?.[value] ?? {})) {
-        const entry = byItem.get(item) ?? { papers: 0, findings: 0 };
-        entry.findings += count;
-        if (!seen.has(item)) entry.papers += 1;
-        seen.add(item);
-        byItem.set(item, entry);
-      }
-    }
-  }
-  return byItem;
-}
-
-function ItemPanel({
-  group,
-  category,
-  papers,
-  picked,
-  labels,
-  curated,
-  colorFor,
-  onToggle,
-  onClear,
-  tagOffer,
-  corpus,
-}: {
-  group: LayerGroup;
-  category: CategoryDef;
-  papers: PaperIndex[];
-  /** All papers: the single-paper rule counts papers corpus-wide, whatever the scope. */
-  corpus: PaperIndex[];
-  picked: string[];
-  labels: RunLabels;
-  curated: Map<string, string>;
-  colorFor: (item: string) => TermColor | undefined;
-  onToggle: (item: string) => void;
-  onClear: () => void;
-  tagOffer?: {
-    name: string;
-    /** Categories the tag's term matches under. */
-    under: string[];
-    label: string;
-    papers: number;
-    included: boolean;
-    color?: TermColor;
-    onToggle: () => void;
-  };
-}) {
-  const [query, setQuery] = useState("");
-  const [showAll, setShowAll] = useState(false);
-  // Items seen in only one paper are mostly normalization noise.
-  const hideSingles = group === "Variants" && category.key === labels.single_paper_hidden_category;
-  const corpusPapers = useMemo(
-    () => (hideSingles ? itemStats(corpus, group, category.values) : new Map<string, { papers: number }>()),
-    [category, corpus, group, hideSingles]
-  );
-  const allItems = useMemo(
-    () =>
-      [...itemStats(papers, group, category.values).entries()]
-        .map(([id, counts]) => ({ id, label: itemLabel(labels, group, category.key, id, curated), ...counts }))
-        .sort((a, b) => b.papers - a.papers || b.findings - a.findings || a.label.localeCompare(b.label)),
-    [category, curated, group, labels, papers]
-  );
-  const items = hideSingles ? allItems.filter((item) => (corpusPapers.get(item.id)?.papers ?? 0) > 1) : allItems;
-
-  const needle = query.trim().toLowerCase();
-  const matching = needle
-    ? items.filter((item) => item.label.toLowerCase().includes(needle) || item.id.toLowerCase().includes(needle))
-    : items;
-  const shown = needle || showAll ? matching : matching.slice(0, ITEM_PREVIEW);
-  const pickedOutsidePreview = allItems.filter((item) => picked.includes(item.id) && !shown.includes(item));
-
-  return (
-    <div className="mt-4 rounded-md border bg-secondary/50 p-3">
-      <div className="mb-2 flex flex-col gap-2 md:flex-row md:items-center">
-        <StepLabel n={3}>
-          <span className="normal-case tracking-normal text-foreground">{category.label}</span>
-        </StepLabel>
-        <span className="-mt-2 text-xs text-muted-foreground md:mt-[-0.5rem]">
-          {picked.length === 0 ? (
-            "Any item. Pick items to narrow."
-          ) : (
-            <button type="button" onClick={onClear} className="underline-offset-2 hover:text-foreground hover:underline">
-              {picked.length} picked · back to any item
-            </button>
-          )}
-        </span>
-        {items.length > ITEM_PREVIEW && (
-          <SearchInput
-            aria-label={`Search ${category.label}`}
-            value={query}
-            onChange={setQuery}
-            placeholder={`Search ${items.length} items`}
-            className="md:-mt-2 md:ml-auto md:w-64"
-          />
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {[...pickedOutsidePreview, ...shown].map((item) => (
-          <TermToggle
-            key={item.id}
-            label={item.label}
-            count={item.papers}
-            chosen={picked.includes(item.id)}
-            color={colorFor(item.id)}
-            title={`${item.papers} ${item.papers === 1 ? "paper" : "papers"}, ${item.findings} findings · stored as ${item.id}`}
-            onClick={() => onToggle(item.id)}
-          />
-        ))}
-        {matching.length === 0 && <span className="text-sm text-muted-foreground">No items match “{query.trim()}”.</span>}
-      </div>
-      {tagOffer && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-sm text-foreground">
-          <span>Often typed by its {tagOffer.name} instead:</span>
-          <TermToggle
-            label={`${tagOffer.included ? "" : "+ "}${tagOffer.label}`}
-            count={tagOffer.papers}
-            chosen={tagOffer.included}
-            color={tagOffer.color}
-            title={`Adds the ${tagOffer.name} as its own selection, under ${tagOffer.under.join(" or ")}`}
-            onClick={tagOffer.onToggle}
-          />
-        </div>
-      )}
-      {!needle && items.length > ITEM_PREVIEW && (
-        <button
-          type="button"
-          onClick={() => setShowAll((value) => !value)}
-          className="mt-2 text-sm font-medium text-mc-ink-accent hover:underline"
-        >
-          {showAll ? "Show the most frequent only" : `Show all ${items.length}`}
-        </button>
-      )}
-    </div>
   );
 }
 

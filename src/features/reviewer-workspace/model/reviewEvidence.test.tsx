@@ -137,7 +137,7 @@ describe("useReviewEvidence", () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
     await queryClient.prefetchQuery({
       queryKey: reviewerWorkspaceQueryKeys.manifest("r1"),
-      queryFn: () => fetchManifest("t1", "r1"),
+      queryFn: () => fetchManifest(queryClient, "t1", "r1"),
     });
     const Probe = () => <p>{useReviewEvidence("t1", "r1", doc, detail, "Lecomte 2004").paper}</p>;
 

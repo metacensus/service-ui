@@ -191,6 +191,20 @@ test("the paper page lists its versions, and opens a file in the reader with the
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
+test("at 375 px a long file label wraps inside its version", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await answerPaper(page);
+  const name = "smith_2021_sleep_and_memory_accepted_manuscript_supplementary_material.pdf";
+  await answerFiles(page, "pub1", {
+    versions: [record, preprint],
+    files: [{ ...file, content: { publicationVersionId: "v1", sha256, name } }],
+  });
+  await page.goto("/topics/t1/topic-papers/p1");
+  const label = card(page, "Version of record").getByRole("button", { name: new RegExp(name) });
+  await expect(label).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
 test("a publication whose file routes answer unavailable says files are not available yet", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/p3`, (route) =>
     route.fulfill({
