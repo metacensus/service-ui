@@ -17,7 +17,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { authorsLine, identifiersLine } from "../../model/publication";
-import { type HitRow, hitKey, hitsQuery, importHit } from "../data/hits";
+import { type HitRow, hitKey, hitsQuery, hitsSummary, importHit } from "../data/hits";
 import {
   dateClause,
   type Field as TermField,
@@ -108,13 +108,14 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const [to, setTo] = useState("");
   const [operator, setOperator] = useState<Operator>("AND");
   const [term, setTerm] = useState("");
-  const [searched, setSearched] = useState("");
+  const [submitted, setSubmitted] = useState("");
   const [selected, setSelected] = useState<(string | number)[]>([]);
   const [opened, setOpened] = useState<HitRow>();
   const [progress, setProgress] = useState<Progress>();
 
-  const hits = useQuery(hitsQuery(topicId, searched));
-  const rows = hits.data ?? [];
+  const hits = useQuery(hitsQuery(topicId, submitted));
+  const rows = hits.data?.rows ?? [];
+  const searched = hits.data?.searched;
   const inTopic = new Set(rows.filter((hit) => hit.paperId).map(hitKey));
   const importing = progress !== undefined && progress.done < progress.of;
   const tooLong = new TextEncoder().encode(term).length > MAX_TERM;
@@ -130,7 +131,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
     setSelected([]);
     setOpened(undefined);
     setProgress(undefined);
-    setSearched(next);
+    setSubmitted(next);
   };
 
   /** Each chosen hit in order; the ones that fail stay selected, to try again. */
@@ -158,7 +159,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
     }
     setSelected(failed);
     await queryClient.invalidateQueries({
-      queryKey: hitsQuery(topicId, searched).queryKey,
+      queryKey: hitsQuery(topicId, submitted).queryKey,
     });
     if (failed.length === 0) {
       const already = chosen.length - added;
@@ -267,7 +268,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
         </div>
       </form>
 
-      {searched && (
+      {submitted && (
         <StatusLine
           state={hits.isFetching ? "busy" : hits.isError ? "failed" : "done"}
           fix={
@@ -280,7 +281,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             ? "Searching PubMed…"
             : hits.isError
               ? `The search failed: ${hits.error.message}`
-              : `${rows.length} ${rows.length === 1 ? "hit" : "hits"}${inTopic.size ? `, ${inTopic.size} already in the topic` : ""}.`}
+              : hitsSummary(rows.length, inTopic.size, searched)}
         </StatusLine>
       )}
 
