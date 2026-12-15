@@ -63,6 +63,7 @@ export function DashboardView({
   ];
 
   const topics = link("/topics");
+  const filterLabel = "Filter topics";
   return (
     <>
       <PageHeader title={state.name ? `Hello, ${state.name}` : "Hello"} />
@@ -79,9 +80,11 @@ export function DashboardView({
         </EmptyState>
       ) : (
         <Card title="Your topics" level={2} className="mt-6">
+          <p aria-hidden="true" className="mb-2 text-sm text-muted-foreground">{filterLabel}</p>
           <DataTable
+            className="[contain:inline-size]"
             label="Your topics"
-            filterLabel="Filter topics"
+            filterLabel={filterLabel}
             rows={state.rows}
             columns={columns}
             rowKey={(row) => row.id}

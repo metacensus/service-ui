@@ -96,6 +96,29 @@ const lookUp = async (page: Page) => {
 test.describe("signed in", () => {
   test.use({ signedIn: true });
 
+  test("a wide papers table leaves both actions and Columns on the phone", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await answerPapers(page, () => 200);
+    const paper: PaperSigned = {
+      id: "p1",
+      recorded: "2026-01-02T00:00:00Z",
+      content: { topicId: "t1", publicationId: "pub1" },
+      publication: { ...publication, title: "Sleep and memory across the lifespan ".repeat(4) },
+    };
+    await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
+    await page.goto("/topics/t1/topic-papers");
+    await expect(page.getByRole("link", { name: /^Sleep and memory/ })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const name of ["Import from PubMed", "Add paper", "Columns"]) {
+      await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    const screen = page.getByRole("button", { name: /^Screen Sleep and memory/ });
+    await screen.scrollIntoViewIfNeeded();
+    await expect(screen).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  });
+
   test("two dropped PDFs are refused before anything is signed", async ({ page }) => {
     const writes = await answerPapers(page, () => 200);
     const dialog = await lookUp(page);

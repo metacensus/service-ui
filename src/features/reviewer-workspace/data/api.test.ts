@@ -9,6 +9,8 @@ import {
   type Vocabulary,
 } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { runsQuery } from "@/features/extraction";
 import { fetchSchemaIndex, labelsOf, manifestOf, rowsOf, type ReviewReader } from "./api";
 
 const value = (v: Partial<Value> & Pick<Value, "kind">): Value => ({
@@ -132,18 +134,19 @@ describe("the reads", () => {
   const reader = (): ReviewReader => ({
     listResults: vi.fn(async () => summaries),
     listPapers: vi.fn(async () => papers),
-    unsigned: {
-      listRuns: vi.fn(async () => [run]),
-      listVocabularies: vi.fn(async () => []),
-    },
   });
+  const served = () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(runsQuery("topic-1").queryKey, [run]);
+    return queryClient;
+  };
 
   it("indexes every paper of the run", async () => {
-    const index = await fetchSchemaIndex("topic-1", "run-1", reader());
+    const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
     expect(index.papers.map((p) => [p.paper_id, p.title, p.row_count])).toEqual([["paper-a", "Paper A", 3]]);
   });
 
   it("rejects a run the topic does not hold", async () => {
-    await expect(fetchSchemaIndex("topic-1", "run-2", reader())).rejects.toThrow("No run run-2");
+    await expect(fetchSchemaIndex(served(), "topic-1", "run-2", reader())).rejects.toThrow("No run run-2");
   });
 });

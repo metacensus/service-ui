@@ -2,7 +2,7 @@
 
 import { FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, ChevronRight, FileSearch, Loader2, Quote, Sparkles } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -363,9 +363,10 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
   const { actions } = useReviewState(topicId, runId);
   // Same query key as Data → Table, so both views read and update one cache.
   const workingSet = useWorkingSet(topicId, runId);
+  const queryClient = useQueryClient();
   const manifestQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
-    queryFn: () => fetchManifest(topicId, runId),
+    queryFn: () => fetchManifest(queryClient, topicId, runId),
   });
   const titles = useMemo(
     () => new Map((manifestQuery.data?.papers ?? []).map((paper) => [paper.paper_id, displayTitle(paper.title)])),

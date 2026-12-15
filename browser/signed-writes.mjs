@@ -208,25 +208,30 @@ export async function checkWrites(browser, origin, api) {
   await dialog.getByRole("radio", { name: /^For\b/ }).check();
   const explanation = "I support this statement.";
   await dialog.getByLabel("Explanation", { exact: true }).fill(explanation);
-  // A double click selects the word, and its release cites it.
+  // A Windows double-click can select the trailing space. Drag just inside the word's edges.
   const cited = "evidence";
-  const word = await dialog.getByText(statement, { exact: true }).evaluate((node, word) => {
-    const range = document.createRange();
-    range.setStart(node.firstChild, node.textContent.indexOf(word));
-    range.setEnd(node.firstChild, node.textContent.indexOf(word) + word.length);
-    const { x, y, width, height } = range.getBoundingClientRect();
-    return { x: x + width / 2, y: y + height / 2 };
-  }, cited);
-  await page.mouse.dblclick(word.x, word.y);
-  await dialog.getByText(`Citing “${cited}”`, { exact: true }).waitFor();
   const start = statement.indexOf(cited);
+  const end = start + cited.length;
+  await page.evaluate(() => document.fonts.ready);
+  const { left, right, y } = await dialog.getByText(statement, { exact: true }).evaluate((node, { start, end }) => {
+    const range = document.createRange();
+    range.setStart(node.firstChild, start);
+    range.setEnd(node.firstChild, end);
+    const { left, right, top, height } = range.getBoundingClientRect();
+    return { left, right, y: top + height / 2 };
+  }, { start, end });
+  await page.mouse.move(left + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(right - 1, y, { steps: 5 });
+  await page.mouse.up();
+  await dialog.getByText(`Citing “${cited}”`, { exact: true }).waitFor();
   await submitSignedRecord({
     path: `${topicPath}/${topicID}/prop/${encodeURIComponent(proposal.id)}/vote`,
     notice: "Signing the vote.",
     button: "Cast vote",
     content: {
       topicId: topic.id, propId: proposal.id, userId, position: "For", explanation,
-      citations: [{ start, end: start + cited.length }],
+      citations: [{ start, end }],
     },
   });
 }

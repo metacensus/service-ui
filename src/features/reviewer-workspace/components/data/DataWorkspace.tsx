@@ -3,10 +3,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadingState } from "@metacensus/library-ui";
 import { NO_LABELS } from "@/features/reviewer-workspace/data/snapshot";
 import { fetchSchemaIndex } from "@/features/reviewer-workspace/data/api";
+import { useSchemaGroups } from "@/features/reviewer-workspace/data/api-schema";
 import {
   reviewerWorkspaceQueryKeys,
   useRunSnapshot,
@@ -18,12 +19,11 @@ import {
   type TableState,
 } from "@/features/reviewer-workspace/model/returnContext";
 import {
-  categoriesFor,
+  catalogOf,
   rowMatcher,
   selectionOfTermKeys,
   termsOf,
   TERM_COLORS,
-  type LayerGroup,
   type Term,
   type TermColor,
 } from "@/features/reviewer-workspace/model/schemaSelect";
@@ -33,9 +33,6 @@ import SchemaSelect, {
   paperName,
   type SelectState,
 } from "./SchemaSelect";
-
-// field:id → curated label: the API carries none, so the run's labels show.
-const curated = new Map<string, string>();
 
 type DataWorkspaceProps = {
   topicId: string;
@@ -51,10 +48,13 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     runLabelsQuery,
   } = useRunSnapshot(topicId);
   const runLabels = runLabelsQuery.data ?? NO_LABELS;
+  const queryClient = useQueryClient();
+  const schema = useSchemaGroups(topicId, runId);
+  const catalog = useMemo(() => catalogOf(schema.groups ?? []), [schema.groups]);
 
   const indexQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.schemaIndex(runId ?? "unresolved"),
-    queryFn: () => fetchSchemaIndex(topicId, runId!),
+    queryFn: () => fetchSchemaIndex(queryClient, topicId, runId!),
     enabled: Boolean(runId),
   });
   const workingSet = useWorkingSet(topicId, runId);
@@ -78,12 +78,12 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   // Stable colors: a term keeps its color while it stays selected; freed colors are reused.
   const colors = useRef(new Map<string, number>());
 
-  // Apply the seeded `terms` once the index (and its catalog) arrives.
+  // Apply the seeded `terms` once the index and the catalog arrive.
   // Limitation: after a restore the slots are dense, so a gap left by a
   // removed term closes up.
   const termsSeeded = useRef(false);
   useEffect(() => {
-    if (!index || !seed || termsSeeded.current) return;
+    if (!index || schema.isLoading || schema.isError || !seed || termsSeeded.current) return;
     termsSeeded.current = true;
     colors.current = new Map(seed.terms.map((key, slot) => [key, slot]));
     const paperIds = index.papers.map((paper) => paper.paper_id);
@@ -99,15 +99,11 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
         scope: current.scope === "one" && knownPapers.has(current.scopePaper) ? "one" : "all",
         scopePaper,
         expanded: open,
-        selection: selectionOfTermKeys(
-          seed.terms,
-          (group: LayerGroup) => categoriesFor(runLabels, group, index.papers, curated),
-          paperIds
-        ),
+        selection: selectionOfTermKeys(seed.terms, catalog, paperIds),
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps — one-shot seed application.
-  }, [index]);
+  }, [index, schema.isLoading, schema.isError]);
 
   const [focus, setFocus] = useState<PaperTreeState | null>(() =>
     seed?.paper
@@ -123,14 +119,8 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   const terms: Term[] = useMemo(() => {
     if (!index) return [];
     const names = new Map(index.papers.map((paper) => [paper.paper_id, paperName(paper)]));
-    return termsOf(
-      runLabels,
-      state.selection,
-      (group: LayerGroup) => categoriesFor(runLabels, group, index.papers, curated),
-      curated,
-      (id) => names.get(id) ?? id
-    );
-  }, [curated, index, runLabels, state.selection]);
+    return termsOf(state.selection, catalog, (id) => names.get(id) ?? id);
+  }, [catalog, index, state.selection]);
 
   const colorOf = useMemo(() => {
     const live = new Set(terms.map((term) => term.key));
@@ -149,7 +139,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   const matchers = useMemo(() => new Map<string, ReturnType<typeof rowMatcher>>(), [index, state.combine, terms]);
   const matcherFor = (paperId: string) => {
     if (!index || terms.length === 0) return undefined;
-    if (!matchers.has(paperId)) matchers.set(paperId, rowMatcher(terms, index, state.combine, paperId));
+    if (!matchers.has(paperId)) matchers.set(paperId, rowMatcher(terms, state.combine, paperId));
     return matchers.get(paperId);
   };
 
@@ -165,7 +155,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
 
   const lastMirrored = useRef("");
   useEffect(() => {
-    if (!onTableStateChange || !index) return;
+    if (!onTableStateChange || !index || schema.isLoading || schema.isError) return;
     const slotOf = (key: string) => colors.current.get(key) ?? Number.MAX_SAFE_INTEGER;
     const snapshot: TableState = {
       terms: [...terms]
@@ -187,10 +177,10 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     if (lastMirrored.current === key) return;
     lastMirrored.current = key;
     onTableStateChange(snapshot);
-  }, [onTableStateChange, index, state, focus, terms]);
+  }, [onTableStateChange, index, schema.isLoading, schema.isError, state, focus, terms]);
 
-  const runDataError = manifestQuery.isError;
-  const indexPending = indexQuery.isPending || runLabelsQuery.isPending;
+  const runDataError = manifestQuery.isError || schema.isError;
+  const indexPending = indexQuery.isPending || runLabelsQuery.isPending || schema.isLoading;
 
   return (
     <div>
@@ -212,11 +202,11 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
         </div>
       )}
 
-      {!runDataError && index && !runLabelsQuery.isPending && (
+      {!runDataError && !indexPending && index && (
         <SchemaSelect
           index={index}
           labels={runLabels}
-          curated={curated}
+          catalog={catalog}
           state={state}
           setState={setState}
           terms={terms}

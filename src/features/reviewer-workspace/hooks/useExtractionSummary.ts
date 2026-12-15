@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSelectedRun } from "@/features/extraction";
 import { fetchManifest } from "../data/api";
 import { buildExtractionSummary } from "../model/extractionSummary";
@@ -15,9 +15,10 @@ import { reviewerWorkspaceQueryKeys } from "./useRunSnapshot";
 export function useExtractionSummary(topicId: string) {
   const runQuery = useSelectedRun(topicId);
   const runId = runQuery.data?.id ?? null;
+  const queryClient = useQueryClient();
   const manifestQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId ?? "unresolved"),
-    queryFn: () => fetchManifest(topicId, runId!),
+    queryFn: () => fetchManifest(queryClient, topicId, runId!),
     enabled: runId !== null,
   });
   const { query: indexQuery, tasks } = useReviewIndex(topicId, runId);

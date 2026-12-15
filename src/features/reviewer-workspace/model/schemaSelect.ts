@@ -1,12 +1,9 @@
-// Schema-first selection over the per-paper counts in schema-index.json: group → category → item.
+// Schema-first selection over the run's entity groups and the per-paper counts the API serves: group → category.
 
-import type { Row, RunLabels } from "@/features/reviewer-workspace/types";
-import { demoLabel } from "./drilldown/demoLabels";
+import type { Row, SchemaGroup } from "@/features/reviewer-workspace/types";
 
-export const GROUPS = ["Variants", "Study context", "Outcomes", "Results", "Paper"] as const;
-export type Group = (typeof GROUPS)[number];
-export type LayerGroup = Exclude<Group, "Paper">;
-export const LAYER_GROUPS = GROUPS.filter((group): group is LayerGroup => group !== "Paper");
+/** The group of papers, beside the run's entity groups. */
+export const PAPER = "Paper";
 
 export type PaperIndex = {
   paper_id: string;
@@ -15,211 +12,98 @@ export type PaperIndex = {
   author?: string;
   year?: number;
   journal?: string;
-  /** group → stored category value → findings */
-  categories: Record<LayerGroup, Record<string, number>>;
-  /** group → stored category value → item ID → findings */
-  items: Record<LayerGroup, Record<string, Record<string, number>>>;
+  /** group → category key → findings */
+  categories: Record<string, Record<string, number>>;
 };
 
 export type SchemaIndex = {
   run_id: string;
-  layers: Record<LayerGroup, { category_field: string; item_field: string | null }>;
   papers: PaperIndex[];
 };
 
-/** A category chip. Most are one stored value; Variants folds some locus types together. */
-export type CategoryDef = { key: string; label: string; values: string[] };
+/** A category chip: one entry of a vocabulary. A row falls in it when any of `fields` holds `id`. */
+export type CategoryDef = { key: string; label: string; fields: string[]; id: string };
 
-/** cohort_level_no_entity has no entity, so it gets no chip. */
-export const VARIANT_CATEGORIES: CategoryDef[] = [
-  { key: "dpyd_variant", label: "DPYD variants", values: ["dpyd_variant"] },
-  {
-    key: "dpyd_haplotype_or_variant_group",
-    label: "DPYD haplotypes & groups",
-    values: ["dpyd_haplotype_or_variant_group"],
-  },
-  { key: "non_dpyd_genetic_locus", label: "Other genes", values: ["non_dpyd_genetic_locus"] },
-  {
-    key: "phenotype",
-    label: "Phenotype markers",
-    values: [
-      "enzyme_function_or_phenotype_marker",
-      "dpyd_activity_score_or_phenotype",
-      "genotype_phenotype_combined_class",
-    ],
-  },
-  {
-    key: "other",
-    label: "Other",
-    values: ["entity_type_unclear_or_unclassified", "non_genetic_covariate_or_characteristic"],
-  },
-];
+/** The run's groups as the Data table offers them, each with a category per entry of its labels. */
+export type Catalog = { name: string; title: string; categories: CategoryDef[] }[];
 
-const prettifyId = (id: string) => {
-  const text = id.replace(/_/g, " ").trim();
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
+export const catalogOf = (groups: SchemaGroup[]): Catalog =>
+  groups.map(({ name, title, labels }) => ({
+    name,
+    title,
+    categories: labels.map(({ vocabulary, id, label, fields }) => ({
+      key: encodeURIComponent(`${vocabulary}/${id}`),
+      label,
+      fields,
+      id,
+    })),
+  }));
 
-export function categoryLabel(
-  labels: RunLabels,
-  group: LayerGroup,
-  value: string,
-  curated: Map<string, string> = new Map()
-): string {
-  if (group === "Study context")
-    return curated.get(`study_design_id:${value}`) ?? demoLabel(labels, "study_design_id", value) ?? prettifyId(value);
-  if (group === "Outcomes") return demoLabel(labels, "outcome_category", value) ?? prettifyId(value);
-  if (group === "Results")
-    return demoLabel(labels, "effect_size_type", value) ?? labels.measure_labels[value] ?? prettifyId(value);
-  return prettifyId(value);
-}
-
-export function itemLabel(
-  labels: RunLabels,
-  group: LayerGroup,
-  categoryKey: string,
-  id: string,
-  curated: Map<string, string>
-): string {
-  const field = group === "Variants" ? "entity_id" : "outcome_id";
-  const known = curated.get(`${field}:${id}`);
-  if (known) {
-    // Curated DPYD labels are bare "c.…"; outside the DPYD chip, name the gene.
-    if (group === "Variants" && /^c\./.test(known) && categoryKey !== "dpyd_variant") return `DPYD ${known}`;
-    return known;
-  }
-  let shown = demoLabel(labels, field, id);
-  if (!shown) {
-    const dpyd = /^dpyd_c(-?\d\S*)$/i.exec(id);
-    if (dpyd) shown = `DPYD c.${dpyd[1].toUpperCase()}`;
-  }
-  if (shown && group === "Variants" && categoryKey === "dpyd_variant") shown = shown.replace(/^DPYD (?=c\.)/, "");
-  return shown ?? prettifyId(id);
-}
-
-export function categoriesFor(
-  labels: RunLabels,
-  group: LayerGroup,
-  papers: PaperIndex[],
-  curated: Map<string, string> = new Map()
-): CategoryDef[] {
-  if (group === "Variants") return VARIANT_CATEGORIES;
-  const totals = new Map<string, number>();
-  for (const paper of papers)
-    for (const [value, count] of Object.entries(paper.categories[group] ?? {}))
-      totals.set(value, (totals.get(value) ?? 0) + count);
-  return [...totals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([value]) => ({ key: value, label: categoryLabel(labels, group, value, curated), values: [value] }));
-}
-
-export const hasItemLayer = (group: Group) => group === "Variants" || group === "Outcomes";
+export const categoriesFor = (catalog: Catalog, group: string): CategoryDef[] =>
+  catalog.find((entry) => entry.name === group)?.categories ?? [];
 
 /* ------------------------------------------------------------- selection */
 
-/**
- * group → category key → chosen item IDs (empty set = any item in the category).
- * Paper: a multi-select of papers; each chosen paper is an item.
- */
-export type SelectionState = Partial<Record<LayerGroup, Record<string, string[]>>> & { Paper?: string[] };
+/** group → chosen category keys. Paper: the chosen paper ids. */
+export type SelectionState = Record<string, string[]>;
 
-const PAPER_CATEGORY: CategoryDef = { key: "paper", label: "Papers", values: [] };
-
-export function selectionOfTermKeys(
-  keys: string[],
-  catalog: (group: LayerGroup) => CategoryDef[],
-  paperIds: string[]
-): SelectionState {
+export function selectionOfTermKeys(keys: string[], catalog: Catalog, paperIds: string[]): SelectionState {
   const papers = new Set(paperIds);
-  const known = new Map(LAYER_GROUPS.map((group) => [group, new Set(catalog(group).map((category) => category.key))]));
   const selection: SelectionState = {};
-  const paperOrder: string[] = [];
   for (const key of keys) {
-    const [group, categoryKey, item, extra] = key.split("|");
-    if (extra !== undefined || categoryKey === undefined) continue;
-    if (group === "Paper") {
-      if (item === undefined && papers.has(categoryKey) && !paperOrder.includes(categoryKey)) paperOrder.push(categoryKey);
-    } else if (known.get(group as LayerGroup)?.has(categoryKey)) {
-      const items = ((selection[group as LayerGroup] ??= {})[categoryKey] ??= []);
-      if (item !== undefined && !items.includes(item)) items.push(item);
-    }
+    const [group, id, extra] = key.split("|");
+    if (extra !== undefined || id === undefined) continue;
+    const known = group === PAPER ? papers.has(id) : categoriesFor(catalog, group).some((category) => category.key === id);
+    if (!known) continue;
+    const chosen = (selection[group] ??= []);
+    if (!chosen.includes(id)) chosen.push(id);
   }
-  if (paperOrder.length > 0) selection.Paper = paperOrder;
   return selection;
 }
 
-/** One colored bubble: a category with no items chosen, one chosen item, or one chosen paper. */
+/** One colored bubble: a chosen category or a chosen paper. */
 export type Term = {
   key: string;
-  group: Group;
+  group: string;
   category: CategoryDef;
-  item?: string;
   label: string;
 };
 
 export function termsOf(
-  labels: RunLabels,
   selection: SelectionState,
-  catalog: (group: LayerGroup) => CategoryDef[],
-  curated: Map<string, string>,
+  catalog: Catalog,
   paperName: (paperId: string) => string = (id) => id
 ): Term[] {
-  const terms: Term[] = [];
-  const tag = labels.tag_variant;
-  for (const group of LAYER_GROUPS) {
-    const chosen = selection[group];
-    if (!chosen) continue;
-    for (const category of catalog(group)) {
-      const items = chosen[category.key];
-      if (!items) continue;
-      if (items.length === 0) {
-        terms.push({ key: `${group}|${category.key}`, group, category, label: category.label });
-      } else {
-        for (const item of items) {
-          const tagged = group === "Variants" && item === tag?.item && category.key === tag.category ? tag : undefined;
-          terms.push({
-            key: `${group}|${category.key}|${item}`,
-            group,
-            category: tagged ? { ...category, values: tagged.values } : category,
-            item,
-            label: tagged
-              ? `${itemLabel(labels, group, "tag", item, curated)} (${tagged.name})`
-              : itemLabel(labels, group, category.key, item, curated),
-          });
-        }
-      }
-    }
-  }
-  for (const paperId of selection.Paper ?? [])
-    terms.push({ key: `Paper|${paperId}`, group: "Paper", category: PAPER_CATEGORY, item: paperId, label: paperName(paperId) });
-  return terms;
+  return [
+    ...catalog.flatMap(({ name, categories }) =>
+      categories
+        .filter((category) => selection[name]?.includes(category.key))
+        .map((category) => ({ key: `${name}|${category.key}`, group: name, category, label: category.label }))
+    ),
+    ...(selection[PAPER] ?? []).map((id) => ({
+      key: `${PAPER}|${id}`,
+      group: PAPER,
+      category: { key: id, label: paperName(id), fields: [], id },
+      label: paperName(id),
+    })),
+  ];
 }
 
 export function termCount(paper: PaperIndex, term: Term): number {
-  if (term.group === "Paper") return paper.paper_id === term.item ? paper.row_count : 0;
-  const group = term.group;
-  let total = 0;
-  for (const value of term.category.values) {
-    if (term.item === undefined) total += paper.categories[group]?.[value] ?? 0;
-    else total += paper.items[group]?.[value]?.[term.item] ?? 0;
-  }
-  return total;
+  if (term.group === PAPER) return paper.paper_id === term.category.id ? paper.row_count : 0;
+  return paper.categories[term.group]?.[term.category.key] ?? 0;
 }
 
 export type Combine = "any" | "all";
 export type SortMode = "custom" | "matches" | "findings" | "az";
 
-export function rowMatcher(terms: Term[], index: SchemaIndex, combine: Combine, paperId: string) {
-  const byGroup = new Map<Group, Term[]>();
+export function rowMatcher(terms: Term[], combine: Combine, paperId: string) {
+  const byGroup = new Map<string, Term[]>();
   for (const term of terms) byGroup.set(term.group, [...(byGroup.get(term.group) ?? []), term]);
-  const hit = (row: Row, term: Term) => {
-    if (term.group === "Paper") return term.item === paperId;
-    const layer = index.layers[term.group];
-    const category = String(row.fields[layer.category_field] ?? "");
-    if (!term.category.values.includes(category)) return false;
-    if (term.item === undefined) return true;
-    return layer.item_field !== null && String(row.fields[layer.item_field] ?? "") === term.item;
-  };
+  const hit = (row: Row, term: Term) =>
+    term.group === PAPER
+      ? term.category.id === paperId
+      : term.category.fields.some((field) => [row.fields[field]].flat().includes(term.category.id));
   return (row: Row) => {
     const groups = [...byGroup.values()].map((list) => list.some((term) => hit(row, term)));
     return combine === "all" ? groups.every(Boolean) : groups.some(Boolean);
