@@ -194,7 +194,7 @@ test("the paper page lists its versions, and opens a file in the reader with the
 test("at 375 px a long file label wraps inside its version", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await answerPaper(page);
-  const name = "vanSomebody_2017_long_author_list_and_identifier_28024938.pdf";
+  const name = "smith_2021_sleep_and_memory_accepted_manuscript_supplementary_material.pdf";
   await answerFiles(page, "pub1", {
     versions: [record, preprint],
     files: [{ ...file, content: { publicationVersionId: "v1", sha256, name } }],
