@@ -1,5 +1,15 @@
 import { byPaper, screeningOf, type PaperRow } from "@/features/papers";
-import { Prop_Type, Vote_Position, type PropRecord, type VoteRecord } from "@metacensus/library-api";
+import {
+  Prop_Type,
+  RunPaper_Outcome,
+  Vote_Position,
+  type Judgment,
+  type PropRecord,
+  type ResultSummary,
+  type Run,
+  type ReviewSet,
+  type VoteRecord,
+} from "@metacensus/library-api";
 import type { Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 
@@ -87,4 +97,89 @@ export function actionItems(
     },
   ];
   return groups.filter((group) => group.items.length > 0);
+}
+
+/** Items judged of items selected for review. */
+export type Progress = { judged: number; total: number };
+
+export type PaperProgress = { paperId: string; overall: Progress; byKind: Readonly<Record<string, Progress>> };
+
+/** What the extraction and analysis-readiness cards show of the topic's latest run. */
+export type ExtractionSummary = {
+  extracted: number;
+  failed: number;
+  rows: number;
+  overall: Progress;
+  /** The item kinds the review sets hold, as the engine names them, sorted. */
+  kinds: string[];
+  /** The extracted papers, in the run's order. */
+  papers: PaperProgress[];
+  /** Papers whose selected items are all judged. */
+  papersJudged: number;
+  /** Mandatory items no member has judged. */
+  unjudgedMandatory: number;
+};
+
+const count = (progress: Progress, judged: boolean): Progress => ({
+  judged: progress.judged + (judged ? 1 : 0),
+  total: progress.total + 1,
+});
+
+const none: Progress = { judged: 0, total: 0 };
+
+/**
+ * The run's extraction progress. The items counted are each review set's selected items, the run-wide set's included
+ * (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
+ */
+export function extractionSummary(
+  run: Run,
+  results: readonly ResultSummary[],
+  reviewSets: readonly ReviewSet[],
+  judgments: readonly Judgment[]
+): ExtractionSummary {
+  const judgedKeys = new Set(judgments.map((judgment) => judgment.itemKey));
+  const perPaper = new Map<string, { overall: Progress; byKind: Record<string, Progress> }>();
+  const kinds = new Set<string>();
+  let overall = none;
+  let unjudgedMandatory = 0;
+
+  for (const set of reviewSets) {
+    for (const item of set.reviewItems) {
+      const judged = judgedKeys.has(item.key);
+      if (item.mandatory && !judged) unjudgedMandatory += 1;
+      if (!item.selected) continue;
+      kinds.add(item.kind);
+      overall = count(overall, judged);
+      if (set.paperId === "") continue;
+      const paper = perPaper.get(set.paperId) ?? { overall: none, byKind: {} };
+      paper.overall = count(paper.overall, judged);
+      paper.byKind[item.kind] = count(paper.byKind[item.kind] ?? none, judged);
+      perPaper.set(set.paperId, paper);
+    }
+  }
+
+  const papers = run.papers
+    .filter((paper) => paper.outcome === RunPaper_Outcome.Extracted)
+    .map(({ paperId }) => ({ paperId, ...(perPaper.get(paperId) ?? { overall: none, byKind: {} }) }));
+
+  return {
+    extracted: papers.length,
+    failed: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Failed).length,
+    rows: results.reduce((sum, result) => sum + result.rows, 0),
+    overall,
+    kinds: [...kinds].sort(),
+    papers,
+    papersJudged: papers.filter(({ overall }) => overall.total > 0 && overall.judged === overall.total).length,
+    unjudgedMandatory,
+  };
+}
+
+export type HeatCellTone = "none" | "open" | "started" | "most" | "done";
+
+/** A heatmap cell's colour band from its share of judged items. */
+export function heatCellTone({ judged, total }: Progress): HeatCellTone {
+  if (total === 0) return "none";
+  if (judged === total) return "done";
+  if (judged === 0) return "open";
+  return judged / total >= 0.5 ? "most" : "started";
 }

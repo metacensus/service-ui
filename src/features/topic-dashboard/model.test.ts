@@ -1,7 +1,17 @@
 import type { PaperRow } from "@/features/papers";
-import { Prop_Type, Vote_Position, type PropRecord, type VoteRecord } from "@metacensus/library-api";
+import {
+  Prop_Type,
+  RunPaper_Outcome,
+  Vote_Position,
+  type Judgment,
+  type PropRecord,
+  type ReviewItem,
+  type ReviewSet,
+  type Run,
+  type VoteRecord,
+} from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { actionItems, dashboardStatements, questionOf, voteMeters } from "./model";
+import { actionItems, dashboardStatements, extractionSummary, heatCellTone, questionOf, voteMeters } from "./model";
 
 const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropRecord => ({
   id,
@@ -98,5 +108,64 @@ describe("voteMeters", () => {
 
   it("gives no meter when no vote stands", () => {
     expect(voteMeters([])).toEqual([]);
+  });
+});
+
+describe("extractionSummary", () => {
+  const run = {
+    id: "r1",
+    topicId: "t1",
+    papers: [
+      { paperId: "p1", outcome: RunPaper_Outcome.Extracted },
+      { paperId: "p2", outcome: RunPaper_Outcome.Extracted },
+      { paperId: "p3", outcome: RunPaper_Outcome.Failed },
+    ],
+  } as Run;
+  const item = (key: string, kind: string, over: Partial<ReviewItem> = {}) =>
+    ({ key, kind, selected: true, mandatory: false, ...over }) as ReviewItem;
+  const set = (paperId: string, reviewItems: ReviewItem[]) => ({ id: `set-${paperId}`, paperId, reviewItems }) as ReviewSet;
+  const judgment = (itemKey: string, userId = "u1") => ({ id: `${userId}-${itemKey}`, itemKey, userId }) as Judgment;
+  const results = [{ rows: 3 }, { rows: 4 }] as never;
+
+  const sets = [
+    set("p1", [item("a", "alpha"), item("b", "beta", { mandatory: true })]),
+    set("p2", [item("c", "alpha", { mandatory: true }), item("d", "alpha", { selected: false, mandatory: true })]),
+    set("", [item("w", "wide")]),
+  ];
+
+  it("counts papers by outcome and sums the result rows", () => {
+    const summary = extractionSummary(run, results, [], []);
+    expect([summary.extracted, summary.failed, summary.rows]).toEqual([2, 1, 7]);
+  });
+
+  it("counts selected items judged, overall, per paper and per kind, the run-wide set included", () => {
+    const summary = extractionSummary(run, results, sets, [judgment("a"), judgment("w", "u2"), judgment("d")]);
+    expect(summary.overall).toEqual({ judged: 2, total: 4 });
+    expect(summary.kinds).toEqual(["alpha", "beta", "wide"]);
+    expect(summary.papers).toEqual([
+      { paperId: "p1", overall: { judged: 1, total: 2 }, byKind: { alpha: { judged: 1, total: 1 }, beta: { judged: 0, total: 1 } } },
+      { paperId: "p2", overall: { judged: 0, total: 1 }, byKind: { alpha: { judged: 0, total: 1 } } },
+    ]);
+    expect(summary.papersJudged).toBe(0);
+  });
+
+  it("counts a paper judged once all its selected items are", () => {
+    const summary = extractionSummary(run, results, sets, [judgment("c")]);
+    expect(summary.papersJudged).toBe(1);
+  });
+
+  it("counts mandatory items no member has judged, selected or not", () => {
+    expect(extractionSummary(run, results, sets, [judgment("b")]).unjudgedMandatory).toBe(2);
+    expect(extractionSummary(run, results, sets, ["b", "c", "d"].map((key) => judgment(key))).unjudgedMandatory).toBe(0);
+  });
+});
+
+describe("heatCellTone", () => {
+  it("bands a cell by its share judged", () => {
+    expect(heatCellTone({ judged: 0, total: 0 })).toBe("none");
+    expect(heatCellTone({ judged: 0, total: 4 })).toBe("open");
+    expect(heatCellTone({ judged: 1, total: 4 })).toBe("started");
+    expect(heatCellTone({ judged: 2, total: 4 })).toBe("most");
+    expect(heatCellTone({ judged: 4, total: 4 })).toBe("done");
   });
 });

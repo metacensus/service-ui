@@ -1,4 +1,4 @@
-import type { ExtractionSummary } from "@/features/reviewer-workspace/model/extractionSummary";
+import type { ExtractionSummary } from "../model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Extraction as ExtractionRead } from "../data/reads";
@@ -6,25 +6,19 @@ import Extraction, { ExtractionHeatmap } from "./Extraction";
 
 vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).routerLinkStub());
 
-const empty = { made: 0, total: 0 };
-const summary = {
-  kinds: ["inferred", "derived", "verbatim"],
-  paperCount: 2,
-  rowCount: 40,
-  identityColumnCount: 3,
-  papersAdjudicated: 1,
-  tasks: { made: 2, total: 5 },
-  heatmap: ["A_2001", "B_2002"].map((paperId, i) => ({
-    paperId,
-    label: paperId,
-    overall: empty,
-    byKind: {
-      inferred: empty,
-      derived: i === 0 ? { made: 2, total: 2 } : { made: 0, total: 3 },
-      verbatim: empty,
-    },
-  })),
-} as unknown as ExtractionSummary;
+const summary: ExtractionSummary = {
+  extracted: 2,
+  failed: 1,
+  rows: 40,
+  overall: { judged: 2, total: 5 },
+  kinds: ["alpha", "beta"],
+  papers: [
+    { paperId: "paper-a", overall: { judged: 2, total: 2 }, byKind: { alpha: { judged: 2, total: 2 } } },
+    { paperId: "paper-b", overall: { judged: 0, total: 3 }, byKind: { alpha: { judged: 0, total: 3 } } },
+  ],
+  papersJudged: 1,
+  unjudgedMandatory: 0,
+};
 
 const render = (state: Partial<ExtractionRead>) =>
   renderToStaticMarkup(
@@ -51,26 +45,30 @@ describe("Extraction", () => {
     expect(html).toContain("Try again");
   });
 
-  it("shows the identity columns when known and a dash when not", () => {
-    expect(render({ summary })).toContain("Identity columns");
-    expect(render({ summary: { ...summary, identityColumnCount: null } })).toMatch(/Identity columns<\/dt><dd[^>]*>—/);
+  it("gives papers extracted and failed, and the data rows", () => {
+    const html = render({ summary });
+    expect(html).toMatch(/Papers extracted<\/dt><dd[^>]*>2/);
+    expect(html).toMatch(/Papers failed<\/dt><dd[^>]*>1/);
+    expect(html).toMatch(/Data rows<\/dt><dd[^>]*>40/);
+    expect(html).not.toContain("Identity columns");
   });
 
   it("gives the run's figures and links to review and explore", () => {
     const html = render({ summary });
-    expect(html).toContain("Data rows");
     expect(html).toContain("1 of 2 papers");
+    expect(html).toContain("2 of 5 items judged");
     expect(html).toContain('href="/topics/t1/topic-review"');
     expect(html).toContain('href="/topics/t1/topic-review/data"');
   });
 });
 
 describe("ExtractionHeatmap", () => {
-  it("draws one cell per paper per task kind", () => {
+  it("draws one cell per paper per item kind", () => {
     const html = renderToStaticMarkup(<ExtractionHeatmap summary={summary} />);
-    expect(html).toContain("1 of 2 papers fully adjudicated");
-    expect(html.match(/class="h-4 /g)).toHaveLength(6);
-    expect(html).toContain('title="A_2001 · Derived: 2 of 2 review tasks decided" class="h-4 bg-emerald-600"');
-    expect(html).toContain('title="B_2002 · Derived: 0 of 3 review tasks decided" class="h-4 bg-gray-200"');
+    expect(html).toContain("1 of 2 papers fully judged");
+    expect(html.match(/class="h-4 /g)).toHaveLength(4);
+    expect(html).toContain('title="paper-a · alpha: 2 of 2 items judged" class="h-4 bg-emerald-600"');
+    expect(html).toContain('title="paper-b · alpha: 0 of 3 items judged" class="h-4 bg-gray-200"');
+    expect(html).toContain('title="paper-a · beta: nothing to review" class="h-4 bg-white"');
   });
 });
