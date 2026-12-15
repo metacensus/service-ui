@@ -16,19 +16,16 @@ import {
 } from "@metacensus/library-api";
 
 import { apiClient } from "@/lib/apiClient";
-import {
-  resultQuery,
-  resultsQuery,
-  retryUnlessRefused,
-  runsQuery,
-} from "@/features/workbench";
+import { runsQuery } from "@/features/extraction";
+import { resultQuery, resultsQuery, retryUnlessRefused } from "@/features/workbench";
+import { humanizeSchemaFieldName } from "@/features/reviewer-workspace/model/schemaView";
 import type {
   NumericStats,
   SchemaField,
+  SchemaGroup,
   SchemaSummary,
   TopValue,
 } from "@/features/reviewer-workspace/types";
-import type { SchemaDiagramGroup } from "@/features/reviewer-workspace/model/schemaDiagram";
 
 /** How many of a field's most frequent values the summary keeps. */
 export const TOP_N = 10;
@@ -36,24 +33,46 @@ export const TOP_N = 10;
 /** How many results are read at once: each is large and slow to serve. */
 export const RESULT_READS = 6;
 
-const vocabulariesQuery = (topicId: string, runId: string) =>
+/** A run's vocabularies are stored once, so every reader of them shares one read per visit. */
+export const vocabulariesQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["run-vocabularies", topicId, runId],
     queryFn: () => apiClient.unsigned.listVocabularies({ topicId, runId }),
     retry: retryUnlessRefused,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
   });
 
 export type ApiSchemaSummary = {
   /** Set once the run is read: its fields at once, their counts over the results read so far. */
   summary: SchemaSummary | undefined;
-  /** Set with `summary`: the diagram's groups, one per entity of the latest frame. */
-  groups: SchemaDiagramGroup[] | undefined;
+  /** Set with `summary`: the run's groups. */
+  groups: SchemaGroup[] | undefined;
   read: number;
   failed: number;
   total: number | undefined;
   isLoading: boolean;
   isError: boolean;
 };
+
+/** The run's groups, read from its list and vocabularies, which every reader of the run shares. */
+export function useSchemaGroups(topicId: string, runId: string | null) {
+  const enabled = runId !== null;
+  const runs = useQuery({ ...runsQuery(topicId), enabled });
+  const vocabularies = useQuery({ ...vocabulariesQuery(topicId, runId ?? ""), enabled });
+  const run = runs.data?.find((r) => r.id === runId);
+  const groups = useMemo(
+    () => run && vocabularies.data && schemaGroupsOf(run, vocabularies.data),
+    [run, vocabularies.data]
+  );
+  return {
+    run,
+    vocabularies: vocabularies.data,
+    groups,
+    isLoading: runs.isLoading || vocabularies.isLoading,
+    isError: runs.isError || vocabularies.isError || (runs.isSuccess && run === undefined),
+  };
+}
 
 /**
  * The run's schema summary, read from the API: the latest frame's fields as
@@ -62,12 +81,9 @@ export type ApiSchemaSummary = {
  */
 export function useApiSchemaSummary(topicId: string, runId: string | null): ApiSchemaSummary {
   const queryClient = useQueryClient();
-  const enabled = runId !== null;
   const id = runId ?? "";
-  const runs = useQuery({ ...runsQuery(topicId), enabled });
-  const vocabularies = useQuery({ ...vocabulariesQuery(topicId, id), enabled });
-  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled });
-  const run = runs.data?.find((r) => r.id === runId);
+  const { run, vocabularies, groups, ...read } = useSchemaGroups(topicId, runId);
+  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled: runId !== null });
 
   const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
   const open = openReads(
@@ -82,12 +98,8 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   });
 
   const summary = useMemo(
-    () => run && vocabularies.data && schemaSummaryOf(run, loaded, vocabularies.data),
-    [run, loaded, vocabularies.data]
-  );
-  const groups = useMemo(
-    () => run && vocabularies.data && diagramGroupsOf(run, vocabularies.data),
-    [run, vocabularies.data]
+    () => run && vocabularies && schemaSummaryOf(run, loaded, vocabularies),
+    [run, loaded, vocabularies]
   );
   return {
     summary,
@@ -95,9 +107,8 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
     read: loaded.length,
     failed,
     total: summaries.data?.length,
-    isLoading: runs.isLoading || vocabularies.isLoading,
-    isError:
-      runs.isError || vocabularies.isError || summaries.isError || (runs.isSuccess && run === undefined),
+    isLoading: read.isLoading,
+    isError: read.isError || summaries.isError,
   };
 }
 
@@ -134,29 +145,40 @@ function fieldNames(entities: RunFrame["entities"]): Map<string, string> {
 }
 
 /**
- * The diagram's groups: each entity of the run's latest frame, in the frame's
- * order, with its fields by their summary names and the entries of each
- * vocabulary they hold, once per vocabulary.
+ * The run's groups: each entity of the latest frame, titled, after its parent
+ * and at its depth, siblings in the frame's order, with its fields by their
+ * summary names and the entries of each vocabulary they hold, once per
+ * vocabulary, each with the fields of the entity that hold it.
  */
-export function diagramGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaDiagramGroup[] {
+export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGroup[] {
   const entities = run.frames.at(-1)?.entities ?? [];
   const names = fieldNames(entities);
+  const present = new Set(entities.map((entity) => entity.name));
   const served = new Map(vocabularies.map((vocabulary) => [vocabulary.name, vocabulary]));
-  return entities.map((entity) => {
+  const groupOf = (entity: RunFrame["entities"][number], depth: number): SchemaGroup[] => {
     const held = [...new Set(entity.fields.map((field) => field.vocabulary).filter(Boolean))];
-    return {
-      name: entity.name,
-      fields: entity.fields.map((field) => names.get(cellKey(entity.name, field.name))!),
-      vocabularies: held,
-      labels: held.flatMap((name) =>
-        (served.get(name)?.entries ?? []).map((entry) => ({
-          vocabulary: name,
-          id: entry.id,
-          label: entry.label,
-        }))
-      ),
-    };
-  });
+    return [
+      {
+        name: entity.name,
+        title: humanizeSchemaFieldName(entity.name),
+        depth,
+        fields: entity.fields.map((field) => names.get(cellKey(entity.name, field.name))!),
+        vocabularies: held,
+        labels: held.flatMap((name) =>
+          (served.get(name)?.entries ?? []).map((entry) => ({
+            vocabulary: name,
+            id: entry.id,
+            label: entry.label,
+            fields: entity.fields.filter((field) => field.vocabulary === name).map((field) => field.name),
+          }))
+        ),
+      },
+      ...entities
+        .filter((child) => child.parent === entity.name)
+        .flatMap((child) => groupOf(child, depth + 1)),
+    ];
+  };
+  return entities.filter((entity) => !present.has(entity.parent)).flatMap((entity) => groupOf(entity, 0));
 }
 
 type Tally = {

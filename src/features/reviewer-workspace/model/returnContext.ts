@@ -5,19 +5,20 @@ import {
   type DataWorkspaceSelectedValue,
   type DataWorkspaceStatusFilter,
 } from "./dataWorkspace";
-import { GROUPS, type Combine, type Group, type SortMode } from "./schemaSelect";
+import type { Combine, SortMode } from "./schemaSelect";
 
 /** Review return context, carried in the URL (`?from=chat|table` + Table params) so a shared or
  * reloaded link keeps its origin. */
 
 export type TableState = {
-  /** Selected term keys (`Group|category`, `Group|category|item`, `Paper|paperId`), in color-slot order. */
+  /** Selected term keys (`group|category`, `Paper|paperId`), in color-slot order. */
   terms: string[];
   /** Open paper ids, in open order. */
   open: string[];
   /** The scoped paper id when scope is "One paper"; empty = All papers. */
   scope: string;
-  group: Group;
+  /** An entity name or `Paper`; empty until a group is chosen. */
+  group: string;
   combine: Combine;
   sort: SortMode;
   view: "selection" | "whole";
@@ -87,7 +88,7 @@ export function parseTableState(search?: SearchLike): TableState {
     terms: splitListParam(get("terms")),
     open: splitListParam(get("open")),
     scope: get("scope"),
-    group: (GROUPS as readonly string[]).includes(group) ? (group as Group) : "Variants",
+    group,
     combine: combine === "all" ? "all" : "any",
     sort: sort === "matches" || sort === "findings" || sort === "az" ? sort : "custom",
     view: view === "whole" ? "whole" : "selection",
@@ -108,7 +109,7 @@ export function tableStateParams(table: TableState): Record<string, string> {
   if (table.terms.length > 0) params.terms = table.terms.join(",");
   if (table.open.length > 0) params.open = table.open.join(",");
   if (table.scope) params.scope = table.scope;
-  if (table.group !== "Variants") params.group = table.group;
+  if (table.group) params.group = table.group;
   if (table.combine === "all") params.combine = "all";
   if (table.sort !== "custom") params.sort = table.sort;
   if (table.view === "whole") params.view = "whole";

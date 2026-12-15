@@ -3,11 +3,9 @@ import {
   buildDiagramSections,
   buildFieldStatsView,
   formatFillRate,
-  OTHER_FIELDS,
-  withOtherFields,
-  type SchemaDiagramGroup,
   type SchemaDiagramNode,
 } from "./schemaDiagram";
+import type { SchemaGroup } from "../types";
 import type {
   SchemaExplorerModel,
   SchemaFieldView,
@@ -35,13 +33,15 @@ const modelWith = (names: string[]) =>
 const fieldNames = (nodes: SchemaDiagramNode[]) =>
   nodes.flatMap((n) => (n.kind === "field" ? [n.view.name] : []));
 
-const batch: SchemaDiagramGroup = {
+const batch: SchemaGroup = {
   name: "batch",
+  title: "Batch",
+  depth: 0,
   fields: ["material", "family"],
   vocabularies: ["batch.material"],
   labels: [
-    { vocabulary: "batch.material", id: "clay", label: "Clay" },
-    { vocabulary: "batch.material", id: "glass", label: "Glass" },
+    { vocabulary: "batch.material", id: "clay", label: "Clay", fields: ["material"] },
+    { vocabulary: "batch.material", id: "glass", label: "Glass", fields: ["material"] },
   ],
 };
 
@@ -50,8 +50,8 @@ describe("diagram sections", () => {
     const sections = buildDiagramSections(modelWith(["material", "family"]), batch);
     expect(sections.map((s) => s.title)).toEqual(["Standardized labels", "Schema fields"]);
     expect(sections[0].nodes).toEqual([
-      { kind: "label", key: "batch.material:clay", vocabulary: "batch.material", id: "clay", label: "Clay" },
-      { kind: "label", key: "batch.material:glass", vocabulary: "batch.material", id: "glass", label: "Glass" },
+      { kind: "label", key: "batch.material:clay", vocabulary: "batch.material", id: "clay", label: "Clay", fields: ["material"] },
+      { kind: "label", key: "batch.material:glass", vocabulary: "batch.material", id: "glass", label: "Glass", fields: ["material"] },
     ]);
     expect(fieldNames(sections[1].nodes)).toEqual(["material", "family"]);
   });
@@ -62,7 +62,7 @@ describe("diagram sections", () => {
       vocabularies: ["batch.material", "batch.grade", "batch.additive"],
       labels: [
         ...batch.labels,
-        { vocabulary: "batch.grade", id: "low", label: "Low" },
+        { vocabulary: "batch.grade", id: "low", label: "Low", fields: ["grade"] },
       ],
     };
     const sections = buildDiagramSections(modelWith([]), group);
@@ -74,13 +74,8 @@ describe("diagram sections", () => {
     expect(sections[0].nodes).toHaveLength(3);
   });
 
-  it("skips fields absent from the summary", () => {
-    const sections = buildDiagramSections(modelWith(["family"]), batch);
-    expect(fieldNames(sections[1].nodes)).toEqual(["family"]);
-  });
-
   it("names every vocabulary the group's fields hold, each with no entries when the run serves none", () => {
-    const sections = buildDiagramSections(modelWith(["material"]), {
+    const sections = buildDiagramSections(modelWith(["material", "family"]), {
       ...batch,
       vocabularies: ["batch.material", "batch.grade"],
       labels: [],
@@ -93,31 +88,13 @@ describe("diagram sections", () => {
   });
 
   it("claims nothing for a group whose fields name no vocabulary", () => {
-    const group = { name: "trial", fields: ["phase"], vocabularies: [], labels: [] };
+    const group = { ...batch, name: "trial", fields: ["phase"], vocabularies: [], labels: [] };
     expect(buildDiagramSections(modelWith(["phase"]), group).map((s) => s.title)).toEqual(["Schema fields"]);
   });
 
   it("leaves out a section with no nodes", () => {
-    const group = { name: "trial", fields: ["phase"], vocabularies: [], labels: [] };
+    const group = { ...batch, name: "trial", fields: [], vocabularies: [], labels: [] };
     expect(buildDiagramSections(modelWith([]), group)).toEqual([]);
-  });
-});
-
-describe("other schema fields", () => {
-  it("gathers the summary's fields no group of the run holds", () => {
-    const groups = withOtherFields([batch], modelWith(["material", "note"]));
-    expect(groups.map((g) => g.name)).toEqual(["batch", OTHER_FIELDS]);
-    expect(groups[1].fields).toEqual(["note"]);
-  });
-
-  it("adds nothing when every field has a group", () => {
-    expect(withOtherFields([batch], modelWith(["material"]))).toEqual([batch]);
-  });
-
-  it("holds every field when the run has no groups", () => {
-    expect(withOtherFields([], modelWith(["note"]))).toEqual([
-      { name: OTHER_FIELDS, fields: ["note"], vocabularies: [], labels: [] },
-    ]);
   });
 });
 

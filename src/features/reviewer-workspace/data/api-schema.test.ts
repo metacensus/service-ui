@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/apiClient", () => ({ apiClient: {}, is4xx: () => false }));
 
-import { diagramGroupsOf, openReads, RESULT_READS, schemaSummaryOf, TOP_N } from "./api-schema";
+import { openReads, RESULT_READS, schemaGroupsOf, schemaSummaryOf, TOP_N } from "./api-schema";
 
 const field = (name: string, over: Partial<RunFrame_Field> = {}): RunFrame_Field => ({
   name,
@@ -191,26 +191,69 @@ describe("schemaSummaryOf", () => {
   });
 });
 
-describe("diagramGroupsOf", () => {
-  it("makes a group of each entity of the latest frame, its fields by summary name, and its vocabularies' entries", () => {
-    expect(diagramGroupsOf(run, vocabularies)).toEqual([
+describe("schemaGroupsOf", () => {
+  it("makes a group of each entity of the latest frame, titled, its fields by summary name, and its vocabularies' entries with the fields holding them", () => {
+    expect(schemaGroupsOf(run, vocabularies)).toEqual([
       {
         name: "arm",
+        title: "Arm",
+        depth: 0,
         fields: ["arm.label", "colour", "size"],
         vocabularies: ["arm.colour"],
-        labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red" }],
+        labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red", fields: ["colour"] }],
       },
-      { name: "dose", fields: ["dose.label", "amount"], vocabularies: [], labels: [] },
+      { name: "dose", title: "Dose", depth: 1, fields: ["dose.label", "amount"], vocabularies: [], labels: [] },
     ]);
   });
 
   it("names a vocabulary the run does not serve, with no entries", () => {
-    const [arm] = diagramGroupsOf(run, []);
+    const [arm] = schemaGroupsOf(run, []);
     expect(arm).toMatchObject({ vocabularies: ["arm.colour"], labels: [] });
   });
 
   it("has no groups for a run without frames", () => {
-    expect(diagramGroupsOf({ ...run, frames: [] }, vocabularies)).toEqual([]);
+    expect(schemaGroupsOf({ ...run, frames: [] }, vocabularies)).toEqual([]);
+  });
+
+  type Entity = Run["frames"][number]["entities"][number];
+  const entity = (name: string, parent: string): Entity => ({ name, parent, key: [], fields: [] });
+  const framed = (...entities: Entity[]): Run => ({
+    ...run,
+    frames: [{ version: "s", sha256: "", entities }],
+  });
+
+  it("follows each parent with its descendants, siblings in the frame's order", () => {
+    const groups = schemaGroupsOf(
+      framed(entity("study_arm", ""), entity("outcome", "dose"), entity("dose", "study_arm"), entity("site", ""), entity("visit", "study_arm")),
+      []
+    );
+    expect(groups.map((g) => [g.name, g.title, g.depth])).toEqual([
+      ["study_arm", "Study Arm", 0],
+      ["dose", "Dose", 1],
+      ["outcome", "Outcome", 2],
+      ["visit", "Visit", 1],
+      ["site", "Site", 0],
+    ]);
+  });
+
+  it("makes a root of an entity whose parent is not in the frame", () => {
+    const groups = schemaGroupsOf(framed(entity("dose", "gone"), entity("note", "dose")), []);
+    expect(groups.map((g) => [g.name, g.depth])).toEqual([
+      ["dose", 0],
+      ["note", 1],
+    ]);
+  });
+
+  it("lists the fields of an entity that hold a vocabulary, by the names a row gives them", () => {
+    const held = framed({
+      name: "arm",
+      parent: "",
+      key: [],
+      fields: [field("colour", { vocabulary: "arm.colour" }), field("tint", { vocabulary: "arm.colour" }), field("size")],
+    });
+    expect(schemaGroupsOf(held, vocabularies)[0].labels).toEqual([
+      { vocabulary: "arm.colour", id: "c1", label: "Red", fields: ["colour", "tint"] },
+    ]);
   });
 });
 
