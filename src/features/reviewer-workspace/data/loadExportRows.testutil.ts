@@ -38,9 +38,6 @@ export async function demoJson<T>(path: string): Promise<T> {
 export const exportJson = <T>(file: string) =>
   demoJson<T>(`/reviewer-snapshots/dpyd/${encodeURIComponent(EXPORT_RUN)}/${file}`);
 
-/** The Data table's index the reviewer-seed step derives from the export. */
-export const schemaIndexUrl = (runId: string) => `/reviewer-snapshots/index/${encodeURIComponent(runId)}/schema-index.json`;
-
 type EvidenceStore = { sources: unknown[]; reasoning: unknown[]; derivation: unknown[] };
 
 const at = (entries: unknown[], ref: unknown, where: string) => {
