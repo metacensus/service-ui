@@ -5,9 +5,11 @@ import {
   Vote_Position,
   type Judgment,
   type PropRecord,
+  type ResultSummary,
   type ReviewItem,
   type ReviewSet,
   type Run,
+  type RunPaper,
   type VoteRecord,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
@@ -112,20 +114,34 @@ describe("voteMeters", () => {
 });
 
 describe("extractionSummary", () => {
-  const run = {
+  const runPaper = (paperId: string, outcome: RunPaper_Outcome): RunPaper => ({
+    paperId,
+    publicationFileId: "",
+    inputSha256: "",
+    outcome,
+    reason: "",
+    pins: [],
+  });
+  const run: Run = {
     id: "r1",
     topicId: "t1",
+    userId: "u1",
+    name: "run",
+    roles: [],
+    pins: [],
+    frames: [],
     papers: [
-      { paperId: "p1", outcome: RunPaper_Outcome.Extracted },
-      { paperId: "p2", outcome: RunPaper_Outcome.Extracted },
-      { paperId: "p3", outcome: RunPaper_Outcome.Failed },
+      runPaper("p1", RunPaper_Outcome.Extracted),
+      runPaper("p2", RunPaper_Outcome.Extracted),
+      runPaper("p3", RunPaper_Outcome.Failed),
     ],
-  } as Run;
+  };
   const item = (key: string, kind: string, over: Partial<ReviewItem> = {}) =>
     ({ key, kind, selected: true, mandatory: false, ...over }) as ReviewItem;
   const set = (paperId: string, reviewItems: ReviewItem[]) => ({ id: `set-${paperId}`, paperId, reviewItems }) as ReviewSet;
   const judgment = (itemKey: string, userId = "u1") => ({ id: `${userId}-${itemKey}`, itemKey, userId }) as Judgment;
-  const results = [{ rows: 3 }, { rows: 4 }] as never;
+  const summaryOf = (id: string, rows: number): ResultSummary => ({ id, paperId: "p1", schemaVersion: "v1", rows });
+  const results = [summaryOf("res1", 3), summaryOf("res2", 4)];
 
   const sets = [
     set("p1", [item("a", "alpha"), item("b", "beta", { mandatory: true })]),
@@ -142,6 +158,11 @@ describe("extractionSummary", () => {
     const summary = extractionSummary(run, results, sets, [judgment("a"), judgment("w", "u2"), judgment("d")]);
     expect(summary.overall).toEqual({ judged: 2, total: 4 });
     expect(summary.kinds).toEqual(["alpha", "beta", "wide"]);
+    expect(summary.byKind).toEqual({
+      alpha: { judged: 1, total: 2 },
+      beta: { judged: 0, total: 1 },
+      wide: { judged: 1, total: 1 },
+    });
     expect(summary.papers).toEqual([
       { paperId: "p1", overall: { judged: 1, total: 2 }, byKind: { alpha: { judged: 1, total: 1 }, beta: { judged: 0, total: 1 } } },
       { paperId: "p2", overall: { judged: 0, total: 1 }, byKind: { alpha: { judged: 0, total: 1 } } },
@@ -152,6 +173,11 @@ describe("extractionSummary", () => {
   it("counts a paper judged once all its selected items are", () => {
     const summary = extractionSummary(run, results, sets, [judgment("c")]);
     expect(summary.papersJudged).toBe(1);
+  });
+
+  it("counts an extracted paper with no selected items as judged", () => {
+    const summary = extractionSummary(run, results, [set("p1", [item("a", "alpha", { selected: false })])], []);
+    expect(summary.papersJudged).toBe(2);
   });
 
   it("counts mandatory items no member has judged, selected or not", () => {

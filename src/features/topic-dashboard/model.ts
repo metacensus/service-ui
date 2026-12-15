@@ -110,11 +110,13 @@ export type ExtractionSummary = {
   failed: number;
   rows: number;
   overall: Progress;
-  /** The item kinds the review sets hold, as the engine names them, sorted. */
+  /** Progress per item kind, as the engine names them, over every selected item, the run-wide set's included. */
+  byKind: Readonly<Record<string, Progress>>;
+  /** The kinds in `byKind`, sorted. */
   kinds: string[];
   /** The extracted papers, in the run's order. */
   papers: PaperProgress[];
-  /** Papers whose selected items are all judged. */
+  /** Papers whose selected items are all judged; one with none selected has nothing to review. */
   papersJudged: number;
   /** Mandatory items no member has judged. */
   unjudgedMandatory: number;
@@ -139,7 +141,7 @@ export function extractionSummary(
 ): ExtractionSummary {
   const judgedKeys = new Set(judgments.map((judgment) => judgment.itemKey));
   const perPaper = new Map<string, { overall: Progress; byKind: Record<string, Progress> }>();
-  const kinds = new Set<string>();
+  const byKind: Record<string, Progress> = {};
   let overall = none;
   let unjudgedMandatory = 0;
 
@@ -148,8 +150,8 @@ export function extractionSummary(
       const judged = judgedKeys.has(item.key);
       if (item.mandatory && !judged) unjudgedMandatory += 1;
       if (!item.selected) continue;
-      kinds.add(item.kind);
       overall = count(overall, judged);
+      byKind[item.kind] = count(byKind[item.kind] ?? none, judged);
       if (set.paperId === "") continue;
       const paper = perPaper.get(set.paperId) ?? { overall: none, byKind: {} };
       paper.overall = count(paper.overall, judged);
@@ -167,9 +169,10 @@ export function extractionSummary(
     failed: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Failed).length,
     rows: results.reduce((sum, result) => sum + result.rows, 0),
     overall,
-    kinds: [...kinds].sort(),
+    byKind,
+    kinds: Object.keys(byKind).sort(),
     papers,
-    papersJudged: papers.filter(({ overall }) => overall.total > 0 && overall.judged === overall.total).length,
+    papersJudged: papers.filter(({ overall }) => overall.judged === overall.total).length,
     unjudgedMandatory,
   };
 }

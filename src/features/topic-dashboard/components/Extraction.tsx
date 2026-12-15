@@ -34,12 +34,12 @@ export const ExtractionHeatmap = ({ summary }: { summary: ExtractionSummary }) =
       role="img"
       aria-label={`Review progress: ${summary.papersJudged} of ${summary.extracted} papers fully judged`}
       className="grid gap-y-1"
-      style={{ gridTemplateColumns: "4.5rem 1fr" }}
+      style={{ gridTemplateColumns: "7rem 1fr" }}
     >
       {summary.kinds.map((kind) => (
         <div key={kind} className="contents">
           <span className="self-center text-[11px] font-semibold text-muted-foreground">
-            {kind}
+            {kind} {summary.byKind[kind]?.judged}/{summary.byKind[kind]?.total}
           </span>
           <div
             className="grid gap-px rounded-sm bg-gray-100 p-px"
@@ -70,11 +70,11 @@ export const ExtractionHeatmap = ({ summary }: { summary: ExtractionSummary }) =
   </div>
 );
 
-const body = ({ runId, summary, isPending, isError, refetch }: ExtractionRead) => {
-  if (!runId) return <EmptyState>No extraction yet. Once the papers are extracted, their progress appears here.</EmptyState>;
+const body = ({ hasRun, summary, isPending, isError, refetch }: ExtractionRead) => {
   if (isPending) return <LoadingState label="Loading the extraction" />;
-  if (isError || !summary)
+  if (isError || (hasRun && !summary))
     return <ErrorState onRetry={() => void refetch()}>Could not load the extraction for this topic.</ErrorState>;
+  if (!summary) return <EmptyState>No extraction yet. Once the papers are extracted, their progress appears here.</EmptyState>;
   return (
     <div className="flex flex-col gap-5">
       <DescriptionList
@@ -110,7 +110,7 @@ const Extraction = ({ topicId, extraction }: { topicId: string; extraction: Extr
       title="Paper extraction"
       level={2}
       actions={
-        extraction.runId && (
+        extraction.hasRun && (
           <>
             <Button variant="secondary" href={review.href} {...review.linkProps}>
               Review
