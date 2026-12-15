@@ -1,4 +1,4 @@
-// Schema-first selection over the per-paper counts in schema-index.json: group → category.
+// Schema-first selection over the run's entity groups and the per-paper counts the API serves: group → category.
 
 import type { Row, SchemaGroup } from "@/features/reviewer-workspace/types";
 

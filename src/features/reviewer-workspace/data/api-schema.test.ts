@@ -244,6 +244,20 @@ describe("schemaGroupsOf", () => {
     ]);
   });
 
+  it("makes a root of each entity in a parent cycle, once, in the frame's order", () => {
+    const groups = schemaGroupsOf(
+      framed(entity("self", "self"), entity("a", "b"), entity("b", "a"), entity("tail", "b"), entity("top", "")),
+      []
+    );
+    expect(groups.map((g) => [g.name, g.depth])).toEqual([
+      ["top", 0],
+      ["self", 0],
+      ["a", 0],
+      ["b", 1],
+      ["tail", 2],
+    ]);
+  });
+
   it("lists the fields of an entity that hold a vocabulary, by the names a row gives them", () => {
     const held = framed({
       name: "arm",

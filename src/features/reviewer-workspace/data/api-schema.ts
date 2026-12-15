@@ -146,16 +146,19 @@ function fieldNames(entities: RunFrame["entities"]): Map<string, string> {
 
 /**
  * The run's groups: each entity of the latest frame, titled, after its parent
- * and at its depth, siblings in the frame's order, with its fields by their
- * summary names and the entries of each vocabulary they hold, once per
- * vocabulary, each with the fields of the entity that hold it.
+ * and at its depth, siblings in the frame's order, an entity in a parent cycle
+ * a root, with its fields by their summary names and the entries of each
+ * vocabulary they hold, once per vocabulary, each with the fields of the
+ * entity that hold it.
  */
 export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGroup[] {
   const entities = run.frames.at(-1)?.entities ?? [];
   const names = fieldNames(entities);
   const present = new Set(entities.map((entity) => entity.name));
   const served = new Map(vocabularies.map((vocabulary) => [vocabulary.name, vocabulary]));
+  const visited = new Set<string>();
   const groupOf = (entity: RunFrame["entities"][number], depth: number): SchemaGroup[] => {
+    visited.add(entity.name);
     const held = [...new Set(entity.fields.map((field) => field.vocabulary).filter(Boolean))];
     return [
       {
@@ -174,11 +177,13 @@ export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGrou
         ),
       },
       ...entities
-        .filter((child) => child.parent === entity.name)
+        .filter((child) => child.parent === entity.name && !visited.has(child.name))
         .flatMap((child) => groupOf(child, depth + 1)),
     ];
   };
-  return entities.filter((entity) => !present.has(entity.parent)).flatMap((entity) => groupOf(entity, 0));
+  const roots = entities.filter((entity) => !present.has(entity.parent));
+  // An entity in a parent cycle is reached from no root, so it becomes one.
+  return [...roots, ...entities].flatMap((entity) => (visited.has(entity.name) ? [] : groupOf(entity, 0)));
 }
 
 type Tally = {

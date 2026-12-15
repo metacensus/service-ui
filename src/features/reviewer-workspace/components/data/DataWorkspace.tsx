@@ -83,7 +83,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   // removed term closes up.
   const termsSeeded = useRef(false);
   useEffect(() => {
-    if (!index || schema.isLoading || !seed || termsSeeded.current) return;
+    if (!index || schema.isLoading || schema.isError || !seed || termsSeeded.current) return;
     termsSeeded.current = true;
     colors.current = new Map(seed.terms.map((key, slot) => [key, slot]));
     const paperIds = index.papers.map((paper) => paper.paper_id);
@@ -103,7 +103,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps — one-shot seed application.
-  }, [index, schema.isLoading]);
+  }, [index, schema.isLoading, schema.isError]);
 
   const [focus, setFocus] = useState<PaperTreeState | null>(() =>
     seed?.paper
@@ -155,7 +155,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
 
   const lastMirrored = useRef("");
   useEffect(() => {
-    if (!onTableStateChange || !index) return;
+    if (!onTableStateChange || !index || schema.isLoading || schema.isError) return;
     const slotOf = (key: string) => colors.current.get(key) ?? Number.MAX_SAFE_INTEGER;
     const snapshot: TableState = {
       terms: [...terms]
@@ -177,9 +177,9 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     if (lastMirrored.current === key) return;
     lastMirrored.current = key;
     onTableStateChange(snapshot);
-  }, [onTableStateChange, index, state, focus, terms]);
+  }, [onTableStateChange, index, schema.isLoading, schema.isError, state, focus, terms]);
 
-  const runDataError = manifestQuery.isError;
+  const runDataError = manifestQuery.isError || schema.isError;
   const indexPending = indexQuery.isPending || runLabelsQuery.isPending || schema.isLoading;
 
   return (

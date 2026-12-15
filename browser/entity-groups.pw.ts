@@ -107,4 +107,15 @@ test.describe("Data", () => {
     await expect(page.getByText("A synthetic paper", { exact: true }).first()).toBeVisible();
     expect(reads).toEqual({ runs: 1, vocabularies: 1 });
   });
+
+  test.describe("when the vocabularies are not served", () => {
+    test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, "/metacensus/demo/review-seed/r1.json", `${api}/topic/t1/run/r1/vocabulary`] });
+
+    test("says no data is available", async ({ page }) => {
+      await serve(page);
+      await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill({ status: 500, body: "boom" }));
+      await page.goto("/topics/t1/topic-review/data?mode=table&terms=Paper%7Cp1&group=dose");
+      await expect(page.getByText("No extracted data is available for this topic yet.")).toBeVisible({ timeout: 15_000 });
+    });
+  });
 });
