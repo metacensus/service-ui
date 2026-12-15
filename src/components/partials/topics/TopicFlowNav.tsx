@@ -40,9 +40,17 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
     const bar = nav.current;
     const current = bar?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!bar || !current) return;
-    const c = current.getBoundingClientRect();
-    const b = bar.getBoundingClientRect();
-    bar.scrollLeft += c.left < b.left ? c.left - b.left : Math.max(c.right - b.right, 0);
+    const reveal = () => {
+      const c = current.getBoundingClientRect();
+      const b = bar.getBoundingClientRect();
+      if (c.left < b.left) bar.scrollLeft += Math.floor(c.left - b.left);
+      else if (c.right > b.right) bar.scrollLeft += Math.ceil(c.right - b.right);
+    };
+    // A font swap can widen an earlier link and move the active one without resizing it.
+    const observer = new ResizeObserver(reveal);
+    observer.observe(bar);
+    bar.querySelectorAll("a").forEach((link) => observer.observe(link));
+    return () => observer.disconnect();
   }, [pathname]);
 
   return (
@@ -61,11 +69,12 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
       >
         Dashboard
       </Link>
+      {/* The final pixel lets the bar scroll past a fractional last edge. */}
       <ol className="flex min-w-[320px] flex-1 items-stretch gap-px">
         {stages.map((stage, index) => {
           const state = stageState(index, active);
           return (
-            <li key={stage.href} className="flex flex-1">
+            <li key={stage.href} className="flex flex-1 last:pr-px">
               <Link
                 href={stage.href}
                 aria-current={state === "current" ? "page" : undefined}

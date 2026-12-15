@@ -14,11 +14,22 @@ test("on a phone the step bar keeps one row, scrolls sideways and shows the curr
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) })
   );
   await page.route(`**${api}/topic/t1/protocol`, (route) => route.fulfill({ status: 404, body: "" }));
-  await page.goto("/topics/t1/topic-consensus-statements");
+  // Let the bar lay out in the fallback font before Inter arrives.
+  let releaseFonts!: () => void;
+  const fonts = new Promise<void>((resolve) => { releaseFonts = resolve; });
+  await page.route("**/*.woff2", async (route) => {
+    await fonts;
+    await route.continue();
+  });
+  await page.goto("/topics/t1/topic-consensus-statements", { waitUntil: "domcontentloaded" });
   const bar = page.getByRole("navigation", { name: "Topic stages" });
   const dashboard = bar.getByRole("link", { name: "Dashboard" });
   const current = bar.getByRole("link", { name: "Statements" });
   await expect(current).toHaveAttribute("aria-current", "page");
+
+  await expect(current).toBeInViewport({ ratio: 1 });
+  releaseFonts();
+  await page.evaluate(() => document.fonts.ready);
 
   const [dash, cur] = [await dashboard.boundingBox(), await current.boundingBox()];
   expect(cur!.y).toBe(dash!.y);
@@ -26,6 +37,10 @@ test("on a phone the step bar keeps one row, scrolls sideways and shows the curr
   await expect(current).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect((await axe(page).analyze()).violations).toEqual([]);
+
+  // Only the preceding link grows. The current link moves without resizing.
+  await dashboard.evaluate((link) => { link.style.minWidth = "160px"; });
+  await expect(current).toBeInViewport({ ratio: 1 });
 
   // A DOM click, which, unlike Playwright's, scrolls nothing into view itself.
   await dashboard.evaluate((link: HTMLElement) => link.click());
