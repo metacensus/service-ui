@@ -118,5 +118,11 @@ test.describe("a failed vocabulary read", () => {
     await expect(page.getByText("no entries")).toHaveCount(0);
     await expect(page.locator('button[data-field="material_id"]')).toBeVisible();
     await expect(page.locator("button[data-label]")).toHaveCount(0);
+
+    // Counts stay keyed by label id: clay is one value however it was printed.
+    await page.locator('button[data-field="material_id"]').click();
+    const stats = page.getByTestId("schema-field-stats");
+    await expect(stats.getByRole("listitem")).toHaveText(["clay4", "glass1", "mud1", "slurry1"]);
+    await expect(stats.getByText("Distinct values").locator("..").locator("dd")).toHaveText("4");
   });
 });

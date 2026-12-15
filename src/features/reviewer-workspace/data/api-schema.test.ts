@@ -163,6 +163,19 @@ describe("schemaSummaryOf", () => {
     expect(size.numeric).toEqual({ min: 4, max: 10, count_non_null: 2 });
   });
 
+  it("counts a term by its id when the vocabularies could not be read, as printed when pending", () => {
+    const rows = [
+      { entity: "arm", key: "a1", parentKey: "", cells: [cell("colour", term("c1", "red"), term("c1", "Red"), term("", "Blue"))] },
+    ];
+    expect(byName(schemaSummaryOf(run, [result("p1", rows)], [], true)).colour).toMatchObject({
+      distinct_values: 2,
+      top_values: [
+        { value: "c1", count: 2 },
+        { value: "Blue", count: 1 },
+      ],
+    });
+  });
+
   it("shows a term by its entry's label, or as printed when pending", () => {
     expect(byName(schemaSummaryOf(run, results, vocabularies)).colour.top_values).toEqual([
       { value: "Red", count: 2 },
@@ -320,6 +333,25 @@ describe("reportedFormsOf", () => {
     ]);
     expect(forms.get("arm.colour:c9")).toEqual([{ printed: "rose", cells: 1, paperIds: ["p1"] }]);
     expect(forms.has("arm.colour:c0")).toBe(false);
+  });
+
+  it("follows a replacedBy chain to its end, and stops at a cycle", () => {
+    const retired = (oldId: string, replacedBy: string) => ({
+      oldId,
+      reason: "duplicate",
+      version: "v001",
+      replacedBy,
+      consider: [],
+      targetField: "",
+      migrationRule: "",
+    });
+    const chained = [{ ...colours[0], retired: [retired("c0", "cx"), retired("cx", "c1"), retired("d0", "d1"), retired("d1", "d0")] }];
+    const forms = reportedFormsOf([armOf("p1", term("c0", "scarlet"), term("cx", "rose"), term("d0", "a"))], chained);
+    expect(forms.get("arm.colour:c1")).toEqual([
+      { printed: "rose", cells: 1, paperIds: ["p1"] },
+      { printed: "scarlet", cells: 1, paperIds: ["p1"] },
+    ]);
+    expect(forms.get("arm.colour:d1")).toEqual([{ printed: "a", cells: 1, paperIds: ["p1"] }]);
   });
 
   it("leaves out missing values, other kinds and a pending request, which has no id", () => {

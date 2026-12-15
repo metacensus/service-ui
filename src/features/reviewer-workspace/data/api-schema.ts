@@ -116,8 +116,8 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   });
 
   const summary = useMemo(
-    () => run && vocabularies && schemaSummaryOf(run, loaded, vocabularies),
-    [run, loaded, vocabularies]
+    () => run && vocabularies && schemaSummaryOf(run, loaded, vocabularies, vocabulariesFailed),
+    [run, loaded, vocabularies, vocabulariesFailed]
   );
   const forms = useMemo(() => vocabularies && reportedFormsOf(loaded, vocabularies), [loaded, vocabularies]);
   return {
@@ -211,9 +211,10 @@ export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGrou
  * Each label's reported forms, by `labelKey`: the distinct `printed` spellings
  * of the Term values that name it, most cells first, then by spelling, and a
  * value with no printed label last, as one form with an empty `printed`.
- * A retired id folds onto the entry that replaces it, or stays under its own
- * id where none does; a pending request, which has no id, and a missing value
- * name no label.
+ * A retired id folds onto the entry its `replacedBy` chain ends at; one with
+ * no replacement keeps its own key, which names no entry, so it is listed under
+ * no label. A pending request, which has no id, and a missing value name no
+ * label.
  */
 export function reportedFormsOf(
   results: Result[],
@@ -226,6 +227,14 @@ export function reportedFormsOf(
         .map((retired) => [labelKey(vocabulary.name, retired.oldId), retired.replacedBy] as const)
     )
   );
+  const current = (vocabulary: string, id: string) => {
+    const seen = new Set([id]);
+    for (let next = replaced.get(labelKey(vocabulary, id)); next && !seen.has(next); next = replaced.get(labelKey(vocabulary, id))) {
+      seen.add(next);
+      id = next;
+    }
+    return id;
+  };
   const tallies = new Map<string, Map<string, { cells: number; papers: Set<string> }>>();
   for (const result of results)
     for (const row of result.rows)
@@ -233,8 +242,7 @@ export function reportedFormsOf(
         for (const value of cell.values) {
           const term = value.kind === Value_Kind.Term ? value.term : undefined;
           if (!term?.id) continue;
-          const id = replaced.get(labelKey(term.vocabulary, term.id)) ?? term.id;
-          const key = labelKey(term.vocabulary, id);
+          const key = labelKey(term.vocabulary, current(term.vocabulary, term.id));
           const forms = tallies.get(key) ?? new Map();
           const form = forms.get(term.printed) ?? { cells: 0, papers: new Set<string>() };
           form.cells += 1;
@@ -268,7 +276,8 @@ type Tally = {
 export function schemaSummaryOf(
   run: Run,
   results: Result[],
-  vocabularies: Vocabulary[]
+  vocabularies: Vocabulary[],
+  vocabulariesFailed = false
 ): SchemaSummary {
   const frame = run.frames.at(-1);
   const entities = frame?.entities ?? [];
@@ -295,7 +304,7 @@ export function schemaSummaryOf(
         tally.filled += 1;
         tally.papers.add(result.paperId);
         for (const value of present) {
-          const shown = display(value, labels);
+          const shown = display(value, labels, vocabulariesFailed);
           tally.counts.set(shown, (tally.counts.get(shown) ?? 0) + 1);
           const number = numberOf(value);
           if (number !== undefined) tally.numbers.push(number);
@@ -340,8 +349,8 @@ const termLabels = (vocabularies: Vocabulary[]): Map<string, string> =>
     )
   );
 
-/** A value as a reviewer reads it: a term by its entry's label. */
-function display(value: Value, labels: Map<string, string>): string {
+/** A value as a reviewer reads it: a term by its entry's label, or by its id when the vocabularies could not be read. */
+function display(value: Value, labels: Map<string, string>, vocabulariesFailed: boolean): string {
   switch (value.kind) {
     case Value_Kind.Number:
       return value.number;
@@ -350,6 +359,7 @@ function display(value: Value, labels: Map<string, string>): string {
     case Value_Kind.Term: {
       const term = value.term;
       if (!term) return "";
+      if (vocabulariesFailed) return term.id || term.printed;
       return labels.get(cellKey(term.vocabulary, term.id)) || term.printed || term.id;
     }
     case Value_Kind.Quantity:
