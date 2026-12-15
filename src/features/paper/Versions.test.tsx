@@ -21,7 +21,12 @@ const client = vi.hoisted(() => ({
   unsigned: { listPublicationVersions: vi.fn(), createPublicationVersion: vi.fn() },
 }));
 const sessionHeaders = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/apiClient", () => ({ apiClient: client, is4xx: () => false, sessionHeaders }));
+vi.mock("@/lib/apiClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/apiClient")>()),
+  apiClient: client,
+  is4xx: () => false,
+  sessionHeaders,
+}));
 
 import { fileSource, filesQuery, uploadError, uploadFile, versionsQuery } from "./files";
 import { Versions } from "./Versions";

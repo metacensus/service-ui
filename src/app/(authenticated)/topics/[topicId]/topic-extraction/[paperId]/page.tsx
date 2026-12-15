@@ -2,7 +2,7 @@
 
 import { apiClient } from "@/lib/apiClient";
 import { useRouterLink } from "@/lib/routerLink";
-import { ResultsPager, RunPicker, RunResults, resultsIndexPath, useRunParam } from "@/features/extraction";
+import { ResultsPager, RunPicker, RunResults, resultsIndexPath, useRunParam, useSortParam } from "@/features/extraction";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { ApiError } from "@metacensus/library-api";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
@@ -15,6 +15,7 @@ const TopicExtraction = ({
 }) => {
   const link = useRouterLink();
   const runParam = useRunParam();
+  const sortParam = useSortParam();
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ["extraction-paper", topicId, paperId],
     queryFn: async () => {
@@ -32,7 +33,7 @@ const TopicExtraction = ({
       <>
         <PageHeader
           title={data.title}
-          breadcrumb={[{ label: "All papers with results", ...link(resultsIndexPath(topicId, runParam)) }]}
+          breadcrumb={[{ label: "All papers with results", ...link(resultsIndexPath(topicId, runParam, sortParam)) }]}
           actions={<RunPicker topicId={topicId} />}
         />
         <ResultsPager topicId={topicId} paperId={paperId} />

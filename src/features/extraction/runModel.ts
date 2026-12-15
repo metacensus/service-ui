@@ -57,7 +57,16 @@ export function resultsIndex(paperIds: string[], papers: { id: string; publicati
   return paperIds.map((paperId) => ({ paperId, title: titles.get(paperId) ?? paperId }));
 }
 
-/** The paper's result in the run, `null` for a paper the run did not read. */
+const titleOrder = new Intl.Collator(undefined, { numeric: true });
+
+/** The entries in the order the index's Title column shows them, which is `DataTable`'s: its numeric collator, so the two must agree; the run's own order when no sort is chosen. */
+export function sortedEntries(entries: ResultsEntry[], sort: "ascending" | "descending" | undefined): ResultsEntry[] {
+  if (!sort) return entries;
+  const sign = sort === "descending" ? -1 : 1;
+  return [...entries].sort((a, b) => sign * titleOrder.compare(a.title, b.title));
+}
+
+/** `null` for a paper the run did not read. */
 export async function readPaperResult(
   reader: RunReader,
   topicId: string,
@@ -68,7 +77,6 @@ export async function readPaperResult(
   return summary ? reader.unsigned.getResult({ topicId, runId, resultId: summary.id }) : null;
 }
 
-/** The paper's result beside the chosen items of the paper's review set and of the run-wide one. */
 export function runResultsData(run: Run, result: Result | null, sets: ReviewSet[], paperId: string): RunResultsData {
   const selectedItems = (setPaper: string) =>
     sets.filter((s) => s.paperId === setPaper).flatMap((s) => s.reviewItems.filter((i) => i.selected));
@@ -101,8 +109,7 @@ export const cellText = (c: ResultCell) => c.values.map(valueText).join(", ");
 export const cellSubject = (rowKey: string, field: string) => `cell:${rowKey}:${field}`;
 export const itemSubject = (key: string) => `item:${key}`;
 
-/** The run's text is the engine's rendering of the paper, not its PDF, so each place lands as approximate:
- *  a quote holds its words as an anchor's quote, a table or figure says where the paper puts it. */
+/** The run's text is the engine's rendering of the paper, not its PDF, so each place lands as approximate. */
 export function runEvidence(
   data: RunResultsData,
   paper: { id: string; title: string },

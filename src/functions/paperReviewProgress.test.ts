@@ -51,6 +51,14 @@ const SEED: ReviewSeed = {
 };
 
 describe("paper adjudication from Review tasks", () => {
+  it("an undecided candidate does not hold the paper back", () => {
+    const index: ReviewIndex = fixtureIndex();
+    index.papers[0].task_list[1].selected = false;
+    const listed = reviewTasksFromIndex(index);
+    const p1 = computePaperReviewProgress(listed, stored(approve(T1.id, T3.id, T4.id))).get("P1")!;
+    expect(p1).toMatchObject({ decided: 3, total: 3, adjudicated: true });
+  });
+
   it("all tasks approved: adjudicated", () => {
     const p1 = computePaperReviewProgress(tasks, stored(approve(...P1_TASKS))).get("P1")!;
     expect(p1).toMatchObject({ decided: 4, total: 4, adjudicated: true });

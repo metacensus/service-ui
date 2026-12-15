@@ -18,10 +18,25 @@ export const runsQuery = (topicId: string) =>
 
 const RUN_PARAM = "run";
 
-/** The search a link carries to keep the chosen run: empty for the latest. */
-export const runSearch = (runId?: string) => (runId ? `?${new URLSearchParams({ [RUN_PARAM]: runId })}` : "");
+const SORT_PARAM = "sort";
+
+export type TitleSort = "ascending" | "descending";
+
+/** The search a link carries to keep the chosen run, empty for the latest, and the order of the results index's titles. */
+export const runSearch = (runId?: string, sort?: TitleSort) => {
+  const params = new URLSearchParams();
+  if (runId) params.set(RUN_PARAM, runId);
+  if (sort) params.set(SORT_PARAM, sort);
+  return params.size > 0 ? `?${params}` : "";
+};
 
 export const useRunParam = () => useSearchParams().get(RUN_PARAM) ?? undefined;
+
+/** The order the member chose for the index's titles; `undefined` keeps the run's own. */
+export const useSortParam = (): TitleSort | undefined => {
+  const sort = useSearchParams().get(SORT_PARAM);
+  return sort === "ascending" || sort === "descending" ? sort : undefined;
+};
 
 /** The run the URL's `run` names, or the topic's latest; `null` when the topic has none, or none by that id. */
 export function useSelectedRun(topicId: string): UseQueryResult<Run | null> {
@@ -70,7 +85,7 @@ export function useResultsIndex(topicId: string) {
   };
 }
 
-/** A run's review sets, every paper's in one read of megabytes, so each paper's page shares the one copy. */
+/** One read of megabytes per run; every paper's page shares it. */
 const reviewSetsQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["extraction-review-sets", topicId, runId],
@@ -84,7 +99,7 @@ export function useRunResults(topicId: string, paperId: string) {
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? "";
   const result = useQuery({
-    queryKey: ["extraction-paper-result", topicId, runId, paperId],
+    queryKey: ["extraction-paper-results", topicId, runId, paperId],
     queryFn: () => readPaperResult(apiClient, topicId, runId, paperId),
     enabled: runId !== "",
     ...cached,

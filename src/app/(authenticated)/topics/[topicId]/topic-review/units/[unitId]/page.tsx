@@ -16,7 +16,7 @@ import ReviewStorageNotice from "@/features/reviewer-workspace/components/Review
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useRunParam, useSelectedRun } from "@/features/extraction";
-import { resolveReviewScope, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
+import { isListed, resolveReviewScope, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
   useReviewIndex,
   useReviewTasksDocument,
@@ -47,6 +47,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   // With no API serving the working set, Review covers every paper of the run.
   const workingSetOn = workingSetChosen && !workingSet.unserved;
   const [includeNonAmbiguous] = useReviewSessionFlag("includeNonAmbiguous");
+  const [showCandidates] = useReviewSessionFlag("showCandidates");
   const {
     actions,
     actionHistory,
@@ -76,8 +77,16 @@ const TopicReviewUnit = ({ params }: Props) => {
     [docQuery.data, taskId]
   );
   const queue = useMemo(
-    () => (tasks && scope ? reviewTaskRows(tasks, scope, actions, reviewSeed) : []),
-    [tasks, scope, actions, reviewSeed]
+    () =>
+      tasks && scope
+        ? reviewTaskRows(
+            tasks.filter((t) => t.id === taskId || isListed(t, showCandidates)),
+            scope,
+            actions,
+            reviewSeed
+          )
+        : [],
+    [tasks, scope, taskId, showCandidates, actions, reviewSeed]
   );
   const schema = useApiSchemaSummary(topicId, runId).summary;
   const fieldTypes = useMemo(

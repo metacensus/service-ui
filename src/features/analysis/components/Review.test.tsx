@@ -26,7 +26,10 @@ const { api, navigate, seen } = vi.hoisted(() => ({
   // A server render runs no handler: the elements' props are kept to call.
   seen: { buttons: [] as ButtonProps[], menus: [] as MenuProps[] },
 }));
-vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
+vi.mock("@/lib/apiClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/apiClient")>()),
+  apiClient: api,
+}));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
@@ -73,7 +76,7 @@ import { OverallStep, OverallStepPage } from "./OverallStep";
 import { PaperStep, PaperStepPage } from "./PaperStep";
 import { Held, QuestionReview, useReview } from "./QuestionReview";
 
-const heading = { title: "Clopidogrel and CYP2C19", authors: "Ada Smith", year: "2021" };
+const heading = { title: "Clopidogrel and CYP2C19", authors: "Ada Smith", year: "2021", publicationId: "pub:1" };
 
 const button = (label: string) => {
   const found = [...seen.buttons].reverse().find((props) => props.children === label);

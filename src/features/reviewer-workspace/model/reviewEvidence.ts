@@ -1,10 +1,11 @@
 import type { Evidence, Place, Source } from "@metacensus/library-ui";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
-import { useQueries, useQuery, type QueryObserverResult } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { fetchPdfFile, type PdfFile } from "../data/pdfFile";
+import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { fetchManifest } from "../data/api";
+import { pdfFileQuery, pdfFileState, type PdfFileState } from "../hooks/usePdfFile";
 import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { displayValue } from "./display";
@@ -93,10 +94,15 @@ export function reviewEvidence(
   };
 }
 
-type FileState = PdfFile | "loading" | "missing" | "failed";
+export type PaperState = "loading" | "missing" | "failed" | "ready";
 
-const fileStates = (results: QueryObserverResult<PdfFile | null>[]): FileState[] =>
-  results.map((r) => (r.isPending ? "loading" : r.isError ? "failed" : (r.data ?? "missing")));
+/** Whether the paper's files are still loading, failed to load, known missing, or ready: a failed manifest fails them all. */
+export function paperState(manifest: "pending" | "error" | "ready", paperPending: boolean, states: PdfFileState[]): PaperState {
+  if (manifest === "error") return "failed";
+  if (manifest === "pending" || paperPending || states.includes("loading")) return "loading";
+  if (states.some((s) => typeof s !== "string")) return "ready";
+  return states.includes("failed") ? "failed" : "missing";
+}
 
 /**
  * The task's evidence, built as its PDF files arrive and each cited source's
@@ -109,7 +115,7 @@ export function useReviewEvidence(
   task: ReviewTasksDocument,
   detail: ReviewTaskDetail,
   cite: string
-): { evidence: Evidence; paper: "loading" | "missing" | "failed" | "ready" } {
+): { evidence: Evidence; paper: PaperState } {
   const manifest = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
     queryFn: () => fetchManifest(topicId, runId),
@@ -119,22 +125,18 @@ export function useReviewEvidence(
   // Every source a run's result cites is in the paper's file: the one the
   // manifest routes, or else the publication's.
   const paperPdf = usePaperPdf(meta);
-  const pdf = paperPdf.pdf || undefined;
+  const pdf = paperPdf || undefined;
   const doc = useMemo(
     () =>
       pdf
-        ? { ...task, evidence: { ...task.evidence, sources: task.evidence.sources.map((s) => ({ ...s, pdf })) } }
+        ? { ...task, evidence: { ...task.evidence, sources: task.evidence.sources.map((s) => ({ ...s, pdf: s.pdf ?? pdf })) } }
         : task,
     [task, pdf]
   );
   const paths = useMemo(() => taskPaths(doc, detail), [doc, detail]);
   const states = useQueries({
-    queries: paths.map((path) => ({
-      queryKey: [...reviewerWorkspaceQueryKeys.run(runId), "pdf-file", path],
-      queryFn: () => fetchPdfFile(path),
-      staleTime: Infinity,
-    })),
-    combine: fileStates,
+    queries: paths.map(pdfFileQuery),
+    combine: (results) => results.map(pdfFileState),
   });
   const files = useMemo(
     () =>
@@ -178,12 +180,10 @@ export function useReviewEvidence(
     () => reviewEvidence(doc, detail, { files, anchors, title, cite }),
     [doc, detail, files, anchors, title, cite]
   );
-  const paper = manifest.isPending || (meta && paperPdf.pending) || states.includes("loading")
-    ? "loading"
-    : states.some((s) => typeof s !== "string")
-      ? "ready"
-      : states.includes("failed")
-        ? "failed"
-        : "missing";
+  const paper = paperState(
+    manifest.isPending ? "pending" : manifest.isError ? "error" : "ready",
+    !!meta && paperPdf === undefined,
+    states
+  );
   return { evidence, paper };
 }

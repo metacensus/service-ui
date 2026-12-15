@@ -1,5 +1,5 @@
 import { signedWriteError } from "@/components/shared/SignedWrite";
-import { apiClient, is4xx, sessionHeaders } from "@/lib/apiClient";
+import { apiClient, is4xx, isUnserved, sessionHeaders } from "@/lib/apiClient";
 import {
   ApiError,
   PublicationVersion_Stage as Stage,
@@ -22,10 +22,6 @@ export const filesQuery = (publicationId: string) =>
     retry: (count, error) => !is4xx(error) && !isUnserved(error) && count < 2,
   });
 
-/** The file routes answer `unavailable` while the API has no file store. */
-export const isUnserved = (error: unknown): boolean =>
-  error instanceof ApiError && error.failure?.code === "unavailable";
-
 /** Each stage as NISO's Journal Article Versions names it. */
 export const stageLabels: Record<Exclude<Stage, Stage.Unspecified>, string> = {
   [Stage.AuthorsOriginal]: "Author's original",
@@ -44,7 +40,6 @@ export const stageLabel = (stage: Stage): string =>
 export const versionLabel = ({ stage, published }: PublicationVersion): string =>
   [stageLabel(stage), published].filter(Boolean).join(" · ");
 
-/** The reader's source for a file, fetched with the session's token. */
 export const fileSource = (publicationId: string, publicationFileId: string, sha256: string) =>
   ({
     url: apiClient.getPublicationFile({ publicationId, publicationFileId }),
