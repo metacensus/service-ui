@@ -80,7 +80,7 @@ export function DashboardView({
         </EmptyState>
       ) : (
         <Card title="Your topics" level={2} className="mt-6">
-          <p className="mb-2 text-sm text-muted-foreground">{filterLabel}</p>
+          <p aria-hidden="true" className="mb-2 text-sm text-muted-foreground">{filterLabel}</p>
           <DataTable
             className="[contain:inline-size]"
             label="Your topics"
