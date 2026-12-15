@@ -71,6 +71,14 @@ test("the extraction page shows the publication's title and says run results are
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
+test("a successful empty run list needs no retry", async ({ page }) => {
+  await stubPaper(page);
+  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [] })));
+  await page.goto("/topics/t1/topic-extraction/p1");
+  await expect(page.getByText("No run yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
 test("a missing paper says so", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/missing`, (route) =>
     route.fulfill({
