@@ -117,7 +117,7 @@ test("the analysis page plots the latest finished run's agreed effects, and says
   await expect(page.getByText("From run finished-run, recorded")).toBeVisible();
   await expect(page.getByLabel("Entity")).toHaveValue("arm");
   await expect(page.getByLabel("Estimate")).toHaveValue("odds_ratio");
-  await expect(page.getByRole("img", { name: "Alpha trial: odds_ratio 1.40, 95% CI 1.10 to 1.80" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Alpha trial: odds_ratio 1.40, interval 1.10 to 1.80" })).toBeVisible();
   await expect(
     page.getByText("Beta cohort: The extractors disagree on its odds_ratio, and no member has settled it."),
   ).toBeVisible();
