@@ -21,6 +21,8 @@ type PickerProps = {
   filters: AnalysisFilter[];
   /** The other of the exposure and the comparator, when the pick is one of them under counts: the contract lets them share a field, with no value in both. */
   pairedWith?: AnalysisFilter;
+  /** The values the pair keeps of a field, left out of its list. */
+  heldIn?: (field: string) => string[];
   includeDerived: boolean;
   /** The confirming button's name. */
   submit: string;
@@ -30,7 +32,7 @@ type PickerProps = {
 
 /** The picker's content: a search, the schema's fields in groups, the picked
  *  field's values, and the counts the filter would keep. */
-export const FilterPicker = ({ data, filters, pairedWith, includeDerived, submit, onAdd, onCancel }: PickerProps) => {
+export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived, submit, onAdd, onCancel }: PickerProps) => {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Field | undefined>();
   const [ticked, setTicked] = useState<string[]>([]);
@@ -48,7 +50,7 @@ export const FilterPicker = ({ data, filters, pairedWith, includeDerived, submit
     }))
     .filter((group) => group.fields.length > 0);
   const stats = picked && statsOf(data, picked, includeDerived);
-  const held = pairedWith && pairedWith.field === picked?.name ? pairedWith.values : [];
+  const held = picked && heldIn ? heldIn(picked.name) : [];
   const values = stats?.values.filter((value) => !held.includes(value.id));
   const candidate: AnalysisFilter | undefined =
     picked && ticked.length > 0

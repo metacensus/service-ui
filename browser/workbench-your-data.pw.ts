@@ -61,6 +61,33 @@ test("the counts show the frame's default preselected, and a saved pick carries 
   expect(latest().selection?.counts).toBeUndefined();
 });
 
+test("under counts the arms may share a field, and each arm's value list leaves out the other's value", async ({ page }) => {
+  const fake = createFake({ fixture: yourDataFixture(undefined, ["events", "total"]) });
+  await serveFake(page, fake);
+  await page.goto("/topics/t1/topic-workbench/new?run=run-1&sandbox=r");
+  const yourData = page.getByRole("region", { name: "Your data" });
+
+  for (const [clause, field, value] of [
+    ["Outcome", "outcome", "toxicity"],
+    ["Exposure", "exposure", "variant"],
+    ["Comparator", "exposure", "other"],
+  ]) {
+    await yourData.getByRole("button", { name: new RegExp(`^${clause} Not set`) }).click();
+    await page.getByRole("button", { name: "Choose a field" }).click();
+    const picker = page.getByRole("dialog", { name: `Set ${clause}` });
+    await picker.getByRole("button", { name: new RegExp(`^${field}`) }).click();
+    await picker.getByRole("checkbox", { name: new RegExp(`^${value}`) }).click();
+    await picker.getByRole("button", { name: `Set ${clause}` }).click();
+    await expect(yourData.getByRole("button", { name: new RegExp(`^${clause} ${value}`) })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+
+  await yourData.getByRole("button", { name: /^Exposure variant/ }).click();
+  const values = page.getByRole("list", { name: "exposure values" });
+  await expect(values.getByRole("checkbox", { name: /^variant/ })).toBeVisible();
+  await expect(values.getByRole("checkbox", { name: /^other/ })).toHaveCount(0);
+});
+
 test("a change writes the spec at its revision, and the control shows it", async ({ page }) => {
   const { fake, yourData } = await open(page);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
