@@ -1,9 +1,7 @@
-import type { Evidence, ForestRow, Place } from "@metacensus/library-ui";
-import type { PdfSource } from "@metacensus/library-ui/pdf";
-import { cellText } from "@/features/extraction";
+import type { ForestRow } from "@metacensus/library-ui";
+import { cellSubject, cellText, newestFirst } from "@/features/extraction";
 import {
   Provenance_Act,
-  ResultEvidence_Kind,
   Value_Kind,
   type Judgment,
   type Result,
@@ -13,11 +11,6 @@ import {
   type RunFrame_Entity,
   type Value,
 } from "@metacensus/library-api";
-
-const recordedAt = (r: { recorded?: string }) => Date.parse(r.recorded ?? "") || 0;
-
-const newestFirst = <T extends { recorded?: string }>(records: readonly T[]) =>
-  [...records].sort((a, b) => recordedAt(b) - recordedAt(a));
 
 /** The run-wide review set is a run's last write, so a run holding it is finished. */
 const isFinished = (sets: readonly ReviewSet[]) => sets.some((s) => s.paperId === "");
@@ -44,9 +37,6 @@ export const numericFields = (entities: readonly RunFrame_Entity[], entity: stri
   (entities.find((e) => e.name === entity)?.fields ?? []).filter((f) => NUMERIC.has(f.type)).map((f) => f.name);
 
 export type EffectFields = { entity: string; estimate: string; lower: string; upper: string };
-
-/** The subject a cell's SourceRef names, and the cell a review item covers. */
-export const cellSubject = (rowKey: string, field: string) => JSON.stringify([rowKey, field]);
 
 export type Agreement = {
   covering: Map<string, ReviewItem[]>;
@@ -113,33 +103,6 @@ export const UNREAD: Record<Unread, string> = {
 };
 
 export type PaperResult = { paperId: string; title: string; result: Result | undefined; unread?: Unread };
-
-/** The run quotes its own rendering of the paper, so each place lands as approximate. */
-export function paperEvidence({ paperId, title, result }: PaperResult, pdf?: PdfSource): Evidence {
-  const source = pdf?.sha256 || paperId;
-  const places: Place[] = (result?.evidence ?? []).map((e) => ({
-    id: e.key,
-    source,
-    resolution: "approximate",
-    ...(e.kind === ResultEvidence_Kind.Quote
-      ? {
-          anchor: {
-            "@context": "http://www.w3.org/ns/anno.jsonld",
-            type: "Annotation",
-            target: { source: { sha256: source }, selector: [{ type: "TextQuoteSelector", exact: e.text }] },
-          },
-        }
-      : { describes: [e.ref, e.at, e.text].filter(Boolean).join(", ") }),
-  }));
-  const known = new Set(places.map((p) => p.id));
-  const cells = (result?.rows ?? []).flatMap((row) => row.cells.map((cell) => ({ id: cellSubject(row.key, cell.field), cell })));
-  return {
-    sources: [{ sha256: source, title, cite: title, pdf }],
-    places,
-    subjects: cells.map(({ id, cell }) => ({ id, text: cellText(cell), label: cell.field })),
-    links: cells.flatMap(({ id, cell }) => cell.evidenceKeys.filter((k) => known.has(k)).map((place) => ({ subject: id, place }))),
-  };
-}
 
 export type LeftOut = { key: string; label: string; reason: Unread | "no-row" | Withheld; field?: string };
 

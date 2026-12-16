@@ -51,6 +51,7 @@ const stubPaper = async (page: Page) => {
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill(json({ items: [{ ...paper, publication }] })),
   );
+  await page.route(`**${api}/publication/*/file`, (route) => route.fulfill(json({ items: [] })));
 };
 
 test("the extraction page shows the publication's title and says run results are not available yet", async ({

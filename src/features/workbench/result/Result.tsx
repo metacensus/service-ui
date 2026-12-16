@@ -5,7 +5,7 @@ import { DataTable, Notice, Prose, StatusChip, Tabs, type DataTableColumn } from
 import { apiClient } from "@/lib/apiClient";
 import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
-import { retryUnlessRefused } from "../entry/useDataSets";
+import { retryUnlessRefused } from "@/features/extraction";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { sourceReads } from "../sources/model";
 import { useSources } from "../sources/Sourced";

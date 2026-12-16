@@ -1,20 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import { queryOptions, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import type { Result } from "@metacensus/library-api";
-import { resultQuery, resultsQuery } from "@/features/workbench";
+import { resultQuery, resultsQuery, reviewSetsQuery } from "@/features/extraction";
 import { openReads } from "../data/api-schema";
-import { fetchReviewSets, reviewIndexFromSets, reviewTasksFromSets } from "../data/api-units";
+import { reviewIndexFromSets, reviewTasksFromSets } from "../data/api-units";
 import { reviewTasksFromIndex } from "../model/reviewTasks";
-
-const reviewSetsQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["reviewer-workspace", runId, "review-sets"],
-    queryFn: () => fetchReviewSets(topicId, runId),
-    staleTime: Infinity,
-    retry: false,
-  });
 
 type Status = { isPending: boolean; isError: boolean };
 

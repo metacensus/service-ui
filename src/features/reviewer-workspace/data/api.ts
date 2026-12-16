@@ -16,12 +16,12 @@ import {
   type Vocabulary,
 } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import { runsQuery } from "@/features/extraction";
+import { resultsQuery, runsQuery } from "@/features/extraction";
 import type { SchemaIndex } from "../model/schemaSelect";
 import type { Manifest, PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels } from "../types";
 import { vocabulariesQuery } from "./api-schema";
 
-export type ReviewReader = Pick<Client, "listResults" | "listPapers">;
+export type ReviewReader = Pick<Client, "listPapers">;
 
 export function manifestOf(run: Run, results: ResultSummary[], papers: PaperRecord[]): Manifest {
   const title = new Map(papers.map((p) => [p.id, p.publication?.title || p.id]));
@@ -159,9 +159,9 @@ export function rowsOf(result: Result): Row[] {
     });
 }
 
-async function readManifest(reader: ReviewReader, topicId: string, run: Run): Promise<Manifest> {
+async function readManifest(queryClient: QueryClient, reader: ReviewReader, topicId: string, run: Run): Promise<Manifest> {
   const [results, papers] = await Promise.all([
-    reader.listResults({ topicId, runId: run.id }),
+    queryClient.ensureQueryData(resultsQuery(topicId, run.id)),
     reader.listPapers({ topicId }),
   ]);
   return manifestOf(run, results, papers);
@@ -179,7 +179,7 @@ export async function fetchManifest(
   runId: string,
   reader: ReviewReader = apiClient
 ): Promise<Manifest> {
-  return readManifest(reader, topicId, await readRun(queryClient, topicId, runId));
+  return readManifest(queryClient, reader, topicId, await readRun(queryClient, topicId, runId));
 }
 
 export async function fetchSchemaIndex(

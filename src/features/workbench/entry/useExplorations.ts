@@ -3,7 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
 import { useUsers } from "@/features/members";
 import { explorations } from "./model";
-import { retryUnlessRefused } from "./useDataSets";
+import { retryUnlessRefused } from "@/features/extraction";
 
 const specsQuery = (topicId: string) =>
   queryOptions({

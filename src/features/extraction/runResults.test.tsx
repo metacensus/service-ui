@@ -12,18 +12,20 @@ const { useQuery } = vi.hoisted(() => ({ useQuery: vi.fn() }));
 vi.mock("@tanstack/react-query", () => ({ useQuery, queryOptions: (o: unknown) => o }));
 vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/features/papers", () => ({ papersQuery: () => ({}) }));
+vi.mock("@/features/paper/files", () => ({ filesQuery: () => ({}), fileSource: vi.fn() }));
 
 import { RunResults, RunResultsView } from "./RunResults";
+import { retryUnlessRefused } from "./runQueries";
 import {
+  cellSubject,
   pickerRuns,
-  readPaperResult,
   resultsIndex,
   resultsPapers,
   runEvidence,
   runResultsData,
   selectRun,
   valueText,
-  type RunReader,
+  type RunResultsData,
 } from "./runModel";
 
 // library-api's golden examples at v0.34.0, `go/contract/testdata/run/`.
@@ -33,29 +35,22 @@ const summaries = resultListJson.items as ResultSummary[];
 const paperId = result.paperId;
 const sets = [reviewSetJson, runWideJson] as ReviewSet[];
 
-const fakeReader = (list: ResultSummary[] = summaries): RunReader => ({
-  listResults: async (req) => list.filter((s) => !req.paperId || s.paperId === req.paperId),
-  unsigned: {
-    getResult: async (req) => {
-      if (req.resultId !== summaries[0].id) throw new Error(`unknown result ${req.resultId}`);
-      return result;
-    },
-  },
-});
+const ready = (id = paperId) => runResultsData(run, id === paperId ? result : null, sets, id);
 
-const ready = async (id = paperId) => runResultsData(run, await readPaperResult(fakeReader(), "t1", run.id, id), sets, id);
+const evidenceOf = (data: RunResultsData, title = "A trial") =>
+  runEvidence({ paperId, title, result: data.result, items: [...data.paperItems, ...data.runWideItems] });
 
-describe("readPaperResult and runResultsData", () => {
-  it("read the paper's result, and the chosen items of the paper's set and of the run-wide set", async () => {
-    const data = await ready();
+describe("runResultsData", () => {
+  it("holds the paper's result, and the chosen items of the paper's set and of the run-wide set", () => {
+    const data = ready();
     expect(data.result?.id).toBe(result.id);
     const selectedKeys = (set: ReviewSet) => set.reviewItems.filter((i) => i.selected).map((i) => i.key);
     expect(data.paperItems.map((i) => i.key)).toEqual(selectedKeys(reviewSetJson as ReviewSet));
     expect(data.runWideItems.map((i) => i.key)).toEqual(selectedKeys(runWideJson as ReviewSet));
   });
 
-  it("hold no result for a paper the run did not read", async () => {
-    expect((await ready("other")).result).toBeNull();
+  it("holds no result for a paper the run did not read", () => {
+    expect(ready("other").result).toBeNull();
   });
 });
 
@@ -90,10 +85,10 @@ describe("selectRun", () => {
 });
 
 describe("resultsPapers", () => {
-  it("lists each paper the run holds results for once, in the run's order", async () => {
+  it("lists each paper the run holds results for once, in the run's order", () => {
     const second = { ...summaries[0], id: "result-2", paperId: "p2" };
     const again = { ...summaries[0], id: "result-3" };
-    expect(await resultsPapers(fakeReader([summaries[0], second, again]), "t1", run.id)).toEqual([paperId, "p2"]);
+    expect(resultsPapers([summaries[0], second, again])).toEqual([paperId, "p2"]);
   });
 });
 
@@ -107,8 +102,8 @@ describe("resultsIndex", () => {
 });
 
 describe("runEvidence", () => {
-  it("draws each place as approximate: a quote as quoted from the paper, a table by where the paper puts it, none as not found", async () => {
-    const ev = runEvidence(await ready(), { id: paperId, title: "A trial" });
+  it("draws each place as approximate: a quote as quoted from the paper, a table by where the paper puts it, none as not found", () => {
+    const ev = evidenceOf(ready());
     const excerpt = (key: string) =>
       renderToStaticMarkup(<Excerpt place={ev.places.find((p) => p.id === key)!} source={ev.sources[0]} />);
     const [quote, table] = ["counts", "label"].map(excerpt);
@@ -121,13 +116,20 @@ describe("runEvidence", () => {
     }
   });
 
-  it("links each cell to the places its evidence keys name", async () => {
-    const data = await ready();
-    const ev = runEvidence(data, { id: paperId, title: "A trial" });
+  it("links each cell to the places its evidence keys name", () => {
+    const ev = evidenceOf(ready());
     expect(ev.places.map((p) => p.id)).toEqual(result.evidence.map((e) => e.key));
     const cell = result.rows[0].cells.find((c) => c.evidenceKeys.length > 0)!;
-    const subject = `cell:${result.rows[0].key}:${cell.field}`;
+    const subject = cellSubject(result.rows[0].key, cell.field);
     expect(ev.links.filter((l) => l.subject === subject).map((l) => l.place)).toEqual(cell.evidenceKeys);
+  });
+
+  it("keys the source by the PDF's digest and carries the PDF, or keys it by the paper's id without one", () => {
+    const pdf = { url: "/file", sha256: "abc" };
+    const withPdf = runEvidence({ paperId, title: "A trial", result, pdf });
+    expect(withPdf.sources).toEqual([{ sha256: "abc", title: "A trial", cite: "A trial", pdf }]);
+    expect(new Set(withPdf.places.map((p) => p.source))).toEqual(new Set(["abc"]));
+    expect(runEvidence({ paperId, title: "A trial", result }).sources[0].sha256).toBe(paperId);
   });
 });
 
@@ -142,16 +144,16 @@ describe("valueText", () => {
 });
 
 describe("RunResultsView", () => {
-  it("lists the paper's rows with their values, and the paper's and the run's review sets as their own lists", async () => {
-    const markup = renderToStaticMarkup(<RunResultsView data={await ready()} paperId={paperId} paperTitle="A trial" />);
+  it("lists the paper's rows with their values, and the paper's and the run's review sets as their own lists", () => {
+    const markup = renderToStaticMarkup(<RunResultsView data={ready()} paperId={paperId} paperTitle="A trial" />);
     expect(markup).toContain(result.rows[0].entity);
     expect(markup).toMatch(/<h2[^>]*>Review set<\/h2>/);
     expect(markup).toMatch(/<h2[^>]*>Run-wide review set<\/h2>/);
     expect(markup).toContain("foil");
   });
 
-  it("says the paper has no rows when the run has no result for it", async () => {
-    const markup = renderToStaticMarkup(<RunResultsView data={await ready("other")} paperId="other" paperTitle="B" />);
+  it("says the paper has no rows when the run has no result for it", () => {
+    const markup = renderToStaticMarkup(<RunResultsView data={ready("other")} paperId="other" paperTitle="B" />);
     expect(markup).toContain("No rows for this paper");
   });
 });
@@ -179,10 +181,10 @@ describe("RunResults", () => {
     expect(markup).not.toContain("Try again");
   });
 
-  it("leaves retrying to the app's default, which skips every 4xx", () => {
+  it("retries only what neither a refusal nor a 4xx answers", () => {
     useQuery.mockReturnValue({ data: undefined, error: null, isPending: true, refetch: vi.fn() });
     view();
-    expect(useQuery.mock.calls[0][0]).not.toHaveProperty("retry");
+    expect(useQuery.mock.calls[0][0].retry).toBe(retryUnlessRefused);
   });
 
   it("reads a refusal by its code, not its status", () => {

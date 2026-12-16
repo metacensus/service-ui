@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   ResultEvidence_Kind,
   Value_Kind,
@@ -8,7 +8,6 @@ import {
   type Value,
 } from "@metacensus/library-api";
 import {
-  fetchReviewSets,
   reviewIndexFromSets,
   reviewTaskId,
   reviewTasksFromSets,
@@ -191,13 +190,5 @@ describe("a parent row's cell", () => {
     ]);
     const [question] = reviewTasksFromSets("P3", sets, P3).tasks[0].questions;
     expect(question.values).toEqual([{ field: "design", value: "RCT", sources: [], rows: [0, 1], cell: text("RCT") }]);
-  });
-});
-
-describe("fetchReviewSets", () => {
-  it("reads every set of the run", async () => {
-    const listReviewSets = vi.fn().mockResolvedValue(SETS);
-    await expect(fetchReviewSets("T", "R", { listReviewSets })).resolves.toBe(SETS);
-    expect(listReviewSets).toHaveBeenCalledWith({ topicId: "T", runId: "R" });
   });
 });

@@ -1,20 +1,20 @@
 import { useMemo } from "react";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { AnalysisSelection } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import { retryUnlessRefused, runsQuery } from "../entry/useDataSets";
+import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery } from "@/features/extraction";
 import { dataOf, readRunResults } from "./model";
 
-/** A stored result never changes, and the key names the run and its schema version. */
-export const runResultsQuery = (topicId: string, runId: string, schemaVersion: string) =>
+/** A stored result never changes, and the key names the run and its schema version; the results are read through the shared queries. */
+export const runResultsQuery = (queryClient: QueryClient, topicId: string, runId: string, schemaVersion: string) =>
   queryOptions({
     queryKey: ["workbench-run-results", topicId, runId, schemaVersion],
     queryFn: () =>
       readRunResults(
         {
           listVocabularies: (req) => apiClient.unsigned.listVocabularies(req),
-          getResult: (req) => apiClient.unsigned.getResult(req),
-          listResults: (req) => apiClient.listResults(req),
+          getResult: (req) => queryClient.fetchQuery(resultQuery(req.topicId, req.runId, req.resultId)),
+          listResults: (req) => queryClient.fetchQuery(resultsQuery(req.topicId, req.runId)),
         },
         topicId,
         runId,
@@ -28,11 +28,12 @@ export const runResultsQuery = (topicId: string, runId: string, schemaVersion: s
 /** The fields, values and rows of the run a selection reads: its fields from
  *  the topic's cached runs, its values and rows from the run's results. */
 export function useRunData(topicId: string, selection: AnalysisSelection | undefined) {
+  const queryClient = useQueryClient();
   const runs = useQuery(runsQuery(topicId));
   const run = runs.data?.find((r) => r.id === selection?.runId);
   const schemaVersion = selection?.schemaVersion ?? "";
   const reads = useQuery({
-    ...runResultsQuery(topicId, run?.id ?? "", schemaVersion),
+    ...runResultsQuery(queryClient, topicId, run?.id ?? "", schemaVersion),
     enabled: run !== undefined && schemaVersion !== "",
   });
   const data = useMemo(

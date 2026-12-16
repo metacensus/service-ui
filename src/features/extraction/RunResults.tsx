@@ -10,6 +10,9 @@ import {
 } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
 import type { ResultRow, ReviewItem } from "@metacensus/library-api";
+import type { PdfSource } from "@metacensus/library-ui/pdf";
+import { useQuery } from "@tanstack/react-query";
+import { papersQuery } from "@/features/papers";
 import {
   cellSubject,
   itemSubject,
@@ -18,7 +21,7 @@ import {
   cellText,
   type RunResultsData,
 } from "./runModel";
-import { useRunResults } from "./runQueries";
+import { usePaperPdf, useRunResults } from "./runQueries";
 
 type RunResultsProps = {
   topicId: string;
@@ -80,8 +83,13 @@ function ReviewList({ id, title, items, evidence, children }: { id: string; titl
   );
 }
 
-export function RunResultsView({ data, paperId, paperTitle }: { data: RunResultsData } & Pick<RunResultsProps, "paperId" | "paperTitle">) {
-  const evidence = runEvidence(data, { id: paperId, title: paperTitle });
+export function RunResultsView({
+  data,
+  paperId,
+  paperTitle,
+  pdf,
+}: { data: RunResultsData; pdf?: PdfSource } & Pick<RunResultsProps, "paperId" | "paperTitle">) {
+  const evidence = runEvidence({ paperId, title: paperTitle, result: data.result, items: [...data.paperItems, ...data.runWideItems], pdf });
   const rows = data.result?.rows ?? [];
   return (
     <div className="flex flex-col gap-6">
@@ -108,6 +116,12 @@ export function RunResultsView({ data, paperId, paperTitle }: { data: RunResults
 
 export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
   const { data, error, isPending, refetch } = useRunResults(topicId, paperId);
+  // The files are read once the run's results are, and not for a topic without a run.
+  const papers = useQuery({ ...papersQuery(topicId), enabled: !!data });
+  const pdf = usePaperPdf({
+    publicationId: data ? papers.data?.find((p) => p.id === paperId)?.publicationId : undefined,
+    publicationFileId: data?.run.papers.find((p) => p.paperId === paperId)?.publicationFileId ?? "",
+  });
   if (isPending) return <LoadingState label="Loading the run's results" />;
   if (runResultsUnavailable(error))
     return <EmptyState title="Run results are not available yet.">Try again later.</EmptyState>;
@@ -123,5 +137,5 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
     );
   if (error) return <ErrorState onRetry={() => void refetch()}>The run's results could not be loaded.</ErrorState>;
   if (!data) return <EmptyState title="No run yet">This topic has no run to show.</EmptyState>;
-  return <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} />;
+  return <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} pdf={pdf} />;
 }

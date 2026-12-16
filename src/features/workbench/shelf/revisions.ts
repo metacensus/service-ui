@@ -1,7 +1,7 @@
 import { queryOptions, useQueries } from "@tanstack/react-query";
 import type { Analysis, AnalysisSpec } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import { retryUnlessRefused } from "../entry/useDataSets";
+import { retryUnlessRefused } from "@/features/extraction";
 
 /** One revision of a spec, read through `GetAnalysisSpec` at that revision; a revision never changes once written. */
 export const revisionQuery = (topicId: string, analysisSpecId: string, revision: number) =>

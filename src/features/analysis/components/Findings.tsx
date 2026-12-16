@@ -1,25 +1,16 @@
 import "@/features/pdf-reader";
 import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Notice, SourceRef } from "@metacensus/library-ui";
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { cellText } from "@/features/extraction";
-import { fileSource, filesQuery } from "@/features/paper";
+import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
 import { formatDateTime } from "@/lib/date";
 import { useFindings, type FoundPaper } from "../hooks/useFindings";
-import { cellSubject, paperEvidence, UNREAD } from "../model/findings";
+import { UNREAD } from "../model/findings";
 import { isRefusal, refusal } from "../model/refusal";
 import Effects from "./Effects";
 
-function usePdf({ publicationId, publicationFileId }: FoundPaper) {
-  const files = useQuery({ ...filesQuery(publicationId ?? ""), enabled: !!publicationId });
-  const live = files.data?.filter((f) => !f.removal) ?? [];
-  const file = live.find((f) => f.id === publicationFileId) ?? live[0];
-  return publicationId && file ? fileSource(publicationId, file.id, file.sha256) : undefined;
-}
-
 function PaperRows({ paper }: { paper: FoundPaper }) {
-  const evidence = paperEvidence(paper, usePdf(paper));
+  const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper) });
   return (
     <ReadingLayout evidence={evidence}>
       {(paper.result?.rows ?? []).map((row) => (

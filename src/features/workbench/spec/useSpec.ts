@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AnalysisSandbox_Kind, AnalysisSpec } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import { retryUnlessRefused, runsQuery } from "../entry/useDataSets";
+import { retryUnlessRefused, runsQuery } from "@/features/extraction";
 import { draftFor, type SpecContent, type SpecPatch, type SpecView } from "./model";
 import { SpecStore } from "./store";
 import type { WriteBase, WriteOutcome } from "./write";

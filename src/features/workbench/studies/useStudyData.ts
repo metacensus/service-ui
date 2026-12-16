@@ -1,15 +1,7 @@
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { Result, Run } from "@metacensus/library-api";
-import { apiClient } from "@/lib/apiClient";
 import { papersQuery } from "@/features/papers/data/papers";
-import { resultsQuery, retryUnlessRefused, runsQuery } from "../entry/useDataSets";
-
-export const resultQuery = (topicId: string, runId: string, resultId: string) =>
-  queryOptions({
-    queryKey: ["run-result", topicId, runId, resultId],
-    queryFn: () => apiClient.unsigned.getResult({ topicId, runId, resultId }),
-    retry: retryUnlessRefused,
-  });
+import { resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
 
 export type StudyData = {
   /** A paper's title, or its id until the papers are read. */
