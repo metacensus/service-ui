@@ -5,7 +5,6 @@ import {
   type AnalysisComparability_Exclusion,
   type AnalysisConfirmation,
   type AnalysisInclusion,
-  type AnalysisSelection,
   type AnalysisSpec,
   type Result,
   type Run,
@@ -17,7 +16,7 @@ import { apiClient } from "@/lib/apiClient";
 import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
-import { filtersOf, keeps } from "../your-data/model";
+import { filtersOf, keeps, plural } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
 import { ExpandableTable } from "./ExpandableTable";
@@ -38,6 +37,17 @@ import {
 } from "./model";
 import { useStudyData } from "./useStudyData";
 
+/** The count of an uncounted revision: the rows its filters keep. */
+const keptText = (rows: number | undefined, unread: string | undefined) =>
+  rows === undefined
+    ? (unread ?? "Counting the rows these filters keep.")
+    : rows === 0
+      ? "No row matches these filters. Change them under Your data to keep some."
+      : `${plural(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters. The run decides which studies it pools.`;
+
+const UNREAD = "The run's rows could not be read, so the rows are not counted.";
+const NO_RUN = "The run or schema version this selection names is not there, so its rows cannot be counted.";
+
 const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
   [AnalysisNotPoolable_Reason.Unspecified]: "not poolable",
   [AnalysisNotPoolable_Reason.FewerThanTwoStudies]: "fewer than two studies",
@@ -46,8 +56,6 @@ const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
   [AnalysisNotPoolable_Reason.UnmappedVariants]: "a variant spelling is unmapped",
   [AnalysisNotPoolable_Reason.Declined]: "the agent declined",
 };
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The 8px agent dot: an agent's choice, or a proposal that touches the study. */
 const AgentDot = ({ label = "Agent's choice" }: { label?: string }) => (
@@ -60,7 +68,12 @@ const AgentDot = ({ label = "Agent's choice" }: { label?: string }) => (
 );
 
 export type StudiesViewProps = {
-  inclusion: AnalysisInclusion;
+  /** The server's count of the studies; undefined while it serves no preview. */
+  inclusion: AnalysisInclusion | undefined;
+  /** Without `inclusion`, what stands for the count: the rows the filters keep, until read undefined. */
+  rowsKept?: number;
+  /** Without `inclusion`, why the rows are not counted, once they cannot be. */
+  unread?: string;
   notPoolable: AnalysisNotPoolable_Reason[];
   confirmation: AnalysisConfirmation | undefined;
   rows: StudyRow[];
@@ -96,7 +109,7 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
         <li key={candidate.rowId} className="flex flex-col gap-1">
           <p className="font-medium">
             {candidate.used
-              ? "Used"
+              ? view.inclusion ? "Used" : "In the spec"
               : candidate.reason
                 ? `Not used: ${DROP_REASONS[candidate.reason]}`
                 : "Not used"}
@@ -146,7 +159,8 @@ const sourced = (view: StudiesViewProps, row: StudyRow, field: string, text: str
   return view.source && key && text !== "—" ? view.source({ reference: `${key}/${field}`, children: text }) : text;
 };
 
-/** The list and its confirmation, from what has been read. */
+/** The list and its confirmation, from what has been read. With no `inclusion`
+ *  the count is the rows the filters keep, and the run decides the studies. */
 export function StudiesView(view: StudiesViewProps) {
   const { inclusion, rows, name, confirmation, folded, choices } = view;
   const poolable = view.notPoolable.length === 0;
@@ -196,7 +210,7 @@ export function StudiesView(view: StudiesViewProps) {
       value: (row) => row.state,
       render: (row) =>
         row.state === "used" ? (
-          <StatusChip tone="positive">Used</StatusChip>
+          inclusion ? <StatusChip tone="positive">Used</StatusChip> : <StatusChip tone="neutral">In the spec</StatusChip>
         ) : (
           <span className="flex flex-col gap-0.5">
             <StatusChip tone="neutral">{row.state === "left out" ? "Left out" : "Not used"}</StatusChip>
@@ -209,13 +223,19 @@ export function StudiesView(view: StudiesViewProps) {
   return (
     <Section title="Studies">
       <p className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          <strong>{plural(inclusion.studies, "study", "studies")}</strong> found, from{" "}
-          {plural(inclusion.candidates, "candidate row", "candidate rows")} in {plural(inclusion.papers, "paper", "papers")}
-        </span>
-        <StatusChip tone={poolable ? "positive" : "caution"}>
-          {poolable ? "Can be pooled" : `Cannot be pooled: ${view.notPoolable.map((reason) => NOT_POOLABLE[reason]).join("; ")}`}
-        </StatusChip>
+        {inclusion ? (
+          <>
+            <span>
+              <strong>{plural(inclusion.studies, "study", "studies")}</strong> found, from{" "}
+              {plural(inclusion.candidates, "candidate row", "candidate rows")} in {plural(inclusion.papers, "paper", "papers")}
+            </span>
+            <StatusChip tone={poolable ? "positive" : "caution"}>
+              {poolable ? "Can be pooled" : `Cannot be pooled: ${view.notPoolable.map((reason) => NOT_POOLABLE[reason]).join("; ")}`}
+            </StatusChip>
+          </>
+        ) : (
+          <span>{keptText(view.rowsKept, view.unread)}</span>
+        )}
         {confirmation ? (
           <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
             confirmed · rev {confirmation.revision}
@@ -243,7 +263,7 @@ export function StudiesView(view: StudiesViewProps) {
             rowLabel={(row) => name(row.paperId)}
             detail={(row) => <Band row={row} view={view} />}
             defaultExpanded={view.defaultExpanded}
-            empty="No study is in the selection."
+            empty={inclusion ? "No study is in the selection." : "The spec names no study yet; the run picks them from these rows."}
             action={(row) =>
               row.state === "used" ? (
                 <Button
@@ -270,11 +290,13 @@ export function StudiesView(view: StudiesViewProps) {
           />
           {!confirmation && (
             <div className="flex flex-col items-start gap-2 border-t border-(--mc-hairline) pt-4">
-              <Button disabled={view.busy || inclusion.studies === 0} onClick={view.onConfirm}>
-                Confirm {plural(inclusion.studies, "study", "studies")} as inputs
+              <Button disabled={view.busy || (inclusion ? inclusion.studies : (view.rowsKept ?? 0)) === 0} onClick={view.onConfirm}>
+                {inclusion ? `Confirm ${plural(inclusion.studies, "study", "studies")} as inputs` : "Confirm these rows as inputs"}
               </Button>
               <p className="text-sm">
-                You agree these rows stand for each study. {plural(choices, "agent choice", "agent choices")} inside.
+                {inclusion
+                  ? `You agree these rows stand for each study. ${plural(choices, "agent choice", "agent choices")} inside.`
+                  : `You agree these rows are the run's inputs; the run decides which studies it pools. ${plural(choices, "agent choice", "agent choices")} inside.`}
               </p>
             </div>
           )}
@@ -296,63 +318,6 @@ const Unsaved = () => (
   </Section>
 );
 
-/** A saved revision the server has not counted: the studies its filters keep
- *  in the run's rows as read here, and the confirmation when they keep any. */
-const Uncounted = ({
-  topicId,
-  selection,
-  includeDerived,
-  confirmation,
-  busy,
-  message,
-  onConfirm,
-  footer,
-}: {
-  topicId: string;
-  selection: AnalysisSelection | undefined;
-  includeDerived: boolean;
-  confirmation: AnalysisConfirmation | undefined;
-  busy: boolean;
-  message: StudiesViewProps["message"];
-  onConfirm: () => void;
-  footer: ReactNode;
-}) => {
-  const { data, error } = useRunData(topicId, selection);
-  const counts = data && keeps(data, filtersOf(selection), includeDerived);
-  return (
-    <Section title="Studies">
-      {!counts ? (
-        <p className="text-sm">{error ? "The run's rows could not be read, so the studies are not counted." : "Counting the studies these filters keep."}</p>
-      ) : counts.studies === 0 ? (
-        <p className="text-sm">No study matches these filters. Change them under Your data to keep some.</p>
-      ) : (
-        <>
-          <p className="text-sm">
-            <strong>{plural(counts.studies, "study", "studies")}</strong> match these filters, from {plural(counts.rows, "row", "rows")}.{" "}
-            {confirmation ? (
-              <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
-                confirmed · rev {confirmation.revision}
-              </span>
-            ) : (
-              <Chip family="grey">Not confirmed</Chip>
-            )}
-          </p>
-          {message && <Notice tone={message.tone}>{message.text}</Notice>}
-          {!confirmation && (
-            <div className="flex flex-col items-start gap-2 border-t border-(--mc-hairline) pt-4">
-              <Button disabled={busy} onClick={onConfirm}>
-                Confirm {plural(counts.studies, "study", "studies")} as inputs
-              </Button>
-              <p className="text-sm">You agree these rows are the run's inputs; the run picks one row per study.</p>
-            </div>
-          )}
-        </>
-      )}
-      {footer}
-    </Section>
-  );
-};
-
 const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
   const queryClient = useQueryClient();
   const self = useSelf();
@@ -364,6 +329,10 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   const known = { comparability: latest.comparability, inclusion };
   const ids = studyRows(view.content.comparability, known, new Map(), proposed).map((row) => row.paperId);
   const data = useStudyData(latest.topicId, view.content.selection?.runId, ids, latest.selection?.schemaVersion);
+  // The run's rows are read only to count them while the server counts nothing.
+  const selection = view.content.selection;
+  const kept = useRunData(latest.topicId, inclusion ? undefined : selection);
+  const rowsKept = kept.data && keeps(kept.data, filtersOf(selection), selection?.includeDerived ?? false).rows;
 
   const rows = studyRows(view.content.comparability, known, data.results, proposed);
   const confirmation = latest.confirmation;
@@ -394,23 +363,12 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   };
 
   const busy = spec.saving || confirming || proposed !== undefined || !self.data;
-  if (!inclusion)
-    return (
-      <Uncounted
-        topicId={latest.topicId}
-        selection={view.content.selection}
-        includeDerived={view.content.selection?.includeDerived ?? false}
-        confirmation={confirmation}
-        busy={busy}
-        message={message}
-        onConfirm={() => void confirm()}
-        footer={footer?.(confirmation)}
-      />
-    );
 
   return (
     <StudiesView
       inclusion={inclusion}
+      rowsKept={rowsKept}
+      unread={kept.error ? UNREAD : kept.unreadable ? NO_RUN : undefined}
       notPoolable={latest.preview?.notPoolable ?? []}
       confirmation={confirmation}
       rows={rows}
