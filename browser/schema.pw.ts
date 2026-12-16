@@ -1,4 +1,5 @@
 import { apiPrefix as api } from "@metacensus/library-api";
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
@@ -231,4 +232,15 @@ test.describe("a failed vocabulary read", () => {
     await expect(stats.getByRole("listitem")).toHaveText(["clay4", "glass1", "mud1", "slurry1"]);
     await expect(stats.getByText("Distinct values").locator("..").locator("dd")).toHaveText("4");
   });
+});
+
+test("the page has one h1, naming it, and a heading order axe accepts", async ({ page }) => {
+  await stubRun(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  await page.locator('button[data-group="batch"]').click();
+  await page.locator('button[data-label="batch.material:clay"]').click();
+  await expect(page.getByTestId("reported-forms").getByRole("heading", { name: "Reported forms" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Schema"]);
+  const outline = await new AxeBuilder({ page }).withRules(["heading-order", "page-has-heading-one"]).analyze();
+  expect(outline.violations).toEqual([]);
 });

@@ -315,12 +315,19 @@ const topicReviewUnitRoute = createRoute({
   },
 });
 
+const topicReviewSchemaTab = topicTab("Schema");
 const topicReviewSchemaRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/schema",
+  head: topicReviewSchemaTab.head,
   component: function TopicReviewSchemaRoute() {
     const { topicId } = topicReviewSchemaRoute.useParams();
-    return <TopicReviewSchema params={{ topicId }} />;
+    return (
+      <>
+        {topicReviewSchemaTab.heading}
+        <TopicReviewSchema params={{ topicId }} />
+      </>
+    );
   },
 });
 

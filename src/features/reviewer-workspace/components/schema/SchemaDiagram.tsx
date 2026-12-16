@@ -157,21 +157,21 @@ function SchemaDiagramBody({
             <>
               {sections.map((section, sectionIndex) => (
               <div key={section.title}>
-                <h3
+                <h2
                   className={cn(
                     "text-[11px] font-semibold uppercase leading-[1.2] tracking-[0.06em] text-muted-foreground",
                     sectionIndex === 0 ? "mt-0" : "mt-[15px] md:mt-5"
                   )}
                 >
                   {section.title}
-                </h3>
+                </h2>
                 {(section.parts ?? [{ title: null, nodes: section.nodes }]).map(
                   (part) => (
                     <div key={part.title ?? section.title}>
                       {part.title !== null && (
-                        <h4 className="relative mt-3 w-fit bg-white pr-2 text-xs font-semibold text-foreground md:mt-4">
+                        <h3 className="relative mt-3 w-fit bg-white pr-2 text-xs font-semibold text-foreground md:mt-4">
                           {part.title}
-                        </h4>
+                        </h3>
                       )}
                       {part.nodes.length > 0 && (
                       <div className="mt-[5px] grid grid-cols-2 gap-2 md:mt-2.5 md:gap-[13px]">

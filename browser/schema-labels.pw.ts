@@ -36,12 +36,12 @@ test("a group's labels sit under a heading per vocabulary, one with no entries s
   await page.locator('button[data-group="batch"]').click();
 
   const diagram = page.getByTestId("schema-diagram");
-  await expect(diagram.getByRole("heading", { level: 4 })).toHaveText([
+  await expect(diagram.getByRole("heading", { level: 3 })).toHaveText([
     "batch.material · 2 entries",
     "batch.grade · 1 entry",
     "batch.source · no entries",
   ]);
   await expect(page.locator("button[data-label]")).toHaveCount(3);
-  await expect(diagram.getByRole("heading", { level: 3, name: "Schema fields" })).toBeVisible();
+  await expect(diagram.getByRole("heading", { level: 2, name: "Schema fields" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
