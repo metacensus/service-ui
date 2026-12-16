@@ -1,3 +1,4 @@
+import type { Value } from "@metacensus/library-api";
 import type { Identity, ProvSource } from "../types";
 
 /** The engine's word for what a task judges, which names its section. */
@@ -87,6 +88,8 @@ export type ReviewTaskValue = {
   /** Index into `evidence.derivation`. */
   derivation?: number;
   rows: number[];
+  /** The cell's first value, whose kind a correction is given in. */
+  cell?: Value;
 };
 
 export type ReviewTaskDetail = {

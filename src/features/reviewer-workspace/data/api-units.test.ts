@@ -10,6 +10,7 @@ import {
 import {
   fetchReviewSets,
   reviewIndexFromSets,
+  reviewItemKey,
   reviewTaskId,
   reviewTasksFromSets,
 } from "./api-units";
@@ -145,6 +146,10 @@ describe("reviewIndexFromSets", () => {
     expect(p1.task_list[2].members).toEqual([[0, 0]]);
   });
 
+  it("gives back the item a task judges", () => {
+    expect(reviewItemKey("P2", reviewTaskId("P2", '["reading","disjoint"]'))).toBe('["reading","disjoint"]');
+  });
+
   it("leaves out a paper whose result is not read", () => {
     expect(reviewIndexFromSets("R", SETS, new Map([["P2", P2]])).papers.map((p) => p.paper_id)).toEqual(["P2"]);
   });
@@ -163,7 +168,7 @@ describe("reviewTasksFromSets", () => {
     expect(question).toEqual({
       field: "dose",
       value_text: "5",
-      values: [{ field: "dose", value: "5", sources: [0], rows: [0, 1] }],
+      values: [{ field: "dose", value: "5", sources: [0], rows: [0, 1], cell: text("5") }],
     });
     expect(doc.tasks[0].citations.map((c) => [c.label, c.quote, c.source])).toEqual([["Quote", "q1", 0]]);
   });
@@ -189,7 +194,7 @@ describe("a parent row's cell", () => {
       [1, 0],
     ]);
     const [question] = reviewTasksFromSets("P3", sets, P3).tasks[0].questions;
-    expect(question.values).toEqual([{ field: "design", value: "RCT", sources: [], rows: [0, 1] }]);
+    expect(question.values).toEqual([{ field: "design", value: "RCT", sources: [], rows: [0, 1], cell: text("RCT") }]);
   });
 });
 

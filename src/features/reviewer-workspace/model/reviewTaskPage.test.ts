@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { Provenance_Act, Value_Kind } from "@metacensus/library-api";
+import { codedFailure } from "@/test/codedFailure";
 import type { ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import type { ProvSource } from "../types";
-import { fixtureP1Tasks, RUN, stored, T3 } from "./__fixtures__/reviewTaskFixtures";
-import { buildTaskDecisionActions } from "./reviewTaskDecisions";
+import { fixtureP1Tasks, judgment, T1, T3 } from "./__fixtures__/reviewTaskFixtures";
 import {
+  decisionRefusal,
+  NOT_MEMBER,
   questionDetail,
   questionLabel,
   questionRowCount,
   questionRowHeaders,
-  taskDecisionHistory,
+  readOnlyReason,
+  taskHistory,
   taskQuestionSections,
-  taskQuestionStates,
 } from "./reviewTaskPage";
 
 const source = (quote: string, page: number, location = "sections/a.md"): ProvSource => ({
@@ -157,47 +160,38 @@ describe("a question's detail", () => {
 });
 
 describe("the task's decision history", () => {
-  it("one line per recorded decision, newest first, with the row entries it wrote", () => {
-    const doc = fixtureP1Tasks();
-    const t1 = doc.tasks[0];
-    const flag = buildTaskDecisionActions(doc, t1, [0], { action: "flag", reason: "check" }, RUN, "Ann").map((a) => ({
-      ...a,
-      reviewed_at: "2026-09-23T10:00:00.000Z",
-    }));
-    const approve = buildTaskDecisionActions(doc, t1, "all", { action: "approve" }, RUN, "Bo").map((a) => ({
-      ...a,
-      reviewed_at: "2026-09-23T11:00:00.000Z",
-    }));
-    const first = stored(flag);
-    const current = stored(approve, first);
-    const history = first; // the flags the approvals replaced
-    const other = stored(
-      buildTaskDecisionActions(doc, doc.tasks[2], "all", { action: "approve" }, RUN, "Bo"),
-      current
-    );
-    expect(taskDecisionHistory(other, history, t1.id)).toEqual([
-      { action: "approve", reviewedBy: "Bo", reviewedAt: "2026-09-23T11:00:00.000Z", rowEntries: 3 },
-      { action: "flag", reviewedBy: "Ann", reviewedAt: "2026-09-23T10:00:00.000Z", rowEntries: 2 },
+  it("lists every member's judgment on the item, newest first", () => {
+    const flag = { ...judgment(T1.id, Provenance_Act.Rejected, "u1", "2026-09-23T10:00:00Z") };
+    flag.acts = [{ ...flag.acts[0], note: "check the table" }];
+    const correct = judgment(T1.id, Provenance_Act.Corrected, "u2", "2026-09-23T11:00:00Z");
+    correct.corrected = [{ kind: Value_Kind.Number, text: "", number: "2", flag: false, missing: "" }];
+    const other = judgment(T3.id, Provenance_Act.Confirmed, "u2", "2026-09-23T12:00:00Z");
+    const itemKey = flag.itemKey;
+    expect(taskHistory([flag, correct, other], itemKey)).toEqual([
+      { id: correct.id, state: "corrected", userId: "u2", at: "2026-09-23T11:00:00Z", corrected: "2", note: "" },
+      { id: flag.id, state: "flagged", userId: "u1", at: "2026-09-23T10:00:00Z", corrected: "", note: "check the table" },
     ]);
-    expect(taskDecisionHistory([], [], t1.id)).toEqual([]);
+    expect(taskHistory([], itemKey)).toEqual([]);
   });
 });
 
-describe("question states", () => {
-  it("decided questions read approved or corrected; a flag reads flagged and stays open", () => {
-    const doc = fixtureP1Tasks();
-    const t1 = doc.tasks[0];
-    expect(taskQuestionStates("P1", t1, [])).toEqual(["open", "open"]);
-    const flagged = stored(buildTaskDecisionActions(doc, t1, [0], { action: "flag" }, RUN, "Ann"));
-    expect(taskQuestionStates("P1", t1, flagged)).toEqual(["flagged", "open"]);
-    const corrected = stored(
-      buildTaskDecisionActions(doc, t1, [1], { action: "correct", corrected: { value: 2 } }, RUN, "Ann"),
-      flagged
+describe("what the review answers when it can't be decided", () => {
+  const failure = (status: number, code: string, error = "") =>
+    codedFailure("GET", "/api/topic/t1/run/r1/judgment", status, code, error);
+
+  it("is read-only where judgments aren't served, or the caller isn't a member", () => {
+    expect(readOnlyReason(failure(503, "unavailable"))).toMatch(/read-only/);
+    expect(readOnlyReason(failure(501, "unimplemented"))).toMatch(/read-only/);
+    expect(readOnlyReason(failure(403, "not_member"))).toBe(NOT_MEMBER);
+    expect(readOnlyReason(failure(500, "internal"))).toBeNull();
+    expect(readOnlyReason(null)).toBeNull();
+  });
+
+  it("words a refused decision by its code, else by the refusal's own words", () => {
+    expect(decisionRefusal(failure(403, "not_member"))).toBe(NOT_MEMBER);
+    expect(decisionRefusal(failure(400, "invalid_argument", "corrected must hold one value"))).toBe(
+      "corrected must hold one value"
     );
-    expect(taskQuestionStates("P1", t1, corrected)).toEqual(["flagged", "corrected"]);
-    const approved = stored(buildTaskDecisionActions(doc, t1, [0], { action: "approve" }, RUN, "Ann"), corrected);
-    expect(taskQuestionStates("P1", t1, approved)).toEqual(["approved", "corrected"]);
-    // Another paper's actions on the same rows and fields don't count.
-    expect(taskQuestionStates("P2", t1, approved)).toEqual(["open", "open"]);
+    expect(decisionRefusal(new Error("offline"))).toBe("Could not record the decision. Try again.");
   });
 });

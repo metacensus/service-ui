@@ -1,5 +1,9 @@
 import type { Tone } from "@metacensus/library-ui";
-import type { ReviewComment, StoredReviewAction } from "../types";
+import type { Judgment } from "@metacensus/library-api";
+import { judgedState, type JudgedState } from "@/features/extraction";
+import { reviewItemKey } from "../data/api-units";
+import type { ReviewIndexPaper } from "../data/reviewIndex";
+import type { ReviewComment } from "../types";
 
 export type RowReviewState = "approved" | "corrected" | "flagged" | "open";
 
@@ -13,117 +17,41 @@ const TONES: Record<RowReviewState, Tone> = {
 /** The tone a value's review state is said in. */
 export const stateTone = (state: RowReviewState): Tone => TONES[state];
 
-/** A static baseline of whole papers approved by a simulated reviewer
- *  (fetched from the demo by data/reviewSeed.ts). Model functions take it explicitly; none reads it. */
-export type ReviewSeed = {
-  readonly runId: string;
-  readonly reviewer: string;
-  readonly action: "approve";
-  readonly reviewedAt: string;
-  readonly paperIds: readonly string[];
+const STATES: Record<JudgedState, RowReviewState> = {
+  confirmed: "approved",
+  corrected: "corrected",
+  rejected: "flagged",
+  open: "open",
 };
 
-/** The seed applies only to its own run. */
-export function reviewSeedForRun(
-  seed: ReviewSeed | null | undefined,
-  runId: string | null
-): ReviewSeed | null {
-  return seed && runId !== null && seed.runId === runId ? seed : null;
-}
-
-export function memberKey(paperId: string, rowIndex: number, field: string): string {
-  return `${paperId}::${rowIndex}::${field}`;
-}
-
-const latestByActions = new WeakMap<
-  readonly StoredReviewAction[],
-  Map<string, StoredReviewAction>
->();
-
-/** Latest real action (not adjudicate_gold) per member, by id; built once per `actions` array. */
-export function latestReviewActions(
-  actions: readonly StoredReviewAction[]
-): ReadonlyMap<string, StoredReviewAction> {
-  let latest = latestByActions.get(actions);
-  if (!latest) {
-    latest = new Map();
-    for (const action of actions) {
-      if (action.action === "adjudicate_gold") continue;
-      if (action.row_index == null || action.field == null) continue;
-      const key = memberKey(action.paper_id, action.row_index, action.field);
-      const prev = latest.get(key);
-      if (!prev || action.id > prev.id) latest.set(key, action);
-    }
-    latestByActions.set(actions, latest);
-  }
-  return latest;
-}
-
-const seedPapers = new WeakMap<ReviewSeed, ReadonlySet<string>>();
-
-function isSeededPaper(seed: ReviewSeed, paperId: string): boolean {
-  let papers = seedPapers.get(seed);
-  if (!papers) {
-    papers = new Set(seed.paperIds);
-    seedPapers.set(seed, papers);
-  }
-  return papers.has(paperId);
-}
-
-export type ResolvedReview = {
-  state: RowReviewState;
-  /** The real action that decides the state; null when seeded or open. */
-  action: StoredReviewAction | null;
-  seeded: boolean;
-};
-
-const OPEN: ResolvedReview = Object.freeze({ state: "open", action: null, seeded: false });
-const SEEDED: ResolvedReview = Object.freeze({ state: "approved", action: null, seeded: true });
-
-/** The one review-state rule: the latest real action, else the seed's approval
- *  when the paper is in the seed, else open. Real decisions always win. */
-export function resolveReview(
-  actions: readonly StoredReviewAction[],
-  paperId: string,
-  rowIndex: number,
-  field: string,
-  seed?: ReviewSeed | null
-): ResolvedReview {
-  const action = latestReviewActions(actions).get(memberKey(paperId, rowIndex, field));
-  if (action) {
-    const state: RowReviewState =
-      action.action === "approve"
-        ? "approved"
-        : action.action === "correct"
-          ? "corrected"
-          : action.action === "flag"
-            ? "flagged"
-            : "open";
-    return { state, action, seeded: false };
-  }
-  return seed && isSeededPaper(seed, paperId) ? SEEDED : OPEN;
-}
+/** An item's state by its latest judgment: the member's own with `userId`, any member's without. */
+export const reviewState = (judgments: Judgment[], itemKey: string, userId?: string): RowReviewState =>
+  STATES[judgedState(judgments, itemKey, userId)];
 
 /** Approved or corrected; a flag stays open. */
 export const isDecided = (state: RowReviewState) => state === "approved" || state === "corrected";
 
-export function latestActionFor(
-  actions: StoredReviewAction[],
-  paperId: string,
-  rowIndex: number,
-  field: string
-): StoredReviewAction | null {
-  return resolveReview(actions, paperId, rowIndex, field).action;
-}
-
-export function reviewStateFor(
-  actions: StoredReviewAction[],
-  paperId: string,
-  rowIndex: number,
-  field: string,
-  seed?: ReviewSeed | null
-): RowReviewState {
-  return resolveReview(actions, paperId, rowIndex, field, seed).state;
+/** A paper's cells, by row and field, each in the state of the latest judgment on the items covering it. */
+export function cellReviewStates(
+  paper: ReviewIndexPaper | undefined,
+  judgments: Judgment[]
+): (rowIndex: number, field: string) => RowReviewState {
+  const latest = new Map<string, number>();
+  judgments.forEach((judgment, i) => latest.set(judgment.itemKey, i));
+  const byCell = new Map<string, number>();
+  const { paper_id, fields, task_list } = paper ?? { paper_id: "", fields: [], task_list: [] };
+  for (const task of task_list) {
+    const i = latest.get(reviewItemKey(paper_id, task.id));
+    if (i === undefined) continue;
+    for (const [row, field] of task.members) {
+      const cell = `${row} ${fields[field]}`;
+      if ((byCell.get(cell) ?? -1) < i) byCell.set(cell, i);
+    }
+  }
+  return (rowIndex, field) => {
+    const judgment = judgments[byCell.get(`${rowIndex} ${field}`) ?? -1];
+    return judgment ? reviewState([judgment], judgment.itemKey) : "open";
+  };
 }
 
 export function commentsFor(

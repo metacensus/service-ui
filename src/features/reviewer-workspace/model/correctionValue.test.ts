@@ -1,58 +1,53 @@
 import { describe, expect, it } from "vitest";
+import { Value_Kind, type Value } from "@metacensus/library-api";
 import { parseCorrectionValue } from "./correctionValue";
 
-describe("parseCorrectionValue", () => {
-  it("preserves strings and parses declared scalar types", () => {
-    expect(parseCorrectionValue("  CYP2D6  ", "string", "")).toEqual({
-      ok: true,
-      value: "CYP2D6",
-    });
-    expect(parseCorrectionValue("null", "string", "")).toEqual({
-      ok: true,
-      value: "null",
-    });
-    expect(parseCorrectionValue("42", "integer", 0)).toEqual({
-      ok: true,
-      value: 42,
-    });
-    expect(parseCorrectionValue("0.25", "number", 0)).toEqual({
-      ok: true,
-      value: 0.25,
-    });
-    expect(parseCorrectionValue("false", "boolean", true)).toEqual({
-      ok: true,
-      value: false,
-    });
-  });
+const cell = (fields: Partial<Value> & Pick<Value, "kind">): Value => ({
+  text: "",
+  number: "",
+  flag: false,
+  missing: "",
+  ...fields,
+});
+const corrected = (input: string, of: Value) => {
+  const result = parseCorrectionValue(input, of);
+  return result.ok ? result.value : result.error;
+};
 
-  it("parses structured values and rejects the wrong JSON shape", () => {
-    expect(parseCorrectionValue('["A", "B"]', "array", [])).toEqual({
-      ok: true,
-      value: ["A", "B"],
-    });
-    expect(parseCorrectionValue('{"unit":"mg"}', "object", {})).toEqual({
-      ok: true,
-      value: { unit: "mg" },
-    });
-    expect(parseCorrectionValue('{"not":"an array"}', "array", []).ok).toBe(
-      false
+describe("parseCorrectionValue", () => {
+  it("gives the value in the cell's kind", () => {
+    expect(corrected("  CYP2D6 ", cell({ kind: Value_Kind.Text, text: "CYP2C9" }))).toEqual(
+      cell({ kind: Value_Kind.Text, text: "CYP2D6" })
+    );
+    expect(corrected("0.25", cell({ kind: Value_Kind.Number, number: "1" }))).toEqual(
+      cell({ kind: Value_Kind.Number, number: "0.25" })
+    );
+    expect(corrected("No", cell({ kind: Value_Kind.Flag, flag: true }))).toEqual(
+      cell({ kind: Value_Kind.Flag, flag: false })
     );
   });
 
-  it("uses the original value type when schema metadata is absent", () => {
-    expect(parseCorrectionValue("7", null, 3)).toEqual({
-      ok: true,
-      value: 7,
-    });
-    expect(parseCorrectionValue("true", null, false)).toEqual({
-      ok: true,
-      value: true,
-    });
+  it("keeps a term's vocabulary and a quantity's scale", () => {
+    const term = cell({ kind: Value_Kind.Term, term: { vocabulary: "arm.drug", id: "warfarin", printed: "Warfarin" } });
+    expect(corrected("Heparin", term)).toEqual(
+      cell({ kind: Value_Kind.Term, term: { vocabulary: "arm.drug", id: "", printed: "Heparin" } })
+    );
+    const quantity = cell({ kind: Value_Kind.Quantity, quantity: { asPrinted: "33.3%", scale: "percent", value: "33.3" } });
+    expect(corrected("40", quantity)).toEqual(
+      cell({ kind: Value_Kind.Quantity, quantity: { asPrinted: "40", scale: "percent", value: "40" } })
+    );
   });
 
-  it("rejects invalid values instead of silently changing their type", () => {
-    expect(parseCorrectionValue("2.5", "integer", 0).ok).toBe(false);
-    expect(parseCorrectionValue("yes", "boolean", false).ok).toBe(false);
-    expect(parseCorrectionValue(" ", "string", "").ok).toBe(false);
+  it("corrects a missing value by text", () => {
+    expect(corrected("120", cell({ kind: Value_Kind.Missing, missing: "not_reported" }))).toEqual(
+      cell({ kind: Value_Kind.Text, text: "120" })
+    );
+  });
+
+  it("refuses a value the kind can't hold", () => {
+    expect(corrected("2.5.1", cell({ kind: Value_Kind.Number }))).toBe("Enter a number.");
+    expect(corrected("maybe", cell({ kind: Value_Kind.Flag }))).toBe('Enter "yes" or "no".');
+    expect(corrected("lots", cell({ kind: Value_Kind.Quantity }))).toBe("Enter a number.");
+    expect(corrected(" ", cell({ kind: Value_Kind.Text }))).toBe("Enter a corrected value.");
   });
 });

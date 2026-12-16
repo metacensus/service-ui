@@ -3,21 +3,22 @@
 import {
   Card,
   CommentThread,
+  Notice,
   PageHeader,
   SourceRef,
   StatusChip,
   Timeline,
 } from "@metacensus/library-ui";
-import { ReviewLayout, type PdfAnchor } from "@metacensus/library-ui/pdf";
+import { ReviewLayout } from "@metacensus/library-ui/pdf";
+import type { Judgment } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
 import { useRouter } from "@/lib/next-navigation-compat";
-import { useRunParam } from "@/features/extraction";
+import { useRunParam, type JudgmentDecision } from "@/features/extraction";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
   ReviewTaskDetail,
   ReviewTasksDocument,
 } from "../data/reviewIndex";
-import type { TaskDecision } from "../model/actionBuilders";
 import { count, displayValue } from "../model/display";
 import { unitHrefWithOrigin, type ReviewOrigin } from "../model/returnContext";
 import {
@@ -27,32 +28,18 @@ import {
   useReviewEvidence,
 } from "../model/reviewEvidence";
 import {
-  buildTaskDecisionActions,
-  shouldAdvanceAfterDecision,
-} from "../model/reviewTaskDecisions";
-import {
-  combinedState,
-  isDecided,
-  openQuestions,
   questionDetail,
-  taskDecisionHistory,
+  taskHistory,
   taskQuestionMembers,
-  taskQuestionStates,
 } from "../model/reviewTaskPage";
 import {
   nextUndecidedTask,
   type ReviewTask,
   type ReviewTaskRow,
 } from "../model/reviewTasks";
-import { stateTone, type ReviewSeed } from "../model/rowStatus";
+import { reviewState, stateTone } from "../model/rowStatus";
 import { kindHeading } from "../model/unitMeta";
-import type {
-  CorrectedPayload,
-  NewReviewComment,
-  ReviewAction,
-  ReviewComment,
-  StoredReviewAction,
-} from "../types";
+import type { NewReviewComment, ReviewComment } from "../types";
 import ActionControls from "./ActionControls";
 import ReviewTaskQuestionList, {
   QuestionRowsToggle,
@@ -74,18 +61,21 @@ type ReviewTaskViewProps = {
   task: ReviewTask;
   queue: readonly ReviewTaskRow[];
   includeNonAmbiguous: boolean;
-  fieldTypes: ReadonlyMap<string, string | null>;
-  actions: StoredReviewAction[];
-  actionHistory: StoredReviewAction[];
-  /** The static seed baseline, resolved at read time; never stored. */
-  reviewSeed?: ReviewSeed | null;
+  /** The run's judgments, every member's. */
+  judgments: Judgment[];
+  /** The signed-in member; the controls wait for it. */
+  userId: string | undefined;
+  /** Why no member decides here, shown in place of the controls. */
+  readOnly: string | null;
+  decide: (decision: JudgmentDecision) => Promise<unknown>;
+  /** A member's name, by user id. */
+  nameOf: (userId: string) => string;
   comments: ReviewComment[];
   reviewerName: string | null;
-  bulkUpsertActions: (actions: ReviewAction[]) => Promise<unknown>;
   addComment: (comment: NewReviewComment) => Promise<unknown>;
 };
 
-// Mount with `key` = task id, so a new task starts with its undecided questions checked.
+// Mount with `key` = task id, so a new task starts on its first question.
 const ReviewTaskView = ({
   topicId,
   runId,
@@ -98,13 +88,13 @@ const ReviewTaskView = ({
   task,
   queue,
   includeNonAmbiguous,
-  fieldTypes,
-  actions,
-  actionHistory,
-  reviewSeed = null,
+  judgments,
+  userId,
+  readOnly,
+  decide,
+  nameOf,
   comments,
   reviewerName,
-  bulkUpsertActions,
   addComment,
 }: ReviewTaskViewProps) => {
   const router = useRouter();
@@ -112,36 +102,12 @@ const ReviewTaskView = ({
   const paperId = doc.paper_id;
   const n = detail.questions.length;
   const single = n === 1;
-  const states = useMemo(
-    () => taskQuestionStates(paperId, detail, actions, reviewSeed),
-    [paperId, detail, actions, reviewSeed],
+  const itemKey = task.itemKey;
+  const rowEntries = useMemo(
+    () => taskQuestionMembers(detail).reduce((sum, members) => sum + members.length, 0),
+    [detail],
   );
-  const questionMembers = useMemo(() => taskQuestionMembers(detail), [detail]);
-  const rowEntries = questionMembers.reduce(
-    (sum, members) => sum + members.length,
-    0,
-  );
-  const decidedCount = states.filter(isDecided).length;
-
-  const [checked, setChecked] = useState<Set<number>>(
-    () => new Set(openQuestions(states)),
-  );
-  const checkedIdx = [...checked].sort((a, b) => a - b);
-  const checkedEntries = checkedIdx.reduce(
-    (sum, i) => sum + questionMembers[i].length,
-    0,
-  );
-  const [open, setOpen] = useState(questionSubject(0));
-  const [selection, setSelection] = useState<PdfAnchor | null>(null);
-  // A selection cites the question open, and only while the same questions are checked.
-  const openSubject = (subject: string) => {
-    setOpen(subject);
-    setSelection(null);
-  };
-  const check = (next: Set<number>) => {
-    setChecked(next);
-    setSelection(null);
-  };
+  const [open, openSubject] = useState(questionSubject(0));
   const [singleRowsOpen, setSingleRowsOpen] = useState(false);
   const { evidence, paper } = useReviewEvidence(
     topicId,
@@ -155,56 +121,21 @@ const ReviewTaskView = ({
   const focusDetail = questionDetail(doc, detail, focus);
   const focusValue = displayValue(detail.questions[focus].values[0].value);
 
-  const taskState = combinedState(states);
+  // Any member's latest judgment is the task's state; the member's own is their decision.
+  const taskState = reviewState(judgments, itemKey);
+  const ownState = userId ? reviewState(judgments, itemKey, userId) : "open";
+  const history = useMemo(() => taskHistory(judgments, itemKey), [judgments, itemKey]);
+  // A "value" item covers one cell, whose kind its correction keeps.
+  const cell = detail.kind === "value" ? (detail.questions[0]?.values[0]?.cell ?? null) : null;
 
-  const oneChecked = checkedIdx.length === 1 ? checkedIdx[0] : null;
-  const oneCheckedDetail =
-    oneChecked !== null ? questionDetail(doc, detail, oneChecked) : null;
-
-  const history = useMemo(
-    () =>
-      taskDecisionHistory(actions, actionHistory, detail.id, {
-        seed: reviewSeed,
-        paperId,
-        members: questionMembers.flat(),
-      }),
-    [actions, actionHistory, detail.id, reviewSeed, paperId, questionMembers],
-  );
-
-  // A rejected save throws to the controls, which show it.
-  const decide = async (decision: TaskDecision) => {
-    const reviewer = reviewerName?.trim();
-    const scope: readonly number[] | "all" = single ? "all" : checkedIdx;
-    if (!reviewer) return;
-    if (scope !== "all" && scope.length === 0) return;
-    if (decision.action === "correct" && scope !== "all" && scope.length !== 1)
-      return;
-    const before = actions;
-    await bulkUpsertActions(
-      buildTaskDecisionActions(doc, detail, scope, decision, runId, reviewer),
+  // A refused judgment throws to the controls, which show it; a rejection stays on the task.
+  const decideTask = async (decision: JudgmentDecision) => {
+    await decide(decision);
+    if (decision.act === "rejected") return;
+    const next = nextUndecidedTask(queue, includeNonAmbiguous, detail.id);
+    router.push(
+      next ? unitHrefWithOrigin(base, next.task.id, origin, runParam) : backHref,
     );
-    if (scope !== "all") {
-      setChecked((prev) => {
-        const next = new Set(prev);
-        for (const i of scope) next.delete(i);
-        return next;
-      });
-    }
-    if (
-      shouldAdvanceAfterDecision(
-        paperId,
-        detail,
-        before,
-        decision,
-        scope,
-        reviewSeed,
-      )
-    ) {
-      const next = nextUndecidedTask(queue, includeNonAmbiguous, detail.id);
-      router.push(
-        next ? unitHrefWithOrigin(base, next.task.id, origin, runParam) : backHref,
-      );
-    }
   };
 
   const taskComments = comments.filter(
@@ -231,9 +162,6 @@ const ReviewTaskView = ({
         <ReviewTaskQuestionList
           doc={doc}
           task={detail}
-          states={states}
-          checked={checked}
-          onCheckedChange={check}
           focus={focus}
           onFocus={(i) => openSubject(questionSubject(i))}
         />
@@ -270,53 +198,19 @@ const ReviewTaskView = ({
         />
       )}
 
-      <Card
-        as="section"
-        level={2}
-        title={
-          single
-            ? "Your decision on this value"
-            : "Your decision on the checked questions"
-        }
-      >
-        <div data-testid="task-decision" className="flex flex-col gap-4">
-          {!single && (
-            <p data-testid="task-decision-scope">
-              Applies to the{" "}
-              {count(
-                checkedIdx.length,
-                "checked question",
-                "checked questions",
-              )}
-              {checkedIdx.length > 0 &&
-                ` (${count(checkedEntries, "row entry", "row entries")})`}
-              . {(n - decidedCount).toLocaleString("en-US")} of{" "}
-              {n.toLocaleString("en-US")} still open; unchecked questions stay
-              open.
-            </p>
+      <Card as="section" level={2} title="Your decision on this task">
+        <div data-testid="task-decision">
+          {readOnly ? (
+            <Notice>{readOnly}</Notice>
+          ) : (
+            <ActionControls
+              itemKey={itemKey}
+              state={ownState}
+              ready={userId !== undefined}
+              cell={cell}
+              onDecide={decideTask}
+            />
           )}
-          <ActionControls
-            state={taskState}
-            reviewerName={reviewerName}
-            selectedCount={single ? undefined : checkedIdx.length}
-            fieldType={
-              single
-                ? (fieldTypes.get(detail.questions[0].field) ?? null)
-                : oneChecked !== null
-                  ? (fieldTypes.get(detail.questions[oneChecked].field) ?? null)
-                  : null
-            }
-            originalValue={
-              (single ? focusDetail : oneCheckedDetail)?.value ?? null
-            }
-            selection={selection}
-            onApprove={() => decide({ action: "approve" })}
-            onCorrect={async (corrected: CorrectedPayload) => {
-              await decide({ action: "correct", corrected });
-              setSelection(null);
-            }}
-            onFlag={(reason) => decide({ action: "flag", reason })}
-          />
         </div>
       </Card>
 
@@ -331,10 +225,11 @@ const ReviewTaskView = ({
               label="Decision history"
               order="newest"
               events={history.map((entry) => ({
-                id: `${entry.action}|${entry.reviewedAt}|${entry.reviewedBy}`,
-                at: entry.reviewedAt,
-                actor: { kind: "person", name: entry.reviewedBy },
-                act: `${entry.action.replace(/_/g, " ")} · ${count(entry.rowEntries, "row entry", "row entries")}`,
+                id: entry.id,
+                at: entry.at,
+                actor: { kind: "person", name: nameOf(entry.userId) },
+                act: entry.corrected ? `${entry.state} to ${entry.corrected}` : entry.state,
+                detail: entry.note || undefined,
               }))}
             />
           </div>
@@ -360,9 +255,7 @@ const ReviewTaskView = ({
       ) : (
         <>
           <CommentThread {...thread} />
-          <p className="text-sm">
-            Decisions and comments need a signed-in member's name.
-          </p>
+          <p className="text-sm">Comments need a signed-in member's name.</p>
         </>
       )}
     </div>
@@ -386,11 +279,7 @@ const ReviewTaskView = ({
           ]}
           status={
             <span data-testid="task-header-count">
-              <StatusChip tone={stateTone(taskState)}>
-                {`${decidedCount.toLocaleString("en-US")}/${n.toLocaleString("en-US")} ${
-                  n === 1 ? "question" : "questions"
-                } decided`}
-              </StatusChip>
+              <StatusChip tone={stateTone(taskState)}>{taskState}</StatusChip>
             </span>
           }
           description={
@@ -420,7 +309,7 @@ const ReviewTaskView = ({
                       detail.citations.length > 1
                         ? `, all citing the same ${detail.citations.length.toLocaleString("en-US")} quotes`
                         : ""
-                    } (${count(rowEntries, "row entry", "row entries")}) · a decision covers the questions you check; the rest stay open.`}
+                    } (${count(rowEntries, "row entry", "row entries")}) · one decision covers every question.`}
               </span>
             </>
           }
@@ -446,7 +335,6 @@ const ReviewTaskView = ({
         className="h-[80vh] min-h-[32rem]"
         open={open}
         onOpenChange={openSubject}
-        onSelect={setSelection}
         noPaperLabel={
           paper === "loading"
             ? "Loading the paper"
