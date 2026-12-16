@@ -58,3 +58,15 @@ test("the shell's links navigate without a document load", async ({ page }) => {
   expect(await survived(page)).toBe(true);
   expect(refreshes).toHaveLength(2);
 });
+
+test("at 375 px the header keeps the Menu and the account button on one row", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/dashboard");
+  const header = page.getByRole("banner");
+  const account = header.getByRole("button", { name: "Test User" });
+  await expect(account).toBeVisible();
+  const menu = (await header.getByText("Menu", { exact: true }).boundingBox())!;
+  const box = (await account.boundingBox())!;
+  expect(Math.abs(menu.y + menu.height / 2 - (box.y + box.height / 2))).toBeLessThan(2);
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
+});
