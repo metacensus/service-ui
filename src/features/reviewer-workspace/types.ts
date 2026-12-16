@@ -1,6 +1,5 @@
-// Snapshot + review-state types for the local reviewer-workspace port.
-// These mirror the reviewer snapshot contract while keeping the non-visual
-// data/model layer independent from any one domain's frozen fixture.
+// Review-state types for the local reviewer-workspace port.
+// These keep the non-visual data/model layer independent from any one domain's frozen fixture.
 
 export type SourceRect = { x: number; y: number; w: number; h: number };
 export type SourceLocation = { page: number; rects: SourceRect[] }[];
