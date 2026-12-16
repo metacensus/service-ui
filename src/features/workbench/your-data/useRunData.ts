@@ -39,5 +39,7 @@ export function useRunData(topicId: string, selection: AnalysisSelection | undef
     () => (run && reads.data ? dataOf(run, schemaVersion, reads.data.vocabularies, reads.data.results) : undefined),
     [run, schemaVersion, reads.data],
   );
-  return { data, error: reads.error ?? runs.error };
+  /** The selection names a run the topic does not hold, or no schema version. */
+  const unreadable = runs.isSuccess && (run === undefined || schemaVersion === "");
+  return { data, error: reads.error ?? runs.error, unreadable };
 }
