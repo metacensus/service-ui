@@ -50,7 +50,7 @@ describe("TopicDetails", () => {
 
   it("says when the members could not be loaded", () => {
     expect(renderToStaticMarkup(<TopicDetails topic={topic} membersFailed />)).toContain(
-      "We couldn't load the members."
+      "couldn&#x27;t load the members."
     );
   });
 });
