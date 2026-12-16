@@ -166,3 +166,30 @@ test.describe("when the user's own read fails", () => {
     await expect(card.getByRole("link", { name: /Title and abstract: A trial of creatine/ })).toBeVisible();
   });
 });
+
+test("the toast viewport sits above an open drawer", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  await stubTopic(page, origin);
+  await page.route(`${origin}${api}/topic/t1/prop`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) })
+  );
+  await page.goto("/topics/t1/topic-dashboard");
+
+  await page.getByRole("button", { name: "Propose a scientific question" }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toBeVisible();
+  const layer = (selector: string) =>
+    page.evaluate((s) => Number(getComputedStyle(document.querySelector(s)!).zIndex), selector);
+  const toasts = await layer("ol[tabindex='-1']");
+  const drawerLayer = Number(
+    await drawer.evaluate((el) => {
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        const z = getComputedStyle(node).zIndex;
+        if (z !== "auto") return z;
+      }
+      return "0";
+    })
+  );
+  expect(drawerLayer).toBeGreaterThan(0);
+  expect(toasts).toBeGreaterThan(drawerLayer);
+});
