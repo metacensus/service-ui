@@ -8,6 +8,8 @@ import { useSandbox } from "./useSandbox";
 export type RunButtonViewProps = {
   /** The exploration's sandbox; until one is chosen there is nothing to run in. */
   sandbox: Sandbox | undefined;
+  /** The draft's steps; a plan with none cannot be run. */
+  steps: number;
   starting: boolean;
   error: string | undefined;
   onRun: () => void;
@@ -16,6 +18,7 @@ export type RunButtonViewProps = {
 export type RunButtonProps = {
   topicId: string;
   confirmation: AnalysisConfirmation;
+  steps: number;
   onStarted: (analysis: Analysis) => void;
 };
 
@@ -35,26 +38,27 @@ export const startRun = (confirmation: AnalysisConfirmation, sandbox: Sandbox): 
   });
 
 /** The studies' foot once they are confirmed: **Run**, with why it cannot run yet or why it did not start. */
-export function RunButtonView({ sandbox, starting, error, onRun }: RunButtonViewProps) {
+export function RunButtonView({ sandbox, steps, starting, error, onRun }: RunButtonViewProps) {
   return (
     <div className="flex flex-col items-start gap-2 border-t border-(--mc-hairline) pt-4">
-      <Button disabled={starting || sandbox === undefined} onClick={onRun}>
+      <Button disabled={starting || sandbox === undefined || steps === 0} onClick={onRun}>
         Run
       </Button>
       {sandbox === undefined && <p className="text-sm">Choose a sandbox in the chat's header to run the studies.</p>}
+      {steps === 0 && <p className="text-sm">The plan has no steps yet. Ask the agent to add the steps to run.</p>}
       {error && <Notice tone="alert">{error}</Notice>}
     </div>
   );
 }
 
 /** **Run** starts an analysis of the confirmed revision in the exploration's sandbox. */
-export function RunButton({ topicId, confirmation, onStarted }: RunButtonProps) {
+export function RunButton({ topicId, confirmation, steps, onStarted }: RunButtonProps) {
   const sandbox = useSandbox(topicId, confirmation.analysisSpecId);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string>();
 
   const run = async () => {
-    if (sandbox === undefined) return;
+    if (sandbox === undefined || steps === 0) return;
     setStarting(true);
     setError(undefined);
     try {
@@ -66,5 +70,5 @@ export function RunButton({ topicId, confirmation, onStarted }: RunButtonProps) 
     }
   };
 
-  return <RunButtonView sandbox={sandbox} starting={starting} error={error} onRun={() => void run()} />;
+  return <RunButtonView sandbox={sandbox} steps={steps} starting={starting} error={error} onRun={() => void run()} />;
 }

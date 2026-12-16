@@ -14,9 +14,9 @@ const paper = (id: string, title: string): PaperSigned => ({
   publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
 });
 
-/** Opens the studies' exploration in Python, confirms its studies and runs them. */
-async function run(page: Page) {
-  const fake = createFake({ fixture: studiesFixture() });
+/** Opens the fixture's exploration in Python and confirms its studies. */
+async function confirmed(page: Page, fixture = studiesFixture()) {
+  const fake = createFake({ fixture });
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(TITLES).map(([id, title]) => paper(id, title)) }) }),
   );
@@ -24,6 +24,12 @@ async function run(page: Page) {
   await page.goto(`/topics/t1/topic-workbench/${SPEC}?sandbox=python`);
   const canvas = page.getByRole("region", { name: "Canvas" });
   await canvas.getByRole("button", { name: "Confirm 3 studies as inputs" }).click();
+  return { fake, canvas };
+}
+
+/** Confirms the studies and runs them. */
+async function run(page: Page) {
+  const { fake, canvas } = await confirmed(page);
   // Where the studies sit in the canvas's content, whatever it is scrolled to.
   const studiesAt = () =>
     canvas.getByRole("heading", { name: "Studies", level: 2 }).evaluate((heading) => {
@@ -62,6 +68,14 @@ test("Run starts the confirmed revision, its tab runs on the shelf, and the resu
   await canvas.getByRole("group", { name: "Plan" }).getByRole("button", { name: "Show plan" }).click();
   await expect(canvas.getByRole("heading", { name: "Your data" })).toBeVisible();
   await expect(canvas.getByRole("heading", { name: "Agent's model" })).toBeVisible();
+});
+
+test("Run stays unavailable, and says why, while the plan has no steps", async ({ page }) => {
+  const fixture = studiesFixture();
+  const { fake, canvas } = await confirmed(page, { ...fixture, specs: fixture.specs.map((spec) => ({ ...spec, plan: [] })) });
+  await expect(canvas.getByRole("button", { name: "Run", exact: true })).toBeDisabled();
+  await expect(canvas.getByText("The plan has no steps yet.")).toBeVisible();
+  expect(fake.state().analyses).toEqual([]);
 });
 
 test("a failed run says its error on the canvas, and its tab says it failed", async ({ page }) => {
