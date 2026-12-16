@@ -4,7 +4,7 @@ import { servePapers } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { PAPERS, PASSAGE, TABLE, sourcedFixture } from "../src/features/workbench/sources/fixtures";
 import { SPEC, TITLES } from "../src/features/workbench/studies/fixtures";
-import { axe, expect, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
@@ -53,11 +53,13 @@ test("a forest plot row's estimate opens its source, and Open passage its PDF wi
   const anchored = [(await estimate.boundingBox())!, (await popover.boundingBox())!];
   const [at, panel] = anchored as [NonNullable<(typeof anchored)[0]>, NonNullable<(typeof anchored)[1]>];
   expect(Math.min(Math.abs(panel.y - (at.y + at.height)), Math.abs(panel.y + panel.height - at.y))).toBeLessThan(24);
+  await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await popover.getByRole("button", { name: "Open passage" }).click();
   const focus = page.getByRole("dialog", { name: `${TITLES.p1} › ${WHERE}` });
   await expect(focus).toBeVisible();
+  await expect(estimate).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("Rebuilt by step s1")).toHaveCount(0);
   const crumbs = focus.getByRole("heading", { name: `${TITLES.p1} › ${WHERE}` });
   await expect(crumbs.getByRole("button", { name: TITLES.p1 })).toBeVisible();

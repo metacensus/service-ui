@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
 import { Button, Drawer, Popover, Prose } from "@metacensus/library-ui";
 import { closePopover } from "../shell/popover";
@@ -14,6 +14,12 @@ export const NO_PLAN = "The agent sets these steps.";
 const Step = ({ step, position, chat }: { step: AnalysisStep; position: number; chat: SectionChat }) => {
   const [code, setCode] = useState(false);
   const element = useRef<HTMLDivElement>(null);
+  // View code closed the popover, so the drawer's opener is gone: focus returns to the step.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !code) element.current?.querySelector("button")?.focus();
+    wasOpen.current = code;
+  }, [code]);
   return (
     <div ref={element} className="contents">
       <Popover trigger={<code className="text-left">{callOf(step)}</code>} variant="text" className="max-w-sm">
