@@ -2,6 +2,7 @@ import {
   AnalysisFilter_Operator,
   Value_Kind,
   type AnalysisFilter,
+  type AnalysisCounts,
   type AnalysisSelection,
   type Result,
   type ResultSummary,
@@ -9,10 +10,13 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
+import { countFieldsOf, defaultCounts } from "../spec/counts";
 
 /** A field of the run's schema, as its frame names it. */
 export type Field = {
   name: string;
+  /** The engine's type: "integer" and "quantity" fields can hold counts. */
+  type: string;
   /** The frame's entity that holds it. */
   entity: string;
   description: string;
@@ -31,6 +35,10 @@ export type RunData = {
   /** Each entity's parent, as the frame names it: empty for a top-level entity. */
   parents: Record<string, string>;
   fields: Field[];
+  /** The fields that can hold a count: the integers and quantities. */
+  countFields: string[];
+  /** The counts a selection starts with. */
+  defaultCounts: AnalysisCounts | undefined;
   rows: Row[];
   /** Each vocabulary's entries, in order: `Vocabulary.name` to `[id, label]`. */
   vocabularies: Record<string, [string, string][]>;
@@ -68,6 +76,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
     fields: entities.flatMap((entity) =>
       entity.fields.map((field) => ({
         name: field.name,
+        type: field.type,
         entity: entity.name,
         description: field.description,
         required: field.required,
@@ -75,6 +84,8 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
         vocabulary: field.vocabulary,
       })),
     ),
+    countFields: countFieldsOf(entities),
+    defaultCounts: defaultCounts(entities),
     rows: results
       .filter((result) => result.schemaVersion === schemaVersion)
       .flatMap((result) =>

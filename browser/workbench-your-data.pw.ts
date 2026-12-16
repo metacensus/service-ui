@@ -12,8 +12,8 @@ test.beforeEach(({ page }) =>
   page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) })),
 );
 
-async function open(page: Page) {
-  const fake = createFake({ fixture: yourDataFixture() });
+async function open(page: Page, counts: string[] = []) {
+  const fake = createFake({ fixture: yourDataFixture(undefined, counts) });
   await serveFake(page, fake);
   await page.goto("/topics/t1/topic-workbench/as2");
   const yourData = page.getByRole("region", { name: "Your data" });
@@ -38,6 +38,23 @@ test("each control shows its name above its value, and its popover lists the fie
   await expect(values.getByRole("checkbox", { name: /toxicity/ })).toBeDisabled();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("the counts show the frame's default preselected, and a saved pick carries counts", async ({ page }) => {
+  const { fake, yourData } = await open(page, ["events", "total", "n_other"]);
+  const latest = () => fake.state().specs.filter((s) => s.id === "as2").at(-1)!;
+  expect(latest().selection?.counts).toBeUndefined();
+
+  await yourData.getByRole("button", { name: /Counts Not set/ }).click();
+  await expect(page.getByLabel("Events", { exact: true })).toHaveValue("events");
+  await expect(page.getByLabel("Total", { exact: true })).toHaveValue("total");
+  await page.getByRole("button", { name: "Use events and total" }).click();
+  await expect(yourData.getByRole("button", { name: /Counts events of total/ })).toBeVisible();
+  expect(latest().selection?.counts).toEqual({ events: "events", total: "total" });
+
+  await page.getByLabel("Total", { exact: true }).selectOption("n_other");
+  await expect(yourData.getByRole("button", { name: /Counts events of n_other/ })).toBeVisible();
+  expect(latest().selection?.counts).toEqual({ events: "events", total: "n_other" });
 });
 
 test("a change writes the spec at its revision, and the control shows it", async ({ page }) => {

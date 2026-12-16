@@ -8,6 +8,7 @@ import { contentOf, draftFor } from "../spec/model";
 import { SpecStore } from "../spec/store";
 import type { SpecHandle } from "../spec/useSpec";
 import { FilterPicker } from "./AddFilter";
+import { CountsPicker, countsText } from "./CountsPicker";
 import { yourDataFixture } from "./fixtures";
 import { LabelledValue } from "./LabelledValue";
 import { dataOf, type RunData } from "./model";
@@ -65,11 +66,18 @@ describe("Your data", () => {
     const draft = { ...handleOf(latest), view: { content: draftFor("run-1", "s001") } };
     useRunData.mockReturnValue({ data, error: null });
     const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
-    expect(markup.match(/Not set/g)).toHaveLength(4);
+    expect(markup.match(/Not set/g)).toHaveLength(5);
     useRunData.mockReturnValue({ data: undefined, error: new Error("down") });
     expect(renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />)).toContain(
       "values could not be read",
     );
+  });
+
+  it("shows the counts as Not set until a selection holds them", () => {
+    useRunData.mockReturnValue({ data, error: null });
+    const spec = handleOf(latest);
+    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
+    expect(markup).toMatch(/Counts<\/span><span[^>]*><span[^>]*>Not set/);
   });
 
   it("shows a control a proposal changes in its proposed state, with what it was beneath", async () => {
@@ -128,5 +136,28 @@ describe("the filter picker", () => {
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>Add filter<\/button>/);
     expect(markup).toContain("Cancel");
     expect(markup).toContain("Pick a field to see its values.");
+  });
+});
+
+describe("the counts picker", () => {
+  const counted = () => {
+    const withCounts = yourDataFixture(undefined, ["events", "total", "n_other"]);
+    return dataOf(withCounts.runs[0]!, "s001", withCounts.vocabularies, withCounts.results);
+  };
+  const render = (counts?: { events: string; total: string }) =>
+    renderToStaticMarkup(<CountsPicker data={counted()} counts={counts} onChange={() => {}} />);
+
+  it("preselects the frame's default while the selection has none, and offers to use it", () => {
+    const markup = render();
+    expect(markup).toContain('<option value="events" selected="">events</option>');
+    expect(markup).toContain('<option value="total" selected="">total</option>');
+    expect(markup).toContain("Use events and total");
+  });
+
+  it("shows the selection's own pick, with nothing to adopt", () => {
+    const markup = render({ events: "n_other", total: "total" });
+    expect(markup).toContain('<option value="n_other" selected="">n_other</option>');
+    expect(markup).not.toContain("Use ");
+    expect(countsText({ events: "n_other", total: "total" })).toBe("n_other of total");
   });
 });

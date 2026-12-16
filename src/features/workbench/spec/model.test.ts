@@ -20,6 +20,13 @@ describe("the spec model", () => {
     expect(applyPatch(draft, { sandbox: AnalysisSandbox_Kind.StatsPython }).sandbox).toBe(AnalysisSandbox_Kind.StatsPython);
   });
 
+  it("starts a new exploration with the counts given, which a patch's replace", () => {
+    const draft = draftFor("run-1", "s001", AnalysisSandbox_Kind.Unspecified, { events: "events", total: "total" });
+    expect(draft.selection?.counts).toEqual({ events: "events", total: "total" });
+    expect(applyPatch(draft, { selection: { counts: { events: "cases", total: "n" } } }).selection?.counts).toEqual({ events: "cases", total: "n" });
+    expect(draftFor("run-1", "s001").selection?.counts).toBeUndefined();
+  });
+
   it("is complete once outcome, exposure, comparator and measure are set", () => {
     const partial = applyPatch(draftFor("run-1", "s001"), {
       selection: { outcome: filter("outcome"), exposure: filter("exposure"), comparator: filter("comparator") },
