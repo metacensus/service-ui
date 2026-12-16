@@ -34,9 +34,18 @@ describe("the run block", () => {
 
 describe("Run", () => {
   it("waits for a sandbox before it can run", () => {
-    const html = renderToStaticMarkup(<RunButtonView sandbox={undefined} starting={false} error={undefined} onRun={vi.fn()} />);
+    const html = renderToStaticMarkup(<RunButtonView sandbox={undefined} steps={1} starting={false} error={undefined} onRun={vi.fn()} />);
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Run<\/button>/);
     expect(html).toContain("Choose a sandbox");
+  });
+
+  it("is unavailable, and says why, while the plan has no steps", () => {
+    const html = renderToStaticMarkup(<RunButtonView sandbox="python" steps={0} starting={false} error={undefined} onRun={vi.fn()} />);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Run<\/button>/);
+    expect(html).toContain("The plan has no steps yet");
+    const ready = renderToStaticMarkup(<RunButtonView sandbox="python" steps={1} starting={false} error={undefined} onRun={vi.fn()} />);
+    expect(ready).not.toMatch(/<button[^>]*disabled/);
+    expect(ready).not.toContain("no steps");
   });
 
   it("asks for the studies to be confirmed again when the revision is no longer confirmed", () => {
