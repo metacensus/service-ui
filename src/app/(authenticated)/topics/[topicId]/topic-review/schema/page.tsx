@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import { LoadingState } from "@metacensus/library-ui";
+import TopicTabHeading from "@/components/partials/TopicTabHeading";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { SchemaDiagram } from "@/features/reviewer-workspace/components/schema/SchemaDiagram";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
@@ -38,6 +39,7 @@ const TopicReviewSchema = ({ params }: Props) => {
 
   return (
     <div>
+      <TopicTabHeading>Schema</TopicTabHeading>
       <ReviewSubNav topicId={topicId} />
       {!runId && <NoExtraction topicId={topicId} />}
 
