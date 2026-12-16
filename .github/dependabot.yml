@@ -23,6 +23,11 @@ updates:
     directory: /browser
     schedule:
       interval: weekly
+    # The end-to-end database runs production's Postgres major. A major moves
+    # here only after production's terraform has moved it.
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
     groups:
       docker-compose:
         applies-to: version-updates
