@@ -129,7 +129,9 @@ export const studiesFixture = (): Fixture => {
 const OUTCOMES: Record<string, string> = { p1: "toxicity", p2: "toxicity", p3: "toxicity", p4: "response", p5: "response" };
 
 /** `studiesFixture` with an `outcome` field of a vocabulary, which the spec's
- *  filter keeps `toxicity` of: 4 of the 6 rows, in the 3 papers p1, p2 and p3. */
+ *  filter keeps `toxicity` of: 4 of the 6 rows, in the papers p1, p2 and p3.
+ *  p4's and p5's rows hold `response`, so the filter drops p5's only row, which
+ *  the spec's studies still name. */
 export const uncountedFixture = (): Fixture => {
   const base = studiesFixture();
   const outcome = (paperId: string) => ({

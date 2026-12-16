@@ -210,7 +210,7 @@ export function StudiesView(view: StudiesViewProps) {
       value: (row) => row.state,
       render: (row) =>
         row.state === "used" ? (
-          <StatusChip tone="positive">Used</StatusChip>
+          inclusion ? <StatusChip tone="positive">Used</StatusChip> : <StatusChip tone="neutral">In the spec</StatusChip>
         ) : (
           <span className="flex flex-col gap-0.5">
             <StatusChip tone="neutral">{row.state === "left out" ? "Left out" : "Not used"}</StatusChip>
@@ -263,7 +263,7 @@ export function StudiesView(view: StudiesViewProps) {
             rowLabel={(row) => name(row.paperId)}
             detail={(row) => <Band row={row} view={view} />}
             defaultExpanded={view.defaultExpanded}
-            empty="No study is in the selection."
+            empty={inclusion ? "No study is in the selection." : "The spec names no study yet; the run picks them from these rows."}
             action={(row) =>
               row.state === "used" ? (
                 <Button
@@ -296,7 +296,7 @@ export function StudiesView(view: StudiesViewProps) {
               <p className="text-sm">
                 {inclusion
                   ? `You agree these rows stand for each study. ${plural(choices, "agent choice", "agent choices")} inside.`
-                  : "You agree these rows are the run's inputs; the run decides which studies it pools."}
+                  : `You agree these rows are the run's inputs; the run decides which studies it pools. ${plural(choices, "agent choice", "agent choices")} inside.`}
               </p>
             </div>
           )}

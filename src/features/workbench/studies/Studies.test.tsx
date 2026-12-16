@@ -1,7 +1,6 @@
 import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { studiesOf } from "../fake/preview";
 import { SPEC, TITLES, studiesFixture, uncountedFixture } from "./fixtures";
 import { studyRows } from "./model";
 import { StudiesView, type StudiesViewProps } from "./Studies";
@@ -186,7 +185,7 @@ describe("the studies list of a revision the server has not counted", () => {
     expect(html).not.toContain("A trial without an effect");
   });
 
-  it("builds a row for each study the spec names, as many used as the fake's run pools", () => {
+  it("builds a row for each study the spec names, whatever the filters keep of its rows", () => {
     const rows = studyRows(spec.comparability, unknown, new Map());
     expect(rows.map((row) => [row.paperId, row.state])).toEqual([
       ["p1", "used"],
@@ -194,13 +193,28 @@ describe("the studies list of a revision the server has not counted", () => {
       ["p3", "left out"],
       ["p5", "used"],
     ]);
-    expect(rows.filter((row) => row.state === "used")).toHaveLength(studiesOf(spec, bare.runs, bare.results).length);
+    const outcomeOf = (paperId: string) =>
+      bare.results.find((r) => r.paperId === paperId)?.rows.map((row) => row.cells.find((c) => c.field === "outcome")?.values[0]?.term?.id);
+    expect(outcomeOf("p5")).toEqual(["response"]);
+  });
+
+  it("marks a study the spec names as in the spec, not used, and a left-out one as left out", () => {
+    const html = uncounted();
+    expect(html.match(/In the spec/g)).toHaveLength(3);
+    expect(html.match(/Left out<\/span>/g)).toHaveLength(1);
+    expect(html).not.toContain(">Used<");
+    expect(markup()).toContain(">Used<");
+  });
+
+  it("says the run picks the studies where the spec names none", () => {
+    expect(uncounted({ rows: [] })).toContain("The spec names no study yet; the run picks them from these rows.");
+    expect(markup({ rows: [] })).toContain("No study is in the selection.");
   });
 
   it("confirms the rows without a number, and not when none are kept", () => {
     const html = uncounted();
     expect(html).toContain("Confirm these rows as inputs");
-    expect(html).toContain("the run decides which studies it pools.");
+    expect(html).toContain("the run decides which studies it pools. 4 agent choices inside.");
     expect(html).not.toMatch(/Confirm \d/);
     expect(uncounted({ rowsKept: 0 })).toMatch(/<button[^>]*disabled[^>]*>Confirm these rows as inputs/);
   });

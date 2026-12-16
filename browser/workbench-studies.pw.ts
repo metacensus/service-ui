@@ -103,6 +103,10 @@ test.describe("a revision the server serves uncounted", () => {
     await expect(studies.getByText(/stud(y|ies) found/)).toHaveCount(0);
     const table = studies.getByRole("grid", { name: "Studies" });
     await expect(table.getByRole("row")).toHaveCount(5);
+    await expect(table.getByText("In the spec", { exact: true })).toHaveCount(3);
+    await expect(table.getByText("Left out", { exact: true })).toHaveCount(1);
+    await expect(table.getByText("Used", { exact: true })).toHaveCount(0);
+    await expect(table.getByText(TITLES.p5!)).toBeVisible();
     await expect(table.getByText("1.8 (95% CI 1.1–2.9)")).toBeVisible();
     await expect(studies.getByRole("button", { name: `Put back ${TITLES.p3}` })).toBeVisible();
     await expect(studies.getByRole("button", { name: `Leave out ${TITLES.p1}` })).toBeVisible();
