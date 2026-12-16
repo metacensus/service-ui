@@ -13,6 +13,8 @@ const paper = { id: "p1", topicId: "t1", publicationId: "pub1", recorded: "", pu
 const voteOn = (propId: string) => ({ propId, topicId: "t1", userId: "7", position: Vote_Position.For }) as VoteRecord;
 
 const self = { id: "7" } as UserRecord;
+type Review = Parameters<typeof ActionItems>[0]["extraction"];
+const read: Review = { summary: null, isPending: false, isError: false, refetch: async () => {} };
 
 const render = (
   props = loaded([statement]),
@@ -20,10 +22,11 @@ const render = (
   papers = loaded<PaperRow[]>([]),
   screening = loaded<PropRecord[]>([]),
   selfQuery = loaded(self),
-  membersQuery = loaded([{ id: "7" } as Member])
+  membersQuery = loaded([{ id: "7" } as Member]),
+  extraction: Review = read
 ) =>
   renderToStaticMarkup(
-    <ActionItems topicId="t1" selfQuery={selfQuery} membersQuery={membersQuery} propsQuery={props} myVotesQuery={myVotes} papersQuery={papers} screeningQuery={screening} review={null} />
+    <ActionItems topicId="t1" selfQuery={selfQuery} membersQuery={membersQuery} propsQuery={props} myVotesQuery={myVotes} papersQuery={papers} screeningQuery={screening} extraction={extraction} />
   );
 
 describe("ActionItems", () => {
@@ -67,6 +70,19 @@ describe("ActionItems", () => {
 
   it("is caught up with nothing to act on", () => {
     expect(render(loaded([statement]), loaded([voteOn("s1")]))).toContain("You&#x27;re all caught up");
+  });
+
+  it("is loading, not caught up, while the review counts are read", () => {
+    const html = render(loaded([statement]), loaded([voteOn("s1")]), undefined, undefined, undefined, undefined, { ...read, isPending: true });
+    expect(html).not.toContain("all caught up");
+    expect(html).toContain("Loading your action items");
+  });
+
+  it("offers a retry when the review counts fail, beside the items it has", () => {
+    const html = render(loaded([statement]), loaded([]), undefined, undefined, undefined, undefined, { ...read, isError: true });
+    expect(html).toContain("Vote on consensus statements (1)");
+    expect(html).toContain("Could not check the extraction for items to review.");
+    expect(html).not.toContain("all caught up");
   });
 
   it("links each item under its category", () => {

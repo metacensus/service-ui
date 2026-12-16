@@ -5,7 +5,8 @@ import { useRouterLink } from "@/lib/routerLink";
 import { Card, EmptyState, EntityRef, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { Member, PropRecord, UserRecord, VoteRecord } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { actionItems, type ActionGroup, type ExtractionSummary } from "../model";
+import type { Extraction } from "../data/reads";
+import { actionItems, type ActionGroup } from "../model";
 
 type ActionItemsProps = {
   topicId: string;
@@ -15,8 +16,8 @@ type ActionItemsProps = {
   myVotesQuery: UseQueryResult<VoteRecord[], Error>;
   papersQuery: UseQueryResult<PaperRow[], Error>;
   screeningQuery: UseQueryResult<PropRecord[], Error>;
-  /** The latest run's review progress; null with no run, or until it is read. */
-  review: ExtractionSummary | null;
+  /** The latest run's review progress: its summary is null with no run, or until it is read. */
+  extraction: Pick<Extraction, "summary" | "isPending" | "isError" | "refetch">;
 };
 
 const Groups = ({ groups }: { groups: ActionGroup[] }) => {
@@ -45,7 +46,7 @@ const Groups = ({ groups }: { groups: ActionGroup[] }) => {
 };
 
 /** What the user can act on in this topic, listed in place. */
-const ActionItems = ({ topicId, selfQuery, membersQuery, propsQuery, myVotesQuery, papersQuery, screeningQuery, review }: ActionItemsProps) => {
+const ActionItems = ({ topicId, selfQuery, membersQuery, propsQuery, myVotesQuery, papersQuery, screeningQuery, extraction }: ActionItemsProps) => {
   const loading = <LoadingState label="Loading your action items" />;
   const failed = (query: { refetch: () => unknown }) => (
     <ErrorState onRetry={() => void query.refetch()}>Could not load your action items.</ErrorState>
@@ -68,16 +69,29 @@ const ActionItems = ({ topicId, selfQuery, membersQuery, propsQuery, myVotesQuer
                       {(myVotes) => (
                         <AsyncSection query={papersQuery} {...ready} error={failed(papersQuery)}>
                           {(papers) => {
-                            const groups = (screening: PropRecord[]) => actionItems(topicId, props, myVotes, papers, screening, review);
+                            const groups = (screening: PropRecord[]) =>
+                              actionItems(topicId, props, myVotes, papers, screening, extraction.summary);
                             return (
                               <AsyncSection
                                 query={screeningQuery}
-                                isEmpty={(screening) => groups(screening).length === 0}
+                                // Nothing is caught up until the review counts are read too.
+                                isEmpty={(screening) => groups(screening).length === 0 && !extraction.isPending && !extraction.isError}
                                 empty={<EmptyState title="You're all caught up">No actions need your attention right now.</EmptyState>}
                                 loading={loading}
                                 error={failed(screeningQuery)}
                               >
-                                {(screening) => <Groups groups={groups(screening)} />}
+                                {(screening) => {
+                                  const listed = groups(screening);
+                                  return (
+                                    <>
+                                      {listed.length > 0 && <Groups groups={listed} />}
+                                      {extraction.isPending && listed.length === 0 && loading}
+                                      {extraction.isError && (
+                                        <ErrorState onRetry={() => void extraction.refetch()}>Could not check the extraction for items to review.</ErrorState>
+                                      )}
+                                    </>
+                                  );
+                                }}
                               </AsyncSection>
                             );
                           }}
