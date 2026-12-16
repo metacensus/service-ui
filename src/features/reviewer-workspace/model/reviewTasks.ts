@@ -1,21 +1,19 @@
-import type { StoredReviewAction, UnitMember } from "../types";
+import type { Judgment } from "@metacensus/library-api";
+import type { UnitMember } from "../types";
 import {
   type ReviewIndex,
   type ReviewTaskKind,
   type ReviewTaskLevel,
 } from "../data/reviewIndex";
-import { resolveReview, type ReviewSeed } from "./rowStatus";
+import { reviewState, type RowReviewState } from "./rowStatus";
 import { compareKinds, kindHeading, kindsOf, shortPaperId } from "./unitMeta";
-import {
-  clearedMembersFor,
-  computeUnitProgress,
-  type DecisionUnit,
-  type UnitProgress,
-} from "./unitProgress";
+import { computeUnitProgress, type DecisionUnit, type UnitProgress } from "./unitProgress";
 
 export type ReviewTask = {
   id: string;
   paperId: string;
+  /** The review item it judges. */
+  itemKey: string;
   paperLabel: string;
   kind: ReviewTaskKind;
   /** As `ReviewIndexTask.certainty`. */
@@ -67,6 +65,7 @@ export function reviewTasksFromIndex(index: ReviewIndex): ReviewTask[] {
       tasks.push({
         id: t.id,
         paperId: paper.paper_id,
+        itemKey: t.item_key,
         paperLabel,
         kind: t.kind,
         level: t.certainty,
@@ -117,17 +116,19 @@ export type ReviewTaskRow = {
   progress: UnitProgress;
 };
 
+/** A task's state is the latest judgment on its item by any member. */
 export function reviewTaskRows(
   tasks: readonly ReviewTask[],
   scope: ReviewScope,
-  actions: StoredReviewAction[],
-  seed?: ReviewSeed | null
+  judgments: Judgment[]
 ): ReviewTaskRow[] {
   const inScope = new Set(scope.paperIds);
-  const cleared = clearedMembersFor(actions, seed);
   return tasks
     .filter((task) => inScope.has(task.paperId))
-    .map((task) => ({ task, progress: computeUnitProgress(task.unit, cleared) }));
+    .map((task) => ({
+      task,
+      progress: computeUnitProgress(task.unit, reviewState(judgments, task.itemKey)),
+    }));
 }
 
 export type ReviewLandingStatusFilter = "all" | "open" | "decided";
@@ -254,33 +255,22 @@ export function computeReviewPanelStats(
 
 export type DecidedTaskEntry = {
   row: ReviewTaskRow;
-  action: StoredReviewAction["action"];
-  /** Who decided it, and when. */
-  reviewer: string;
+  state: RowReviewState;
+  /** The member whose judgment decides it, and when they judged. */
+  userId: string;
   at: string;
-  /** Decided by the simulated seed alone, with no real action. */
-  seeded?: true;
 };
 
 export function decidedTaskHistory(
   rows: readonly ReviewTaskRow[],
-  actions: readonly StoredReviewAction[],
-  seed?: ReviewSeed | null
+  judgments: readonly Judgment[]
 ): DecidedTaskEntry[] {
   return rows
     .filter((row) => row.progress.cleared)
     .flatMap((row): DecidedTaskEntry[] => {
-      let last: StoredReviewAction | null = null;
-      for (const m of row.task.unit.members) {
-        const a = resolveReview(actions, row.task.paperId, m.row_index, m.field, seed).action;
-        if (a && (!last || a.id > last.id)) last = a;
-      }
-      if (last) {
-        return [{ row, action: last.action, reviewer: last.reviewed_by, at: last.reviewed_at }];
-      }
-      // A cleared task with no action is cleared by the seed.
-      return seed
-        ? [{ row, action: seed.action, reviewer: seed.reviewer, at: seed.reviewedAt, seeded: true }]
+      const latest = judgments.filter((j) => j.itemKey === row.task.itemKey).at(-1);
+      return latest
+        ? [{ row, state: reviewState([latest], latest.itemKey), userId: latest.userId, at: latest.recorded || latest.acts[0]?.time || "" }]
         : [];
     });
 }
@@ -299,16 +289,14 @@ export type ReviewLanding = {
 export function buildReviewLanding(input: {
   tasks: readonly ReviewTask[];
   scope: ReviewScope;
-  actions: StoredReviewAction[];
+  judgments: Judgment[];
   filters: ReviewTaskFilters;
   includeNonAmbiguous: boolean;
   /** Unselected candidates are left out unless shown. */
   showCandidates?: boolean;
-  /** The seed baseline; none by default. */
-  seed?: ReviewSeed | null;
 }): ReviewLanding {
   const listed = input.tasks.filter((task) => isListed(task, input.showCandidates ?? false));
-  const rows = reviewTaskRows(listed, input.scope, input.actions, input.seed);
+  const rows = reviewTaskRows(listed, input.scope, input.judgments);
   const kinds = kindsOf(input.tasks);
   const paperOptions = input.scope.paperIds.map((paperId) => ({
     value: paperId,

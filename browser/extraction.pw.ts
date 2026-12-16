@@ -9,13 +9,10 @@ import { axe, expect, test } from "./app";
 
 test.use({
   signedIn: true,
-  // The review pages read the demo's review seed for the chosen run, which these specs leave unserved.
   tolerated: [
     `${api}/topic/t1/paper/missing`,
     `${api}/topic/t1/run`,
     `${api}/topic/t1/protocol`,
-    "/metacensus/demo/review-seed/r1.json",
-    "/metacensus/demo/review-seed/r2.json",
   ],
 });
 

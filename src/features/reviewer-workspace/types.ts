@@ -2,8 +2,6 @@
 // These mirror the reviewer snapshot contract while keeping the non-visual
 // data/model layer independent from any one domain's frozen fixture.
 
-import type { PdfAnchor } from "@metacensus/library-ui/pdf";
-
 export type SourceRect = { x: number; y: number; w: number; h: number };
 export type SourceLocation = { page: number; rects: SourceRect[] }[];
 
@@ -275,46 +273,6 @@ export interface SchemaSummary {
   fields: SchemaField[];
 }
 
-export type ActionKind = "approve" | "correct" | "flag" | "adjudicate_gold";
-
-export interface CorrectedPayload {
-  value: unknown;
-  note?: string;
-  /** The passage the reviewer selected in the paper as the correction's evidence. */
-  evidence?: PdfAnchor;
-}
-
-export interface AdjudicationPayload {
-  resolution: string;
-  evidence?: {
-    quote: string;
-    page: number;
-    highlight?: unknown;
-  };
-  note?: string;
-}
-
-export interface ReviewAction {
-  action: ActionKind;
-  run_id: string;
-  paper_id: string;
-  row_index: number | null;
-  gold_index?: number | null;
-  field: string | null;
-  expect_identity?: Record<string, unknown>;
-  corrected?: CorrectedPayload;
-  flag_reason?: string;
-  adjudication?: AdjudicationPayload;
-  reviewed_by: string;
-  reviewed_at: string;
-  via_unit?: string;
-}
-
-export type StoredReviewAction = ReviewAction & {
-  id: number;
-  created_at: string;
-};
-
 export type ReviewComment = {
   id: number;
   run_id: string;
@@ -329,10 +287,8 @@ export type ReviewComment = {
 
 export type NewReviewComment = Omit<ReviewComment, "id" | "created_at">;
 
-export type DemoReviewState = {
+export type StoredComments = {
   version: 1;
-  actions: StoredReviewAction[];
-  actionHistory: StoredReviewAction[];
   comments: ReviewComment[];
 };
 
@@ -381,21 +337,10 @@ export type ExploreResponse = {
 export type ExploreRequest = {
   session_id: string;
   question: string;
-  review_overlay: ReviewAction[];
 };
 
 export type ReviewerPersistenceAdapter = {
   getStorageMode(): Promise<"persistent" | "memory">;
-  listActions(runId: string): Promise<StoredReviewAction[]>;
-  listActionHistory(runId: string): Promise<StoredReviewAction[]>;
-  upsertAction(action: ReviewAction): Promise<StoredReviewAction>;
-  bulkUpsertActions(
-    runId: string,
-    actions: ReviewAction[]
-  ): Promise<{ inserted: number }>;
-  deleteAction(id: number): Promise<void>;
-  listComments(runId: string, paperId?: string): Promise<ReviewComment[]>;
+  listComments(runId: string): Promise<ReviewComment[]>;
   addComment(comment: NewReviewComment): Promise<ReviewComment>;
-  deleteComment(id: number): Promise<void>;
-  resetReviewState(runId?: string): Promise<void>;
 };
