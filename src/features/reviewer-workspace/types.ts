@@ -75,12 +75,6 @@ export interface RectStats {
   not_resolved_for_demo?: number;
 }
 
-export interface DemoConfig {
-  featured_papers?: string[];
-  featured_units?: string[];
-  schema_presentation?: SchemaPresentation;
-}
-
 /**
  * Authored display text for one run, served by the demo: the export has no display labels.
  * Stored values stay in tooltips and in "All extracted fields"; anything unlabeled shows as stored.
@@ -93,7 +87,7 @@ export interface RunLabels {
   measure_labels: Record<string, string>;
   /** comparison_group_type → the genetic model shown on a result ("per allele"). */
   frame_tags: Record<string, string>;
-  /** Papers listed first, in this order, when the export's demo_config.json names none. */
+  /** Papers listed first, in this order. */
   featured_papers?: string[];
   featured_badge?: string;
 }

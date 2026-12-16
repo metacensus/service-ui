@@ -15,17 +15,16 @@ interface Props {
 
 const TopicReviewSchema = ({ params }: Props) => {
   const { topicId } = params;
-  const { runId, manifestQuery, demoConfigQuery } = useRunSnapshot(topicId);
+  const { runId, manifestQuery } = useRunSnapshot(topicId);
   const schema = useApiSchemaSummary(topicId, runId);
 
   const manifest = manifestQuery.data;
   const summary = schema.summary;
-  const schemaPresentation = demoConfigQuery.data?.schema_presentation;
 
   const model = useMemo(() => {
     if (!manifest || !summary) return null;
-    return buildSchemaExplorerModel(summary, manifest, schemaPresentation);
-  }, [manifest, schemaPresentation, summary]);
+    return buildSchemaExplorerModel(summary, manifest);
+  }, [manifest, summary]);
 
   const paperTitles = useMemo(
     () => new Map(manifest?.papers.map((paper) => [paper.paper_id, paper.title])),
