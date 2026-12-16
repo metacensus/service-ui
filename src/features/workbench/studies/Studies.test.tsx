@@ -206,6 +206,12 @@ describe("the studies list of a revision the server has not counted", () => {
     expect(markup()).toContain(">Used<");
   });
 
+  it("names an open study's row as in the spec, not used", () => {
+    const html = uncounted({ defaultExpanded: ["p5"] });
+    expect(html).toContain("In the spec<span");
+    expect(html).not.toContain("Used<span");
+  });
+
   it("says the run picks the studies where the spec names none", () => {
     expect(uncounted({ rows: [] })).toContain("The spec names no study yet; the run picks them from these rows.");
     expect(markup({ rows: [] })).toContain("No study is in the selection.");

@@ -109,7 +109,7 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
         <li key={candidate.rowId} className="flex flex-col gap-1">
           <p className="font-medium">
             {candidate.used
-              ? "Used"
+              ? view.inclusion ? "Used" : "In the spec"
               : candidate.reason
                 ? `Not used: ${DROP_REASONS[candidate.reason]}`
                 : "Not used"}
