@@ -90,7 +90,7 @@ export function parseTableState(search?: SearchLike): TableState {
     scope: get("scope"),
     group,
     combine: combine === "all" ? "all" : "any",
-    sort: sort === "matches" || sort === "findings" || sort === "az" ? sort : "custom",
+    sort: sort === "matches" || sort === "findings" ? sort : "az",
     view: view === "whole" ? "whole" : "selection",
     paper: get("paper"),
     q: get("q"),
@@ -111,7 +111,7 @@ export function tableStateParams(table: TableState): Record<string, string> {
   if (table.scope) params.scope = table.scope;
   if (table.group) params.group = table.group;
   if (table.combine === "all") params.combine = "all";
-  if (table.sort !== "custom") params.sort = table.sort;
+  if (table.sort !== "az") params.sort = table.sort;
   if (table.view === "whole") params.view = "whole";
   if (table.paper) params.paper = table.paper;
   if (table.q) params.q = table.q;
