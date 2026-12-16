@@ -6,9 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
-import { resultQuery, resultsQuery } from "@/features/workbench";
 import { rowsOf } from "@/features/reviewer-workspace/data/api";
-import { judgmentsQuery } from "@/features/extraction";
+import { judgmentsQuery, resultQuery, resultsQuery } from "@/features/extraction";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";

@@ -10,7 +10,7 @@ import {
   type Value,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { agreement, effects, latestFinished, numberOf, numericFields, paperEvidence, settled, cellSubject } from "./findings";
+import { agreement, effects, latestFinished, numberOf, numericFields, settled } from "./findings";
 
 const run = (id: string, recorded: string) => ({ id, recorded }) as Run;
 const set = (paperId: string, reviewItems: ReviewItem[] = []) => ({ paperId, reviewItems }) as ReviewSet;
@@ -154,21 +154,5 @@ describe("effects", () => {
       effects(papers, { ...fields, lower: "or", upper: "or" }, agreement([], []), keys).rows.map((r) => r.label);
     expect(labels(["arm"])).toEqual(["Alpha, low dose", "Alpha, high dose"]);
     expect(labels([])).toEqual(["Alpha, row 1", "Alpha, row 2"]);
-  });
-});
-
-describe("paperEvidence", () => {
-  it("cites each cell's quotes into the paper's PDF, keyed by the file's digest", () => {
-    const result = {
-      paperId: "p1",
-      evidence: [{ key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Results", text: "OR 1.4" }],
-      rows: [{ entity: "arm", key: "a", parentKey: "", cells: [{ field: "or", values: [number("1.4")], evidenceKeys: ["e1", "gone"] }] }],
-    } as unknown as Result;
-    const pdf = { url: "/file", sha256: "abc" };
-    const evidence = paperEvidence({ paperId: "p1", title: "Alpha", result }, pdf);
-    expect(evidence.sources).toEqual([{ sha256: "abc", title: "Alpha", cite: "Alpha", pdf }]);
-    expect(evidence.places.map((p) => [p.id, p.source])).toEqual([["e1", "abc"]]);
-    expect(evidence.subjects).toEqual([{ id: cellSubject("a", "or"), text: "1.4", label: "or" }]);
-    expect(evidence.links).toEqual([{ subject: cellSubject("a", "or"), place: "e1" }]);
   });
 });

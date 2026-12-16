@@ -16,8 +16,7 @@ import {
 } from "@metacensus/library-api";
 
 import { apiClient } from "@/lib/apiClient";
-import { runsQuery } from "@/features/extraction";
-import { resultQuery, resultsQuery, retryUnlessRefused } from "@/features/workbench";
+import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery } from "@/features/extraction";
 import { humanizeSchemaFieldName } from "@/features/reviewer-workspace/model/schemaView";
 import type {
   NumericStats,

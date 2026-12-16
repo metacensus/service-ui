@@ -2,12 +2,14 @@ import { mutationOptions, queryOptions, useMutation, useQueryClient, type QueryC
 import { Provenance_Act, type Judgment, type JudgmentCreateRequest, type Value } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { useGetUserId } from "@/hooks/useGetUserId";
+import { retryUnlessRefused } from "./runQueries";
 
 /** Every member's judgments on a run, oldest first. */
 export const judgmentsQuery = (topicId: string, runId: string) =>
   queryOptions({
-    queryKey: ["extraction-judgments", topicId, runId],
+    queryKey: ["run-judgments", topicId, runId],
     queryFn: () => apiClient.unsigned.listJudgments({ topicId, runId }),
+    retry: retryUnlessRefused,
   });
 
 export type JudgedState = "confirmed" | "corrected" | "rejected" | "open";

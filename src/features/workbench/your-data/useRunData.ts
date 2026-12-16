@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AnalysisSelection } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import { retryUnlessRefused, runsQuery } from "../entry/useDataSets";
+import { retryUnlessRefused, runsQuery } from "@/features/extraction";
 import { dataOf, readRunResults } from "./model";
 
 /** A stored result never changes, and the key names the run and its schema version. */

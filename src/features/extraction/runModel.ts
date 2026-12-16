@@ -1,24 +1,20 @@
 import type { Evidence, Place } from "@metacensus/library-ui";
+import type { PdfSource } from "@metacensus/library-ui/pdf";
 import {
   ApiError,
   ResultEvidence_Kind,
   Value_Kind,
-  type Client,
   type Result,
   type ResultCell,
+  type ResultSummary,
   type ReviewItem,
   type ReviewSet,
   type Run,
-  type UnsignedClient,
   type Value,
 } from "@metacensus/library-api";
 
 /** The `paperId` of the review set that holds the items spanning papers. */
 const RUN_WIDE = "";
-
-export type RunReader = Pick<Client, "listResults"> & {
-  unsigned: Pick<UnsignedClient, "getResult">;
-};
 
 export type RunResultsData = {
   run: Run;
@@ -36,18 +32,19 @@ export function selectRun(runs: Run[], runId?: string): Run | null {
   );
 }
 
-const recordedAt = (run: Run) => Date.parse(run.recorded ?? "") || 0;
+const recordedAt = (r: { recorded?: string }) => Date.parse(r.recorded ?? "") || 0;
+
+export const newestFirst = <T extends { recorded?: string }>(records: readonly T[]) =>
+  [...records].sort((a, b) => recordedAt(b) - recordedAt(a));
 
 /** The run picker's runs, each newest first: the named runs, then the earlier loads a raw archive path names. */
 export function pickerRuns(runs: Run[]): { named: Run[]; earlier: Run[] } {
-  const newest = [...runs].sort((a, b) => recordedAt(b) - recordedAt(a));
+  const newest = newestFirst(runs);
   return { named: newest.filter((r) => !r.name.includes("/")), earlier: newest.filter((r) => r.name.includes("/")) };
 }
 
 /** The papers a run holds results for, once each, in the order it lists them. */
-export async function resultsPapers(reader: RunReader, topicId: string, runId: string): Promise<string[]> {
-  return [...new Set((await reader.listResults({ topicId, runId })).map((r) => r.paperId))];
-}
+export const resultsPapers = (summaries: ResultSummary[]): string[] => [...new Set(summaries.map((r) => r.paperId))];
 
 export type ResultsEntry = { paperId: string; title: string };
 
@@ -64,17 +61,6 @@ export function sortedEntries(entries: ResultsEntry[], sort: "ascending" | "desc
   if (!sort) return entries;
   const sign = sort === "descending" ? -1 : 1;
   return [...entries].sort((a, b) => sign * titleOrder.compare(a.title, b.title));
-}
-
-/** `null` for a paper the run did not read. */
-export async function readPaperResult(
-  reader: RunReader,
-  topicId: string,
-  runId: string,
-  paperId: string,
-): Promise<Result | null> {
-  const [summary] = await reader.listResults({ topicId, runId, paperId });
-  return summary ? reader.unsigned.getResult({ topicId, runId, resultId: summary.id }) : null;
 }
 
 export function runResultsData(run: Run, result: Result | null, sets: ReviewSet[], paperId: string): RunResultsData {
@@ -106,16 +92,23 @@ export function valueText(v: Value): string {
 }
 
 export const cellText = (c: ResultCell) => c.values.map(valueText).join(", ");
-export const cellSubject = (rowKey: string, field: string) => `cell:${rowKey}:${field}`;
+/** The subject a cell's SourceRef names, and the cell a review item covers. */
+export const cellSubject = (rowKey: string, field: string) => JSON.stringify([rowKey, field]);
 export const itemSubject = (key: string) => `item:${key}`;
 
-/** The run's text is the engine's rendering of the paper, not its PDF, so each place lands as approximate. */
-export function runEvidence(
-  data: RunResultsData,
-  paper: { id: string; title: string },
-): Evidence {
-  const sha256 = data.run.papers.find((p) => p.paperId === paper.id)?.inputSha256 || paper.id;
-  const places: Place[] = (data.result?.evidence ?? []).map((e) => ({
+/** What a paper's evidence is drawn from: its result, the review items over it, and the PDF that opens it, where it has one. */
+type EvidenceOf = {
+  paperId: string;
+  title: string;
+  result: Result | null | undefined;
+  items?: readonly ReviewItem[];
+  pdf?: PdfSource;
+};
+
+/** The run's text is the engine's rendering of the paper, not its PDF, so each place lands as approximate. The source is keyed by the PDF's digest, or the paper's id without one. */
+export function runEvidence({ paperId, title, result, items = [], pdf }: EvidenceOf): Evidence {
+  const sha256 = pdf?.sha256 || paperId;
+  const places: Place[] = (result?.evidence ?? []).map((e) => ({
     id: e.key,
     source: sha256,
     resolution: "approximate",
@@ -131,7 +124,7 @@ export function runEvidence(
   }));
   const known = new Set(places.map((p) => p.id));
   const evidence: Evidence = {
-    sources: [{ sha256, title: paper.title, cite: paper.title }],
+    sources: [{ sha256, title, cite: title, pdf }],
     places,
     subjects: [],
     links: [],
@@ -140,9 +133,9 @@ export function runEvidence(
     evidence.subjects.push({ id, text, label });
     for (const key of keys) if (known.has(key)) evidence.links.push({ subject: id, place: key });
   };
-  for (const row of data.result?.rows ?? [])
+  for (const row of result?.rows ?? [])
     for (const cell of row.cells)
       add(cellSubject(row.key, cell.field), cellText(cell), cell.field, cell.evidenceKeys);
-  for (const item of [...data.paperItems, ...data.runWideItems]) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
+  for (const item of items) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
   return evidence;
 }

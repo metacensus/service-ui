@@ -3,11 +3,11 @@ import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, No
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { cellText } from "@/features/extraction";
+import { cellSubject, cellText, runEvidence } from "@/features/extraction";
 import { fileSource, filesQuery } from "@/features/paper";
 import { formatDateTime } from "@/lib/date";
 import { useFindings, type FoundPaper } from "../hooks/useFindings";
-import { cellSubject, paperEvidence, UNREAD } from "../model/findings";
+import { UNREAD } from "../model/findings";
 import { isRefusal, refusal } from "../model/refusal";
 import Effects from "./Effects";
 
@@ -19,7 +19,7 @@ function usePdf({ publicationId, publicationFileId }: FoundPaper) {
 }
 
 function PaperRows({ paper }: { paper: FoundPaper }) {
-  const evidence = paperEvidence(paper, usePdf(paper));
+  const evidence = runEvidence({ ...paper, pdf: usePdf(paper) });
   return (
     <ReadingLayout evidence={evidence}>
       {(paper.result?.rows ?? []).map((row) => (

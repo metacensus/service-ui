@@ -1,6 +1,5 @@
-import type { Result, ResultRow, ReviewItem, ReviewSet, UnsignedClient, Value } from "@metacensus/library-api";
+import type { Result, ResultRow, ReviewItem, ReviewSet, Value } from "@metacensus/library-api";
 import { cellText } from "@/features/extraction";
-import { apiClient } from "@/lib/apiClient";
 import type {
   ReviewIndex,
   ReviewIndexTask,
@@ -15,16 +14,6 @@ import type {
 // so Review lists them and leaves the candidates behind a toggle; no task is
 // empty. A row is one the
 // Data page shows: a row without children, with its ancestors' cells.
-
-type SetReader = Pick<UnsignedClient, "listReviewSets">;
-
-export function fetchReviewSets(
-  topicId: string,
-  runId: string,
-  reader: SetReader = apiClient.unsigned
-): Promise<ReviewSet[]> {
-  return reader.listReviewSets({ topicId, runId });
-}
 
 /** Unique in the run: a run-wide item is a task in each paper it covers. */
 export const reviewTaskId = (paperId: string, itemKey: string) => `${paperId} ${itemKey}`;

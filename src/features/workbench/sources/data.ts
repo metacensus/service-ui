@@ -4,7 +4,7 @@ import { queryOptions, useIsFetching, useQuery } from "@tanstack/react-query";
 import { findInPdf, type PdfSource } from "@metacensus/library-ui/pdf";
 import { fileSource, filesQuery } from "@/features/paper/files";
 import { papersQuery } from "@/features/papers/data/papers";
-import { runsQuery } from "../entry/useDataSets";
+import { runsQuery } from "@/features/extraction";
 import { useStudyData } from "../studies/useStudyData";
 import type { SourceContext, SourceReads } from "./model";
 

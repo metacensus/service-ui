@@ -1,19 +1,51 @@
 import { queryOptions, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { Run } from "@metacensus/library-api";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, is4xx } from "@/lib/apiClient";
 import { useSearchParams } from "@/lib/next-navigation-compat";
+import { isRefusal } from "@/features/analysis/model/refusal";
 import { papersQuery } from "@/features/papers";
-import { readPaperResult, resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
+import { resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
+
+/** A refusal answers the same however often it is asked, as does any other 4xx. */
+export const retryUnlessRefused = (count: number, error: Error) => !isRefusal(error) && !is4xx(error) && count < 2;
 
 /** A run's results are stored once, so a page reads them once per visit rather than again on focus. */
-const cached = { staleTime: 10 * 60_000, refetchOnWindowFocus: false } as const;
+const cached = { staleTime: 10 * 60_000, refetchOnWindowFocus: false, retry: retryUnlessRefused } as const;
 
-/** The one read of the topic's runs that the run picker, the Results tab, the index and each paper's page share. */
+// Every page reads a run through these, so each read is made once and shared under one key.
+
+/** The topic's runs. */
 export const runsQuery = (topicId: string) =>
   queryOptions({
-    queryKey: ["extraction-runs", topicId],
+    queryKey: ["runs", topicId],
     queryFn: () => apiClient.unsigned.listRuns({ topicId }),
     ...cached,
+  });
+
+/** A run's result summaries, one per paper and schema version it read. */
+export const resultsQuery = (topicId: string, runId: string) =>
+  queryOptions({
+    queryKey: ["run-results", topicId, runId],
+    queryFn: () => apiClient.listResults({ topicId, runId }),
+    ...cached,
+  });
+
+/** One result, its rows and evidence. */
+export const resultQuery = (topicId: string, runId: string, resultId: string) =>
+  queryOptions({
+    queryKey: ["run-result", topicId, runId, resultId],
+    queryFn: () => apiClient.unsigned.getResult({ topicId, runId, resultId }),
+    ...cached,
+  });
+
+/** One read of megabytes per run, its sets as the run left them. */
+export const reviewSetsQuery = (topicId: string, runId: string) =>
+  queryOptions({
+    queryKey: ["run-review-sets", topicId, runId],
+    queryFn: () => apiClient.unsigned.listReviewSets({ topicId, runId }),
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+    retry: retryUnlessRefused,
   });
 
 const RUN_PARAM = "run";
@@ -61,12 +93,7 @@ function afterRun<T>(run: UseQueryResult<Run | null>, read: Read<T>, none: T) {
 export function useResultsPapers(topicId: string) {
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? "";
-  const papers = useQuery({
-    queryKey: ["extraction-results-papers", topicId, runId],
-    queryFn: () => resultsPapers(apiClient, topicId, runId),
-    enabled: runId !== "",
-    ...cached,
-  });
+  const papers = useQuery({ ...resultsQuery(topicId, runId), enabled: runId !== "", select: resultsPapers });
   return afterRun(run, papers, []);
 }
 
@@ -85,31 +112,21 @@ export function useResultsIndex(topicId: string) {
   };
 }
 
-/** One read of megabytes per run; every paper's page shares it. */
-export const reviewSetsQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["extraction-review-sets", topicId, runId],
-    queryFn: () => apiClient.unsigned.listReviewSets({ topicId, runId }),
-    staleTime: Infinity,
-    gcTime: 30 * 60_000,
-  });
-
 /** One paper's results from the chosen run; `null` for a topic with no run. */
 export function useRunResults(topicId: string, paperId: string) {
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? "";
-  const result = useQuery({
-    queryKey: ["extraction-paper-results", topicId, runId, paperId],
-    queryFn: () => readPaperResult(apiClient, topicId, runId, paperId),
-    enabled: runId !== "",
-    ...cached,
-  });
+  const summaries = useQuery({ ...resultsQuery(topicId, runId), enabled: runId !== "" });
+  const summary = summaries.data?.find((s) => s.paperId === paperId);
+  const result = useQuery({ ...resultQuery(topicId, runId, summary?.id ?? ""), enabled: summary !== undefined });
   const sets = useQuery({ ...reviewSetsQuery(topicId, runId), enabled: runId !== "" });
+  // A paper the run did not read has no summary, so no result to wait on.
+  const paperResult = !summaries.isSuccess ? undefined : summary ? result.data : null;
   const read = {
-    data: run.data && result.isSuccess && sets.isSuccess ? runResultsData(run.data, result.data, sets.data, paperId) : undefined,
-    error: result.error ?? sets.error,
-    isPending: result.isPending || sets.isPending,
-    refetch: () => Promise.all([result.refetch(), sets.refetch()]),
+    data: run.data && paperResult !== undefined && sets.isSuccess ? runResultsData(run.data, paperResult, sets.data, paperId) : undefined,
+    error: summaries.error ?? result.error ?? sets.error,
+    isPending: summaries.isPending || (summary !== undefined && result.isPending) || sets.isPending,
+    refetch: () => Promise.all([summaries.refetch(), result.refetch(), sets.refetch()]),
   };
   return afterRun<RunResultsData | null>(run, read, null);
 }

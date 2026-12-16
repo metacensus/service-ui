@@ -81,7 +81,7 @@ function ReviewList({ id, title, items, evidence, children }: { id: string; titl
 }
 
 export function RunResultsView({ data, paperId, paperTitle }: { data: RunResultsData } & Pick<RunResultsProps, "paperId" | "paperTitle">) {
-  const evidence = runEvidence(data, { id: paperId, title: paperTitle });
+  const evidence = runEvidence({ paperId, title: paperTitle, result: data.result, items: [...data.paperItems, ...data.runWideItems] });
   const rows = data.result?.rows ?? [];
   return (
     <div className="flex flex-col gap-6">
