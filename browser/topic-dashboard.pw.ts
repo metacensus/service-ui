@@ -84,6 +84,7 @@ async function stubTopic(page: Page, origin: string) {
   await respond("/user/u1", member);
   await respond("/topic/t1/protocol", protocol);
   await respond("/topic/t1/paper", papers);
+  await respond("/topic/t1/run", { items: [] });
 }
 
 test("the topic dashboard leads with action items and passes axe", async ({ page, baseURL }) => {
@@ -105,6 +106,23 @@ test("the topic dashboard leads with action items and passes axe", async ({ page
   expect(outline.violations).toEqual([]);
   await question.getByRole("button", { name: "Vote" }).click();
   await expect(page.getByRole("dialog", { name: "Vote on the scientific question" })).toBeVisible();
+});
+
+test("with nothing to act on and no extraction run, the action items are caught up", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  await stubTopic(page, origin);
+  const fulfil = (path: string, body: unknown) =>
+    page.route(`${origin}${api}${path}`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) })
+    );
+  await fulfil(`/topic/t1/prop?type=${Prop_Type.PaperScreen}`, { items: [] });
+  await fulfil("/topic/t1/vote?userId=u1", {
+    items: [{ recorded, content: { topicId: "t1", propId: "s1", userId: "u1", position: Vote_Position.For, explanation: "", citations: [] } }],
+  });
+  await page.goto("/topics/t1/topic-dashboard");
+
+  const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Action items", level: 2 }) });
+  await expect(card.getByText("You're all caught up")).toBeVisible();
 });
 
 test.describe("a non-member on a topic with no protocol", () => {
