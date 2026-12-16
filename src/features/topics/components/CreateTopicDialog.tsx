@@ -64,6 +64,11 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
               : signedWriteError(create.error)}
           </Notice>
         )}
+        {!created && (
+          <p className="text-xs text-muted-foreground">
+            Your device asks for your passkey twice: once for the topic, once for its question.
+          </p>
+        )}
         <SignPrompt signing={create.isPending ? (created ? "its question" : "the topic") : undefined} />
         <div>
           <Button signs type="submit" disabled={create.isPending} {...signsProps(canSign)}>
