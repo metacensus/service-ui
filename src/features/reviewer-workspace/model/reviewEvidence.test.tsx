@@ -58,17 +58,17 @@ const anchor: PdfAnchor = {
   type: "Annotation",
   target: { source: { sha256: "sha-main" }, selector: [] },
 };
-const labels = { title: "A trial of 5-FU", cite: "Lecomte 2004" };
+const labels = { title: "A synthetic trial", cite: "Delta 2004" };
 
 describe("reviewEvidence", () => {
   it("a Source per cited PDF, keyed by its path until its file arrives, then by the file's sha256; none for a source with no PDF", () => {
     const before = reviewEvidence(doc, detail, { files: {}, anchors: {}, ...labels });
     expect(before.sources).toEqual([
-      { sha256: "pdfs/p9.pdf", title: "A trial of 5-FU", cite: "Lecomte 2004" },
-      { sha256: "pdfs/p9-supplement.pdf", title: "A trial of 5-FU", cite: "Lecomte 2004" },
+      { sha256: "pdfs/p9.pdf", title: "A synthetic trial", cite: "Delta 2004" },
+      { sha256: "pdfs/p9-supplement.pdf", title: "A synthetic trial", cite: "Delta 2004" },
     ]);
     const after = reviewEvidence(doc, detail, { files: { "pdfs/p9.pdf": file }, anchors: {}, ...labels });
-    expect(after.sources[0]).toEqual({ sha256: "sha-main", title: "A trial of 5-FU", cite: "Lecomte 2004", pdf: file });
+    expect(after.sources[0]).toEqual({ sha256: "sha-main", title: "A synthetic trial", cite: "Delta 2004", pdf: file });
     expect(after.places.find((p) => p.id === "src-0")?.source).toBe("sha-main");
     expect(after.places.find((p) => p.id === "src-4")?.source).toBe("pdfs/p9-supplement.pdf");
   });
@@ -139,7 +139,7 @@ describe("useReviewEvidence", () => {
       queryKey: reviewerWorkspaceQueryKeys.manifest("r1"),
       queryFn: () => fetchManifest(queryClient, "t1", "r1"),
     });
-    const Probe = () => <p>{useReviewEvidence("t1", "r1", doc, detail, "Lecomte 2004").paper}</p>;
+    const Probe = () => <p>{useReviewEvidence("t1", "r1", doc, detail, "Delta 2004").paper}</p>;
 
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={queryClient}>

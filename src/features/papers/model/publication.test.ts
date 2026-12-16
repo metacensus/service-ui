@@ -5,7 +5,7 @@ import { authorsLine, identifierOf, identifiersLine, pmidOf, requestOf, resolveE
 const person = (given: string, family: string): Author => ({ given, family, literal: "", orcid: "" });
 
 const doi = { scheme: Identifier_Scheme.Doi, value: "10.1000/xyz123" };
-const pmid = { scheme: Identifier_Scheme.Pmid, value: "31452104" };
+const pmid = { scheme: Identifier_Scheme.Pmid, value: "12345678" };
 const pmcid = { scheme: Identifier_Scheme.Pmcid, value: "PMC6712345" };
 
 describe("authorsLine", () => {
@@ -19,11 +19,11 @@ describe("authorsLine", () => {
 
 describe("identifiersLine", () => {
   it("names each identifier by its scheme", () => {
-    expect(identifiersLine([doi, pmid, pmcid])).toBe("DOI 10.1000/xyz123 · PMID 31452104 · PMCID PMC6712345");
+    expect(identifiersLine([doi, pmid, pmcid])).toBe("DOI 10.1000/xyz123 · PMID 12345678 · PMCID PMC6712345");
   });
 
   it("shows an identifier of no scheme as its bare value", () => {
-    expect(identifiersLine([{ scheme: Identifier_Scheme.Unspecified, value: "x-17" }, pmid])).toBe("x-17 · PMID 31452104");
+    expect(identifiersLine([{ scheme: Identifier_Scheme.Unspecified, value: "x-17" }, pmid])).toBe("x-17 · PMID 12345678");
   });
 });
 
@@ -39,15 +39,15 @@ describe("identifierOf", () => {
 
 describe("pmidOf", () => {
   it("reads the PMID from the identifiers", () => {
-    expect(pmidOf({ identifiers: [doi, pmid] })).toBe("31452104");
+    expect(pmidOf({ identifiers: [doi, pmid] })).toBe("12345678");
     expect(pmidOf({ identifiers: [doi, pmcid] })).toBeUndefined();
   });
 });
 
 describe("requestOf", () => {
   it.each([
-    ["31452104", pmid],
-    ["PMID: 31452104", pmid],
+    ["12345678", pmid],
+    ["PMID: 12345678", pmid],
     ["10.1000/xyz123", doi],
     [" https://doi.org/10.1000/xyz123 ", { scheme: Identifier_Scheme.Doi, value: "https://doi.org/10.1000/xyz123" }],
   ])("reads %j", (entry, identifier) => {

@@ -42,7 +42,7 @@ const publication = (id: string, title: string): Publication => ({
   id,
   identifiers: [
     { scheme: Identifier_Scheme.Doi, value: `10.1/${id}` },
-    { scheme: Identifier_Scheme.Pmid, value: "31452104" },
+    { scheme: Identifier_Scheme.Pmid, value: "12345678" },
   ],
   title,
   journal: "J Sleep",
@@ -93,7 +93,7 @@ describe("the papers list", () => {
 
     expect(markup).toContain("Cannabis and sleep");
     expect(markup).toContain("Jane Smith");
-    expect(markup).toContain("DOI 10.1/b1 · PMID 31452104");
+    expect(markup).toContain("DOI 10.1/b1 · PMID 12345678");
     expect(markup).toContain("Search papers.");
     expect(markup).toContain("No screening proposed");
   });
@@ -172,7 +172,7 @@ describe("add paper", () => {
     const markup = render(new QueryClient(), <AddPaperForm topicId="t1" onDone={() => {}} />);
 
     expect(markup).toContain("Looked-up work");
-    expect(markup).toContain("DOI 10.1/b2 · PMID 31452104");
+    expect(markup).toContain("DOI 10.1/b2 · PMID 12345678");
     expect(markup).toContain("What the trial found.");
     expect(markup).toContain("Optional. One PDF, at most 32 MiB");
     expect(markup).toContain("Add to topic");

@@ -2,7 +2,7 @@ import type { ExploreEvidence, ExploreStep } from "../types";
 
 /**
  * Strip the trailing PMID bracket a manifest title carries, e.g.
- * "Amstutz 2009 (Pharmacogenomics) [19530960]" -> "... (Pharmacogenomics)".
+ * "Alpha 2001 (Journal A) [1000001]" -> "... (Pharmacogenomics)".
  */
 export function displayTitle(title: string): string {
   return title.replace(/\s*\[\d+\]\s*$/, "");

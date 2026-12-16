@@ -169,7 +169,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
                 add.reset();
                 upload.reset();
               }}
-              placeholder="10.1000/xyz123 or 31452104"
+              placeholder="10.1000/xyz123 or 12345678"
               autoComplete="off"
             />
             <Button type="submit" variant="secondary" disabled={lookUp.isPending || busy}>
