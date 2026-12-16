@@ -31,6 +31,12 @@ describe("counts fields", () => {
     expect(defaultCounts([arm, study])).toEqual({ events: "cases", total: "n" });
   });
 
+  it("default to the last entity that names an events field, over a later one that only holds counts", () => {
+    const arm2 = entity("arm", [["events", "integer"], ["non_events", "integer"], ["n", "integer"]]);
+    const result = entity("result", [["ordinal", "integer"], ["estimate", "quantity"]]);
+    expect(defaultCounts([arm2, result])).toEqual({ events: "events", total: "n" });
+  });
+
   it("default to the first two when none is named for events or a total", () => {
     expect(defaultCounts([entity("arm", [["a", "integer"], ["b", "integer"], ["c", "integer"]])])).toEqual({ events: "a", total: "b" });
   });
