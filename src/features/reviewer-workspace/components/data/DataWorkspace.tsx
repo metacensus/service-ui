@@ -53,8 +53,9 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
 
   const indexQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.schemaIndex(runId ?? "unresolved"),
-    queryFn: () => fetchSchemaIndex(queryClient, topicId, runId!),
-    enabled: Boolean(runId),
+    queryFn: () => fetchSchemaIndex(queryClient, topicId, runId!, catalog),
+    // The counts follow the catalog, which is read once with the run's vocabularies.
+    enabled: Boolean(runId) && schema.groups !== undefined,
   });
   const workingSet = useWorkingSet(topicId, runId);
 

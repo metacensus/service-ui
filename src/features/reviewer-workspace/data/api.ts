@@ -16,10 +16,10 @@ import {
   type Vocabulary,
 } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import { resultsQuery, runsQuery } from "@/features/extraction";
-import type { SchemaIndex } from "../model/schemaSelect";
+import { resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
+import { rowMatcher, type Catalog, type PaperIndex, type SchemaIndex } from "../model/schemaSelect";
 import type { Manifest, PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels } from "../types";
-import { vocabulariesQuery } from "./api-schema";
+import { RESULT_READS, vocabulariesQuery } from "./api-schema";
 
 export type ReviewReader = Pick<Client, "listPapers">;
 
@@ -63,14 +63,44 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
   };
 }
 
-/** The Data table's paper index: every paper of the manifest, without category counts. */
-const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
+/** The findings of a result that fall in each category of the catalog: group → category key → findings. */
+export function categoryCountsOf(catalog: Catalog, result: Result): PaperIndex["categories"] {
+  const rows = rowsOf(result);
+  return Object.fromEntries(
+    catalog.map(({ name, categories }) => [
+      name,
+      Object.fromEntries(
+        categories.map((category) => {
+          const term = { key: `${name}|${category.key}`, group: name, category, label: category.label };
+          return [category.key, rows.filter(rowMatcher([term], "any", result.paperId)).length];
+        })
+      ),
+    ])
+  );
+}
+
+/** Runs `read` over `items`, at most `RESULT_READS` at once. */
+async function readBounded<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await read(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(RESULT_READS, items.length) }, worker));
+  return out;
+}
+
+/** The Data table's paper index: every paper of the manifest, with its findings in each category of the catalog. */
+const schemaIndexOf = (manifest: Manifest, categories: Map<string, PaperIndex["categories"]>): SchemaIndex => ({
   run_id: manifest.run_id,
   papers: manifest.papers.map((p) => ({
     paper_id: p.paper_id,
     title: p.title,
     row_count: p.row_count,
-    categories: {},
+    categories: categories.get(p.paper_id) ?? {},
   })),
 });
 
@@ -182,13 +212,23 @@ export async function fetchManifest(
   return readManifest(queryClient, reader, topicId, await readRun(queryClient, topicId, runId));
 }
 
+/**
+ * The paper index, each paper's categories counted over its result, which is
+ * read through the run's shared queries, at most `RESULT_READS` at once.
+ */
 export async function fetchSchemaIndex(
   queryClient: QueryClient,
   topicId: string,
   runId: string,
+  catalog: Catalog,
   reader: ReviewReader = apiClient
 ): Promise<SchemaIndex> {
-  return schemaIndexOf(await fetchManifest(queryClient, topicId, runId, reader));
+  const manifest = await fetchManifest(queryClient, topicId, runId, reader);
+  const summaries = await queryClient.ensureQueryData(resultsQuery(topicId, runId));
+  const results = await readBounded(summaries, (summary) =>
+    queryClient.ensureQueryData(resultQuery(topicId, runId, summary.id))
+  );
+  return schemaIndexOf(manifest, new Map(results.map((result) => [result.paperId, categoryCountsOf(catalog, result)])));
 }
 
 export async function fetchRunLabels(queryClient: QueryClient, topicId: string, runId: string): Promise<RunLabels> {

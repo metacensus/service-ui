@@ -36,6 +36,9 @@ async function serveRunWithoutAgent(page: Page) {
   await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
     route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 0 }] })),
   );
+  await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) =>
+    route.fulfill(json({ id: "res1", topicId: "t1", runId: "r1", paperId: "p1", schemaVersion: "s1", evidence: [], rows: [] })),
+  );
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [{ ...paper, publication }] })));
   await page.route(`**${api}/topic/t1/runs/r1/working-set**`, (route) => route.fulfill(json({ error: "not implemented", code: "unimplemented" }, 501)));
