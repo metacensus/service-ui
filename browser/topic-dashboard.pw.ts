@@ -10,6 +10,7 @@ import {
   type VoteList,
   Vote_Position,
 } from "@metacensus/library-api";
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
@@ -98,7 +99,10 @@ test("the topic dashboard leads with action items and passes axe", async ({ page
   const question = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Scientific question", level: 2 }) });
   await expect(question.getByRole("meter", { name: "For" })).toHaveAttribute("aria-valuetext", "2 of 3 votes");
 
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Dashboard"]);
   expect((await axe(page).analyze()).violations).toEqual([]);
+  const outline = await new AxeBuilder({ page }).withRules(["heading-order", "page-has-heading-one"]).analyze();
+  expect(outline.violations).toEqual([]);
   await question.getByRole("button", { name: "Vote" }).click();
   await expect(page.getByRole("dialog", { name: "Vote on the scientific question" })).toBeVisible();
 });
