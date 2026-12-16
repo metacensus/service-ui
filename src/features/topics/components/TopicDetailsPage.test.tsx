@@ -1,11 +1,13 @@
 import { Prop_Type, type PropRecord } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { topicQuestion } from "../data/topicQuestion";
 import { TopicDetails } from "./TopicDetailsPage";
 
 const prop = (id: string, type: Prop_Type, description: string, recorded?: string): PropRecord =>
   ({ id, recorded, topicId: "topic:1", type, description }) as PropRecord;
+
+vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 
 describe("topicQuestion", () => {
   it("reads the newest TopicQuestion prop's description", () => {
@@ -38,5 +40,11 @@ describe("TopicDetails", () => {
     expect(renderToStaticMarkup(<TopicDetails topic={topic} memberCount={2} />)).not.toContain(
       "Question"
     );
+  });
+
+  it("shows the member count as a link to the Contributors tab", () => {
+    const html = renderToStaticMarkup(<TopicDetails topic={topic} memberCount={2} />);
+    expect(html).toContain('href="/topics/topic:1/topic-contributors"');
+    expect(html).toContain("2, on the Contributors tab");
   });
 });

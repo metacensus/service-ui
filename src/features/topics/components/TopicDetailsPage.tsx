@@ -1,9 +1,9 @@
 import { formatDate } from "@/lib/date";
 import { AskToJoin } from "@/features/members";
-import { groupMembers } from "@/components/partials/topics/TopicGroupMembers";
+import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
-import { useMembers, useTopic, type NamedMember } from "@/hooks/useTopics";
-import { DescriptionList, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
+import { useMembers, useTopic } from "@/hooks/useTopics";
+import { DescriptionList, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { TopicRecord } from "@metacensus/library-api";
 import { topicQuestion } from "../data/topicQuestion";
 
@@ -24,18 +24,6 @@ export function TopicDetailsPage({ topicId }: { topicId: string }) {
         question={props.data && topicQuestion(props.data)}
         memberCount={members.data?.length}
       />
-      <section className="flex flex-col gap-4" aria-labelledby="topic-members">
-        <h2 id="topic-members" className="text-xl font-bold">
-          Members
-        </h2>
-        {members.isPending ? (
-          <LoadingState label="Loading the members" />
-        ) : members.isError ? (
-          <ErrorState onRetry={() => void members.refetch()}>We couldn't load the members.</ErrorState>
-        ) : (
-          <TopicMembers members={members.data} />
-        )}
-      </section>
     </div>
   );
 }
@@ -49,6 +37,7 @@ export function TopicDetails({
   question?: string;
   memberCount?: number;
 }) {
+  const contributors = useRouterLink()(`/topics/${topic.id}/topic-contributors`);
   return (
     <DescriptionList
       items={[
@@ -59,25 +48,18 @@ export function TopicDetails({
           label: "Created",
           value: topic.recorded ? formatDate(topic.recorded) : "—",
         },
-        { label: "Members", value: memberCount ?? "—" },
+        {
+          label: "Members",
+          value:
+            memberCount === undefined ? (
+              "—"
+            ) : (
+              <a {...contributors.linkProps} href={contributors.href}>
+                {memberCount}, on the Contributors tab
+              </a>
+            ),
+        },
       ]}
     />
-  );
-}
-
-function TopicMembers({ members }: { members: NamedMember[] }) {
-  if (members.length === 0)
-    return <EmptyState title="No members yet">No one has joined this topic yet.</EmptyState>;
-  return (
-    <ul className="flex flex-col gap-2">
-      {groupMembers(members).map((member) => (
-        <li key={member.id}>
-          {member.name}
-          {member.hypothetical && (
-            <span className="ml-2 text-xs italic text-muted-foreground">hypothetical</span>
-          )}
-        </li>
-      ))}
-    </ul>
   );
 }
