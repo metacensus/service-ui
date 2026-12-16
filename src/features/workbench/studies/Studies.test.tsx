@@ -1,7 +1,7 @@
 import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { SPEC, TITLES, studiesFixture } from "./fixtures";
+import { SPEC, TITLES, studiesFixture, uncountedFixture } from "./fixtures";
 import { studyRows } from "./model";
 import { StudiesView, type StudiesViewProps } from "./Studies";
 
@@ -147,5 +147,81 @@ describe("the studies list", () => {
 
   it("puts what follows the confirmation beneath the list", () => {
     expect(markup({ footer: <button type="button">Run</button> })).toContain(">Run</button>");
+  });
+});
+
+describe("the studies list of a revision the server has not counted", () => {
+  const bare = uncountedFixture();
+  const unknown = { comparability: spec.comparability, inclusion: undefined };
+  const uncounted = (over: Partial<StudiesViewProps> = {}) =>
+    markup({
+      inclusion: undefined,
+      rowsKept: 4,
+      rows: studyRows(spec.comparability, unknown, new Map(bare.results.map((r) => [r.paperId, r]))),
+      ...over,
+    });
+
+  it("counts the rows the filters keep and leaves the studies to the run", () => {
+    const html = uncounted();
+    expect(html).toContain("4 rows match these filters. The run decides which studies it pools.");
+    expect(html).not.toContain("studies found");
+    expect(html).not.toContain("Can be pooled");
+  });
+
+  it("agrees with its count", () => {
+    expect(uncounted({ rowsKept: 1 })).toContain("1 row matches these filters.");
+    expect(uncounted({ rowsKept: 0 })).toContain("No row matches these filters. Change them under Your data to keep some.");
+  });
+
+  it("says it is counting, or why it cannot", () => {
+    expect(uncounted({ rowsKept: undefined })).toContain("Counting the rows these filters keep.");
+    expect(uncounted({ rowsKept: undefined, unread: "No run." })).toContain("No run.");
+  });
+
+  it("lists the studies the spec names, each with Leave out or Put back, and none the server would drop", () => {
+    const html = uncounted();
+    expect(html).toContain('aria-label="Leave out Nadir toxicity after fluorouracil"');
+    expect(html).toContain('aria-label="Put back A second report of one cohort"');
+    expect(html).not.toContain("A trial without an effect");
+  });
+
+  it("builds a row for each study the spec names, whatever the filters keep of its rows", () => {
+    const rows = studyRows(spec.comparability, unknown, new Map());
+    expect(rows.map((row) => [row.paperId, row.state])).toEqual([
+      ["p1", "used"],
+      ["p2", "used"],
+      ["p3", "left out"],
+      ["p5", "used"],
+    ]);
+    const outcomeOf = (paperId: string) =>
+      bare.results.find((r) => r.paperId === paperId)?.rows.map((row) => row.cells.find((c) => c.field === "outcome")?.values[0]?.term?.id);
+    expect(outcomeOf("p5")).toEqual(["response"]);
+  });
+
+  it("marks a study the spec names as in the spec, not used, and a left-out one as left out", () => {
+    const html = uncounted();
+    expect(html.match(/In the spec/g)).toHaveLength(3);
+    expect(html.match(/Left out<\/span>/g)).toHaveLength(1);
+    expect(html).not.toContain(">Used<");
+    expect(markup()).toContain(">Used<");
+  });
+
+  it("names an open study's row as in the spec, not used", () => {
+    const html = uncounted({ defaultExpanded: ["p5"] });
+    expect(html).toContain("In the spec<span");
+    expect(html).not.toContain("Used<span");
+  });
+
+  it("says the run picks the studies where the spec names none", () => {
+    expect(uncounted({ rows: [] })).toContain("The spec names no study yet; the run picks them from these rows.");
+    expect(markup({ rows: [] })).toContain("No study is in the selection.");
+  });
+
+  it("confirms the rows without a number, and not when none are kept", () => {
+    const html = uncounted();
+    expect(html).toContain("Confirm these rows as inputs");
+    expect(html).toContain("the run decides which studies it pools. 4 agent choices inside.");
+    expect(html).not.toMatch(/Confirm \d/);
+    expect(uncounted({ rowsKept: 0 })).toMatch(/<button[^>]*disabled[^>]*>Confirm these rows as inputs/);
   });
 });
