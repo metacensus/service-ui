@@ -1,4 +1,3 @@
-import type { Progress } from "@/features/reviewer-workspace/model/extractionSummary";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, EmptyState, Notice } from "@metacensus/library-ui";
 
@@ -6,12 +5,12 @@ type AnalysisReadinessProps = {
   topicId: string;
   /** Whether the topic has an extraction run. */
   hasRun: boolean;
-  /** Ambiguous review tasks, decided of total; null while unknown. */
-  ambiguous: Progress | null;
+  /** Mandatory review items no member has judged; null while unknown. */
+  unjudgedMandatory: number | null;
 };
 
 /** Shows no analysis: it sends the user to adjudicate the data first. */
-const AnalysisReadiness = ({ topicId, hasRun, ambiguous }: AnalysisReadinessProps) => {
+const AnalysisReadiness = ({ topicId, hasRun, unjudgedMandatory }: AnalysisReadinessProps) => {
   const adjudicate = useRouterLink()(`/topics/${topicId}/topic-review`);
   if (!hasRun) {
     return (
@@ -20,8 +19,6 @@ const AnalysisReadiness = ({ topicId, hasRun, ambiguous }: AnalysisReadinessProp
       </Card>
     );
   }
-  const remaining = ambiguous ? ambiguous.total - ambiguous.made : null;
-
   return (
     <Card
       title="Analysis and results"
@@ -32,13 +29,19 @@ const AnalysisReadiness = ({ topicId, hasRun, ambiguous }: AnalysisReadinessProp
         </Button>
       }
     >
-      <Notice tone="info" title="Further adjudication needed before analysis">
-        {remaining !== null && remaining > 0
-          ? `${remaining.toLocaleString("en-US")} low-confidence extraction ${
-              remaining === 1 ? "decision is" : "decisions are"
-            } still open. Adjudicate more of the data, then return here to run analyses.`
-          : "Not enough of the extracted data has been adjudicated yet. Adjudicate more of it, then return here to run analyses."}
-      </Notice>
+      {unjudgedMandatory === 0 ? (
+        <Notice tone="success" title="Every mandatory item is judged">
+          No mandatory extraction item is left without a judgment.
+        </Notice>
+      ) : (
+        <Notice tone="info" title="Further adjudication needed before analysis">
+          {unjudgedMandatory === null
+            ? "Not enough of the extracted data has been adjudicated yet. Adjudicate more of it, then return here to run analyses."
+            : `${unjudgedMandatory.toLocaleString("en-US")} mandatory ${
+                unjudgedMandatory === 1 ? "item is" : "items are"
+              } still unjudged. Adjudicate more of the data, then return here to run analyses.`}
+        </Notice>
+      )}
     </Card>
   );
 };
