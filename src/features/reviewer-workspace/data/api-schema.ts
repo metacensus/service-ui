@@ -132,6 +132,34 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   };
 }
 
+/**
+ * Every result of the run, each in the position of its summary and undefined
+ * until read or where its read failed, at most `RESULT_READS` read at once,
+ * through the queries the Schema page shares.
+ */
+export function useRunResults(topicId: string, runId: string | null, enabled: boolean) {
+  const queryClient = useQueryClient();
+  const id = runId ?? "";
+  const on = enabled && runId !== null;
+  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled: on });
+  const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
+  const open = openReads(
+    reads.map((options) => {
+      const status = queryClient.getQueryState(options.queryKey)?.status;
+      return status === "success" || status === "error";
+    })
+  );
+  return useQueries({
+    queries: reads.map((options, i) => ({ ...options, enabled: on && open[i] })),
+    combine: resultsInOrder,
+  });
+}
+
+const resultsInOrder = (queries: UseQueryResult<Result>[]) => ({
+  results: queries.map((query) => query.data),
+  failed: queries.some((query) => query.isError),
+});
+
 // Module-level, so useQueries keeps its combined value between renders.
 const settledResults = (queries: UseQueryResult<Result>[]) => ({
   loaded: queries.flatMap((query) => (query.data ? [query.data] : [])),

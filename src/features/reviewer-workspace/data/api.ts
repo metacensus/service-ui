@@ -16,10 +16,10 @@ import {
   type Vocabulary,
 } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import { resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
-import { rowMatcher, type Catalog, type PaperIndex, type SchemaIndex } from "../model/schemaSelect";
+import { resultsQuery, runsQuery } from "@/features/extraction";
+import { rowMatcher, termOf, type Catalog, type PaperIndex, type SchemaIndex } from "../model/schemaSelect";
 import type { Manifest, PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels } from "../types";
-import { RESULT_READS, vocabulariesQuery } from "./api-schema";
+import { vocabulariesQuery } from "./api-schema";
 
 export type ReviewReader = Pick<Client, "listPapers">;
 
@@ -71,37 +71,35 @@ export function categoryCountsOf(catalog: Catalog, result: Result): PaperIndex["
       name,
       Object.fromEntries(
         categories.map((category) => {
-          const term = { key: `${name}|${category.key}`, group: name, category, label: category.label };
-          return [category.key, rows.filter(rowMatcher([term], "any", result.paperId)).length];
+          return [category.key, rows.filter(rowMatcher([termOf(name, category)], "any", result.paperId)).length];
         })
       ),
     ])
   );
 }
 
-/** Runs `read` over `items`, at most `RESULT_READS` at once. */
-async function readBounded<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await read(items[i]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(RESULT_READS, items.length) }, worker));
-  return out;
-}
-
-/** The Data table's paper index: every paper of the manifest, with its findings in each category of the catalog. */
-const schemaIndexOf = (manifest: Manifest, categories: Map<string, PaperIndex["categories"]>): SchemaIndex => ({
+/** The Data table's paper index: every paper of the manifest, its categories not yet counted. */
+const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
   run_id: manifest.run_id,
   papers: manifest.papers.map((p) => ({
     paper_id: p.paper_id,
     title: p.title,
     row_count: p.row_count,
-    categories: categories.get(p.paper_id) ?? {},
+    categories: {},
   })),
+});
+
+/**
+ * The index with each paper's categories counted over its result. The
+ * manifest lists the run's results in order, so the paper at an index is the
+ * result at that index; a paper whose result is not read keeps no counts.
+ */
+export const withCategoryCounts = (index: SchemaIndex, catalog: Catalog, results: (Result | undefined)[]): SchemaIndex => ({
+  ...index,
+  papers: index.papers.map((paper, i) => {
+    const result = results[i];
+    return result ? { ...paper, categories: categoryCountsOf(catalog, result) } : paper;
+  }),
 });
 
 /** The labels of a run whose vocabularies are not read: every value shows as stored. */
@@ -212,23 +210,13 @@ export async function fetchManifest(
   return readManifest(queryClient, reader, topicId, await readRun(queryClient, topicId, runId));
 }
 
-/**
- * The paper index, each paper's categories counted over its result, which is
- * read through the run's shared queries, at most `RESULT_READS` at once.
- */
 export async function fetchSchemaIndex(
   queryClient: QueryClient,
   topicId: string,
   runId: string,
-  catalog: Catalog,
   reader: ReviewReader = apiClient
 ): Promise<SchemaIndex> {
-  const manifest = await fetchManifest(queryClient, topicId, runId, reader);
-  const summaries = await queryClient.ensureQueryData(resultsQuery(topicId, runId));
-  const results = await readBounded(summaries, (summary) =>
-    queryClient.ensureQueryData(resultQuery(topicId, runId, summary.id))
-  );
-  return schemaIndexOf(manifest, new Map(results.map((result) => [result.paperId, categoryCountsOf(catalog, result)])));
+  return schemaIndexOf(await fetchManifest(queryClient, topicId, runId, reader));
 }
 
 export async function fetchRunLabels(queryClient: QueryClient, topicId: string, runId: string): Promise<RunLabels> {

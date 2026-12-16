@@ -1,4 +1,4 @@
-// Schema-first selection over the run's entity groups and the per-paper counts the API serves: group → category.
+// Schema-first selection over the run's entity groups and the per-paper counts read from each result: group → category.
 
 import type { Row, SchemaGroup } from "@/features/reviewer-workspace/types";
 
@@ -69,6 +69,13 @@ export type Term = {
   label: string;
 };
 
+export const termOf = (group: string, category: CategoryDef): Term => ({
+  key: `${group}|${category.key}`,
+  group,
+  category,
+  label: category.label,
+});
+
 export function termsOf(
   selection: SelectionState,
   catalog: Catalog,
@@ -78,7 +85,7 @@ export function termsOf(
     ...catalog.flatMap(({ name, categories }) =>
       categories
         .filter((category) => selection[name]?.includes(category.key))
-        .map((category) => ({ key: `${name}|${category.key}`, group: name, category, label: category.label }))
+        .map((category) => termOf(name, category))
     ),
     ...(selection[PAPER] ?? []).map((id) => ({
       key: `${PAPER}|${id}`,

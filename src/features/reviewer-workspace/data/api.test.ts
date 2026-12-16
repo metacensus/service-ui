@@ -10,9 +10,9 @@ import {
 } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
-import { resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
+import { resultsQuery, runsQuery } from "@/features/extraction";
 import type { Catalog } from "../model/schemaSelect";
-import { categoryCountsOf, fetchSchemaIndex, labelsOf, manifestOf, rowsOf, type ReviewReader } from "./api";
+import { categoryCountsOf, fetchSchemaIndex, withCategoryCounts, labelsOf, manifestOf, rowsOf, type ReviewReader } from "./api";
 
 const value = (v: Partial<Value> & Pick<Value, "kind">): Value => ({
   text: "",
@@ -156,17 +156,22 @@ describe("the reads", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(runsQuery("topic-1").queryKey, [run]);
     queryClient.setQueryData(resultsQuery("topic-1", "run-1").queryKey, summaries);
-    queryClient.setQueryData(resultQuery("topic-1", "run-1", "result-a").queryKey, result);
     return queryClient;
   };
 
-  it("indexes every paper of the run, with its findings in each category", async () => {
-    const index = await fetchSchemaIndex(served(), "topic-1", "run-1", catalog, reader());
-    expect(index.papers.map((p) => [p.paper_id, p.title, p.row_count])).toEqual([["paper-a", "Paper A", 3]]);
-    expect(index.papers[0].categories).toEqual({ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } });
+  it("indexes every paper of the run, its categories not yet counted", async () => {
+    const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
+    expect(index.papers.map((p) => [p.paper_id, p.title, p.row_count, p.categories])).toEqual([["paper-a", "Paper A", 3, {}]]);
+  });
+
+  it("counts a paper's categories once its result is read, and leaves the others uncounted", async () => {
+    const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
+    const two = { ...index, papers: [...index.papers, { ...index.papers[0], paper_id: "paper-b" }] };
+    const counted = withCategoryCounts(two, catalog, [result, undefined]);
+    expect(counted.papers.map((p) => p.categories)).toEqual([{ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } }, {}]);
   });
 
   it("rejects a run the topic does not hold", async () => {
-    await expect(fetchSchemaIndex(served(), "topic-1", "run-2", catalog, reader())).rejects.toThrow("No run run-2");
+    await expect(fetchSchemaIndex(served(), "topic-1", "run-2", reader())).rejects.toThrow("No run run-2");
   });
 });

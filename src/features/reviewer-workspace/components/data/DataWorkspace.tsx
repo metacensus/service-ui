@@ -5,8 +5,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadingState } from "@metacensus/library-ui";
-import { NO_LABELS, fetchSchemaIndex } from "@/features/reviewer-workspace/data/api";
-import { useSchemaGroups } from "@/features/reviewer-workspace/data/api-schema";
+import { NO_LABELS, fetchSchemaIndex, withCategoryCounts } from "@/features/reviewer-workspace/data/api";
+import { useRunResults, useSchemaGroups } from "@/features/reviewer-workspace/data/api-schema";
 import {
   reviewerWorkspaceQueryKeys,
   useRunSnapshot,
@@ -53,13 +53,22 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
 
   const indexQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.schemaIndex(runId ?? "unresolved"),
-    queryFn: () => fetchSchemaIndex(queryClient, topicId, runId!, catalog),
-    // The counts follow the catalog, which is read once with the run's vocabularies.
-    enabled: Boolean(runId) && schema.groups !== undefined,
+    queryFn: () => fetchSchemaIndex(queryClient, topicId, runId!),
+    enabled: Boolean(runId),
   });
   const workingSet = useWorkingSet(topicId, runId);
 
-  const index = indexQuery.data;
+  // The table lists the papers at once; each paper's category counts follow as its result is read.
+  const read = useRunResults(topicId, runId, schema.groups !== undefined && !schema.isError);
+  const index = useMemo(
+    () => indexQuery.data && withCategoryCounts(indexQuery.data, catalog, read.results),
+    [indexQuery.data, catalog, read.results]
+  );
+  const counted = read.results.filter(Boolean).length;
+  const countsNote =
+    index && counted < index.papers.length
+      ? `Category counts cover ${counted} of ${index.papers.length} papers.`
+      : undefined;
 
   const [state, setState] = useState<SelectState>(() => {
     if (!seed) return INITIAL_SELECT_STATE;
@@ -205,6 +214,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
       {!runDataError && !indexPending && index && (
         <SchemaSelect
           index={index}
+          countsNote={countsNote}
           labels={runLabels}
           catalog={catalog}
           state={state}
