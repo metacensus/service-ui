@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { compareFixture, TITLES } from "../compare/fixtures";
 import { FixtureBuilder } from "../fake/fixtures";
 import { between, changeWords, historyRows, type Numbered } from "./history";
-import { shelfTabs, ShelfView, type ShelfViewProps } from "./Shelf";
+import { draftRevision, shelfTabs, ShelfView, type ShelfViewProps } from "./Shelf";
 import { DRAFT } from "./useShelf";
 
 const fixture = compareFixture();
@@ -69,6 +69,14 @@ describe("the shelf's tabs", () => {
     expect(markup({})).not.toContain("Draft");
     const html = markup({ draft: 3, selected: DRAFT });
     expect(html).toMatch(/aria-selected="true"[^>]*>.*?Draft.*?rev 3 · not run/);
+  });
+
+  it("name the latest revision as the draft only until a run of it starts", () => {
+    const ran = fixture.analyses.map((a) => a.specRevision);
+    const latest = Math.max(...ran);
+    expect(draftRevision(latest + 1, fixture.analyses)).toBe(latest + 1);
+    expect(draftRevision(latest, fixture.analyses)).toBeUndefined();
+    expect(draftRevision(latest + 1, [])).toBeUndefined();
   });
 });
 

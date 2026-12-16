@@ -88,8 +88,8 @@ export function useShelf(topicId: string, analysisSpecId: string | undefined, mo
     add: (analysis) => {
       queryClient.setQueryData(analysesQuery(topicId).queryKey, (old) => [...(old ?? []), analysis]);
       setPending(analysis.id);
-      // The one in view stays until the new one ends.
-      setChosen((current) => current ?? inView(analyses, undefined)?.id);
+      // The one in view stays until the new one ends; the draft just run is no longer one.
+      setChosen((current) => (current === DRAFT ? undefined : current) ?? inView(analyses, undefined)?.id);
     },
   };
 }
