@@ -23,6 +23,7 @@ export function TopicDetailsPage({ topicId }: { topicId: string }) {
         topic={topic.data}
         question={props.data && topicQuestion(props.data)}
         memberCount={members.data?.length}
+        membersFailed={members.isError}
       />
     </div>
   );
@@ -32,10 +33,12 @@ export function TopicDetails({
   topic,
   question,
   memberCount,
+  membersFailed,
 }: {
   topic: TopicRecord;
   question?: string;
   memberCount?: number;
+  membersFailed?: boolean;
 }) {
   const contributors = useRouterLink()(`/topics/${topic.id}/topic-contributors`);
   return (
@@ -51,11 +54,13 @@ export function TopicDetails({
         {
           label: "Members",
           value:
-            memberCount === undefined ? (
+            membersFailed ? (
+              "We couldn't load the members."
+            ) : memberCount === undefined ? (
               "—"
             ) : (
               <a {...contributors.linkProps} href={contributors.href}>
-                {memberCount}, on the Contributors tab
+                {memberCount}, see Contributors
               </a>
             ),
         },

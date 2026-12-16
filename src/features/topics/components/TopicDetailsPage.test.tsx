@@ -45,6 +45,12 @@ describe("TopicDetails", () => {
   it("shows the member count as a link to the Contributors tab", () => {
     const html = renderToStaticMarkup(<TopicDetails topic={topic} memberCount={2} />);
     expect(html).toContain('href="/topics/topic:1/topic-contributors"');
-    expect(html).toContain("2, on the Contributors tab");
+    expect(html).toContain("2, see Contributors");
+  });
+
+  it("says when the members could not be loaded", () => {
+    expect(renderToStaticMarkup(<TopicDetails topic={topic} membersFailed />)).toContain(
+      "We couldn't load the members."
+    );
   });
 });
