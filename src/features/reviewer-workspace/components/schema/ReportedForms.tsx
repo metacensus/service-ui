@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { cn } from "@/lib/utils";
 import type { ReportedForm } from "../../data/api-schema";
 import { paperNamesOf } from "../../model/schemaDiagram";
 
@@ -23,6 +22,8 @@ export function ReportedForms({
   paperTitles: Map<string, string>;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  // One popover is open at a time, so one heading id names it.
+  const headingId = useId();
   const pinned = useRef<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(closeTimer.current ?? undefined), []);
@@ -92,9 +93,8 @@ export function ReportedForms({
                     <Popover.Anchor asChild>
                       <button
                         aria-expanded={popoverOpen}
-                        className={cn(
-                          "shrink-0 cursor-pointer border-b border-dotted border-mc-ink-secondary bg-transparent p-0 text-xs text-foreground transition-colors hover:border-mc-blue-mid hover:text-mc-tint-blue-ink focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                        )}
+                        aria-haspopup="dialog"
+                        className="shrink-0 cursor-pointer border-b border-dotted border-mc-ink-secondary bg-transparent p-0 text-xs text-foreground transition-colors hover:border-mc-blue-mid hover:text-mc-tint-blue-ink focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                         data-papers={form.printed}
                         type="button"
                         onBlur={() => hideSoon(form.printed)}
@@ -109,6 +109,7 @@ export function ReportedForms({
                     <Popover.Portal>
                       <Popover.Content
                         align="start"
+                        aria-labelledby={headingId}
                         className="z-50 flex max-h-[var(--radix-popper-available-height)] w-[min(390px,calc(100vw-2rem))] flex-col rounded-lg border border-border bg-white p-4 text-left shadow-md outline-hidden"
                         collisionPadding={{ top: 72, right: 16, bottom: 96, left: 16 }}
                         side="bottom"
@@ -121,7 +122,7 @@ export function ReportedForms({
                         onMouseLeave={() => hideSoon(form.printed)}
                         onOpenAutoFocus={(event) => event.preventDefault()}
                       >
-                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-mc-tint-blue-ink">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-mc-tint-blue-ink" id={headingId}>
                           Reported in {papers.length} papers
                         </p>
                         <ul className="mt-2 min-h-0 space-y-1 overflow-y-auto" data-testid="form-papers">

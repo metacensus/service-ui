@@ -114,7 +114,7 @@ test("a form's papers open on hover or focus and stay open once clicked", async 
   await page.locator('button[data-label="batch.material:clay"]').click();
 
   const trigger = page.locator('button[data-papers="clay"]');
-  const popover = page.getByRole("dialog");
+  const popover = page.getByRole("dialog", { name: "Reported in 2 papers" });
   await expect(trigger).toHaveText("2 papers");
   await expect(popover).toBeHidden();
 
