@@ -45,7 +45,7 @@ export type ShelfViewProps = {
   /** The tab in view: an analysis's id, or `DRAFT`. */
   selected: string | undefined;
   onSelect: (id: string) => void;
-  /** The latest revision, when it differs from the one the result in view ran from. */
+  /** The latest revision, while no analysis has run it. */
   draft: number | undefined;
   ticked: readonly string[];
   onTicked: (ids: readonly string[]) => void;
@@ -143,16 +143,19 @@ export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, m
   );
 }
 
+/** The latest revision while it has no run of its own, once the exploration has any: what the Draft tab holds. */
+export const draftRevision = (latest: number | undefined, analyses: readonly Analysis[]) =>
+  latest !== undefined && analyses.length > 0 && !analyses.some((a) => a.specRevision === latest) ? latest : undefined;
+
 /** The results this exploration keeps, one tab per run, a Draft tab while the
- *  latest revision is not the one in view, and every result in a drawer. */
+ *  latest revision has not been run, and every result in a drawer. */
 const Shelf = ({ topicId, spec, shelf }: SectionProps & { shelf: ShelfState }) => {
   const revision = useRevisions(topicId, shelf.analyses);
   const [open, setOpen] = useState(false);
   const papers = useQuery({ ...papersQuery(topicId), enabled: open });
   const users = useUsers();
   const latest = spec.latest?.revision;
-  const draft =
-    latest !== undefined && shelf.analyses.length > 0 && (shelf.draft || shelf.selected?.specRevision !== latest) ? latest : undefined;
+  const draft = draftRevision(latest, shelf.analyses);
   const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
   const numbered: Numbered[] = shelf.analyses.map((analysis, i) => ({ analysis, number: i + 1, revision: revision(analysis) }));
   const compare = () => {
