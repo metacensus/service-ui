@@ -124,6 +124,20 @@ describe("the filter picker", () => {
     expect(markup).toContain("13% filled");
   });
 
+  it("offers the field its pair uses, since under counts the exposure and the comparator may share one", () => {
+    const [outcome, exposure] = yourDataFilters();
+    const offers = (markup: string, field: string) => markup.includes(`<span class="text-sm font-medium">${field}</span>`);
+    const held = renderToStaticMarkup(
+      <FilterPicker data={data} filters={[outcome!, exposure!]} includeDerived={false} submit="Set comparator" onAdd={() => {}} onCancel={() => {}} />,
+    );
+    expect(offers(held, exposure!.field)).toBe(false);
+    const paired = renderToStaticMarkup(
+      <FilterPicker data={data} filters={[outcome!, exposure!]} pairedWith={exposure} includeDerived={false} submit="Set comparator" onAdd={() => {}} onCancel={() => {}} />,
+    );
+    expect(offers(paired, exposure!.field)).toBe(true);
+    expect(offers(paired, outcome!.field)).toBe(false);
+  });
+
   it("greys the sparse field, and offers the required fields first when nothing holds them", () => {
     expect(render()).toMatch(/data-sparse[^>]*>.*region/);
     const markup = render([]);

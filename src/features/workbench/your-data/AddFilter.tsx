@@ -19,6 +19,8 @@ type PickerProps = {
   data: RunData;
   /** The clauses and filters the selection already holds; a field sits in at most one. */
   filters: AnalysisFilter[];
+  /** The other of the exposure and the comparator, when the pick is one of them under counts: the contract lets them share a field, with no value in both. */
+  pairedWith?: AnalysisFilter;
   includeDerived: boolean;
   /** The confirming button's name. */
   submit: string;
@@ -28,11 +30,14 @@ type PickerProps = {
 
 /** The picker's content: a search, the schema's fields in groups, the picked
  *  field's values, and the counts the filter would keep. */
-export const FilterPicker = ({ data, filters, includeDerived, submit, onAdd, onCancel }: PickerProps) => {
+export const FilterPicker = ({ data, filters, pairedWith, includeDerived, submit, onAdd, onCancel }: PickerProps) => {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Field | undefined>();
   const [ticked, setTicked] = useState<string[]>([]);
-  const taken = useMemo(() => new Set(filters.map((filter) => filter.field)), [filters]);
+  const taken = useMemo(
+    () => new Set(filters.filter((filter) => filter !== pairedWith).map((filter) => filter.field)),
+    [filters, pairedWith],
+  );
   const needle = query.trim().toLowerCase();
   const groups = groupsOf(data.fields, taken)
     .map((group) => ({
@@ -43,11 +48,15 @@ export const FilterPicker = ({ data, filters, includeDerived, submit, onAdd, onC
     }))
     .filter((group) => group.fields.length > 0);
   const stats = picked && statsOf(data, picked, includeDerived);
+  const held = pairedWith && pairedWith.field === picked?.name ? pairedWith.values : [];
+  const values = stats?.values.filter((value) => !held.includes(value.id));
   const candidate: AnalysisFilter | undefined =
     picked && ticked.length > 0
       ? { field: picked.name, operator: AnalysisFilter_Operator.In, values: ticked, acts: [] }
       : undefined;
-  const counts = keeps(data, candidate ? [...filters, candidate] : filters, includeDerived);
+  // Under counts a row is a candidate when either arm keeps it, so the pair's arm is not counted with this one.
+  const alone = filters.filter((filter) => filter !== pairedWith);
+  const counts = keeps(data, candidate ? [...alone, candidate] : alone, includeDerived);
   const heading = useId();
 
   return (
@@ -100,7 +109,7 @@ export const FilterPicker = ({ data, filters, includeDerived, submit, onAdd, onC
                 {picked.name} values
               </h3>
               <ul aria-labelledby={heading} className="flex flex-col gap-1">
-                {stats.values.map((value) => (
+                {values?.map((value) => (
                   <li key={value.id}>
                     <Checkbox
                       label={`${value.label} · ${plural(value.rows, "row", "rows")} · ${plural(value.studies, "study", "studies")}`}
