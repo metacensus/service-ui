@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
+import { Button, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
 import { useSelf } from "@/hooks/useGetUserId";
 import { useRouterLink } from "@/lib/routerLink";
@@ -9,6 +9,7 @@ import { questionOf } from "@/features/topic-dashboard";
 import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import { isRefusal, refusal } from "../model/refusal";
 import AllQuestions from "./AllQuestions";
+import Findings from "./Findings";
 import GuidelineStatements from "./GuidelineStatements";
 import MyQueue from "./MyQueue";
 
@@ -146,7 +147,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <h2 id="analysis-found" className="text-lg font-bold">
           What the papers found
         </h2>
-        <EmptyState>Results across the papers appear here once their analyses are run.</EmptyState>
+        <Findings topicId={topicId} />
       </section>
     </article>
   );

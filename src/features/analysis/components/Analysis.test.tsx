@@ -17,6 +17,7 @@ vi.mock("@/features/members", () => ({
   isMember: () => false,
 }));
 vi.mock("./GuidelineStatements", () => ({ default: () => null }));
+vi.mock("./Findings", () => ({ default: () => "The run's findings" }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1" } }) }));
 vi.mock("@/hooks/useProps", () => ({
   useProps,
@@ -42,7 +43,7 @@ describe("Analysis", () => {
     useEvidenceQuestions.mockReturnValue(loaded([]));
   });
 
-  it("heads the page, shows the topic's question and says no results are stored", () => {
+  it("heads the page, shows the topic's question and what the papers found", () => {
     useProps.mockReturnValue(
       loaded([
         { id: "p1", type: Prop_Type.Unspecified, description: "Other prop" },
@@ -58,7 +59,7 @@ describe("Analysis", () => {
     expect(markup).toContain("Does X reduce Y?");
     expect(markup).not.toContain("Other prop");
     expect(markup).not.toContain("<form");
-    expect(markup).toContain("Results across the papers appear here once their analyses are run.");
+    expect(markup).toContain("The run&#x27;s findings");
   });
 
   it("links to the Workbench", () => {
