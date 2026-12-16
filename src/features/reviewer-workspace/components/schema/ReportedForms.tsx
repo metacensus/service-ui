@@ -38,22 +38,26 @@ export function ReportedForms({
   const keyOf = (printed: string) => concernKey(label.vocabulary, label.id, printed);
 
   const openEditor = (printed: string) => {
-    if (flagged === printed) return setFlagged(null);
+    if (flagged === printed) return closeEditor(printed);
     setFlagged(printed);
     setDraft(concerns[keyOf(printed)] ?? "");
   };
-  const keep = (next: Record<string, string>) => {
-    writeConcerns(topicId, runId, next);
-    setConcerns(next);
+  const flagButtons = useRef(new Map<string, HTMLButtonElement>());
+  const closeEditor = (printed: string) => {
+    flagButtons.current.get(printed)?.focus();
     setFlagged(null);
   };
-  const saveConcern = (printed: string) => {
-    const note = draft.trim();
-    if (note) keep({ ...concerns, [keyOf(printed)]: note });
+  // Each change starts from storage, so another tab's notes survive it.
+  const changeConcern = (printed: string, note: string) => {
+    const { [keyOf(printed)]: _removed, ...rest } = readConcerns(topicId, runId);
+    const next = note ? { ...rest, [keyOf(printed)]: note } : rest;
+    writeConcerns(topicId, runId, next);
+    setConcerns(next);
+    closeEditor(printed);
   };
-  const removeConcern = (printed: string) => {
-    const { [keyOf(printed)]: _removed, ...rest } = concerns;
-    keep(rest);
+  const saveConcern = (printed: string, saved: boolean) => {
+    const note = draft.trim();
+    if (note || saved) changeConcern(printed, note);
   };
 
   const [open, setOpen] = useState<string | null>(null);
@@ -176,12 +180,16 @@ export function ReportedForms({
                     <button
                       aria-expanded={flagged === form.printed}
                       aria-label={`${saved ? "Edit concern for" : "Flag concern about"} ${form.printed}`}
-                      className={`grid h-7 w-7 shrink-0 cursor-pointer place-items-center self-center rounded-md border bg-white transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
+                      className={`grid h-7 w-7 shrink-0 cursor-pointer place-items-center self-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
                         saved
                           ? "border-mc-line-accent bg-mc-fill-emphasis text-mc-ink-accent"
-                          : "border-border text-muted-foreground hover:border-mc-blue-mid hover:text-mc-tint-blue-ink"
+                          : "border-border bg-white text-muted-foreground hover:border-mc-blue-mid hover:text-mc-tint-blue-ink aria-expanded:border-mc-blue-mid aria-expanded:text-mc-tint-blue-ink"
                       }`}
                       data-flag={form.printed}
+                      ref={(node) => {
+                        if (node) flagButtons.current.set(form.printed, node);
+                        else flagButtons.current.delete(form.printed);
+                      }}
                       type="button"
                       onClick={() => openEditor(form.printed)}
                     >
@@ -214,18 +222,18 @@ export function ReportedForms({
                       onKeyDown={(event) => {
                         if (event.key !== "Escape") return;
                         event.nativeEvent.stopPropagation();
-                        setFlagged(null);
+                        closeEditor(form.printed);
                       }}
                     />
                     <div className="mt-1.5 flex flex-wrap gap-2">
-                      <Button size="compact" type="button" variant="primary" onClick={() => saveConcern(form.printed)}>
+                      <Button size="compact" type="button" variant="primary" onClick={() => saveConcern(form.printed, saved)}>
                         Save concern
                       </Button>
-                      <Button size="compact" type="button" variant="secondary" onClick={() => setFlagged(null)}>
+                      <Button size="compact" type="button" variant="secondary" onClick={() => closeEditor(form.printed)}>
                         Cancel
                       </Button>
                       {saved && (
-                        <Button size="compact" type="button" variant="secondary" onClick={() => removeConcern(form.printed)}>
+                        <Button size="compact" type="button" variant="secondary" onClick={() => changeConcern(form.printed, "")}>
                           Remove flag
                         </Button>
                       )}

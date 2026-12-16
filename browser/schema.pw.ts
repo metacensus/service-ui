@@ -167,6 +167,7 @@ test("a concern flag is kept in this browser for that printed form alone", async
   await expect(editor).toBeVisible();
   await editor.press("Escape");
   await expect(editor).toBeHidden();
+  await expect(flag("clay")).toBeFocused();
   await expect(page.getByTestId("reported-forms")).toBeVisible();
 
   await flag("clay").click();
@@ -179,6 +180,7 @@ test("a concern flag is kept in this browser for that printed form alone", async
   await editor.fill("A pigment, not a material.");
   await page.getByRole("button", { name: "Save concern" }).click();
   await expect(editor).toBeHidden();
+  await expect(flag("clay")).toBeFocused();
   await expect(flag("clay")).toHaveAccessibleName("Edit concern for clay");
   await expect(flag("Clay")).toHaveAccessibleName("Flag concern about Clay");
 
@@ -193,7 +195,18 @@ test("a concern flag is kept in this browser for that printed form alone", async
   await flag("clay").click();
   await expect(editor).toHaveValue("A pigment, not a material.");
   await page.getByRole("button", { name: "Remove flag" }).click();
+  await expect(flag("clay")).toBeFocused();
   await expect(flag("clay")).toHaveAccessibleName("Flag concern about clay");
+
+  // Saving a blank note over a saved one removes it too.
+  await flag("clay").click();
+  await editor.fill("Again.");
+  await page.getByRole("button", { name: "Save concern" }).click();
+  await flag("clay").click();
+  await editor.fill(" ");
+  await page.getByRole("button", { name: "Save concern" }).click();
+  await expect(flag("clay")).toHaveAccessibleName("Flag concern about clay");
+  await expect(flag("clay")).toBeFocused();
   await open();
   await expect(flag("clay")).toHaveAccessibleName("Flag concern about clay");
 
