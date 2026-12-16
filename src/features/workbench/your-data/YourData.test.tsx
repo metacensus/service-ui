@@ -177,9 +177,9 @@ describe("an arm's values", () => {
     const comparator = { ...exposure, values: ["other"] };
     const counts = { events: "events", total: "total" };
     const of = (patch: object) => ({ ...latest.selection!, exposure, comparator, ...patch });
-    expect(heldBy(of({ counts }), "exposure", exposure)).toEqual(["other"]);
-    expect(heldBy(of({ counts: undefined }), "exposure", exposure)).toEqual([]);
-    expect(heldBy(of({ counts, comparator: { ...comparator, field: "elsewhere" } }), "exposure", exposure)).toEqual([]);
+    expect(heldBy(of({ counts }), "exposure", exposure.field)).toEqual(["other"]);
+    expect(heldBy(of({ counts: undefined }), "exposure", exposure.field)).toEqual([]);
+    expect(heldBy(of({ counts, comparator: { ...comparator, field: "elsewhere" } }), "exposure", exposure.field)).toEqual([]);
   });
 });
 

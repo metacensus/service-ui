@@ -34,10 +34,10 @@ const CLAUSES: [Clause, string, AnalysisSpec_Part][] = [
 const pairOf = (selection: AnalysisSelection, clause: Clause) =>
   clause === "exposure" ? selection.comparator : clause === "comparator" ? selection.exposure : undefined;
 
-/** The values the pair keeps of `filter`'s field: under counts the contract lets the arms share a field, with no value in both. */
-export const heldBy = (selection: AnalysisSelection | undefined, clause: Clause, filter: AnalysisFilter) => {
+/** The values the pair keeps of `field`: under counts the contract lets the arms share a field, with no value in both. */
+export const heldBy = (selection: AnalysisSelection | undefined, clause: Clause, field: string) => {
   const pair = selection?.counts && pairOf(selection, clause);
-  return pair && pair.field === filter.field ? pair.values : [];
+  return pair && pair.field === field ? pair.values : [];
 };
 
 type Edit = (patch: Partial<AnalysisSelection>) => void;
@@ -119,7 +119,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           return (
             <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} {...rest(part)}>
               {filter ? (
-                <ValueList data={data} includeDerived={includeDerived} filter={filter} held={heldBy(selection, key, filter)} onChange={(values) => edit({ [key]: { ...filter, values } })} />
+                <ValueList data={data} includeDerived={includeDerived} filter={filter} held={heldBy(selection, key, filter.field)} onChange={(values) => edit({ [key]: { ...filter, values } })} />
               ) : (
                 <div className="p-2">
                   <button type="button" className="text-sm underline" disabled={!data} onClick={() => setChoosing(clause)}>
@@ -209,6 +209,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               data={data}
               filters={filtersOf(selection)}
               pairedWith={choosing && selection?.counts ? pairOf(selection, choosing[0]) : undefined}
+              heldIn={(field) => (choosing ? heldBy(selection, choosing[0], field) : [])}
               includeDerived={includeDerived}
               onAdd={(filter) => choosing && edit({ [choosing[0]]: filter })}
             />
