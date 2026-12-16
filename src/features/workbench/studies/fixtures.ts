@@ -73,6 +73,7 @@ const effect = (estimate: string, lower: string, upper: string, n: string, evide
 export const studiesFixture = (): Fixture => {
   const built = new FixtureBuilder()
     .run(RUN, { name: "PLUGS2 run 1", papers: { p1: 2, p2: 1, p3: 1, p4: 1, p5: 1 }, fields: FIELDS })
+    .vocabulary(RUN, "finding.outcome", ["toxicity", "response"])
     .spec(SPEC, { question: "Does the variant raise toxicity?", sandbox: AnalysisSandbox_Kind.StatsPython })
     .build();
   const results = [
@@ -122,4 +123,35 @@ export const studiesFixture = (): Fixture => {
     })),
   }));
   return { ...built, specs: [spec], runs, results };
+};
+
+/** The outcome each paper's rows hold in `uncountedFixture`. */
+const OUTCOMES: Record<string, string> = { p1: "toxicity", p2: "toxicity", p3: "toxicity", p4: "response", p5: "response" };
+
+/** `studiesFixture` with an `outcome` field of a vocabulary, which the spec's
+ *  filter keeps `toxicity` of: 4 of the 6 rows, in the 3 papers p1, p2 and p3. */
+export const uncountedFixture = (): Fixture => {
+  const base = studiesFixture();
+  const outcome = (paperId: string) => ({
+    field: "outcome",
+    values: [{ kind: Value_Kind.Term, text: "", number: "", flag: false, term: { vocabulary: "finding.outcome", id: OUTCOMES[paperId]!, printed: "" }, missing: "" }],
+    evidenceKeys: [],
+  });
+  return {
+    ...base,
+    runs: base.runs.map((run) => ({
+      ...run,
+      frames: run.frames.map((frame) => ({
+        ...frame,
+        entities: frame.entities.map((entity) => ({
+          ...entity,
+          fields: [...entity.fields, { ...entity.fields[0]!, name: "outcome", vocabulary: "finding.outcome" }],
+        })),
+      })),
+    })),
+    results: base.results.map((result) => ({
+      ...result,
+      rows: result.rows.map((row) => ({ ...row, cells: [...row.cells.filter((c) => c.field !== "outcome"), outcome(result.paperId)] })),
+    })),
+  };
 };
