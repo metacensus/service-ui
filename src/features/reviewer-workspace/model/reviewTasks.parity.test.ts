@@ -6,7 +6,6 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Judgment } from "@metacensus/library-api";
-import { reviewItemKey } from "../data/api-units";
 import { demoJson, demoReachable, EXPORT_RUN as RUN } from "../data/loadExportRows.testutil";
 import {
   reviewIndexUrl,
@@ -62,6 +61,8 @@ describe.skipIf(!(await demoReachable()))("the landing reproduces the demo paper
   let lecomteScope: ReviewScope;
   beforeAll(async () => {
     index = validateReviewIndex(await demoJson(reviewIndexUrl(RUN)), RUN);
+    // The demo's index names no item; each task judges one of its own.
+    for (const paper of index.papers) for (const task of paper.task_list) task.item_key = task.id;
     tasks = reviewTasksFromIndex(index);
     all43 = resolveReviewScope(index, true, new Set(activePaperIds(workingSetWith(index))));
     view43 = buildReviewLanding({
@@ -155,7 +156,7 @@ describe.skipIf(!(await demoReachable()))("the landing reproduces the demo paper
     const doc = validateReviewTasks(await demoJson(reviewTasksUrl(RUN, LECOMTE)), LECOMTE);
     const ambiguous = doc.tasks.filter((t) => t.certainty === "ambiguous");
     expect(ambiguous).toHaveLength(8);
-    const saved = ambiguous.map((task) => ({ ...judgment(task.id), itemKey: reviewItemKey(LECOMTE, task.id) }));
+    const saved = ambiguous.map((task) => judgment(task.id));
 
     const off = view(saved, false);
     expect(panelNumbers(off)).toEqual({ decided: "8/40", kinds: ["0/15", "6/23", "2/2"] });

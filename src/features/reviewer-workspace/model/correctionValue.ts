@@ -6,6 +6,9 @@ export type CorrectionValueResult =
 
 const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
 
+/** A plain decimal, without a leading "+" or a trailing "."; null for anything else. */
+const decimal = (typed: string) => (DECIMAL.test(typed) ? typed.replace(/^\+/, "").replace(/\.$/, "") : null);
+
 const value = (fields: Partial<Value> & Pick<Value, "kind">): CorrectionValueResult => ({
   ok: true,
   value: { text: "", number: "", flag: false, missing: "", ...fields },
@@ -18,10 +21,12 @@ export function parseCorrectionValue(input: string, cell: Value): CorrectionValu
   if (!typed) return { ok: false, error: "Enter a corrected value." };
 
   switch (cell.kind) {
-    case Value_Kind.Number:
-      return DECIMAL.test(typed)
-        ? value({ kind: Value_Kind.Number, number: typed })
-        : { ok: false, error: "Enter a number." };
+    case Value_Kind.Number: {
+      const number = decimal(typed);
+      return number === null
+        ? { ok: false, error: "Enter a decimal number." }
+        : value({ kind: Value_Kind.Number, number });
+    }
     case Value_Kind.Flag: {
       const flag = { yes: true, true: true, no: false, false: false }[typed.toLowerCase()];
       return flag === undefined
@@ -33,13 +38,15 @@ export function parseCorrectionValue(input: string, cell: Value): CorrectionValu
         kind: Value_Kind.Term,
         term: { vocabulary: cell.term?.vocabulary ?? "", id: "", printed: typed },
       });
-    case Value_Kind.Quantity:
-      return DECIMAL.test(typed)
-        ? value({
+    case Value_Kind.Quantity: {
+      const number = decimal(typed);
+      return number === null
+        ? { ok: false, error: "Enter a decimal number." }
+        : value({
             kind: Value_Kind.Quantity,
-            quantity: { asPrinted: typed, scale: cell.quantity?.scale ?? "", value: typed },
-          })
-        : { ok: false, error: "Enter a number." };
+            quantity: { asPrinted: number, scale: cell.quantity?.scale ?? "", value: number },
+          });
+    }
     default:
       return value({ kind: Value_Kind.Text, text: typed });
   }

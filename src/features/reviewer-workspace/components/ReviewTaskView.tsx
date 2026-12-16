@@ -129,10 +129,12 @@ const ReviewTaskView = ({
   const cell = detail.kind === "value" ? (detail.questions[0]?.values[0]?.cell ?? null) : null;
 
   // A refused judgment throws to the controls, which show it; a rejection stays on the task.
+  // The next task is never another paper's twin of the item just decided.
   const decideTask = async (decision: JudgmentDecision) => {
     await decide(decision);
     if (decision.act === "rejected") return;
-    const next = nextUndecidedTask(queue, includeNonAmbiguous, detail.id);
+    const rest = queue.filter((row) => row.task.id === detail.id || row.task.itemKey !== decision.itemKey);
+    const next = nextUndecidedTask(rest, includeNonAmbiguous, detail.id);
     router.push(
       next ? unitHrefWithOrigin(base, next.task.id, origin, runParam) : backHref,
     );

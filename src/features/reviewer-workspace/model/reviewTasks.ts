@@ -1,6 +1,5 @@
 import type { Judgment } from "@metacensus/library-api";
 import type { UnitMember } from "../types";
-import { reviewItemKey } from "../data/api-units";
 import {
   type ReviewIndex,
   type ReviewTaskKind,
@@ -66,7 +65,7 @@ export function reviewTasksFromIndex(index: ReviewIndex): ReviewTask[] {
       tasks.push({
         id: t.id,
         paperId: paper.paper_id,
-        itemKey: reviewItemKey(paper.paper_id, t.id),
+        itemKey: t.item_key,
         paperLabel,
         kind: t.kind,
         level: t.certainty,
@@ -271,7 +270,7 @@ export function decidedTaskHistory(
     .flatMap((row): DecidedTaskEntry[] => {
       const latest = judgments.filter((j) => j.itemKey === row.task.itemKey).at(-1);
       return latest
-        ? [{ row, state: reviewState([latest], latest.itemKey), userId: latest.userId, at: latest.acts[0]?.time ?? "" }]
+        ? [{ row, state: reviewState([latest], latest.itemKey), userId: latest.userId, at: latest.recorded || latest.acts[0]?.time || "" }]
         : [];
     });
 }

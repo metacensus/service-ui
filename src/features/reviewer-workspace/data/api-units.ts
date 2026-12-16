@@ -29,9 +29,6 @@ export function fetchReviewSets(
 /** Unique in the run: a run-wide item is a task in each paper it covers. */
 export const reviewTaskId = (paperId: string, itemKey: string) => `${paperId} ${itemKey}`;
 
-/** The item a task of the paper judges. */
-export const reviewItemKey = (paperId: string, taskId: string) => taskId.slice(paperId.length + 1);
-
 type Member = [rowIndex: number, field: string];
 
 type PaperTask = { id: string; item: ReviewItem; members: Member[] };
@@ -138,6 +135,7 @@ export function reviewIndexFromSets(
           task_list: tasks.map(
             (task): ReviewIndexTask => ({
               ...taskHead(task, result),
+              item_key: task.item.key,
               question_count: new Set(task.members.map(([, field]) => field)).size,
               members: task.members.map(([row, field]) => [row, fields.indexOf(field)]),
             })

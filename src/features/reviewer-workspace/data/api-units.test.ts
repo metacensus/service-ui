@@ -10,7 +10,6 @@ import {
 import {
   fetchReviewSets,
   reviewIndexFromSets,
-  reviewItemKey,
   reviewTaskId,
   reviewTasksFromSets,
 } from "./api-units";
@@ -143,11 +142,8 @@ describe("reviewIndexFromSets", () => {
   it("makes a run-wide item a task in each paper it covers, on that paper's rows only", () => {
     const p2 = index.papers.find((p) => p.paper_id === "P2")!;
     expect(p2.task_list.map((t) => t.id)).toEqual([reviewTaskId("P2", "w"), reviewTaskId("P2", "rule")]);
+    expect(p2.task_list.map((t) => t.item_key)).toEqual(["w", "rule"]);
     expect(p1.task_list[2].members).toEqual([[0, 0]]);
-  });
-
-  it("gives back the item a task judges", () => {
-    expect(reviewItemKey("P2", reviewTaskId("P2", '["reading","disjoint"]'))).toBe('["reading","disjoint"]');
   });
 
   it("leaves out a paper whose result is not read", () => {

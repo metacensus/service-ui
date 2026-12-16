@@ -18,6 +18,8 @@ export const REVIEW_TASK_LEVELS: readonly ReviewTaskLevel[] = [
 
 export type ReviewIndexTask = {
   id: string;
+  /** The review item it judges, as `ReviewItem.key`. */
+  item_key: string;
   kind: ReviewTaskKind;
   /** Absent where the engine gives none: the task shows neutral, and is queued. */
   certainty?: ReviewTaskLevel;

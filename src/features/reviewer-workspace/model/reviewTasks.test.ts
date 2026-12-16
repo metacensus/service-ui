@@ -36,7 +36,7 @@ import {
 
 const tasks = reviewTasksFromIndex(fixtureIndex());
 const byId = new Map(tasks.map((t) => [t.id, t]));
-const approve = (...ids: string[]): Judgment[] => ids.map((id) => judgment(id));
+const approve = (...ids: string[]): Judgment[] => ids.map((id) => judgment(byId.get(id)!.itemKey));
 const active = (workingSet: WorkingSet) => new Set(activePaperIds(workingSet));
 
 function landing(
@@ -278,7 +278,7 @@ describe("completion: every counted task decided", () => {
   });
 
   it("a flag leaves the task open, so the scope is not complete", () => {
-    const flagged = [...approve(T1.id, U1.id), judgment(T3.id, Provenance_Act.Rejected)];
+    const flagged = [...approve(T1.id, U1.id), judgment(T3.item_key, Provenance_Act.Rejected)];
     const view = landing(all, flagged);
     expect(view.panel).toMatchObject({ made: 2, total: 3, allDecided: false });
     expect(view.next?.task.id).toBe(T3.id);
@@ -332,12 +332,12 @@ describe("the queue follows the selector, in display order", () => {
 
   it("a task is in the state of the latest judgment on its item, by any member", () => {
     const t1 = (judgments: Judgment[]) => reviewTaskRows(tasks, all, judgments).find((row) => row.task.id === T1.id)!.progress;
-    expect(t1([judgment(T1.id)])).toEqual({ cleared: true, clearedMembers: 3 });
-    expect(t1([judgment(T1.id), judgment(T1.id, Provenance_Act.Rejected, "u2", "2026-07-14T00:00:00Z")])).toEqual({
+    expect(t1([judgment(T1.item_key)])).toEqual({ cleared: true, clearedMembers: 3 });
+    expect(t1([judgment(T1.item_key), judgment(T1.item_key, Provenance_Act.Rejected, "u2", "2026-07-14T00:00:00Z")])).toEqual({
       cleared: false,
       clearedMembers: 0,
     });
-    expect(t1([judgment(T1.id, Provenance_Act.Rejected, "u2"), judgment(T1.id, Provenance_Act.Corrected)]).cleared).toBe(true);
+    expect(t1([judgment(T1.item_key, Provenance_Act.Rejected, "u2"), judgment(T1.item_key, Provenance_Act.Corrected)]).cleared).toBe(true);
   });
 });
 
@@ -348,8 +348,8 @@ describe("decided history", () => {
     expect(decidedTaskHistory(landing(all).rows, [])).toEqual([]);
     const flagged = [
       ...approve(T3.id, T2.id),
-      judgment(T3.id, Provenance_Act.Corrected, "u2", "2026-07-14T00:00:00Z"),
-      judgment(U1.id, Provenance_Act.Rejected),
+      judgment(T3.item_key, Provenance_Act.Corrected, "u2", "2026-07-14T00:00:00Z"),
+      judgment(U1.item_key, Provenance_Act.Rejected),
     ];
     const entries = decidedTaskHistory(landing(all, flagged).rows, flagged);
     expect(entries.map((e) => [e.row.task.id, e.state, e.userId, e.at])).toEqual([
@@ -366,11 +366,11 @@ describe("a run-wide item", () => {
     const runWide = (paper_id: string) => ({
       paper_id,
       fields: ["a"],
-      task_list: [{ ...T4, id: reviewTaskId(paper_id, '["rule",1]'), members: [[0, 0]] as [number, number][] }],
+      task_list: [{ ...T4, id: reviewTaskId(paper_id, '["rule",1]'), item_key: '["rule",1]', members: [[0, 0]] as [number, number][] }],
     });
     const index = { run_id: RUN, papers: [runWide("P1"), runWide("P2")] };
     const rows = reviewTaskRows(reviewTasksFromIndex(index), resolveReviewScope(index, false, null), [
-      judgment(reviewTaskId("P1", '["rule",1]')),
+      judgment('["rule",1]'),
     ]);
     expect(rows.map((row) => [row.task.paperId, row.progress.cleared])).toEqual([
       ["P1", true],

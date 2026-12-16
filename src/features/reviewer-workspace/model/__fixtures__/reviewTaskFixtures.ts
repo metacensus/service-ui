@@ -15,7 +15,6 @@ import type { WorkingSet } from "../../data/workingSet";
 export const RUN = "run-fixture";
 export const TOPIC = "topc:fixture";
 
-const id = (paper: string, kind: string, n: number) => reviewTaskId(paper, `["${kind}",${n}]`);
 
 function task(
   paper: string,
@@ -25,8 +24,10 @@ function task(
   question_count: number,
   members: [number, number][]
 ): ReviewIndexTask {
+  const item_key = `["${kind}",${n}]`;
   return {
-    id: id(paper, kind, n),
+    id: reviewTaskId(paper, item_key),
+    item_key,
     kind,
     certainty,
     title: `${paper} ${kind} ${certainty} ${n}`,
@@ -156,19 +157,19 @@ export function stubFetch(body: unknown, status = 200) {
   return { urls, fetchFn };
 }
 
-/** A member's judgment on a task's item, as the API lists it. */
+/** A member's judgment on an item, as the API lists it. */
 export function judgment(
-  taskId: string,
+  itemKey: string,
   act: Provenance_Act.Confirmed | Provenance_Act.Corrected | Provenance_Act.Rejected = Provenance_Act.Confirmed,
   userId = "u1",
   time = "2026-07-13T00:00:00Z"
 ): Judgment {
   return {
-    id: `${taskId} ${userId} ${time}`,
+    id: `${itemKey} ${userId} ${time}`,
     topicId: TOPIC,
     runId: RUN,
     userId,
-    itemKey: taskId.slice(taskId.indexOf(" ") + 1),
+    itemKey,
     contentSha256: "",
     acts: [{ producer: { userId, runId: "", role: "", tool: "" }, act, method: "read", note: "", time }],
     corrected: [],

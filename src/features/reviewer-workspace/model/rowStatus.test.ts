@@ -6,8 +6,8 @@ import { cellReviewStates, reviewState } from "./rowStatus";
 describe("review states from judgments", () => {
   it("names a confirmation approved and a rejection flagged, by any member or the member's own", () => {
     const judgments = [
-      judgment(T1.id, Provenance_Act.Confirmed, "u1"),
-      judgment(T1.id, Provenance_Act.Rejected, "u2", "2026-07-14T00:00:00Z"),
+      judgment(T1.item_key, Provenance_Act.Confirmed, "u1"),
+      judgment(T1.item_key, Provenance_Act.Rejected, "u2", "2026-07-14T00:00:00Z"),
     ];
     const itemKey = judgments[0].itemKey;
     expect(reviewState(judgments, itemKey)).toBe("flagged");
@@ -19,8 +19,8 @@ describe("review states from judgments", () => {
     const p1 = fixtureIndex().papers[0];
     // T1 covers rows 0 and 1 of "a" and row 2 of "b"; T2 covers row 0 of "b".
     const states = cellReviewStates(p1, [
-      judgment(T2.id, Provenance_Act.Corrected),
-      judgment(T1.id, Provenance_Act.Rejected),
+      judgment(T2.item_key, Provenance_Act.Corrected),
+      judgment(T1.item_key, Provenance_Act.Rejected),
     ]);
     expect([states(0, "a"), states(2, "b"), states(0, "b"), states(3, "c")]).toEqual([
       "flagged",
@@ -28,6 +28,6 @@ describe("review states from judgments", () => {
       "corrected",
       "open",
     ]);
-    expect(cellReviewStates(undefined, [judgment(T1.id)])(0, "a")).toBe("open");
+    expect(cellReviewStates(undefined, [judgment(T1.item_key)])(0, "a")).toBe("open");
   });
 });

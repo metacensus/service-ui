@@ -38,6 +38,11 @@ describe("parseCorrectionValue", () => {
     );
   });
 
+  it("writes a decimal plainly, without a leading plus or a trailing point", () => {
+    expect(corrected("+12.", cell({ kind: Value_Kind.Number }))).toEqual(cell({ kind: Value_Kind.Number, number: "12" }));
+    expect(corrected("-0.5", cell({ kind: Value_Kind.Number }))).toEqual(cell({ kind: Value_Kind.Number, number: "-0.5" }));
+  });
+
   it("corrects a missing value by text", () => {
     expect(corrected("120", cell({ kind: Value_Kind.Missing, missing: "not_reported" }))).toEqual(
       cell({ kind: Value_Kind.Text, text: "120" })
@@ -45,9 +50,10 @@ describe("parseCorrectionValue", () => {
   });
 
   it("refuses a value the kind can't hold", () => {
-    expect(corrected("2.5.1", cell({ kind: Value_Kind.Number }))).toBe("Enter a number.");
+    expect(corrected("2.5.1", cell({ kind: Value_Kind.Number }))).toBe("Enter a decimal number.");
+    expect(corrected("1.2-3.4", cell({ kind: Value_Kind.Quantity }))).toBe("Enter a decimal number.");
     expect(corrected("maybe", cell({ kind: Value_Kind.Flag }))).toBe('Enter "yes" or "no".');
-    expect(corrected("lots", cell({ kind: Value_Kind.Quantity }))).toBe("Enter a number.");
+    expect(corrected("lots", cell({ kind: Value_Kind.Quantity }))).toBe("Enter a decimal number.");
     expect(corrected(" ", cell({ kind: Value_Kind.Text }))).toBe("Enter a corrected value.");
   });
 });

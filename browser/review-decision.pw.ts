@@ -56,8 +56,8 @@ const rejected: Judgment = {
   corrected: [],
 };
 
-/** A run whose one paper has one "value" item over its sample size, and the run's `judgments`. */
-async function serveTask(page: Page, judgments: Judgment[] = []) {
+/** A run whose one paper has one item over its sample size, of `kind`, and the run's `judgments`. */
+async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value") {
   await page.route(`**${api}/topic/t1/run`, (route) =>
     route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] }] })),
   );
@@ -94,7 +94,7 @@ async function serveTask(page: Page, judgments: Judgment[] = []) {
             reviewItems: [
               {
                 key: "k1",
-                kind: "value",
+                kind,
                 selected: true,
                 mandatory: true,
                 seconds: 0,
@@ -139,6 +139,38 @@ test("a correction records one judgment on the item, with its value in the cell'
     acts: [{ producer: { userId: "u1" }, act: "Corrected", method: "read", note: "Table 1 says 118." }],
     corrected: [{ kind: "Number", number: "118" }],
   });
+});
+
+test("a confirmation records one judgment on the item", async ({ page }) => {
+  await serveTask(page);
+  let posted: JudgmentCreateRequest | undefined;
+  await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posted = route.request().postDataJSON();
+    return route.fulfill(json({ ...rejected, ...posted, id: "j2", userId: "u1" }));
+  });
+  await page.goto(task);
+
+  await page.getByLabel("Confirm").check();
+  await page.getByRole("button", { name: "Confirm" }).click();
+
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
+  expect(posted).toMatchObject({
+    topicId: "t1",
+    runId: "r1",
+    itemKey: "k1",
+    acts: [{ producer: { userId: "u1" }, act: "Confirmed", method: "read", note: "" }],
+    corrected: [],
+  });
+});
+
+test("an item that is not a value offers no correction", async ({ page }) => {
+  await serveTask(page, [], "reading");
+  await page.goto(task);
+
+  await expect(page.getByLabel("Confirm")).toBeVisible();
+  await expect(page.getByLabel("Reject")).toBeVisible();
+  await expect(page.getByLabel("Correct")).toHaveCount(0);
 });
 
 test("the task shows every member's judgment by name, and the member's own as theirs", async ({ page }) => {

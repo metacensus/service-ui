@@ -114,7 +114,7 @@ export function taskHistory(judgments: readonly Judgment[], itemKey: string): Ta
       id: judgment.id,
       state: reviewState([judgment], itemKey),
       userId: judgment.userId,
-      at: judgment.acts[0]?.time ?? "",
+      at: judgment.recorded || judgment.acts[0]?.time || "",
       corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [] }),
       note: judgment.acts[0]?.note ?? "",
     }))
@@ -135,6 +135,8 @@ export const decisionRefusal = (error: unknown): string =>
   refusal(error, {
     unavailable: UNSERVED,
     notMember: NOT_MEMBER,
+    invalidContent: "This item is no longer in the run's review, or it can't be corrected.",
+    notFound: "This item is no longer in the run's review.",
     fallback:
       (error instanceof ApiError && error.failure?.error) || "Could not record the decision. Try again.",
   });

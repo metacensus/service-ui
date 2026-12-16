@@ -1,7 +1,6 @@
 import type { Tone } from "@metacensus/library-ui";
 import type { Judgment } from "@metacensus/library-api";
 import { judgedState, type JudgedState } from "@/features/extraction";
-import { reviewItemKey } from "../data/api-units";
 import type { ReviewIndexPaper } from "../data/reviewIndex";
 import type { ReviewComment } from "../types";
 
@@ -39,9 +38,9 @@ export function cellReviewStates(
   const latest = new Map<string, number>();
   judgments.forEach((judgment, i) => latest.set(judgment.itemKey, i));
   const byCell = new Map<string, number>();
-  const { paper_id, fields, task_list } = paper ?? { paper_id: "", fields: [], task_list: [] };
+  const { fields, task_list } = paper ?? { fields: [], task_list: [] };
   for (const task of task_list) {
-    const i = latest.get(reviewItemKey(paper_id, task.id));
+    const i = latest.get(task.item_key);
     if (i === undefined) continue;
     for (const [row, field] of task.members) {
       const cell = `${row} ${fields[field]}`;

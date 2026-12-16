@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Provenance_Act, Value_Kind } from "@metacensus/library-api";
+import { ApiError, Provenance_Act, Value_Kind } from "@metacensus/library-api";
 import { codedFailure } from "@/test/codedFailure";
 import type { ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import type { ProvSource } from "../types";
@@ -160,15 +160,16 @@ describe("a question's detail", () => {
 });
 
 describe("the task's decision history", () => {
-  it("lists every member's judgment on the item, newest first", () => {
-    const flag = { ...judgment(T1.id, Provenance_Act.Rejected, "u1", "2026-09-23T10:00:00Z") };
+  it("lists every member's judgment on the item, newest first, at the server's time where it has one", () => {
+    const flag = { ...judgment(T1.item_key, Provenance_Act.Rejected, "u1", "2026-09-23T10:00:00Z") };
     flag.acts = [{ ...flag.acts[0], note: "check the table" }];
-    const correct = judgment(T1.id, Provenance_Act.Corrected, "u2", "2026-09-23T11:00:00Z");
+    const correct = judgment(T1.item_key, Provenance_Act.Corrected, "u2", "2026-09-23T11:00:00Z");
     correct.corrected = [{ kind: Value_Kind.Number, text: "", number: "2", flag: false, missing: "" }];
-    const other = judgment(T3.id, Provenance_Act.Confirmed, "u2", "2026-09-23T12:00:00Z");
+    correct.recorded = "2026-09-23T11:00:05Z";
+    const other = judgment(T3.item_key, Provenance_Act.Confirmed, "u2", "2026-09-23T12:00:00Z");
     const itemKey = flag.itemKey;
     expect(taskHistory([flag, correct, other], itemKey)).toEqual([
-      { id: correct.id, state: "corrected", userId: "u2", at: "2026-09-23T11:00:00Z", corrected: "2", note: "" },
+      { id: correct.id, state: "corrected", userId: "u2", at: "2026-09-23T11:00:05Z", corrected: "2", note: "" },
       { id: flag.id, state: "flagged", userId: "u1", at: "2026-09-23T10:00:00Z", corrected: "", note: "check the table" },
     ]);
     expect(taskHistory([], itemKey)).toEqual([]);
@@ -189,6 +190,12 @@ describe("what the review answers when it can't be decided", () => {
 
   it("words a refused decision by its code, else by the refusal's own words", () => {
     expect(decisionRefusal(failure(403, "not_member"))).toBe(NOT_MEMBER);
+    expect(decisionRefusal(failure(422, "invalid_content"))).toBe(
+      "This item is no longer in the run's review, or it can't be corrected."
+    );
+    expect(decisionRefusal(new ApiError("POST", "/api/topic/t1/run/r1/judgment", 404, ""))).toBe(
+      "This item is no longer in the run's review."
+    );
     expect(decisionRefusal(failure(400, "invalid_argument", "corrected must hold one value"))).toBe(
       "corrected must hold one value"
     );
