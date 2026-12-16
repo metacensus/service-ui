@@ -55,6 +55,7 @@ import {
 } from "@/features/reviewer-workspace/model/dataMode";
 
 import TopicLayout from "@/components/partials/TopicLayout";
+import TopicTabHeading from "@/components/partials/TopicTabHeading";
 
 // ---------------------------------------------------------------------------
 // Root route — ports `app/layout.tsx` + `app/providers.tsx`.
@@ -128,6 +129,12 @@ const topicHead =
     return pageHead({ title: topicName ? `${section} · ${topicName}` : section });
   };
 
+/** A topic tab with no heading of its own: its title in the document head and its h1, named once. */
+const topicTab = (name: string) => ({
+  head: topicHead(name),
+  heading: <TopicTabHeading>{name}</TopicTabHeading>,
+});
+
 // --- Auth routes -----------------------------------------------------------
 // The app's own hostname has no landing page: `/` goes to the dashboard, which
 // sends a signed-out visitor on to log-in.
@@ -196,23 +203,35 @@ const topicDashboardRoute = createRoute({
   },
 });
 
+const topicDetailsTab = topicTab("Details");
 const topicDetailsRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-details",
-  head: topicHead("Details"),
+  head: topicDetailsTab.head,
   component: function TopicDetailsRoute() {
     const { topicId } = topicDetailsRoute.useParams();
-    return <TopicDetailsPage topicId={topicId} />;
+    return (
+      <>
+        {topicDetailsTab.heading}
+        <TopicDetailsPage topicId={topicId} />
+      </>
+    );
   },
 });
 
+const topicPapersTab = topicTab("Papers");
 const topicPapersRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-papers",
-  head: topicHead("Papers"),
+  head: topicPapersTab.head,
   component: function TopicPapersRoute() {
     const { topicId } = topicPapersRoute.useParams();
-    return <Papers topicId={topicId} />;
+    return (
+      <>
+        {topicPapersTab.heading}
+        <Papers topicId={topicId} />
+      </>
+    );
   },
 });
 
@@ -226,23 +245,35 @@ const topicPaperRoute = createRoute({
   },
 });
 
+const topicContributorsTab = topicTab("Contributors");
 const topicContributorsRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-contributors",
-  head: topicHead("Contributors"),
+  head: topicContributorsTab.head,
   component: function TopicContributorsRoute() {
     const { topicId } = topicContributorsRoute.useParams();
-    return <MembersPage topicId={topicId} />;
+    return (
+      <>
+        {topicContributorsTab.heading}
+        <MembersPage topicId={topicId} />
+      </>
+    );
   },
 });
 
+const topicConsensusStatementsTab = topicTab("Statements");
 const topicConsensusStatementsRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-consensus-statements",
-  head: topicHead("Statements"),
+  head: topicConsensusStatementsTab.head,
   component: function TopicConsensusStatementsRoute() {
     const { topicId } = topicConsensusStatementsRoute.useParams();
-    return <ConsensusStatementsPage topicId={topicId} />;
+    return (
+      <>
+        {topicConsensusStatementsTab.heading}
+        <ConsensusStatementsPage topicId={topicId} />
+      </>
+    );
   },
 });
 
