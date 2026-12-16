@@ -64,7 +64,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
               : signedWriteError(create.error)}
           </Notice>
         )}
-        {!created && (
+        {!created && canSign && (
           <p className="text-xs text-muted-foreground">
             Your device asks for your passkey twice: once for the topic, once for its question.
           </p>
