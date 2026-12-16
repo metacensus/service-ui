@@ -1,4 +1,5 @@
 import { apiPrefix as api } from "@metacensus/library-api";
+import AxeBuilder from "@axe-core/playwright";
 import { axe, expect, test } from "./app";
 
 test.use({
@@ -47,3 +48,21 @@ test("on a phone the step bar keeps one row, scrolls sideways and shows the curr
   await expect(dashboard).toHaveAttribute("aria-current", "page");
   await expect(dashboard).toBeInViewport({ ratio: 1 });
 });
+
+for (const [path, name] of [
+  ["topic-details", "Details"],
+  ["topic-papers", "Papers"],
+  ["topic-contributors", "Contributors"],
+  ["topic-consensus-statements", "Statements"],
+]) {
+  test(`the ${name} tab has one h1, naming the tab`, async ({ page }) => {
+    await page.route(new RegExp(`${api}/topic/t1/(prop|vote|member|paper)(\\?.*)?$`), (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) })
+    );
+    await page.goto(`/topics/t1/${path}`);
+    await expect(page.getByRole("heading", { level: 2, name: "Sleep", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText([name]);
+    const outline = await new AxeBuilder({ page }).withRules(["heading-order", "page-has-heading-one"]).analyze();
+    expect(outline.violations).toEqual([]);
+  });
+}

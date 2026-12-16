@@ -5,7 +5,7 @@ import { publicUrl } from "@/lib/publicUrl";
 
 const FooterColumn = ({ title, links }: { title: string; links: NavLink[] }) => (
   <div>
-    <h3 className="mb-4 font-medium">{title}</h3>
+    <h2 className="mb-4 font-medium">{title}</h2>
     <ul className="space-y-4">
       {links.map((link) => (
         <li key={link.href}>

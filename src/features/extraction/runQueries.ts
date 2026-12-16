@@ -86,7 +86,7 @@ export function useResultsIndex(topicId: string) {
 }
 
 /** One read of megabytes per run; every paper's page shares it. */
-const reviewSetsQuery = (topicId: string, runId: string) =>
+export const reviewSetsQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["extraction-review-sets", topicId, runId],
     queryFn: () => apiClient.unsigned.listReviewSets({ topicId, runId }),

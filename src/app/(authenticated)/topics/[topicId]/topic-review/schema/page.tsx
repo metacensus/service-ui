@@ -27,6 +27,11 @@ const TopicReviewSchema = ({ params }: Props) => {
     return buildSchemaExplorerModel(summary, manifest, schemaPresentation);
   }, [manifest, schemaPresentation, summary]);
 
+  const paperTitles = useMemo(
+    () => new Map(manifest?.papers.map((paper) => [paper.paper_id, paper.title])),
+    [manifest]
+  );
+
   const isLoading = manifestQuery.isLoading || schema.isLoading;
   const hasError = manifestQuery.isError || schema.isError;
   const counting =
@@ -54,7 +59,14 @@ const TopicReviewSchema = ({ params }: Props) => {
       )}
 
       {manifest && model && schema.groups && (
-        <SchemaDiagram groups={schema.groups} model={model} runId={runId} />
+        <SchemaDiagram
+          forms={schema.forms}
+          groups={schema.groups}
+          model={model}
+          paperTitles={paperTitles}
+          runId={runId}
+          vocabulariesFailed={schema.vocabulariesFailed}
+        />
       )}
     </div>
   );

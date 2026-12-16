@@ -5,6 +5,19 @@ import {
   type SchemaFieldView,
 } from "./schemaView";
 
+/** A label node's key, and the key its reported forms are held under. */
+export const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
+
+/** A paper named by its title, or by its id where no title is known. */
+type PaperName = { id: string; title: string };
+
+/** Papers by title, then id, each named by `titles` or by its id. */
+export function paperNamesOf(paperIds: string[], titles: Map<string, string>): PaperName[] {
+  return paperIds
+    .map((id) => ({ id, title: titles.get(id) || id }))
+    .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+}
+
 type SchemaDiagramLabelNode = SchemaGroupLabel & { kind: "label"; key: string };
 
 type SchemaDiagramFieldNode = {
@@ -34,17 +47,19 @@ const entryCount = (count: number) =>
 /**
  * A group's sections: Schema fields when it has any, and, when its fields name
  * a vocabulary, Standardized labels with a part for each one, even a part with
- * no entries.
+ * no entries; when the vocabularies could not be read, each part says so in
+ * place of its entry count.
  */
 export function buildDiagramSections(
   model: SchemaExplorerModel,
-  group: SchemaGroup
+  group: SchemaGroup,
+  vocabulariesFailed = false
 ): SchemaDiagramSection[] {
   const present = new Map(model.fields.map((field) => [field.name, field]));
   const labelNodes = group.labels.map((label) => ({
     ...label,
     kind: "label" as const,
-    key: `${label.vocabulary}:${label.id}`,
+    key: labelKey(label.vocabulary, label.id),
   }));
   const sections: SchemaDiagramSection[] = [
     {
@@ -52,7 +67,8 @@ export function buildDiagramSections(
       nodes: labelNodes,
       parts: group.vocabularies.map((name) => {
         const nodes = labelNodes.filter((node) => node.vocabulary === name);
-        return { title: `${name} · ${entryCount(nodes.length)}`, nodes };
+        const detail = vocabulariesFailed ? "labels could not be read" : entryCount(nodes.length);
+        return { title: `${name} · ${detail}`, nodes };
       }),
     },
     {
