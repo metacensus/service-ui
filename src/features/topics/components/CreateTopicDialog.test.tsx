@@ -110,6 +110,10 @@ describe("creating a topic", () => {
     expect(html).toMatch(/<label[^>]*>Question<\/label>/);
   });
 
+  it("says before the first submit that the device asks for the passkey twice", () => {
+    expect(render()).toContain("Your device asks for your passkey twice: once for the topic, once for its question.");
+  });
+
   it("says why a create failed, in an alert", () => {
     failure.error = new ApiError("POST", "/topic", 400, "bad");
     try {
