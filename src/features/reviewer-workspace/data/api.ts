@@ -74,6 +74,9 @@ const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
   })),
 });
 
+/** The labels of a run whose vocabularies are not read: every value shows as stored. */
+export const NO_LABELS: RunLabels = { field_labels: {}, id_labels: {}, measure_labels: {}, frame_tags: {} };
+
 /** Each vocabulary's entry labels, under every field of the run's frames that holds it. */
 export function labelsOf(run: Run, vocabularies: Vocabulary[]): RunLabels {
   const entries = new Map(

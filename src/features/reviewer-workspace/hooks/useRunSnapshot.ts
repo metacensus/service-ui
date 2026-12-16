@@ -3,14 +3,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSelectedRun } from "@/features/extraction";
 import { fetchManifest, fetchRunLabels } from "../data/api";
-import { fetchDemoConfig } from "../data/snapshot";
 
 export const reviewerWorkspaceQueryKeys = {
   run: (runId: string) => ["reviewer-workspace", runId] as const,
   manifest: (runId: string) =>
     ["reviewer-workspace", runId, "manifest"] as const,
-  demoConfig: (runId: string) =>
-    ["reviewer-workspace", runId, "demo-config"] as const,
   runLabels: (runId: string) =>
     ["reviewer-workspace", runId, "labels"] as const,
   comments: (runId: string, topicId: string) =>
@@ -38,12 +35,6 @@ export function useRunSnapshot(topicId: string) {
     enabled,
   });
 
-  const demoConfigQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.demoConfig(queryRunId),
-    queryFn: () => fetchDemoConfig(queryRunId),
-    enabled,
-  });
-
   const runLabelsQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.runLabels(queryRunId),
     queryFn: () => fetchRunLabels(queryClient, topicId, queryRunId),
@@ -55,7 +46,6 @@ export function useRunSnapshot(topicId: string) {
   return {
     runId,
     manifestQuery,
-    demoConfigQuery,
     runLabelsQuery,
   };
 }

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ComponentProps, ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Tree } from "@metacensus/library-ui";
-import { NO_LABELS } from "@/features/reviewer-workspace/data/snapshot";
+import { NO_LABELS } from "@/features/reviewer-workspace/data/api";
 import { buildPaperTree } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
 import { CleanTree, findingKey } from "./CleanTree";

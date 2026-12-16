@@ -6,7 +6,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { routes } from "@/lib/routes";
 import { demoJson, demoReachable, EXPORT_RUN, exportJson } from "../../data/loadExportRows.testutil";
-import { NO_LABELS } from "../../data/snapshot";
+import { NO_LABELS } from "../../data/api";
 import type { Row, RunLabels, SchemaPresentation } from "../../types";
 import {
   dataWorkspaceRowMatchesField,

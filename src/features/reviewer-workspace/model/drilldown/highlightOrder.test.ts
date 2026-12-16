@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { demoReachable, exportJson, loadExportRows } from "../../data/loadExportRows.testutil";
-import { NO_LABELS } from "../../data/snapshot";
+import { NO_LABELS } from "../../data/api";
 import type { Row, SchemaPresentation } from "../../types";
 import type { TreeOrder } from "./fieldMap";
 import { buildPaperTree, treeLeaves, type TreeNode } from "./groupedFindings";

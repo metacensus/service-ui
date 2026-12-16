@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { demoReachable, exportJson } from "../../data/loadExportRows.testutil";
-import { NO_LABELS } from "../../data/snapshot";
+import { NO_LABELS } from "../../data/api";
 import type { Manifest, Row, SchemaPresentation } from "../../types";
 import { TREE_TABLE_MAX, type TreeOrder } from "./fieldMap";
 import {

@@ -5,15 +5,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadingState } from "@metacensus/library-ui";
-import { NO_LABELS } from "@/features/reviewer-workspace/data/snapshot";
-import { fetchSchemaIndex } from "@/features/reviewer-workspace/data/api";
+import { NO_LABELS, fetchSchemaIndex } from "@/features/reviewer-workspace/data/api";
 import { useSchemaGroups } from "@/features/reviewer-workspace/data/api-schema";
 import {
   reviewerWorkspaceQueryKeys,
   useRunSnapshot,
 } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import { useWorkingSet } from "@/features/reviewer-workspace/hooks/useWorkingSet";
-import { featuredPapers } from "@/features/reviewer-workspace/model/drilldown/demoLabels";
 import type { PaperMeta } from "@/features/reviewer-workspace/types";
 import {
   type TableState,
@@ -44,7 +42,6 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   const {
     runId,
     manifestQuery,
-    demoConfigQuery,
     runLabelsQuery,
   } = useRunSnapshot(topicId);
   const runLabels = runLabelsQuery.data ?? NO_LABELS;
@@ -114,8 +111,8 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   );
 
   const customOrder = useMemo(
-    () => featuredPapers(demoConfigQuery.data, runLabels),
-    [demoConfigQuery.data, runLabels]
+    () => runLabels.featured_papers ?? [],
+    [runLabels]
   );
 
   const terms: Term[] = useMemo(() => {

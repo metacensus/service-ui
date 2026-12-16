@@ -68,10 +68,7 @@ const hasHighlight = (row: Row) =>
 
 export default function PaperTree({ topicId, paper, labels, rowFilter, initialState: seed, onStateChange }: PaperTreeProps) {
   const paperId = paper.paper_id;
-  const {
-    runId,
-    demoConfigQuery,
-  } = useRunSnapshot(topicId);
+  const { runId } = useRunSnapshot(topicId);
   const schemaFields = useApiSchemaSummary(topicId, runId).summary?.fields;
   // A cell is in the state of the latest judgment on the items covering it; open until both are read.
   const judgments = useQuery({ ...judgmentsQuery(topicId, runId ?? ""), enabled: runId !== null }).data;
@@ -106,8 +103,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   };
   const [activeSource, setActiveSource] = useState<ProvSource | null>(null);
 
-  const presentation = demoConfigQuery.data?.schema_presentation;
-
   const resultsListQuery = useQuery({ ...resultsQuery(topicId, runId ?? ""), enabled: Boolean(runId) });
   const resultId = resultsListQuery.data?.find((result) => result.paperId === paperId)?.id;
   const rowsQuery = useQuery({ ...resultQuery(topicId, runId ?? "", resultId ?? ""), enabled: Boolean(resultId), select: rowsOf });
@@ -141,26 +136,23 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const fieldGroups = useMemo(
     () =>
-      buildDataWorkspaceFieldOptionGroups(
-        schemaFields ?? [],
-        presentation
-      ),
-    [presentation, schemaFields]
+      buildDataWorkspaceFieldOptionGroups(schemaFields ?? []),
+    [schemaFields]
   );
 
   // Built from every shown row of the paper; filters only hide nodes (see CleanTree).
   const tree = useMemo(
     () =>
       rows.length > 0
-        ? orderByHighlight(buildPaperTree(labels, rows, presentation, treeOrder))
+        ? orderByHighlight(buildPaperTree(labels, rows, undefined, treeOrder))
         : null,
-    [labels, presentation, rows, treeOrder]
+    [labels, rows, treeOrder]
   );
 
   const matchedIndexes = useMemo(
     () =>
-      matchedRowIndexes(labels, rowFilter ? rows.filter(rowFilter) : rows, { query, fieldFilter, statusFilter }, presentation, reviewStateOf),
-    [fieldFilter, labels, presentation, query, reviewStateOf, rowFilter, rows, statusFilter]
+      matchedRowIndexes(labels, rowFilter ? rows.filter(rowFilter) : rows, { query, fieldFilter, statusFilter }, undefined, reviewStateOf),
+    [fieldFilter, labels, query, reviewStateOf, rowFilter, rows, statusFilter]
   );
 
   const filtersActive =
@@ -344,7 +336,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
             selectedKey={selectedKeyText}
             onSelect={(next) => select(next, selectedNode)}
             groupVaryingCount={findingGroup?.projection?.varyingCount ?? 0}
-            presentation={presentation}
             labels={labels}
             compact
             hiddenFields={hiddenFieldsOf(finding.row_index)}
@@ -355,7 +346,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         paper={paper}
         selection={shownSelection}
         rowsByIndex={rowsByIndex}
-        presentation={presentation}
         labels={labels}
         activeSource={activeSource}
         onSourceSelect={setActiveSource}

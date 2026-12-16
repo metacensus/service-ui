@@ -1,10 +1,7 @@
 // Readable labels for stored IDs: the run's authored labels first, then generic
 // rules for variant tokens and grade thresholds. Anything unmatched shows as stored.
 
-import type { DemoConfig, RunLabels } from "@/features/reviewer-workspace/types";
-
-export const featuredPapers = (config: DemoConfig | null | undefined, labels: RunLabels): string[] =>
-  config?.featured_papers ?? labels.featured_papers ?? [];
+import type { RunLabels } from "@/features/reviewer-workspace/types";
 
 /** Featured papers first, in the configured order; the rest keep theirs. */
 export function orderFeatured<T extends { paper_id: string }>(papers: T[], featured: string[]): T[] {
