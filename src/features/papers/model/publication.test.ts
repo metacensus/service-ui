@@ -6,7 +6,7 @@ const person = (given: string, family: string): Author => ({ given, family, lite
 
 const doi = { scheme: Identifier_Scheme.Doi, value: "10.1000/xyz123" };
 const pmid = { scheme: Identifier_Scheme.Pmid, value: "12345678" };
-const pmcid = { scheme: Identifier_Scheme.Pmcid, value: "PMC6712345" };
+const pmcid = { scheme: Identifier_Scheme.Pmcid, value: "PMC1234567" };
 
 describe("authorsLine", () => {
   it("lists up to three authors, then et al.", () => {
@@ -19,7 +19,7 @@ describe("authorsLine", () => {
 
 describe("identifiersLine", () => {
   it("names each identifier by its scheme", () => {
-    expect(identifiersLine([doi, pmid, pmcid])).toBe("DOI 10.1000/xyz123 · PMID 12345678 · PMCID PMC6712345");
+    expect(identifiersLine([doi, pmid, pmcid])).toBe("DOI 10.1000/xyz123 · PMID 12345678 · PMCID PMC1234567");
   });
 
   it("shows an identifier of no scheme as its bare value", () => {
