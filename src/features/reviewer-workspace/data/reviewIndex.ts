@@ -123,21 +123,6 @@ export type ReviewTasksDocument = {
   tasks: ReviewTaskDetail[];
 };
 
-function reviewIndexBaseUrl(runId: string): string {
-  const base =
-    (import.meta.env.VITE_REVIEWER_INDEX_BASE_URL as string | undefined)?.replace(/\/+$/, "") ||
-    "/reviewer-snapshots/index";
-  return `${base}/${encodeURIComponent(runId)}`;
-}
-
-export function reviewIndexUrl(runId: string): string {
-  return `${reviewIndexBaseUrl(runId)}/review-index.json`;
-}
-
-export function reviewTasksUrl(runId: string, paperId: string): string {
-  return `${reviewIndexBaseUrl(runId)}/review-tasks/${encodeURIComponent(paperId)}.json`;
-}
-
 const KINDS: ReadonlySet<string> = new Set(REVIEW_TASK_KINDS);
 const LEVELS: ReadonlySet<string> = new Set(REVIEW_TASK_LEVELS);
 const HEADER_STATES: ReadonlySet<string> = new Set([
