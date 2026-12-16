@@ -54,7 +54,13 @@ const TopicReviewSchema = ({ params }: Props) => {
       )}
 
       {manifest && model && schema.groups && (
-        <SchemaDiagram groups={schema.groups} model={model} runId={runId} />
+        <SchemaDiagram
+          forms={schema.forms}
+          groups={schema.groups}
+          model={model}
+          runId={runId}
+          vocabulariesFailed={schema.vocabulariesFailed}
+        />
       )}
     </div>
   );
