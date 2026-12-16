@@ -75,6 +75,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
         myVotesQuery={myVotes}
         papersQuery={papers}
         screeningQuery={screening}
+        review={extraction.summary}
       />
       <Question
         topicId={topicId}
