@@ -8,7 +8,7 @@ import { useSandbox } from "./useSandbox";
 export type RunButtonViewProps = {
   /** The exploration's sandbox; until one is chosen there is nothing to run in. */
   sandbox: Sandbox | undefined;
-  /** The draft's steps; a plan with none cannot be run. */
+  /** The confirmed revision's steps; a plan with none cannot be run. */
   steps: number;
   starting: boolean;
   error: string | undefined;

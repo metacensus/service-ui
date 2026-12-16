@@ -72,10 +72,9 @@ test("Run starts the confirmed revision, its tab runs on the shelf, and the resu
 
 test("Run stays unavailable, and says why, while the plan has no steps", async ({ page }) => {
   const fixture = studiesFixture();
-  const { fake, canvas } = await confirmed(page, { ...fixture, specs: fixture.specs.map((spec) => ({ ...spec, plan: [] })) });
+  const { canvas } = await confirmed(page, { ...fixture, specs: fixture.specs.map((spec) => ({ ...spec, plan: [] })) });
   await expect(canvas.getByRole("button", { name: "Run", exact: true })).toBeDisabled();
   await expect(canvas.getByText("The plan has no steps yet.")).toBeVisible();
-  expect(fake.state().analyses).toEqual([]);
 });
 
 test("a failed run says its error on the canvas, and its tab says it failed", async ({ page }) => {

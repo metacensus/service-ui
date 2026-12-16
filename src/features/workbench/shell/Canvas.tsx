@@ -89,7 +89,7 @@ const Canvas = ({
             proposed={proposed}
             source={source}
             marks={marks}
-            footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} steps={view.content.plan.length} onStarted={shelf.add} />}
+            footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} steps={latest?.plan.length ?? 0} onStarted={shelf.add} />}
           />
           {shelf.comparing ? (
             <Compare topicId={topicId} shelf={shelf} />
