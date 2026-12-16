@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { OTHER_FIELDS, yourDataFixture } from "../src/features/workbench/your-data/fixtures";
-import { axe, expect, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
@@ -36,6 +36,7 @@ test("each control shows its name above its value, and its popover lists the fie
   await expect(values.getByRole("listitem")).toHaveText(["toxicity · 4 rows", "response · 4 rows", "survival · 0 rows"]);
   await expect(values.getByRole("checkbox", { name: /toxicity/ })).toBeChecked();
   await expect(values.getByRole("checkbox", { name: /toxicity/ })).toBeDisabled();
+  await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -138,6 +139,7 @@ test("+ Add filter opens the picker in focus: fields grouped with fill, values t
   await expect(picker.getByRole("button", { name: /^setting/ })).toContainText("100% filled");
   await expect(picker.getByRole("button", { name: /^region/ })).toContainText("13% filled");
   await expect(picker.getByRole("button", { name: /^region/ })).toHaveAttribute("data-sparse", "");
+  await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await picker.getByRole("searchbox", { name: "Search fields" }).fill("treated");

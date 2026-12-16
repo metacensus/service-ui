@@ -2,7 +2,7 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import { keyId } from "@metacensus/library-api/signing";
 import type { Page } from "@playwright/test";
 import { passkeyReasons } from "../src/lib/passkey";
-import { axe, expect, registerPasskey, test } from "./app";
+import { axe, expect, registerPasskey, settled, test } from "./app";
 
 test("log-in renders and passes axe", async ({ page }, testInfo) => {
   await page.goto("/log-in");
@@ -151,6 +151,7 @@ test.describe("a browser without the account's passkey", () => {
     await key.click();
     await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText(passkeyReasons.unset);
     await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText("choose Use a passkey");
+    await settled(page);
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
 

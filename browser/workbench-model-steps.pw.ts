@@ -48,6 +48,7 @@ test("View code opens a drawer with the call and its parameters", async ({ page 
   await expect(drawer).toContainText("model=random_effects");
   await drawer.getByRole("button", { name: "Close" }).click();
   await expect(drawer).toHaveCount(0);
+  await expect(steps(page).getByRole("button", { name: "pool(model=random_effects)" })).toBeFocused();
 });
 
 test("Explain this sends the step to the agent, whose answer arrives quoting it", async ({ page }) => {

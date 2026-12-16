@@ -24,14 +24,13 @@ export function ProposeStatementDialog({
 }: ProposeStatementDialogProps) {
   const [busy, setBusy] = useState(false);
   return (
-    // Tailwind's preflight zeroes the margin the native dialog centers by, and
-    // the dialog shrinks to its content, so it sets a width its fields read at.
+    // The dialog shrinks to its content, so it sets a width its fields read at.
     <Dialog
       open={open}
       onClose={onClose}
       title={topicName ? `Propose a statement for ${topicName}` : "Propose a statement"}
       busy={busy}
-      className="m-auto w-[40rem]"
+      className="w-[40rem]"
     >
       {open && <ProposeForm topicId={topicId} onDone={onClose} onBusy={setBusy} />}
     </Dialog>

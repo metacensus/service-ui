@@ -11,7 +11,7 @@ import {
   type VoteSigned,
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { axe, expect, registerPasskey, signUp, test } from "./app";
+import { axe, expect, registerPasskey, settled, signUp, test } from "./app";
 
 test.use({ tolerated: [`${api}/publication-version/v1/file`, `${api}/topic/t1/prop`] });
 
@@ -122,6 +122,10 @@ test.describe("signed in", () => {
   test("two dropped PDFs are refused before anything is signed", async ({ page }) => {
     const writes = await answerPapers(page, () => 200);
     const dialog = await lookUp(page);
+    const box = (await dialog.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(box.x * 2 + box.width - viewport.width)).toBeLessThan(2);
+    expect(Math.abs(box.y * 2 + box.height - viewport.height)).toBeLessThan(2);
 
     const dropped = await page.evaluateHandle(() => {
       const transfer = new DataTransfer();
@@ -134,6 +138,7 @@ test.describe("signed in", () => {
     await expect(dialog.getByText("One file is accepted. Choose a single PDF.")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Add to topic" })).toBeDisabled();
     expect(writes).toEqual([]);
+    await settled(page);
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
 });

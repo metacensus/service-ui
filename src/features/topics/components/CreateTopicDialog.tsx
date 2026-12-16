@@ -36,9 +36,8 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
   }
 
   return (
-    // Tailwind's preflight zeroes the margin the native dialog centers by, and
-    // the dialog shrinks to its content, so it sets a width its fields read at.
-    <Dialog className="m-auto w-[40rem]" open={open} onClose={close} busy={create.isPending} title="Create a topic">
+    // The dialog shrinks to its content, so it sets a width its fields read at.
+    <Dialog className="w-[40rem]" open={open} onClose={close} busy={create.isPending} title="Create a topic">
       <form
         noValidate
         className="flex flex-col gap-4"
