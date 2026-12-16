@@ -23,6 +23,8 @@ type SchemaDiagramProps = {
   /** Each label's reported forms, by label key, over the results read so far. */
   forms?: Map<string, ReportedForm[]>;
   model: SchemaExplorerModel;
+  /** Each paper's title, by paper id. */
+  paperTitles: Map<string, string>;
   runId: string | null;
   /** Whether the run's vocabularies could not be read. */
   vocabulariesFailed?: boolean;
@@ -38,6 +40,7 @@ function SchemaDiagramBody({
   initialGroup = null,
   forms,
   model,
+  paperTitles,
   vocabulariesFailed = false,
 }: Omit<SchemaDiagramProps, "runId">) {
   const [groupName, setGroupName] = useState<string | null>(initialGroup);
@@ -236,7 +239,11 @@ function SchemaDiagramBody({
                   {labelNode.id}
                 </dd>
               </dl>
-              <ReportedForms forms={forms?.get(labelNode.key)} />
+              <ReportedForms
+                forms={forms?.get(labelNode.key)}
+                key={labelNode.key}
+                paperTitles={paperTitles}
+              />
             </div>
           )}
           {fieldStats && (
