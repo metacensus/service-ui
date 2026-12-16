@@ -108,7 +108,7 @@ async function serveRuns(page: Page) {
   await page.route(`**${api}/publication/pub-p1/file/f1`, (route) => route.fulfill({ contentType: "application/pdf", body: pdf }));
 }
 
-const picked = "/topics/t1/topic-analysis?entity=arm&estimate=odds_ratio&lower=ci&upper=ci&scale=log";
+const picked = "/topics/t1/topic-analysis?entity=arm&estimate=odds_ratio&lower=ci&upper=ci";
 
 test("the analysis page plots the latest finished run's agreed effects, and says why a paper is left out", async ({ page }) => {
   await serveRuns(page);
@@ -117,6 +117,8 @@ test("the analysis page plots the latest finished run's agreed effects, and says
   await expect(page.getByText("From run finished-run, recorded")).toBeVisible();
   await expect(page.getByLabel("Entity")).toHaveValue("arm");
   await expect(page.getByLabel("Estimate")).toHaveValue("odds_ratio");
+  await expect(page.getByLabel("Scale")).toHaveValue("log");
+  expect(new URL(page.url()).searchParams.has("scale")).toBe(false);
   await expect(page.getByRole("img", { name: "Alpha trial: odds_ratio 1.40, interval 1.10 to 1.80" })).toBeVisible();
   await expect(
     page.getByText("Beta cohort: The extractors disagree on its odds_ratio, and no member has settled it."),
@@ -138,8 +140,14 @@ test("a picked field travels in the URL", async ({ page }) => {
 
 test("a finding opens its passage, and the paper's PDF beside it", async ({ page }) => {
   await serveRuns(page);
+  const fileLists: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/publication/pub-p1/file")) fileLists.push(request.url());
+  });
   await page.goto("/topics/t1/topic-analysis");
   const alpha = page.getByRole("region", { name: "Alpha trial" });
+  await expect(alpha.getByRole("button", { name: "Show its findings" })).toBeVisible();
+  expect(fileLists).toEqual([]);
   await alpha.getByRole("button", { name: "Show its findings" }).click();
   await alpha.getByRole("button", { name: /1\.4/ }).click();
   const note = page.getByRole("dialog");

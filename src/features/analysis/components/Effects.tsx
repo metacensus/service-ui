@@ -4,12 +4,12 @@ import { useQueryState } from "@/lib/nuqs-compat";
 import {
   effects,
   frameEntities,
-  isComplete,
   numericFields,
   type Agreement,
   type EffectFields,
   type LeftOut,
   type PaperResult,
+  UNREAD,
 } from "../model/findings";
 
 const SCALES = { log: "Log", linear: "Linear" } as const;
@@ -42,15 +42,13 @@ function Picker({
 
 const why = ({ reason, field }: LeftOut, entity: string) =>
   ({
-    failed: "The run could not read it.",
-    unreadable: "Its results could not be loaded.",
+    ...UNREAD,
     "no-row": `It holds no ${entity} row.`,
     missing: `Its ${field} has no value.`,
     rejected: `A member rejected its ${field}.`,
     unsettled: `The extractors disagree on its ${field}, and no member has settled it.`,
   })[reason];
 
-/** The run's effects as a forest plot, over the entity and fields a member picks from its frame; the picks travel in the URL. */
 export default function Effects({ run, papers, agreed }: { run: Run; papers: readonly PaperResult[]; agreed: Agreement }) {
   const [entity, setEntity] = useQueryState("entity");
   const [estimate, setEstimate] = useQueryState("estimate");
@@ -67,8 +65,8 @@ export default function Effects({ run, papers, agreed }: { run: Run; papers: rea
     upper: held(upper),
   };
   const keyFields = entities.find((e) => e.name === fields.entity)?.key ?? [];
-  const plotted = isComplete(fields) ? effects(papers, fields, agreed, keyFields) : undefined;
-  const log = scale !== "linear";
+  const plotted = Object.values(fields).every(Boolean) ? effects(papers, fields, agreed, keyFields) : undefined;
+  const plotScale = scale === "linear" ? "linear" : "log";
 
   return (
     <section aria-labelledby="found-effects" className="flex flex-col gap-4">
@@ -82,7 +80,7 @@ export default function Effects({ run, papers, agreed }: { run: Run; papers: rea
         <Picker label="Upper bound" value={fields.upper} options={fieldsOf} onChange={setUpper} />
         <Field>
           <Label>Scale</Label>
-          <Select value={log ? "log" : "linear"} onChange={(event) => setScale(event.target.value)}>
+          <Select value={plotScale} onChange={(event) => setScale(event.target.value)}>
             {Object.entries(SCALES).map(([value, name]) => (
               <option key={value} value={value}>
                 {name}
@@ -105,7 +103,7 @@ export default function Effects({ run, papers, agreed }: { run: Run; papers: rea
                 label={`${fields.estimate} by paper`}
                 measure={fields.estimate}
                 studies={plotted.rows}
-                scale={log ? "log" : "linear"}
+                scale={plotScale}
               />
             </div>
           )}

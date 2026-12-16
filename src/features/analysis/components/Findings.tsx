@@ -7,11 +7,10 @@ import { cellText } from "@/features/extraction";
 import { fileSource, filesQuery } from "@/features/paper";
 import { formatDateTime } from "@/lib/date";
 import { useFindings, type FoundPaper } from "../hooks/useFindings";
-import { cellSubject, paperEvidence } from "../model/findings";
+import { cellSubject, paperEvidence, UNREAD } from "../model/findings";
 import { isRefusal, refusal } from "../model/refusal";
 import Effects from "./Effects";
 
-/** The file the run read, or else the publication's first not removed; none until the list is read. */
 function usePdf({ publicationId, publicationFileId }: FoundPaper) {
   const files = useQuery({ ...filesQuery(publicationId ?? ""), enabled: !!publicationId });
   const live = files.data?.filter((f) => !f.removal) ?? [];
@@ -19,12 +18,6 @@ function usePdf({ publicationId, publicationFileId }: FoundPaper) {
   return publicationId && file ? fileSource(publicationId, file.id, file.sha256) : undefined;
 }
 
-const UNREAD = {
-  failed: "The run could not read this paper.",
-  unreadable: "This paper's results could not be loaded.",
-};
-
-/** A paper's rows, cited into its PDF; mounted only once its findings are opened, so no file list is read before. */
 function PaperRows({ paper }: { paper: FoundPaper }) {
   const evidence = paperEvidence(paper, usePdf(paper));
   return (
@@ -71,6 +64,7 @@ function PaperFindings({ paper }: { paper: FoundPaper }) {
             </Button>
           </div>
           <div id={body} className="flex flex-col gap-3">
+            {/* Mounted once opened, so no file list is read before. */}
             {open && <PaperRows paper={paper} />}
           </div>
         </>
@@ -79,7 +73,6 @@ function PaperFindings({ paper }: { paper: FoundPaper }) {
   );
 }
 
-/** "What the papers found": the topic's latest finished run, its effects plotted and each paper's findings cited into the paper. */
 export default function Findings({ topicId }: { topicId: string }) {
   const { data, error, isPending, refetch } = useFindings(topicId);
   if (isPending) return <LoadingState label="Loading the run's results" lines={2} />;

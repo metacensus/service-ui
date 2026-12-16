@@ -1,16 +1,16 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { RunPaper_Outcome, type Run } from "@metacensus/library-api";
+import { judgmentsQuery } from "@/features/extraction";
 import { papersQuery } from "@/features/papers";
-import { resultQuery, resultsQuery, runsQuery } from "@/features/workbench";
-import { finishedRunQuery, judgmentsQuery } from "../data/findings";
+import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery } from "@/features/workbench";
+import { finishedRunQuery } from "../data/findings";
 import { agreement, type Agreement, type PaperResult } from "../model/findings";
 
-/** A paper the run read, with what opens its PDF. */
 export type FoundPaper = PaperResult & { publicationId?: string; publicationFileId: string };
 
 export type Findings = { run: Run; papers: FoundPaper[]; agreed: Agreement };
 
-/** The topic's latest finished run, each paper it read with its result, and the run's agreement; `null` for a topic with none. */
+/** `data` is `null` for a topic with no finished run. */
 export function useFindings(topicId: string) {
   const runs = useQuery(runsQuery(topicId));
   const finished = useQuery({ ...finishedRunQuery(topicId, runs.data ?? []), enabled: runs.isSuccess });
@@ -19,7 +19,7 @@ export function useFindings(topicId: string) {
   const results = useQueries({
     queries: (summaries.data ?? []).map((s) => resultQuery(topicId, runId, s.id)),
   });
-  const judgments = useQuery({ ...judgmentsQuery(topicId, runId), enabled: runId !== "" });
+  const judgments = useQuery({ ...judgmentsQuery(topicId, runId), retry: retryUnlessRefused, enabled: runId !== "" });
   const papers = useQuery(papersQuery(topicId));
 
   // A result that fails to read leaves its paper out; the section waits on every other read.

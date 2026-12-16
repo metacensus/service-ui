@@ -20,11 +20,10 @@ const newestFirst = <T extends { recorded?: string }>(records: readonly T[]) =>
   [...records].sort((a, b) => recordedAt(b) - recordedAt(a));
 
 /** The run-wide review set is a run's last write, so a run holding it is finished. */
-export const isFinished = (sets: readonly ReviewSet[]) => sets.some((s) => s.paperId === "");
+const isFinished = (sets: readonly ReviewSet[]) => sets.some((s) => s.paperId === "");
 
-export type FinishedRun = { run: Run; sets: ReviewSet[] };
+type FinishedRun = { run: Run; sets: ReviewSet[] };
 
-/** The latest recorded run that is finished, with its review sets, reading each run's sets newest first until one is; `null` when none is. */
 export async function latestFinished(
   runs: readonly Run[],
   readSets: (runId: string) => Promise<ReviewSet[]>,
@@ -36,44 +35,38 @@ export async function latestFinished(
   return null;
 }
 
-/** The entities of the run's latest frame: a run amends its schema forward, so the latest resolves every result's fields. */
+/** A run amends its schema forward, so its latest frame resolves every result's fields. */
 export const frameEntities = (run: Run): RunFrame_Entity[] => run.frames.at(-1)?.entities ?? [];
 
 const NUMERIC = new Set(["number", "integer", "quantity"]);
 
-/** The fields of `entity` that can hold an estimate or a bound. */
 export const numericFields = (entities: readonly RunFrame_Entity[], entity: string) =>
   (entities.find((e) => e.name === entity)?.fields ?? []).filter((f) => NUMERIC.has(f.type)).map((f) => f.name);
 
 export type EffectFields = { entity: string; estimate: string; lower: string; upper: string };
 
-export const isComplete = (fields: EffectFields) => Object.values(fields).every(Boolean);
+/** The subject a cell's SourceRef names, and the cell a review item covers. */
+export const cellSubject = (rowKey: string, field: string) => JSON.stringify([rowKey, field]);
 
-const cellKey = (rowKey: string, field: string) => JSON.stringify([rowKey, field]);
-
-/** Who settled the run's items: the latest judgment on each, the run's judgments read oldest first. */
 export type Agreement = {
   covering: Map<string, ReviewItem[]>;
   latest: Map<string, Judgment>;
 };
 
+/** `judgments` oldest first, as the API lists them. */
 export function agreement(sets: readonly ReviewSet[], judgments: readonly Judgment[]): Agreement {
   const covering = new Map<string, ReviewItem[]>();
   for (const item of sets.flatMap((s) => s.reviewItems))
     for (const { rowKey, field } of item.covers) {
-      const key = cellKey(rowKey, field);
+      const key = cellSubject(rowKey, field);
       covering.set(key, [...(covering.get(key) ?? []), item]);
     }
   const latest = new Map<string, Judgment>();
-  for (const j of judgments) {
-    const held = latest.get(j.itemKey);
-    if (!held || recordedAt(j) >= recordedAt(held)) latest.set(j.itemKey, j);
-  }
+  for (const j of judgments) latest.set(j.itemKey, j);
   return { covering, latest };
 }
 
-/** Why a cell's value is not drawn: a value it lacks, one a member rejected, or one it holds unsettled. */
-export type Withheld = "missing" | "rejected" | "unsettled";
+type Withheld = "missing" | "rejected" | "unsettled";
 
 /** The cell's values as its judgments leave them: a `conflict` item no one has judged withholds them, a rejection withdraws them, a correction replaces them. */
 export function settled(
@@ -83,7 +76,7 @@ export function settled(
   values: readonly Value[],
 ): Value[] | Withheld {
   let kept: readonly Value[] = values;
-  for (const item of covering.get(cellKey(rowKey, field)) ?? []) {
+  for (const item of covering.get(cellSubject(rowKey, field)) ?? []) {
     const judgment = latest.get(item.key);
     switch (judgment?.acts[0]?.act) {
       case Provenance_Act.Rejected:
@@ -111,13 +104,17 @@ export function numberOf(value: Value | undefined, bound?: "lower" | "upper"): n
   return finite(q?.value) ?? (bound ? finite(q?.[bound]?.value) : undefined);
 }
 
-/** A paper the run read: its result, or why there is none to read — the run failed on the paper, or its result could not be read. */
-export type PaperResult = { paperId: string; title: string; result: Result | undefined; unread?: "failed" | "unreadable" };
+export type Unread = "failed" | "unreadable";
 
-/** The subject a cell's SourceRef names. */
-export const cellSubject = cellKey;
+/** Why a paper has no result to read, in the plot's list and under the paper's heading alike. */
+export const UNREAD: Record<Unread, string> = {
+  failed: "The run could not read it.",
+  unreadable: "Its results could not be loaded.",
+};
 
-/** A paper's cells and the passages they cite, in the paper's PDF where one opens. The run quotes its own rendering of the paper, so each place lands as approximate. */
+export type PaperResult = { paperId: string; title: string; result: Result | undefined; unread?: Unread };
+
+/** The run quotes its own rendering of the paper, so each place lands as approximate. */
 export function paperEvidence({ paperId, title, result }: PaperResult, pdf?: PdfSource): Evidence {
   const source = pdf?.sha256 || paperId;
   const places: Place[] = (result?.evidence ?? []).map((e) => ({
@@ -144,16 +141,16 @@ export function paperEvidence({ paperId, title, result }: PaperResult, pdf?: Pdf
   };
 }
 
-export type LeftOut = { key: string; label: string; reason: "failed" | "unreadable" | "no-row" | Withheld; field?: string };
+export type LeftOut = { key: string; label: string; reason: Unread | "no-row" | Withheld; field?: string };
 
 export type Effects = { rows: ForestRow[]; leftOut: LeftOut[] };
 
-/** Each paper's rows of the entity as effects, drawn only where every picked cell holds a settled number; every paper or row left out, with why. Several rows of one paper are told apart by the entity's `key` fields, else by their order. */
+/** A row is drawn only where every picked cell holds a settled number. Several rows of one paper are told apart by the entity's `key` fields, else by their order. */
 export function effects(
   papers: readonly PaperResult[],
   fields: EffectFields,
   agreed: Agreement,
-  keyFields: readonly string[] = [],
+  keyFields: readonly string[],
 ): Effects {
   const out: Effects = { rows: [], leftOut: [] };
   for (const { paperId, title, result, unread } of papers) {

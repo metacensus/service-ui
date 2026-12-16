@@ -59,7 +59,7 @@ describe("settled", () => {
     const confirmed = judged("c", Provenance_Act.Confirmed, "2026-01-02T00:00:00Z");
     const rejected = judged("c", Provenance_Act.Rejected, "2026-01-01T00:00:00Z");
     expect(settled(agreement(sets, [rejected, confirmed]), "r1", "or", values)).toEqual(values);
-    expect(settled(agreement(sets, [{ ...rejected, recorded: "2026-01-03T00:00:00Z" }, confirmed]), "r1", "or", values)).toBe("rejected");
+    expect(settled(agreement(sets, [confirmed, { ...rejected, recorded: "2026-01-03T00:00:00Z" }]), "r1", "or", values)).toBe("rejected");
   });
 
   it("uses a corrected value", () => {
@@ -125,7 +125,7 @@ describe("effects", () => {
       [set("", [item("c", "conflict", ["d2", "or"])]), set("p7", [item("v", "value", ["e", "ci"])])],
       [judged("v", Provenance_Act.Rejected, "2026-01-01T00:00:00Z")],
     );
-    expect(effects(papers, fields, agreed)).toEqual({
+    expect(effects(papers, fields, agreed, [])).toEqual({
       rows: [{ key: "a", label: "Alpha", estimate: 1.4, low: 1.1, high: 1.8 }],
       leftOut: [
         { key: "p2", label: "Beta", reason: "no-row" },
