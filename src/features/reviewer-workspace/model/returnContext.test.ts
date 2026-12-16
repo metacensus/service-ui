@@ -125,6 +125,7 @@ describe("new table params", () => {
     expect(parseTableState(searchOf("")).group).toBe("");
     expect(back.combine).toBe("any");
     expect(back.sort).toBe("az");
+    expect(parseTableState(searchOf("sort=custom")).sort).toBe("az");
     expect(back.view).toBe("selection");
   });
 
