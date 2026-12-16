@@ -4,13 +4,9 @@
 // Working sets: every paper of the index active and, derived from it in test
 // code, the 3 demo papers active and Lecomte 2004 alone.
 
-import { beforeAll, describe, expect, it, vi } from "vitest";
-
-const indexedDb = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), del: vi.fn() }));
-vi.mock("@/lib/indexdb", () => indexedDb);
-
+import { beforeAll, describe, expect, it } from "vitest";
+import type { Judgment } from "@metacensus/library-api";
 import { demoJson, demoReachable, EXPORT_RUN as RUN } from "../data/loadExportRows.testutil";
-import { createLocalReviewerPersistence } from "../data/persistence";
 import {
   reviewIndexUrl,
   reviewTasksUrl,
@@ -19,9 +15,9 @@ import {
   type ReviewIndex,
 } from "../data/reviewIndex";
 import { activePaperIds, type WorkingSet } from "../data/workingSet";
+import { judgment } from "./__fixtures__/reviewTaskFixtures";
 import { workingSetFixture } from "./__fixtures__/workingSetFixture";
 import { hasTextHighlight } from "./highlight";
-import { buildTaskDecisionActions } from "./reviewTaskDecisions";
 import { questionDetail } from "./reviewTaskPage";
 import {
   buildReviewLanding,
@@ -32,7 +28,6 @@ import {
   type ReviewScope,
   type ReviewTask,
 } from "./reviewTasks";
-import type { StoredReviewAction } from "../types";
 
 const DEMO = ["Amstutz_2009_19530960", "Boige_2016_26794347", "Lecomte_2004_15355920"];
 const LECOMTE = "Lecomte_2004_15355920";
@@ -66,12 +61,14 @@ describe.skipIf(!(await demoReachable()))("the landing reproduces the demo paper
   let lecomteScope: ReviewScope;
   beforeAll(async () => {
     index = validateReviewIndex(await demoJson(reviewIndexUrl(RUN)), RUN);
+    // The demo's index names no item; each task judges one of its own.
+    for (const paper of index.papers) for (const task of paper.task_list) task.item_key = task.id;
     tasks = reviewTasksFromIndex(index);
     all43 = resolveReviewScope(index, true, new Set(activePaperIds(workingSetWith(index))));
     view43 = buildReviewLanding({
       tasks,
       scope: all43,
-      actions: [],
+      judgments: [],
       filters: REVIEW_TASK_DEFAULT_FILTERS,
       includeNonAmbiguous: false,
     });
@@ -79,11 +76,11 @@ describe.skipIf(!(await demoReachable()))("the landing reproduces the demo paper
     lecomteScope = resolveReviewScope(index, true, new Set(activePaperIds(workingSetWith(index, [LECOMTE]))));
   });
 
-  const view = (actions: StoredReviewAction[], includeNonAmbiguous: boolean, scope = demoScope) =>
+  const view = (judgments: Judgment[], includeNonAmbiguous: boolean, scope = demoScope) =>
     buildReviewLanding({
       tasks,
       scope,
-      actions,
+      judgments,
       filters: REVIEW_TASK_DEFAULT_FILTERS,
       includeNonAmbiguous,
     });
@@ -127,7 +124,7 @@ describe.skipIf(!(await demoReachable()))("the landing reproduces the demo paper
     const on = buildReviewLanding({
       tasks,
       scope: all43,
-      actions: [],
+      judgments: [],
       filters: REVIEW_TASK_DEFAULT_FILTERS,
       includeNonAmbiguous: true,
     });
@@ -155,22 +152,11 @@ describe.skipIf(!(await demoReachable()))("the landing reproduces the demo paper
     expect(on.next?.task.id).toBe(FIRST_LECOMTE);
   });
 
-  it("after approving Lecomte's 8 ambiguous tasks (built actions, saved through the persistence path)", async () => {
+  it("after confirming Lecomte's 8 ambiguous tasks", async () => {
     const doc = validateReviewTasks(await demoJson(reviewTasksUrl(RUN, LECOMTE)), LECOMTE);
     const ambiguous = doc.tasks.filter((t) => t.certainty === "ambiguous");
     expect(ambiguous).toHaveLength(8);
-    indexedDb.get.mockResolvedValue(undefined);
-    indexedDb.set.mockRejectedValue(new Error("no IndexedDB"));
-    const adapter = createLocalReviewerPersistence("topic-real-index", RUN);
-    for (const task of ambiguous) {
-      const actions = buildTaskDecisionActions(doc, task, "all", { action: "approve" }, RUN, "Parity reviewer");
-      // Built actions cover the task's members exactly as the index lists them.
-      const members = tasks.find((t) => t.id === task.id)!.unit.members;
-      expect(actions.map((a) => [a.row_index, a.field])).toEqual(members.map((m) => [m.row_index, m.field]));
-      expect(actions.every((a) => a.via_unit === task.id && a.expect_identity)).toBe(true);
-      await adapter.bulkUpsertActions(RUN, actions);
-    }
-    const saved = await adapter.listActions(RUN);
+    const saved = ambiguous.map((task) => judgment(task.id));
 
     const off = view(saved, false);
     expect(panelNumbers(off)).toEqual({ decided: "8/40", kinds: ["0/15", "6/23", "2/2"] });

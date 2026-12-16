@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, Checkbox, StatusChip } from "@metacensus/library-ui";
+import { Button, Card } from "@metacensus/library-ui";
 import { Fragment, useMemo, useState } from "react";
 import type {
   ReviewTaskDetail,
@@ -8,20 +8,15 @@ import type {
 } from "../data/reviewIndex";
 import { count } from "../model/display";
 import {
-  openQuestions,
   questionLabel,
   questionRowCount,
   questionRowHeaders,
   taskQuestionSections,
 } from "../model/reviewTaskPage";
-import { stateTone, type RowReviewState } from "../model/rowStatus";
 
 type ReviewTaskQuestionListProps = {
   doc: ReviewTasksDocument;
   task: ReviewTaskDetail;
-  states: RowReviewState[];
-  checked: ReadonlySet<number>;
-  onCheckedChange: (checked: Set<number>) => void;
   focus: number | null;
   onFocus: (questionIndex: number) => void;
 };
@@ -95,9 +90,6 @@ export const QuestionRowsToggle = ({
 const ReviewTaskQuestionList = ({
   doc,
   task,
-  states,
-  checked,
-  onCheckedChange,
   focus,
   onFocus,
 }: ReviewTaskQuestionListProps) => {
@@ -111,7 +103,6 @@ const ReviewTaskQuestionList = ({
 
   const questionItem = (i: number) => {
     const question = task.questions[i];
-    const state = states[i];
     const isFocus = focus === i;
     const label = questionLabel(question);
     const rows = questionRowCount(task, i);
@@ -123,11 +114,6 @@ const ReviewTaskQuestionList = ({
         title={
           <span data-testid="task-question-text" title={question.field}>
             {label}
-          </span>
-        }
-        status={
-          <span data-testid="task-question-state">
-            <StatusChip tone={stateTone(state)}>{state}</StatusChip>
           </span>
         }
         meta={
@@ -160,21 +146,13 @@ const ReviewTaskQuestionList = ({
         }
         className={isFocus ? "ring-2 ring-mc-line-accent" : undefined}
       >
-        <div className="flex flex-col gap-2">
-          <Checkbox
-            data-testid="task-question-check"
-            label={`Include ${label} in the decision`}
-            checked={checked.has(i)}
-            onChange={() => onCheckedChange(toggle(checked, i))}
-          />
-          <QuestionRowsToggle
-            doc={doc}
-            task={task}
-            questionIndex={i}
-            open={openRows.has(i)}
-            onToggle={() => setOpenRows((prev) => toggle(prev, i))}
-          />
-        </div>
+        <QuestionRowsToggle
+          doc={doc}
+          task={task}
+          questionIndex={i}
+          open={openRows.has(i)}
+          onToggle={() => setOpenRows((prev) => toggle(prev, i))}
+        />
       </Card>
     );
   };
@@ -185,34 +163,9 @@ const ReviewTaskQuestionList = ({
       aria-labelledby="task-questions-heading"
       className="flex flex-col gap-3"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h2 id="task-questions-heading">
-          Questions in this task ({n.toLocaleString("en-US")})
-        </h2>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Button
-            type="button"
-            variant="text"
-            data-testid="select-all"
-            title="Checks every question not yet approved or corrected; a decided question is re-decided only by checking it on its own"
-            onClick={() => onCheckedChange(new Set(openQuestions(states)))}
-          >
-            Select all
-          </Button>
-          <Button
-            type="button"
-            variant="text"
-            data-testid="unselect-all"
-            onClick={() => onCheckedChange(new Set())}
-          >
-            Unselect all
-          </Button>
-          <span data-testid="checked-count">
-            {checked.size.toLocaleString("en-US")} of{" "}
-            {n.toLocaleString("en-US")} checked
-          </span>
-        </div>
-      </div>
+      <h2 id="task-questions-heading">
+        Questions in this task ({n.toLocaleString("en-US")})
+      </h2>
       {(shared || studyWide.length > 0) && (
         <p
           data-testid="task-shared-context"

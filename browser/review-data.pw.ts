@@ -3,8 +3,8 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./app";
 import { pdfSaying } from "./pdf";
 
-// The working set and the review seed are the demo's, which this spec leaves unserved.
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`, "/metacensus/demo/review-seed/r1.json"] });
+// The working set is the demo's, which this spec leaves unserved.
+test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -40,6 +40,8 @@ const stubRun = async (page: Page, served = run): Promise<string[]> => {
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) => route.fulfill(json({ items: [summary] })));
   await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) => route.fulfill(json(result)));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: [] })));
+  // A cell's review state reads the run's review sets.
+  await page.route(`**${api}/topic/t1/run/r1/review-set*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill(json({ items: [{ id: "p1", content: { topicId: "t1", publicationId: "pub1" }, publication: { title: "A synthetic paper" } }] })),
   );
@@ -114,7 +116,7 @@ test("the file list is read once a finding is open, and once across two opens", 
 });
 
 test.describe("when the paper's file route fails", () => {
-  test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, "/metacensus/demo/review-seed/r1.json", `${api}/publication/pub1/file/f1`] });
+  test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/publication/pub1/file/f1`] });
 
   test("a finding's evidence says the PDF could not be loaded, not that it is missing", async ({ page }) => {
     await stubRun(page);

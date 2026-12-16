@@ -12,7 +12,6 @@ import { ApiError } from "@metacensus/library-api";
 import { routes } from "@/lib/routes";
 import EvidencePanel from "../EvidencePanel";
 import { fetchManifest } from "../../data/api";
-import { useReviewState } from "../../hooks/useReviewState";
 import { reviewerWorkspaceQueryKeys } from "../../hooks/useRunSnapshot";
 import { useWorkingSet } from "../../hooks/useWorkingSet";
 import { displayValue } from "../../model/display";
@@ -360,7 +359,6 @@ const browserSessionStorage = () => window.sessionStorage;
 const isTwoColumn = () => window.matchMedia("(min-width: 1280px)").matches;
 
 const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }) => {
-  const { actions } = useReviewState(topicId, runId);
   // Same query key as Data → Table, so both views read and update one cache.
   const workingSet = useWorkingSet(topicId, runId);
   const queryClient = useQueryClient();
@@ -456,7 +454,6 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
         {
           session_id: sessionId,
           question: nextQuestion,
-          review_overlay: actions,
         }
       );
       if (controller.signal.aborted) return;
@@ -517,9 +514,6 @@ const ExploreWorkspace = ({ topicId, runId }: { topicId: string; runId: string }
               <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
                 Ask across the reviewed evidence. Each supported claim opens directly to its source passage.
               </p>
-            </div>
-            <div className="rounded-md border bg-secondary px-3 py-2 text-xs text-foreground">
-              {actions.length} reviewer decision{actions.length === 1 ? "" : "s"} applied
             </div>
           </div>
           <WorkingSetSummary workingSet={workingSet} titleFor={titleFor} status={membershipStatus} />

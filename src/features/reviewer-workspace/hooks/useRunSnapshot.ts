@@ -13,25 +13,12 @@ export const reviewerWorkspaceQueryKeys = {
     ["reviewer-workspace", runId, "demo-config"] as const,
   runLabels: (runId: string) =>
     ["reviewer-workspace", runId, "labels"] as const,
-  reviewState: (runId: string, topicId: string) =>
-    ["reviewer-workspace", runId, "review-state", topicId] as const,
-  actions: (runId: string, topicId: string) =>
-    ["reviewer-workspace", runId, "review-state", topicId, "actions"] as const,
   comments: (runId: string, topicId: string) =>
     [
       "reviewer-workspace",
       runId,
-      "review-state",
-      topicId,
       "comments",
-    ] as const,
-  actionHistory: (runId: string, topicId: string) =>
-    [
-      "reviewer-workspace",
-      runId,
-      "review-state",
       topicId,
-      "action-history",
     ] as const,
   schemaIndex: (runId: string) =>
     ["reviewer-workspace", runId, "schema-index"] as const,

@@ -1,4 +1,4 @@
-import type { Result, ResultRow, ReviewItem, ReviewSet, UnsignedClient } from "@metacensus/library-api";
+import type { Result, ResultRow, ReviewItem, ReviewSet, UnsignedClient, Value } from "@metacensus/library-api";
 import { cellText } from "@/features/extraction";
 import { apiClient } from "@/lib/apiClient";
 import type {
@@ -135,6 +135,7 @@ export function reviewIndexFromSets(
           task_list: tasks.map(
             (task): ReviewIndexTask => ({
               ...taskHead(task, result),
+              item_key: task.item.key,
               question_count: new Set(task.members.map(([, field]) => field)).size,
               members: task.members.map(([row, field]) => [row, fields.indexOf(field)]),
             })
@@ -165,11 +166,11 @@ export function reviewTasksFromSets(
     const byField = new Map<string, number[]>();
     for (const [row, field] of task.members) byField.set(field, [...(byField.get(field) ?? []), row]);
     const questions = [...byField].map(([field, rows]): ReviewTaskQuestion => {
-      const byText = new Map<string, { rows: number[]; sources: number[] }>();
+      const byText = new Map<string, { rows: number[]; sources: number[]; cell?: Value }>();
       for (const row of rows) {
         const cell = leaves.cell(row, field);
         const text = cell ? cellText(cell) : "";
-        const value = byText.get(text) ?? { rows: [], sources: [] };
+        const value = byText.get(text) ?? { rows: [], sources: [], cell: cell?.values[0] };
         value.rows.push(row);
         value.sources.push(...sourcesOf(cell?.evidenceKeys ?? []));
         byText.set(text, value);
@@ -182,6 +183,7 @@ export function reviewTasksFromSets(
           value: text,
           sources: [...new Set(v.sources)],
           rows: v.rows,
+          cell: v.cell,
         })),
       };
     });

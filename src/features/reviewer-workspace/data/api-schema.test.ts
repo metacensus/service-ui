@@ -183,6 +183,15 @@ describe("schemaSummaryOf", () => {
     ]);
   });
 
+  it("counts a retired id under its replacement's label", () => {
+    const retired = [{ ...vocabularies[0], retired: [{ oldId: "c0", reason: "duplicate", version: "v001", replacedBy: "c1", consider: [], targetField: "", migrationRule: "" }] }];
+    const rows = [{ entity: "arm", key: "a1", parentKey: "", cells: [cell("colour", term("c0", "scarlet"), term("c1", "red"))] }];
+    expect(byName(schemaSummaryOf(run, [result("p1", rows)], retired)).colour).toMatchObject({
+      distinct_values: 1,
+      top_values: [{ value: "Red", count: 2 }],
+    });
+  });
+
   it("shows a quantity as printed and counts its value", () => {
     expect(byName(schemaSummaryOf(run, results, vocabularies)).amount).toMatchObject({
       top_values: [{ value: "2.5 mg", count: 1 }],
