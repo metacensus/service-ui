@@ -17,7 +17,7 @@ import {
 } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { resultsQuery, runsQuery } from "@/features/extraction";
-import type { SchemaIndex } from "../model/schemaSelect";
+import { rowMatcher, termOf, type Catalog, type PaperIndex, type SchemaIndex } from "../model/schemaSelect";
 import type { Manifest, PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels } from "../types";
 import { vocabulariesQuery } from "./api-schema";
 
@@ -63,7 +63,22 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
   };
 }
 
-/** The Data table's paper index: every paper of the manifest, without category counts. */
+/** The findings of a result that fall in each category of the catalog: group → category key → findings. */
+export function categoryCountsOf(catalog: Catalog, result: Result): PaperIndex["categories"] {
+  const rows = rowsOf(result);
+  return Object.fromEntries(
+    catalog.map(({ name, categories }) => [
+      name,
+      Object.fromEntries(
+        categories.map((category) => {
+          return [category.key, rows.filter(rowMatcher([termOf(name, category)], "any", result.paperId)).length];
+        })
+      ),
+    ])
+  );
+}
+
+/** The Data table's paper index: every paper of the manifest, its categories not yet counted. */
 const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
   run_id: manifest.run_id,
   papers: manifest.papers.map((p) => ({
@@ -72,6 +87,19 @@ const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
     row_count: p.row_count,
     categories: {},
   })),
+});
+
+/**
+ * The index with each paper's categories counted over its result. The
+ * manifest lists the run's results in order, so the paper at an index is the
+ * result at that index; a paper whose result is not read keeps no counts.
+ */
+export const withCategoryCounts = (index: SchemaIndex, catalog: Catalog, results: (Result | undefined)[]): SchemaIndex => ({
+  ...index,
+  papers: index.papers.map((paper, i) => {
+    const result = results[i];
+    return result ? { ...paper, categories: categoryCountsOf(catalog, result) } : paper;
+  }),
 });
 
 /** The labels of a run whose vocabularies are not read: every value shows as stored. */

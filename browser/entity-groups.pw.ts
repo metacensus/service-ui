@@ -98,8 +98,9 @@ test.describe("Data", () => {
     await expect(groups.getByRole("radio", { name: "Dose · 1" })).toBeChecked();
 
     await expect(page.getByRole("button", { name: /^Remove Oral/ })).toBeVisible();
-    // The API serves no per-paper counts, so a chosen entry lists no paper.
-    await expect(page.getByText("No papers contain any of the selection.")).toBeVisible();
+    // The paper's findings hold the entry, so it is listed.
+    await expect(page.getByRole("heading", { name: "1 paper" })).toBeVisible();
+    await expect(page.getByText("No papers contain any of the selection.")).toHaveCount(0);
 
     await groups.getByText("Paper", { exact: true }).click();
     await page.getByRole("combobox", { name: "Add a paper" }).click();

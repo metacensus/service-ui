@@ -146,6 +146,7 @@ function TermToggle({
 
 export default function SchemaSelect({
   index,
+  countsNote,
   labels,
   catalog,
   state,
@@ -157,6 +158,8 @@ export default function SchemaSelect({
   workingSet,
 }: {
   index: SchemaIndex;
+  /** Set while some paper's categories are not counted: which papers the chips cover. */
+  countsNote?: string;
   labels: RunLabels;
   catalog: Catalog;
   state: SelectState;
@@ -321,6 +324,7 @@ export default function SchemaSelect({
         {group !== PAPER ? (
           <div className="mt-5">
             <StepLabel n={2}>Category</StepLabel>
+            {countsNote && <p className="mb-2 text-xs text-muted-foreground">{countsNote}</p>}
             <div className="flex flex-wrap gap-2">
               {categories.map((category) => {
                 const papers = papersWith(category);

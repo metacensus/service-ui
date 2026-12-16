@@ -11,7 +11,8 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { resultsQuery, runsQuery } from "@/features/extraction";
-import { fetchSchemaIndex, labelsOf, manifestOf, rowsOf, type ReviewReader } from "./api";
+import type { Catalog } from "../model/schemaSelect";
+import { categoryCountsOf, fetchSchemaIndex, withCategoryCounts, labelsOf, manifestOf, rowsOf, type ReviewReader } from "./api";
 
 const value = (v: Partial<Value> & Pick<Value, "kind">): Value => ({
   text: "",
@@ -123,6 +124,23 @@ describe("manifestOf", () => {
   });
 });
 
+const catalog: Catalog = [
+  {
+    name: "group",
+    title: "Group",
+    categories: [
+      { key: "colours%2Fred", label: "Red", fields: ["colour_id"], id: "red" },
+      { key: "colours%2Fblue", label: "Blue", fields: ["colour_id"], id: "blue" },
+    ],
+  },
+];
+
+describe("categoryCountsOf", () => {
+  it("counts the findings whose fields hold a category's entry, as rowMatcher matches them", () => {
+    expect(categoryCountsOf(catalog, result)).toEqual({ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } });
+  });
+});
+
 describe("labelsOf", () => {
   it("labels a field's ids from the vocabulary its frame names", () => {
     const colours = { name: "colours", entries: [{ id: "red", label: "Red" }] } as unknown as Vocabulary;
@@ -141,9 +159,16 @@ describe("the reads", () => {
     return queryClient;
   };
 
-  it("indexes every paper of the run", async () => {
+  it("indexes every paper of the run, its categories not yet counted", async () => {
     const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
-    expect(index.papers.map((p) => [p.paper_id, p.title, p.row_count])).toEqual([["paper-a", "Paper A", 3]]);
+    expect(index.papers.map((p) => [p.paper_id, p.title, p.row_count, p.categories])).toEqual([["paper-a", "Paper A", 3, {}]]);
+  });
+
+  it("counts a paper's categories once its result is read, and leaves the others uncounted", async () => {
+    const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
+    const two = { ...index, papers: [...index.papers, { ...index.papers[0], paper_id: "paper-b" }] };
+    const counted = withCategoryCounts(two, catalog, [result, undefined]);
+    expect(counted.papers.map((p) => p.categories)).toEqual([{ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } }, {}]);
   });
 
   it("rejects a run the topic does not hold", async () => {
