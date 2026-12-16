@@ -45,7 +45,7 @@ export type ShelfViewProps = {
   /** The tab in view: an analysis's id, or `DRAFT`. */
   selected: string | undefined;
   onSelect: (id: string) => void;
-  /** The latest revision, when it differs from the one the result in view ran from. */
+  /** The latest revision, while no analysis has run it. */
   draft: number | undefined;
   ticked: readonly string[];
   onTicked: (ids: readonly string[]) => void;
