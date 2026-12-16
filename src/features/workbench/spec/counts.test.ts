@@ -37,6 +37,12 @@ describe("counts fields", () => {
     expect(defaultCounts([arm2, result])).toEqual({ events: "events", total: "n" });
   });
 
+  it("name events loosely, and never by a non-events or percent field", () => {
+    const result = entity("result", [["ordinal", "integer"], ["estimate", "quantity"]]);
+    const arm2 = entity("arm", [["non_events", "integer"], ["event_count", "integer"], ["sample_size", "integer"]]);
+    expect(defaultCounts([arm2, result])).toEqual({ events: "event_count", total: "sample_size" });
+  });
+
   it("default to the first two when none is named for events or a total", () => {
     expect(defaultCounts([entity("arm", [["a", "integer"], ["b", "integer"], ["c", "integer"]])])).toEqual({ events: "a", total: "b" });
   });
