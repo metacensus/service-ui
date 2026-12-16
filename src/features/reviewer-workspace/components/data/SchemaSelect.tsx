@@ -56,7 +56,7 @@ export const INITIAL_SELECT_STATE: SelectState = {
   group: "",
   selection: {},
   combine: "any",
-  sort: "custom",
+  sort: "az",
   expanded: [],
   onlySelection: true,
 };
@@ -210,7 +210,6 @@ export default function SchemaSelect({
     const name = (entry: (typeof scored)[number]) => paperName(entry.paper).toLowerCase();
     const sorters: Record<SortMode, (a: (typeof scored)[number], b: (typeof scored)[number]) => number> = {
       matches: (a, b) => b.hits.length - a.hits.length || b.findings - a.findings || name(a).localeCompare(name(b)),
-      custom: (a, b) => name(a).localeCompare(name(b)),
       findings: (a, b) => b.findings - a.findings || b.paper.row_count - a.paper.row_count,
       az: (a, b) => name(a).localeCompare(name(b)),
     };
@@ -444,10 +443,9 @@ export default function SchemaSelect({
               onChange={(event) => setState((current) => ({ ...current, sort: event.target.value as SortMode }))}
               className="w-auto"
             >
-              <option value="custom">Sort: custom order</option>
+              <option value="az">Sort: A–Z</option>
               <option value="matches">Sort: most matches</option>
               <option value="findings">Sort: most matching findings</option>
-              <option value="az">Sort: A–Z</option>
             </Select>
             {workingSet.status === "ready" && (
               <MembershipEditor

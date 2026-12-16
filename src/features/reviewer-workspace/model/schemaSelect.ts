@@ -102,7 +102,7 @@ export function termCount(paper: PaperIndex, term: Term): number {
 }
 
 export type Combine = "any" | "all";
-export type SortMode = "custom" | "matches" | "findings" | "az";
+export type SortMode = "matches" | "findings" | "az";
 
 export function rowMatcher(terms: Term[], combine: Combine, paperId: string) {
   const byGroup = new Map<string, Term[]>();

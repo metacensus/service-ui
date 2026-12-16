@@ -5,5 +5,3 @@ Topic-scoped Comparanda extraction review lives here. The run is the topic's lat
 The presentation sequence is Schema, Data, then Review.
 
 The run's data is confidential: never import an export, or commit one or its PDFs, to the UI repository.
-
-The export-backed tests read a run's export from a local server, under the ignored `public/reviewer-snapshots/`, at `DEMO_BASE_URL` (default `http://localhost:5173`) and skip only when it is unreachable.
