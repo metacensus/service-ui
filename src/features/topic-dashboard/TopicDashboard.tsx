@@ -3,6 +3,7 @@ import CreatePaper from "@/components/forms/CreatePaper/CreatePaper";
 import { BulkImportPapers } from "@/components/forms/CreateProtocol/BulkImportPapers";
 import CreateProtocol from "@/components/forms/CreateProtocol/CreateProtocol";
 import EditProtocol from "@/components/forms/EditProtocol/EditProtocol";
+import TopicTabHeading from "@/components/partials/TopicTabHeading";
 import TopicGroupMembers from "@/components/partials/topics/TopicGroupMembers";
 import TopicProtocolView from "@/components/partials/topics/TopicProtocolView";
 import { useProtocol } from "@/features/protocol";
@@ -67,6 +68,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
 
   return (
     <div className="mt-6 flex w-full flex-col gap-4">
+      <TopicTabHeading>Dashboard</TopicTabHeading>
       <ActionItems
         topicId={topicId}
         selfQuery={self}
