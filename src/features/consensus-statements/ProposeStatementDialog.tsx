@@ -31,7 +31,7 @@ export function ProposeStatementDialog({
       onClose={onClose}
       title={topicName ? `Propose a statement for ${topicName}` : "Propose a statement"}
       busy={busy}
-      className="m-auto w-[40rem]"
+      className="w-[40rem]"
     >
       {open && <ProposeForm topicId={topicId} onDone={onClose} onBusy={setBusy} />}
     </Dialog>

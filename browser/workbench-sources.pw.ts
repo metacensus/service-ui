@@ -79,6 +79,7 @@ test("a study row's quote opens its cell's source, and Explain this answers in t
   await canvas.getByRole("button", { name: "1.8 (95% CI 1.1–2.9)" }).click();
   await expect(page.getByRole("dialog").getByText(`effect size · ${TITLES.p1}`)).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await canvas.getByRole("button", { name: `Expand ${TITLES.p1}` }).click();
   const quote = canvas.getByRole("region", { name: `Data drawn from ${TITLES.p1}` }).getByRole("button", { name: new RegExp(PASSAGE.slice(0, 20)) });
   await quote.click();

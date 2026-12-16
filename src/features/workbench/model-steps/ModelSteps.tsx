@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
 import { Button, Drawer, Popover, Prose } from "@metacensus/library-ui";
+import { closePopover } from "../shell/popover";
 import { changeOf, Section, type SectionChat, type SectionProps } from "../shell/section";
 import { askToChange, callOf, codeOf, quoteOf } from "./steps";
 
@@ -8,12 +9,13 @@ export const CAPTION = "Steps the agent chose. Click a step for why; ask to chan
 export const NO_PLAN = "The agent sets these steps.";
 
 /** One step: its call opens a popover with its why and what the member can do
- *  with it. The drawer is the parent's, since the popover closes when it
- *  loses focus. */
+ *  with it. View code closes the popover and opens the drawer, which leaves
+ *  the page live. */
 const Step = ({ step, position, chat }: { step: AnalysisStep; position: number; chat: SectionChat }) => {
   const [code, setCode] = useState(false);
+  const element = useRef<HTMLDivElement>(null);
   return (
-    <>
+    <div ref={element} className="contents">
       <Popover trigger={<code className="text-left">{callOf(step)}</code>} variant="text" className="max-w-sm">
         <div className="flex flex-col gap-3 p-3">
           <Prose size="compact">
@@ -23,7 +25,14 @@ const Step = ({ step, position, chat }: { step: AnalysisStep; position: number; 
             <Button size="compact" variant="secondary" onClick={() => chat.fill(askToChange(step, position))}>
               Ask to change
             </Button>
-            <Button size="compact" variant="secondary" onClick={() => setCode(true)}>
+            <Button
+              size="compact"
+              variant="secondary"
+              onClick={() => {
+                closePopover(element.current);
+                setCode(true);
+              }}
+            >
               View code
             </Button>
             <Button size="compact" variant="secondary" onClick={() => chat.explain(quoteOf(step, position))}>
@@ -32,13 +41,12 @@ const Step = ({ step, position, chat }: { step: AnalysisStep; position: number; 
           </div>
         </div>
       </Popover>
-      {/* stand-in: library-ui#613 (the non-modal drawer) */}
       <Drawer open={code} onClose={() => setCode(false)} title={`Step ${position}`}>
         <pre className="text-sm whitespace-pre-wrap">
           <code>{codeOf(step)}</code>
         </pre>
       </Drawer>
-    </>
+    </div>
   );
 };
 

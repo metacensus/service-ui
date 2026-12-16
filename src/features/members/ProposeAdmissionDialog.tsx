@@ -28,7 +28,7 @@ export function ProposeAdmissionDialog({ open, onClose, ...form }: ProposeAdmiss
   return (
     // Tailwind's preflight zeroes the margin the native dialog centers by, and
     // the dialog shrinks to its content, so it sets a width its fields read at.
-    <Dialog open={open} onClose={onClose} title="Propose an admission" busy={busy} className="m-auto w-[40rem]">
+    <Dialog open={open} onClose={onClose} title="Propose an admission" busy={busy} className="w-[40rem]">
       {open && <ProposeForm {...form} onDone={onClose} onBusy={setBusy} />}
     </Dialog>
   );

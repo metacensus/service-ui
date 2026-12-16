@@ -135,10 +135,9 @@ export const FilterPicker = ({ data, filters, includeDerived, submit, onAdd, onC
 
 type DialogProps = Omit<PickerProps, "onCancel"> & { title: string; open: boolean; onClose: () => void };
 
-// stand-in: library-ui#613
-/** The picker in a Dialog, until the library holds focus mode. */
+/** The picker in focus mode. */
 export const FilterDialog = ({ title, open, onClose, onAdd, ...picker }: DialogProps) => (
-  <Dialog open={open} onClose={onClose} title={title} className="w-240 max-w-[calc(100vw-2rem)]">
+  <Dialog open={open} onClose={onClose} title={title} className="w-240">
     {open && (
       <FilterPicker
         {...picker}

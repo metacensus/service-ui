@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Popover } from "@metacensus/library-ui";
 import { pulse } from "../chat/focused";
+import { closePopover } from "../shell/popover";
 import type { SectionChat, SourceSlot } from "../shell/section";
 import { useSourceData, type SourceData } from "./data";
 import { FocusMode } from "./FocusMode";
@@ -13,10 +14,6 @@ import "./sources.css";
 // value's places on hover and hands a click to `onOpen`, but no Popover opens
 // from there: library-ui's Popover opens only from its own trigger, so the
 // trigger is the Popover's, styled as SourceRef in sources.css.
-/** Popover's content as its React Aria dialog calls a function child, with
- *  the close the overlay review is to give it, so an action inside can close it. */
-const closing = (content: (close: () => void) => ReactNode) => (({ close }: { close: () => void }) => content(close)) as unknown as ReactNode;
-
 type SourcedProps = {
   source: Source | undefined;
   data: SourceData;
@@ -51,25 +48,23 @@ function Sourced({ source, data, chat, onReach, children }: SourcedProps) {
       onFocus={onReach}
     >
       <Popover trigger={children} variant="text" className="max-w-[min(26rem,100vw-2rem)]">
-        {closing((close) =>
-          !source || !quote ? (
-            <p className="p-3 text-sm">Reading where this value comes from.</p>
-          ) : (
-            <SourceCard
-              source={source}
-              name={data.name}
-              onOpenPassage={(printed) => {
-                close();
-                setPassage(printed);
-                setOpen(true);
-              }}
-              onExplain={() => {
-                close();
-                if (element.current) pulse(element.current);
-                chat.explain(quote);
-              }}
-            />
-          ),
+        {!source || !quote ? (
+          <p className="p-3 text-sm">Reading where this value comes from.</p>
+        ) : (
+          <SourceCard
+            source={source}
+            name={data.name}
+            onOpenPassage={(printed) => {
+              closePopover(element.current);
+              setPassage(printed);
+              setOpen(true);
+            }}
+            onExplain={() => {
+              closePopover(element.current);
+              if (element.current) pulse(element.current);
+              chat.explain(quote);
+            }}
+          />
         )}
       </Popover>
       {passage &&

@@ -1,4 +1,3 @@
-// stand-in: library-ui#613
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
 import { PdfReader } from "@metacensus/library-ui/pdf";
@@ -47,10 +46,9 @@ const Passage = ({ source, sought, where }: { source: NonNullable<ReturnType<typ
   );
 };
 
-/** A passage in focus mode: centred, 960px wide and modal, the page behind
- *  dimmed and blurred, a breadcrumb in its header naming the study and where
- *  in it the passage is, whose study steps back to the canvas, over its PDF
- *  with the passage marked on its page. */
+/** A passage in focus mode, a breadcrumb in its header naming the study and
+ *  where in it the passage is, whose study steps back to the canvas, over its
+ *  PDF with the passage marked on its page. */
 export function FocusMode({ open, onClose, printed, study, file, sought }: FocusModeProps) {
   const where = whereOf(printed.evidence);
   return (
@@ -66,7 +64,7 @@ export function FocusMode({ open, onClose, printed, study, file, sought }: Focus
           <span aria-current="location">{where}</span>
         </span>
       }
-      className="w-[960px] max-w-[calc(100vw-4rem)] backdrop:bg-black/40 backdrop:backdrop-blur-[6px]"
+      className="w-240"
     >
       <div className="flex max-h-[540px] flex-col gap-3">
         {open &&

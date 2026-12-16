@@ -44,8 +44,6 @@ export function AddPaperDialog({ open, onClose, topicId, topicName }: AddPaperDi
       onClose={onClose}
       title={topicName ? `Add a paper to ${topicName}` : "Add a paper"}
       busy={busy}
-      // Tailwind's preflight zeroes the margin the browser centres a modal with.
-      className="m-auto"
     >
       {open && <AddPaperForm topicId={topicId} onDone={onClose} onBusy={setBusy} />}
     </Dialog>

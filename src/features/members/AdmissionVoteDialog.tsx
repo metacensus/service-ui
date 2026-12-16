@@ -41,7 +41,7 @@ export function AdmissionVoteDialog({ open, onClose, name, ...form }: AdmissionV
   return (
     // Tailwind's preflight zeroes the margin the native dialog centers by, and
     // the dialog shrinks to its content, so it sets a width its fields read at.
-    <Dialog open={open} onClose={onClose} title={`Vote on admitting ${name}`} busy={busy} className="m-auto w-[40rem]">
+    <Dialog open={open} onClose={onClose} title={`Vote on admitting ${name}`} busy={busy} className="w-[40rem]">
       {open && <VoteForm {...form} onDone={onClose} onBusy={setBusy} />}
     </Dialog>
   );

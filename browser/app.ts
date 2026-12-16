@@ -108,6 +108,9 @@ export const mark = (page: Page) =>
 export const survived = (page: Page) =>
   page.evaluate(() => (window as unknown as { marker?: boolean }).marker === true);
 
+/** Waits out the fades and slides of overlays, since axe reads a colour mid-fade. */
+export const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().length === 0);
+
 /** An axe run against WCAG 2.0 to 2.2 A and AA. */
 export const axe = (page: Page) =>
   new AxeBuilder({ page }).withTags([

@@ -1,5 +1,5 @@
 import { apiPrefix as api } from "@metacensus/library-api";
-import { axe, expect, mark, survived, test } from "./app";
+import { axe, expect, mark, settled, survived, test } from "./app";
 
 test.use({ signedIn: true });
 
@@ -16,6 +16,7 @@ test("the account menu opens by keyboard and logs out", async ({ page }) => {
   await page.keyboard.press("Enter");
   const logOut = page.getByRole("menuitem", { name: "Log out" });
   await expect(logOut).toBeVisible();
+  await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.keyboard.press("Enter");
