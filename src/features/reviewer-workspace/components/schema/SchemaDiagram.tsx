@@ -26,13 +26,14 @@ type SchemaDiagramProps = {
   /** Each paper's title, by paper id. */
   paperTitles: Map<string, string>;
   runId: string | null;
+  topicId: string;
   /** Whether the run's vocabularies could not be read. */
   vocabulariesFailed?: boolean;
 };
 
 export function SchemaDiagram({ runId, ...props }: SchemaDiagramProps) {
   if (!runId) return null;
-  return <SchemaDiagramBody key={runId} {...props} />;
+  return <SchemaDiagramBody key={runId} runId={runId} {...props} />;
 }
 
 function SchemaDiagramBody({
@@ -41,8 +42,10 @@ function SchemaDiagramBody({
   forms,
   model,
   paperTitles,
+  runId,
+  topicId,
   vocabulariesFailed = false,
-}: Omit<SchemaDiagramProps, "runId">) {
+}: Omit<SchemaDiagramProps, "runId"> & { runId: string }) {
   const [groupName, setGroupName] = useState<string | null>(initialGroup);
   const group = groups.find((entry) => entry.name === groupName) ?? null;
   const [nodeKey, setNodeKey] = useState<string | null>(null);
@@ -242,7 +245,10 @@ function SchemaDiagramBody({
               <ReportedForms
                 forms={forms?.get(labelNode.key)}
                 key={labelNode.key}
+                label={labelNode}
                 paperTitles={paperTitles}
+                runId={runId}
+                topicId={topicId}
               />
             </div>
           )}

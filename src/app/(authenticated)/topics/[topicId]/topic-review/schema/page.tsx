@@ -65,6 +65,7 @@ const TopicReviewSchema = ({ params }: Props) => {
           model={model}
           paperTitles={paperTitles}
           runId={runId}
+          topicId={topicId}
           vocabulariesFailed={schema.vocabulariesFailed}
         />
       )}
