@@ -1,4 +1,4 @@
-import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSpec } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSelection, type AnalysisSpec } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
@@ -16,7 +16,7 @@ import { dataOf, type RunData } from "./model";
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
 
-import YourData from "./YourData";
+import YourData, { heldBy, ValueList } from "./YourData";
 
 const fixture = yourDataFixture();
 let data: RunData;
@@ -150,6 +150,30 @@ describe("the filter picker", () => {
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>Add filter<\/button>/);
     expect(markup).toContain("Cancel");
     expect(markup).toContain("Pick a field to see its values.");
+  });
+});
+
+describe("an arm's values", () => {
+  const shared = { field: "arm", operator: AnalysisFilter_Operator.In, acts: [] };
+  const render = (held: string[], values: string[]) =>
+    renderToStaticMarkup(<ValueList data={undefined} includeDerived={false} filter={{ ...shared, values }} held={held} onChange={() => {}} />);
+
+  it("leave out the values the other arm holds", () => {
+    expect(render(["b"], ["a"])).not.toContain(">b<");
+    expect(render([], ["a"])).toContain("a");
+  });
+
+  it("are held to the other arm only under counts, and only on a shared field", () => {
+    const exposure = { ...shared, values: ["a"] };
+    const comparator = { ...shared, values: ["b"] };
+    const counts = { events: "events", total: "total" };
+    expect(heldBy({ exposure, comparator, counts } as AnalysisSelection, "exposure", exposure)).toEqual(["b"]);
+    expect(heldBy({ exposure, comparator } as AnalysisSelection, "exposure", exposure)).toEqual([]);
+    expect(heldBy({ exposure, comparator: { ...comparator, field: "other" }, counts } as AnalysisSelection, "exposure", exposure)).toEqual([]);
+  });
+
+  it("keep one the arm already holds, so it can be unticked", () => {
+    expect(render(["a"], ["a", "c"])).toContain("a");
   });
 });
 
