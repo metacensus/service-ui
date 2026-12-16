@@ -1,6 +1,8 @@
 import { ApiError, Identifier_Scheme, type Publication } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
-import { type HitRow, importHit } from "./hits";
+import { formatDateTime } from "@/lib/date";
+import { apiClient } from "@/lib/apiClient";
+import { type HitRow, hitsQuery, hitsSummary, importHit } from "./hits";
 
 const publication = (id: string): Publication => ({
   id,
@@ -83,5 +85,34 @@ describe("importHit", () => {
 
     await expect(importHit("t1", hit(""), client as never)).rejects.toThrow(reason);
     expect(client.createPaper).not.toHaveBeenCalled();
+  });
+});
+
+describe("hitsQuery", () => {
+  it("reads a HitList: the hits with a publication, and when PubMed was searched", async () => {
+    const searched = "2026-12-15T15:00:00Z";
+    vi.spyOn(apiClient.unsigned, "listHits").mockResolvedValue({
+      items: [hit("pub-1"), { paperId: "p1" }],
+      searched,
+    });
+
+    const data = await hitsQuery("t1", "sleep").queryFn!({} as never);
+
+    expect(data.rows).toEqual([hit("pub-1")]);
+    expect(data.searched).toBe(searched);
+  });
+});
+
+describe("hitsSummary", () => {
+  it("says when PubMed was searched", () => {
+    const searched = "2026-12-15T15:00:00Z";
+
+    expect(hitsSummary(12, 2, searched)).toBe(
+      `12 hits, 2 already in the topic. PubMed searched ${formatDateTime(searched)}.`,
+    );
+  });
+
+  it("omits the search time when the answer has none", () => {
+    expect(hitsSummary(1, 0)).toBe("1 hit.");
   });
 });
