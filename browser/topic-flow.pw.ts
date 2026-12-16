@@ -1,4 +1,5 @@
 import { apiPrefix as api } from "@metacensus/library-api";
+import AxeBuilder from "@axe-core/playwright";
 import { axe, expect, test } from "./app";
 
 test.use({
@@ -61,5 +62,7 @@ for (const [path, name] of [
     await page.goto(`/topics/t1/${path}`);
     await expect(page.getByRole("heading", { level: 2, name: "Sleep", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText([name]);
+    const outline = await new AxeBuilder({ page }).withRules(["heading-order", "page-has-heading-one"]).analyze();
+    expect(outline.violations).toEqual([]);
   });
 }
