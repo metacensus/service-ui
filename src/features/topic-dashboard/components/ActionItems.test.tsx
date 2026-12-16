@@ -23,7 +23,7 @@ const render = (
   membersQuery = loaded([{ id: "7" } as Member])
 ) =>
   renderToStaticMarkup(
-    <ActionItems topicId="t1" selfQuery={selfQuery} membersQuery={membersQuery} propsQuery={props} myVotesQuery={myVotes} papersQuery={papers} screeningQuery={screening} />
+    <ActionItems topicId="t1" selfQuery={selfQuery} membersQuery={membersQuery} propsQuery={props} myVotesQuery={myVotes} papersQuery={papers} screeningQuery={screening} review={null} />
   );
 
 describe("ActionItems", () => {

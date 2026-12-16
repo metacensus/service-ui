@@ -13,7 +13,7 @@ import {
   type VoteRecord,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { actionItems, dashboardStatements, extractionSummary, heatCellTone, questionOf, voteMeters } from "./model";
+import { actionItems, dashboardStatements, extractionSummary, heatCellTone, questionOf, voteMeters, type ExtractionSummary } from "./model";
 
 const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropRecord => ({
   id,
@@ -74,6 +74,31 @@ describe("actionItems", () => {
 
   it("leaves out a category with nothing in it", () => {
     expect(actionItems("t1", props, [vote("s1"), vote("s2")], [], [])).toEqual([]);
+  });
+
+  const progress = (judged: number, total: number) => ({ judged, total });
+  const review = (overall: ReturnType<typeof progress>, perPaper: [string, ReturnType<typeof progress>][]) =>
+    ({ overall, papers: perPaper.map(([paperId, p]) => ({ paperId, overall: p, byKind: {} })) }) as unknown as ExtractionSummary;
+
+  it("lists each extracted paper with unjudged review items, and the run-wide set's, leading to review", () => {
+    const groups = actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], review(progress(3, 9), [
+      ["p1", progress(1, 4)],
+      ["p2", progress(2, 2)],
+    ]));
+    expect(groups).toEqual([
+      {
+        category: "Review data extractions",
+        items: [
+          { kind: "Paper", id: "p1", label: "Paper p1: 3 of 4 items to judge", to: "/topics/t1/topic-review" },
+          { kind: "Run", id: "run-wide", label: "Across papers: 3 of 3 items to judge", to: "/topics/t1/topic-review" },
+        ],
+      },
+    ]);
+  });
+
+  it("lists no review item with no run, or with every selected item judged", () => {
+    expect(actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], null)).toEqual([]);
+    expect(actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], review(progress(5, 5), [["p1", progress(3, 3)]]))).toEqual([]);
   });
 });
 

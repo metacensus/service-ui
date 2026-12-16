@@ -53,8 +53,8 @@ export function dashboardStatements(props: readonly PropRecord[], limit = STATEM
 }
 
 export type ActionItem = {
-  kind: "Statement" | "Paper";
-  /** The prop the item asks a vote on. */
+  kind: "Statement" | "Paper" | "Run";
+  /** The prop the item asks a vote on, or the paper or run whose review items wait on a judgment. */
   id: string;
   label: string;
   to: string;
@@ -71,7 +71,8 @@ export function actionItems(
   props: readonly PropRecord[],
   myVotes: readonly VoteRecord[],
   papers: readonly PaperRow[],
-  screening: readonly PropRecord[]
+  screening: readonly PropRecord[],
+  review: ExtractionSummary | null = null
 ): ActionGroup[] {
   const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.propId));
   const open = (prop: PropRecord) => !prop.removal && !voted.has(prop.id);
@@ -95,8 +96,35 @@ export function actionItems(
         })
       ),
     },
+    { category: "Review data extractions", items: reviewItems(topicId, papers, review) },
   ];
   return groups.filter((group) => group.items.length > 0);
+}
+
+const toJudge = ({ judged, total }: Progress) => `${total - judged} of ${total} items to judge`;
+
+/**
+ * The latest run's selected review items no member has judged: one item per extracted paper with any, and one for the
+ * run-wide set's, each leading to the review workspace.
+ */
+function reviewItems(topicId: string, papers: readonly PaperRow[], review: ExtractionSummary | null): ActionItem[] {
+  if (!review) return [];
+  const to = `/topics/${topicId}/topic-review`;
+  const titles = new Map(papers.map((paper) => [paper.id, paper.publication.title]));
+  const open = review.papers.filter(({ overall }) => overall.judged < overall.total);
+  const items: ActionItem[] = open.map(({ paperId, overall }) => ({
+    kind: "Paper",
+    id: paperId,
+    label: `${titles.get(paperId) ?? paperId}: ${toJudge(overall)}`,
+    to,
+  }));
+  const ofPapers = review.papers.reduce(
+    (sum, { overall }) => ({ judged: sum.judged + overall.judged, total: sum.total + overall.total }),
+    none
+  );
+  const runWide = { judged: review.overall.judged - ofPapers.judged, total: review.overall.total - ofPapers.total };
+  if (runWide.judged < runWide.total) items.push({ kind: "Run", id: "run-wide", label: `Across papers: ${toJudge(runWide)}`, to });
+  return items;
 }
 
 /** Items judged of items selected for review. */
