@@ -1,7 +1,7 @@
 import { ApiError, apiPrefix } from "@metacensus/library-api";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { apiClient, isUnserved, rateLimitMessage } from "./apiClient";
+import { isUnserved, rateLimitMessage } from "./apiClient";
 
 const answered = (status: number, code?: string) =>
   new ApiError("GET", "/x", status, code ? JSON.stringify({ error: "", code }) : "");
@@ -27,48 +27,78 @@ describe("a refresh refused for rate", () => {
     vi.unstubAllGlobals();
   });
 
+  /** A fresh module, so no test inherits another's session. */
+  const freshClient = async () => {
+    vi.resetModules();
+    return (await import("./apiClient")).apiClient;
+  };
+
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
+  const limited = (seconds: string) => json(429, { error: "", code: "rate_limited" }, { "Retry-After": seconds });
 
-  it("waits out Retry-After, refreshes again and replays the request, keeping the session", async () => {
-    vi.useFakeTimers();
+  /** The API: `/refresh` answers from `refreshes` in turn; anything else wants the fresh token. */
+  const stubApi = (refreshes: Response[]) => {
     const calls: string[] = [];
-    const refreshes = [
-      json(429, { error: "", code: "rate_limited" }, { "Retry-After": "2" }),
-      json(200, { token: "fresh", expiresIn: 300 }),
-    ];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
-      calls.push(`${path} ${new Headers(init?.headers).get("Authorization") ?? ""}`.trim());
+      const auth = new Headers(init?.headers).get("Authorization");
+      calls.push(`${path} ${auth ?? ""}`.trim());
       if (path === `${apiPrefix}/refresh`) return refreshes.shift()!;
-      return new Headers(init?.headers).get("Authorization") === "Bearer fresh"
-        ? json(200, { id: "7" })
-        : json(401, { error: "", code: "unauthenticated" });
+      if (path === `${apiPrefix}/logout`) return json(200, {});
+      return auth === "Bearer fresh" ? json(200, { id: "7" }) : json(401, { error: "", code: "unauthenticated" });
     });
+    return calls;
+  };
 
-    const self = apiClient.getSelf({});
+  it("waits out Retry-After, refreshes again and replays the request, keeping the session", async () => {
+    const client = await freshClient();
+    vi.useFakeTimers();
+    const calls = stubApi([limited("2"), json(200, { token: "fresh", expiresIn: 300 })]);
+
+    const self = client.getSelf({});
     await vi.advanceTimersByTimeAsync(1_999);
     expect(calls.filter((call) => call.startsWith(`${apiPrefix}/refresh`))).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
 
     await expect(self).resolves.toMatchObject({ id: "7" });
-    expect(apiClient.token).toBe("fresh");
+    expect(client.token).toBe("fresh");
     expect(calls).toEqual([`${apiPrefix}/self`, `${apiPrefix}/refresh`, `${apiPrefix}/refresh`, `${apiPrefix}/self Bearer fresh`]);
   });
 
+  it("shares one waiting refresh among concurrent requests", async () => {
+    const client = await freshClient();
+    vi.useFakeTimers();
+    const calls = stubApi([limited("1"), json(200, { token: "fresh", expiresIn: 300 })]);
+
+    const both = Promise.all([client.getSelf({}), client.getSelf({})]);
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    await expect(both).resolves.toHaveLength(2);
+    expect(calls.filter((call) => call === `${apiPrefix}/refresh`)).toHaveLength(2);
+  });
+
   it("keeps the session when the wait is too long, failing the request instead", async () => {
-    // An hour on, so the session the test above recorded has expired.
-    vi.useFakeTimers({ now: Date.now() + 3_600_000 });
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
-      String(input) === `${apiPrefix}/refresh`
-        ? json(429, { error: "", code: "rate_limited" }, { "Retry-After": "3600" })
-        : json(401, { error: "", code: "unauthenticated" })
-    );
-    await expect(apiClient.resume()).rejects.toMatchObject({ status: 429, retryAfter: 3600 });
+    const client = await freshClient();
+    stubApi([limited("3600")]);
+    await expect(client.resume()).rejects.toMatchObject({ status: 429, retryAfter: 3600 });
+  });
+
+  it("stops waiting when the member logs out", async () => {
+    const client = await freshClient();
+    vi.useFakeTimers();
+    const calls = stubApi([limited("60")]);
+
+    const resumed = client.resume();
+    const rejected = expect(resumed).rejects.toMatchObject({ status: 429 });
+    await vi.advanceTimersByTimeAsync(0);
+    await client.logout();
+    await rejected;
+    expect(calls).toEqual([`${apiPrefix}/refresh`, `${apiPrefix}/logout`]);
   });
 
   it("names when to try again", () => {
-    const limited = new ApiError("POST", "/login", 429, "", new Headers({ "Retry-After": "0" }));
-    expect(rateLimitMessage(limited, "sign in")).toBe("Too many attempts to sign in: the rate limit is reached. Try again in 1 second.");
+    const refused = new ApiError("POST", "/login", 429, "", new Headers({ "Retry-After": "0" }));
+    expect(rateLimitMessage(refused, "sign in")).toBe("Too many attempts to sign in: the rate limit is reached. Try again in 1 second.");
   });
 });

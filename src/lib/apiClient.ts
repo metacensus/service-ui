@@ -136,7 +136,10 @@ class SessionClient extends Client {
     return this.#refreshing;
   }
 
-  /** A 429 that names a wait within REFRESH_WAIT_LIMIT_S is waited out, and the refresh tried again. */
+  /** Ends the wait of a rate-limited refresh, so a logout need not sit it out. */
+  #stopWaiting?: () => void;
+
+  /** A 429 that names a wait within REFRESH_WAIT_LIMIT_S is waited out, and the refresh tried again; a logout ends the wait with the 429. */
   async #refreshWaiting(req: RefreshRequest): Promise<Session> {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -144,7 +147,16 @@ class SessionClient extends Client {
       } catch (error) {
         const wait = isRateLimited(error) ? error.retryAfter : undefined;
         if (wait === undefined || wait > REFRESH_WAIT_LIMIT_S || attempt >= REFRESH_ATTEMPTS) throw error;
-        await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+        const waited = await new Promise<boolean>((resolve) => {
+          const timer = setTimeout(() => resolve(true), wait * 1000);
+          this.#stopWaiting = () => {
+            clearTimeout(timer);
+            resolve(false);
+          };
+        }).finally(() => {
+          this.#stopWaiting = undefined;
+        });
+        if (!waited) throw error;
       }
     }
   }
@@ -152,6 +164,7 @@ class SessionClient extends Client {
   async logout(
     req: LogoutRequest = { refreshToken: "" }
   ): Promise<LogoutResponse> {
+    this.#stopWaiting?.();
     await this.#refreshing?.catch(() => {});
     const response = await super.logout(req);
     this.#expiresAt = 0;
