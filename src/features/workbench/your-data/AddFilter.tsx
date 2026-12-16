@@ -48,13 +48,15 @@ export const FilterPicker = ({ data, filters, pairedWith, includeDerived, submit
     }))
     .filter((group) => group.fields.length > 0);
   const stats = picked && statsOf(data, picked, includeDerived);
-  const held = pairedWith?.operator === AnalysisFilter_Operator.In && pairedWith.field === picked?.name ? pairedWith.values : [];
+  const held = pairedWith && pairedWith.field === picked?.name ? pairedWith.values : [];
   const values = stats?.values.filter((value) => !held.includes(value.id));
   const candidate: AnalysisFilter | undefined =
     picked && ticked.length > 0
       ? { field: picked.name, operator: AnalysisFilter_Operator.In, values: ticked, acts: [] }
       : undefined;
-  const counts = keeps(data, candidate ? [...filters, candidate] : filters, includeDerived);
+  // Under counts a row is a candidate when either arm keeps it, so the pair's arm is not counted with this one.
+  const alone = filters.filter((filter) => filter !== pairedWith);
+  const counts = keeps(data, candidate ? [...alone, candidate] : alone, includeDerived);
   const heading = useId();
 
   return (
