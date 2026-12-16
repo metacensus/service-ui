@@ -158,6 +158,7 @@ describe("the counts picker", () => {
     const markup = render({ events: "n_other", total: "total" });
     expect(markup).toContain('<option value="n_other" selected="">n_other</option>');
     expect(markup).not.toContain("Use ");
+    expect(markup).toContain("No counts");
     expect(countsText({ events: "n_other", total: "total" })).toBe("n_other of total");
   });
 });

@@ -55,6 +55,10 @@ test("the counts show the frame's default preselected, and a saved pick carries 
   await page.getByLabel("Total", { exact: true }).selectOption("n_other");
   await expect(yourData.getByRole("button", { name: /Counts events of n_other/ })).toBeVisible();
   expect(latest().selection?.counts).toEqual({ events: "events", total: "n_other" });
+
+  await page.getByRole("button", { name: "No counts" }).click();
+  await expect(yourData.getByRole("button", { name: /Counts Not set/ })).toBeVisible();
+  expect(latest().selection?.counts).toBeUndefined();
 });
 
 test("a change writes the spec at its revision, and the control shows it", async ({ page }) => {
@@ -117,7 +121,7 @@ test.describe("a write the server refuses", () => {
 });
 
 test("a new exploration whose fields are not named after its clauses is completed by hand, and created", async ({ page }) => {
-  const fake = createFake({ fixture: yourDataFixture(OTHER_FIELDS) });
+  const fake = createFake({ fixture: yourDataFixture(OTHER_FIELDS, ["events", "total"]) });
   await serveFake(page, fake);
   await page.goto("/topics/t1/topic-workbench/new?run=run-1&sandbox=r");
   const yourData = page.getByRole("region", { name: "Your data" });
@@ -144,6 +148,7 @@ test("a new exploration whose fields are not named after its clauses is complete
   await expect(page).toHaveURL(/\/topic-workbench\/as-new-1/);
   await expect(yourData.getByRole("button", { name: /^Measure Odds ratio/ })).toBeVisible();
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.sandbox).toBe(AnalysisSandbox_Kind.StatsR);
+  expect(fake.state().specs.find((s) => s.id === "as-new-1")?.selection?.counts).toEqual({ events: "events", total: "total" });
 });
 
 test("+ Add filter opens the picker in focus: fields grouped with fill, values ticked, live counts", async ({ page }) => {
