@@ -1,4 +1,4 @@
-import { AnalysisFilter_Operator, AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSelection, type AnalysisSpec } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSpec } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
@@ -167,9 +167,9 @@ describe("an arm's values", () => {
     const exposure = { ...shared, values: ["a"] };
     const comparator = { ...shared, values: ["b"] };
     const counts = { events: "events", total: "total" };
-    expect(heldBy({ exposure, comparator, counts } as AnalysisSelection, "exposure", exposure)).toEqual(["b"]);
-    expect(heldBy({ exposure, comparator } as AnalysisSelection, "exposure", exposure)).toEqual([]);
-    expect(heldBy({ exposure, comparator: { ...comparator, field: "other" }, counts } as AnalysisSelection, "exposure", exposure)).toEqual([]);
+    expect(heldBy({ ...latest.selection!, exposure, comparator, counts }, "exposure", exposure)).toEqual(["b"]);
+    expect(heldBy({ ...latest.selection!, exposure, comparator, counts: undefined }, "exposure", exposure)).toEqual([]);
+    expect(heldBy({ ...latest.selection!, exposure, comparator: { ...comparator, field: "other" }, counts }, "exposure", exposure)).toEqual([]);
   });
 
   it("keep one the arm already holds, so it can be unticked", () => {
