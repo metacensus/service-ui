@@ -19,6 +19,7 @@ const summary: ExtractionSummary = {
     { paperId: "paper-b", overall: { judged: 0, total: 3 }, byKind: { alpha: { judged: 0, total: 3 } } },
   ],
   papersJudged: 1,
+  runWide: { judged: 0, total: 0 },
   unjudgedMandatory: 0,
 };
 

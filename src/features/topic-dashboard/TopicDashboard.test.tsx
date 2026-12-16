@@ -39,7 +39,26 @@ vi.mock("@/features/protocol", async (importOriginal) => {
 vi.mock("./data/reads", async () => {
   const { loaded } = await import("./queryFixtures");
   return {
-    useExtraction: () => ({ runId: null, summary: null, isPending: false, isError: false, refetch: async () => {} }),
+    // A run with one extracted paper, three of its four selected items unjudged.
+    useExtraction: () => ({
+      runId: "r1",
+      hasRun: true,
+      summary: {
+        extracted: 1,
+        failed: 0,
+        rows: 0,
+        overall: { judged: 1, total: 4 },
+        byKind: { alpha: { judged: 1, total: 4 } },
+        kinds: ["alpha"],
+        papers: [{ paperId: "p2", overall: { judged: 1, total: 4 }, byKind: { alpha: { judged: 1, total: 4 } } }],
+        papersJudged: 0,
+        runWide: { judged: 0, total: 0 },
+        unjudgedMandatory: 0,
+      },
+      isPending: false,
+      isError: false,
+      refetch: async () => {},
+    }),
   };
 });
 
@@ -88,8 +107,15 @@ describe("TopicDashboard", () => {
     expect(html).toMatch(/Full text proposed<\/dt><dd[^>]*>0</);
   });
 
+  it("asks for review of the latest run's unjudged items, leading to the review workspace", () => {
+    expect(html).toContain("Review data extractions");
+    expect(html).toContain("A cohort of sleepers: 3 of 4 items unjudged");
+    expect(html).toContain('href="/topics/t1/topic-review"');
+  });
+
   it("shows no scope and no vote outcome", () => {
     expect(html).not.toMatch(/Investigational approach|Systematic review|Meta-analysis|Targeted guideline revision/);
-    expect(html).not.toMatch(/passed|failed|locked/i);
+    // The extraction card's "Papers failed" counts extractions, not a vote.
+    expect(html).not.toMatch(/passed|(?<!Papers )failed|locked/i);
   });
 });

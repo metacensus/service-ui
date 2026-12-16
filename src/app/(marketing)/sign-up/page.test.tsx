@@ -3,7 +3,7 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RateLimitedError, apiClient } from "@/lib/apiClient";
+import { apiClient } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, getPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { router } from "@/router";
@@ -125,7 +125,7 @@ describe("signUpNotice", () => {
   });
 
   it("names the rate limit and when to try again on a 429", () => {
-    const error = new RateLimitedError("POST", "/signup", "rate_limited", 120);
+    const error = new ApiError("POST", "/signup", 429, "rate_limited", new Headers({ "Retry-After": "120" }));
     expect(signUpNotice(error)).toEqual({
       text: expect.stringMatching(/rate limit.*2 minutes/),
       isError: true,

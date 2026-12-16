@@ -141,6 +141,78 @@ test("a form's papers open on hover or focus and stay open once clicked", async 
   await expect(page.getByTestId("reported-forms")).toBeVisible();
 });
 
+test("a concern flag is kept in this browser for that printed form alone", async ({ page }) => {
+  await stubRun(page);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    // The session's refresh is the one write the page makes.
+    if (request.method() !== "GET" && request.url().includes(api) && !request.url().endsWith("/refresh"))
+      writes.push(request.url());
+  });
+  const open = async () => {
+    await page.goto("/topics/t1/topic-review/schema");
+    await page.locator('button[data-group="batch"]').click();
+    await page.locator('button[data-label="batch.material:clay"]').click();
+  };
+  const flag = (printed: string) => page.locator(`button[data-flag="${printed}"]`);
+  const editor = page.getByLabel("Concern about this standardized mapping");
+
+  await open();
+  // A form with no printed label has nothing to flag.
+  await expect(page.locator('li[data-form=""] button[data-flag]')).toHaveCount(0);
+  await expect(flag("clay")).toHaveAccessibleName("Flag concern about clay");
+
+  // Escape closes the editor and leaves the label selected.
+  await flag("clay").click();
+  await expect(editor).toBeVisible();
+  await editor.press("Escape");
+  await expect(editor).toBeHidden();
+  await expect(flag("clay")).toBeFocused();
+  await expect(page.getByTestId("reported-forms")).toBeVisible();
+
+  await flag("clay").click();
+  await expect(page.getByTestId("concern-local-note")).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  // A blank note saves nothing.
+  await editor.fill("  ");
+  await page.getByRole("button", { name: "Save concern" }).click();
+  await expect(editor).toBeVisible();
+  await editor.fill("A pigment, not a material.");
+  await page.getByRole("button", { name: "Save concern" }).click();
+  await expect(editor).toBeHidden();
+  await expect(flag("clay")).toBeFocused();
+  await expect(flag("clay")).toHaveAccessibleName("Edit concern for clay");
+  await expect(flag("Clay")).toHaveAccessibleName("Flag concern about Clay");
+
+  // It outlasts a reload, and only this run's, label's and form's flag shows it.
+  await open();
+  await expect(flag("clay")).toHaveAccessibleName("Edit concern for clay");
+  await expect(flag("Clay")).toHaveAccessibleName("Flag concern about Clay");
+  await page.locator('button[data-label="batch.material:glass"]').click();
+  await expect(page.locator("button[data-flag]")).toHaveCount(0);
+  await page.locator('button[data-label="batch.material:clay"]').click();
+
+  await flag("clay").click();
+  await expect(editor).toHaveValue("A pigment, not a material.");
+  await page.getByRole("button", { name: "Remove flag" }).click();
+  await expect(flag("clay")).toBeFocused();
+  await expect(flag("clay")).toHaveAccessibleName("Flag concern about clay");
+
+  // Saving a blank note over a saved one removes it too.
+  await flag("clay").click();
+  await editor.fill("Again.");
+  await page.getByRole("button", { name: "Save concern" }).click();
+  await flag("clay").click();
+  await editor.fill(" ");
+  await page.getByRole("button", { name: "Save concern" }).click();
+  await expect(flag("clay")).toHaveAccessibleName("Flag concern about clay");
+  await expect(flag("clay")).toBeFocused();
+  await open();
+  await expect(flag("clay")).toHaveAccessibleName("Flag concern about clay");
+
+  expect(writes).toEqual([]);
+});
+
 test.describe("a failed vocabulary read", () => {
   test.use({ tolerated: [`${api}/topic/t1/run/r1/vocabulary`] });
 
