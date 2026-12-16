@@ -21,6 +21,7 @@ function renderDiagram(runId: string | null, diagramGroups = groups, initialGrou
         model={{ fields: [{ name: "material" }] } as unknown as SchemaExplorerModel}
         paperTitles={new Map()}
         runId={runId}
+        topicId="topic-fixture"
       />
     </QueryClientProvider>
   );
