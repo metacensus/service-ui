@@ -1,4 +1,4 @@
-import { AnalysisFilter_Operator, AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSpec } from "@metacensus/library-api";
+import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSpec } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
@@ -154,26 +154,32 @@ describe("the filter picker", () => {
 });
 
 describe("an arm's values", () => {
-  const shared = { field: "arm", operator: AnalysisFilter_Operator.In, acts: [] };
-  const render = (held: string[], values: string[]) =>
-    renderToStaticMarkup(<ValueList data={undefined} includeDerived={false} filter={{ ...shared, values }} held={held} onChange={() => {}} />);
+  const listed = (held: string[], values: string[]) => {
+    const exposure = latest.selection!.exposure!;
+    return renderToStaticMarkup(
+      <ValueList data={data} includeDerived={false} filter={{ ...exposure, values }} held={held} onChange={() => {}} />,
+    );
+  };
 
   it("leave out the values the other arm holds", () => {
-    expect(render(["b"], ["a"])).not.toContain(">b<");
-    expect(render([], ["a"])).toContain("a");
-  });
-
-  it("are held to the other arm only under counts, and only on a shared field", () => {
-    const exposure = { ...shared, values: ["a"] };
-    const comparator = { ...shared, values: ["b"] };
-    const counts = { events: "events", total: "total" };
-    expect(heldBy({ ...latest.selection!, exposure, comparator, counts }, "exposure", exposure)).toEqual(["b"]);
-    expect(heldBy({ ...latest.selection!, exposure, comparator, counts: undefined }, "exposure", exposure)).toEqual([]);
-    expect(heldBy({ ...latest.selection!, exposure, comparator: { ...comparator, field: "other" }, counts }, "exposure", exposure)).toEqual([]);
+    const markup = listed(["other"], ["variant"]);
+    expect(markup).toContain("variant ·");
+    expect(markup).not.toContain("other ·");
+    expect(listed([], ["variant"])).toContain("other ·");
   });
 
   it("keep one the arm already holds, so it can be unticked", () => {
-    expect(render(["a"], ["a", "c"])).toContain("a");
+    expect(listed(["variant"], ["variant", "other"])).toContain("variant ·");
+  });
+
+  it("are held to the other arm only under counts, and only on a shared field", () => {
+    const exposure = { ...latest.selection!.exposure!, values: ["variant"] };
+    const comparator = { ...exposure, values: ["other"] };
+    const counts = { events: "events", total: "total" };
+    const of = (patch: object) => ({ ...latest.selection!, exposure, comparator, ...patch });
+    expect(heldBy(of({ counts }), "exposure", exposure)).toEqual(["other"]);
+    expect(heldBy(of({ counts: undefined }), "exposure", exposure)).toEqual([]);
+    expect(heldBy(of({ counts, comparator: { ...comparator, field: "elsewhere" } }), "exposure", exposure)).toEqual([]);
   });
 });
 
