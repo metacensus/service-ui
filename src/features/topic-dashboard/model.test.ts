@@ -77,11 +77,11 @@ describe("actionItems", () => {
   });
 
   const progress = (judged: number, total: number) => ({ judged, total });
-  const review = (overall: ReturnType<typeof progress>, perPaper: [string, ReturnType<typeof progress>][]) =>
-    ({ overall, papers: perPaper.map(([paperId, p]) => ({ paperId, overall: p, byKind: {} })) }) as unknown as ExtractionSummary;
+  const review = (runWide: ReturnType<typeof progress>, perPaper: [string, ReturnType<typeof progress>][]) =>
+    ({ runWide, papers: perPaper.map(([paperId, p]) => ({ paperId, overall: p, byKind: {} })) }) as unknown as ExtractionSummary;
 
   it("lists each extracted paper with unjudged review items, and the run-wide set's, leading to review", () => {
-    const groups = actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], review(progress(3, 9), [
+    const groups = actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], review(progress(0, 3), [
       ["p1", progress(1, 4)],
       ["p2", progress(2, 2)],
     ]));
@@ -89,8 +89,8 @@ describe("actionItems", () => {
       {
         category: "Review data extractions",
         items: [
-          { kind: "Paper", id: "p1", label: "Paper p1: 3 of 4 items to judge", to: "/topics/t1/topic-review" },
-          { kind: "Run", id: "run-wide", label: "Across papers: 3 of 3 items to judge", to: "/topics/t1/topic-review" },
+          { kind: "Paper", id: "p1", label: "Paper p1: 3 of 4 items unjudged", to: "/topics/t1/topic-review" },
+          { kind: "Run", id: "run-wide", label: "Items spanning papers: 3 of 3 items unjudged", to: "/topics/t1/topic-review" },
         ],
       },
     ]);
@@ -98,7 +98,7 @@ describe("actionItems", () => {
 
   it("lists no review item with no run, or with every selected item judged", () => {
     expect(actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], null)).toEqual([]);
-    expect(actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], review(progress(5, 5), [["p1", progress(3, 3)]]))).toEqual([]);
+    expect(actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], review(progress(2, 2), [["p1", progress(3, 3)]]))).toEqual([]);
   });
 });
 
@@ -182,6 +182,7 @@ describe("extractionSummary", () => {
   it("counts selected items judged, overall, per paper and per kind, the run-wide set included", () => {
     const summary = extractionSummary(run, results, sets, [judgment("a"), judgment("w", "u2"), judgment("d")]);
     expect(summary.overall).toEqual({ judged: 2, total: 4 });
+    expect(summary.runWide).toEqual({ judged: 1, total: 1 });
     expect(summary.kinds).toEqual(["alpha", "beta", "wide"]);
     expect(summary.byKind).toEqual({
       alpha: { judged: 1, total: 2 },

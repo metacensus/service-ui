@@ -101,7 +101,7 @@ export function actionItems(
   return groups.filter((group) => group.items.length > 0);
 }
 
-const toJudge = ({ judged, total }: Progress) => `${total - judged} of ${total} items to judge`;
+const unjudged = ({ judged, total }: Progress) => `${total - judged} of ${total} items unjudged`;
 
 /**
  * The latest run's selected review items no member has judged: one item per extracted paper with any, and one for the
@@ -115,15 +115,11 @@ function reviewItems(topicId: string, papers: readonly PaperRow[], review: Extra
   const items: ActionItem[] = open.map(({ paperId, overall }) => ({
     kind: "Paper",
     id: paperId,
-    label: `${titles.get(paperId) ?? paperId}: ${toJudge(overall)}`,
+    label: `${titles.get(paperId) ?? paperId}: ${unjudged(overall)}`,
     to,
   }));
-  const ofPapers = review.papers.reduce(
-    (sum, { overall }) => ({ judged: sum.judged + overall.judged, total: sum.total + overall.total }),
-    none
-  );
-  const runWide = { judged: review.overall.judged - ofPapers.judged, total: review.overall.total - ofPapers.total };
-  if (runWide.judged < runWide.total) items.push({ kind: "Run", id: "run-wide", label: `Across papers: ${toJudge(runWide)}`, to });
+  const { runWide } = review;
+  if (runWide.judged < runWide.total) items.push({ kind: "Run", id: "run-wide", label: `Items spanning papers: ${unjudged(runWide)}`, to });
   return items;
 }
 
@@ -146,6 +142,8 @@ export type ExtractionSummary = {
   papers: PaperProgress[];
   /** Papers whose selected items are all judged; one with none selected has nothing to review. */
   papersJudged: number;
+  /** The run-wide set's selected items: those spanning papers, such as rules and vocabulary entries. */
+  runWide: Progress;
   /** Mandatory items no member has judged. */
   unjudgedMandatory: number;
 };
@@ -171,6 +169,7 @@ export function extractionSummary(
   const perPaper = new Map<string, { overall: Progress; byKind: Record<string, Progress> }>();
   const byKind: Record<string, Progress> = {};
   let overall = none;
+  let runWide = none;
   let unjudgedMandatory = 0;
 
   for (const set of reviewSets) {
@@ -180,7 +179,10 @@ export function extractionSummary(
       if (!item.selected) continue;
       overall = count(overall, judged);
       byKind[item.kind] = count(byKind[item.kind] ?? none, judged);
-      if (set.paperId === "") continue;
+      if (set.paperId === "") {
+        runWide = count(runWide, judged);
+        continue;
+      }
       const paper = perPaper.get(set.paperId) ?? { overall: none, byKind: {} };
       paper.overall = count(paper.overall, judged);
       paper.byKind[item.kind] = count(paper.byKind[item.kind] ?? none, judged);
@@ -201,6 +203,7 @@ export function extractionSummary(
     kinds: Object.keys(byKind).sort(),
     papers,
     papersJudged: papers.filter(({ overall }) => overall.judged === overall.total).length,
+    runWide,
     unjudgedMandatory,
   };
 }
