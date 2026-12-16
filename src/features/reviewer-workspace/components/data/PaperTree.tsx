@@ -143,14 +143,14 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const tree = useMemo(
     () =>
       rows.length > 0
-        ? orderByHighlight(buildPaperTree(labels, rows, undefined, treeOrder))
+        ? orderByHighlight(buildPaperTree(labels, rows, treeOrder))
         : null,
     [labels, rows, treeOrder]
   );
 
   const matchedIndexes = useMemo(
     () =>
-      matchedRowIndexes(labels, rowFilter ? rows.filter(rowFilter) : rows, { query, fieldFilter, statusFilter }, undefined, reviewStateOf),
+      matchedRowIndexes(labels, rowFilter ? rows.filter(rowFilter) : rows, { query, fieldFilter, statusFilter }, reviewStateOf),
     [fieldFilter, labels, query, reviewStateOf, rowFilter, rows, statusFilter]
   );
 

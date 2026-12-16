@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { demoReachable, exportJson, loadExportRows } from "../../data/loadExportRows.testutil";
 import { NO_LABELS } from "../../data/api";
-import type { Manifest, Row, SchemaPresentation } from "../../types";
+import type { Manifest, Row } from "../../types";
 import { hasTextHighlight } from "../highlight";
 import { buildPaperTree, isPopulated, type TreeNode } from "./groupedFindings";
 import { clickableResultFields } from "./highlightOrder";
@@ -266,11 +266,8 @@ const ORDERS = ["variant_first", "outcome_first"] as const;
 
 withExport("text highlight export-backed", () => {
   // Read in beforeAll, not here: describe bodies run even when skipped.
-  let presentation: SchemaPresentation | undefined;
   const cache = new Map<string, Row[]>();
   beforeAll(async () => {
-    presentation = (await exportJson<{ schema_presentation?: SchemaPresentation }>("demo_config.json"))
-      .schema_presentation;
     for (const { paper_id } of (await exportJson<Manifest>("manifest.json")).papers) {
       cache.set(paper_id, await loadExportRows(paper_id));
     }
@@ -449,7 +446,7 @@ withExport("text highlight export-backed", () => {
     };
     for (const paperId of PAPERS) {
       for (const order of ORDERS) {
-        visit(buildPaperTree(NO_LABELS, hideUnhighlightedValues(rowsOf(paperId)), presentation, order), `${paperId} ${order}`);
+        visit(buildPaperTree(NO_LABELS, hideUnhighlightedValues(rowsOf(paperId)), order), `${paperId} ${order}`);
       }
     }
   });

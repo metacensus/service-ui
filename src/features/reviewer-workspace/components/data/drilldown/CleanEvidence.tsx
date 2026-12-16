@@ -20,9 +20,9 @@ import {
   dataWorkspaceValueText,
   humanizeDataWorkspaceField,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
-import type { PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels, SchemaPresentation } from "@/features/reviewer-workspace/types";
+import type { PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels } from "@/features/reviewer-workspace/types";
 import { firstSourceFor, type Selection } from "./selection";
-import { displayText, fieldLabel, isPopulated, partnerField, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { prettyValue } from "@/features/reviewer-workspace/model/drilldown/displayLabel";
 
 /** Location quality, in words. */
@@ -167,7 +167,6 @@ export default function CleanEvidence({
   paper,
   selection,
   rowsByIndex,
-  presentation,
   labels,
   activeSource,
   onSourceSelect,
@@ -176,7 +175,6 @@ export default function CleanEvidence({
   paper: PaperMeta;
   selection: Selection;
   rowsByIndex: Map<number, Row>;
-  presentation?: SchemaPresentation;
   labels: RunLabels;
   activeSource: ProvSource | null;
   onSourceSelect: (source: ProvSource) => void;
@@ -195,28 +193,11 @@ export default function CleanEvidence({
     ? dataWorkspaceValueText(dataWorkspaceFieldValue(anchor, field), provenance ?? undefined)
     : "No value extracted";
 
-  // The other half of a printed/normalized pair, in one line.
-  const partner = partnerField(field, presentation);
-  let partnerLine: string | null = null;
-  if (partner && anchor) {
-    const populated = scopeRows.filter((row) => isPopulated(row, partner.field));
-    const forms = [...new Set(populated.map((row) => displayText(row, partner.field)))];
-    const other =
-      forms.length === 0 ? null : forms.length === 1 ? forms[0] : `${forms.length} different forms`;
-    if (other)
-      partnerLine =
-        partner.role === "as printed"
-          ? `Printed as “${other}”`
-          : forms.length === 1
-            ? `Normalized to ${prettyValue(labels, other, partner.field, populated[0].fields[partner.field])}`
-            : `Normalized to ${prettyValue(labels, other)}`;
-  }
-
   // Which finding this is, in the tree's own words.
   const findingContext =
     selection.kind === "row" && anchor
       ? ["entity_id", "outcome_id"]
-          .filter((name) => name !== field && name !== partner?.field && isPopulated(anchor, name))
+          .filter((name) => name !== field && isPopulated(anchor, name))
           .map((name) => prettyValue(labels, displayText(anchor, name), name, anchor.fields[name]))
           .join(" · ")
       : null;
@@ -253,7 +234,6 @@ export default function CleanEvidence({
             <div className="mt-1 break-words text-xl font-semibold tracking-tight text-foreground">
               {prettyValue(labels, value, field, anchor?.fields[field])}
             </div>
-            {partnerLine && <div className="mt-0.5 text-sm text-foreground">{partnerLine}</div>}
             {findingContext && <div className="mt-1 text-sm text-muted-foreground">{findingContext}</div>}
             {selection.kind === "shared" && (
               <div className="mt-1 text-sm text-muted-foreground">Same on {scopeRows.length} findings</div>

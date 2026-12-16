@@ -1,33 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Row, SchemaField, SchemaPresentation } from "../types";
+import type { Row, SchemaField } from "../types";
 import {
   buildDataWorkspaceFieldOptionGroups,
   dataWorkspaceFieldIsVisible,
   dataWorkspaceFieldValue,
   dataWorkspaceRowMatchesField,
 } from "./dataWorkspace";
-
-const presentation: SchemaPresentation = {
-  groups: [
-    {
-      id: "context",
-      label: "Context",
-      fields: ["variant", "outcome", "treatment", "empty_context"],
-    },
-    {
-      id: "results",
-      label: "Results",
-      fields: ["n_events", "effect_size"],
-    },
-  ],
-  field_roles: {
-    variant: ["subgroup", "reported_value"],
-    outcome: ["outcome", "reported_value"],
-    treatment: ["exposure", "reported_value"],
-    n_events: ["count"],
-    effect_size: ["effect_estimate"],
-  },
-};
 
 const row: Row = {
   row_index: 0,
@@ -61,7 +39,7 @@ function schemaField(
   };
 }
 
-describe("data workspace schema presentation", () => {
+describe("data workspace", () => {
   it("keeps explicit abstentions visible while ordinary nulls stay hidden", () => {
     const missingnessRow: Row = {
       row_index: 0,
@@ -86,21 +64,15 @@ describe("data workspace schema presentation", () => {
     expect(dataWorkspaceFieldValue(row, "variant")).toBe("DPYD*2A");
   });
 
-  it("groups field filters using identity flags and explicit semantic roles", () => {
-    const groups = buildDataWorkspaceFieldOptionGroups(
-      [
-        schemaField("variant", true),
-        schemaField("effect_size"),
-        schemaField("outcome"),
-        schemaField("unmapped"),
-      ],
-      presentation
-    );
+  it("groups field filters by identity flags", () => {
+    const groups = buildDataWorkspaceFieldOptionGroups([
+      schemaField("variant", true),
+      schemaField("effect_size"),
+      schemaField("outcome"),
+    ]);
     expect(groups.map((group) => [group.id, group.options.map((o) => o.value)])).toEqual([
       ["key", ["variant"]],
-      ["results", ["effect_size"]],
-      ["context", ["outcome"]],
-      ["other", ["unmapped"]],
+      ["other", ["effect_size", "outcome"]],
     ]);
   });
 });

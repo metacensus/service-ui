@@ -2,7 +2,7 @@
 
 import { Pill, Users } from "lucide-react";
 import { Chip, SearchInput, SegmentedControl, Tree, type TreeNodeState } from "@metacensus/library-ui";
-import type { PaperMeta, Row, RunLabels, SchemaPresentation } from "@/features/reviewer-workspace/types";
+import type { PaperMeta, Row, RunLabels } from "@/features/reviewer-workspace/types";
 import { selectionKey, type Selection } from "./selection";
 import { prettyValue } from "@/features/reviewer-workspace/model/drilldown/displayLabel";
 import { PLACEHOLDER_VALUES, type TreeOrder } from "@/features/reviewer-workspace/model/drilldown/fieldMap";

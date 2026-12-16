@@ -5,7 +5,6 @@ import { Check, ChevronRight, Info } from "lucide-react";
 import { Button, Chip, Combobox, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
 import { MembershipEditor, type MembershipEditorOutcome } from "@/features/reviewer-workspace/components/MembershipEditor";
 import type { WorkingSetControls } from "@/features/reviewer-workspace/hooks/useWorkingSet";
-import { orderFeatured } from "@/features/reviewer-workspace/model/drilldown/demoLabels";
 import {
   batchSaveMessage,
   canSelectAll,
@@ -22,7 +21,6 @@ import {
   type TableView,
 } from "@/features/reviewer-workspace/model/workingSetControls";
 import { QUIET_LEGEND } from "./drilldown/parts";
-import type { RunLabels } from "@/features/reviewer-workspace/types";
 import {
   PAPER,
   categoriesFor,
@@ -147,32 +145,26 @@ function TermToggle({
 export default function SchemaSelect({
   index,
   countsNote,
-  labels,
   catalog,
   state,
   setState,
   terms,
   colorOf,
   renderPaper,
-  customOrder,
   workingSet,
 }: {
   index: SchemaIndex;
   /** Set while some paper's categories are not counted: which papers the chips cover. */
   countsNote?: string;
-  labels: RunLabels;
   catalog: Catalog;
   state: SelectState;
   setState: (update: (state: SelectState) => SelectState) => void;
   terms: Term[];
   colorOf: (term: Term) => TermColor;
   renderPaper: (paperId: string) => ReactNode;
-  /** Featured paper ids: listed first, badged, and the custom sort; unlisted papers follow A–Z. */
-  customOrder: string[];
   workingSet: WorkingSetControls;
 }) {
-  const allPapers = useMemo(() => orderFeatured(index.papers, customOrder), [index.papers, customOrder]);
-  const badgeOf = (paperId: string) => (customOrder.includes(paperId) ? labels.featured_badge : undefined);
+  const allPapers = index.papers;
   // Ticks only select; the working set changes through the editor. A tick hidden by the filter is kept but ignored.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
   const [editorOpen, setEditorOpen] = useState(false);
@@ -215,19 +207,16 @@ export default function SchemaSelect({
       .filter((entry) =>
         terms.length === 0 ? true : state.combine === "all" ? entry.hits.length === terms.length : entry.hits.length > 0
       );
-    const rank = new Map(customOrder.map((id, position) => [id, position]));
-    const customRank = (id: string) => rank.get(id) ?? customOrder.length;
     const name = (entry: (typeof scored)[number]) => paperName(entry.paper).toLowerCase();
     const sorters: Record<SortMode, (a: (typeof scored)[number], b: (typeof scored)[number]) => number> = {
       matches: (a, b) => b.hits.length - a.hits.length || b.findings - a.findings || name(a).localeCompare(name(b)),
-      custom: (a, b) =>
-        customRank(a.paper.paper_id) - customRank(b.paper.paper_id) || name(a).localeCompare(name(b)),
+      custom: (a, b) => name(a).localeCompare(name(b)),
       findings: (a, b) => b.findings - a.findings || b.paper.row_count - a.paper.row_count,
       az: (a, b) => name(a).localeCompare(name(b)),
     };
     const shown = viewFilter(scored, (entry) => entry.paper.paper_id, effectiveView, workingSet.active);
-    return shown.sort(sorters[state.sort]); // stable: demo order breaks ties
-  }, [customOrder, effectiveView, scoped, state.combine, state.sort, terms, workingSet.active]);
+    return shown.sort(sorters[state.sort]); // stable: index order breaks ties
+  }, [effectiveView, scoped, state.combine, state.sort, terms, workingSet.active]);
 
   const isOpen = new Set(state.expanded);
   const toggleOpen = (id: string) =>
@@ -350,7 +339,6 @@ export default function SchemaSelect({
               picked={state.selection.Paper ?? []}
               colorFor={(id) => colorOfKey(`Paper|${id}`)}
               onToggle={(id) => toggleIn(PAPER, id)}
-              badgeOf={badgeOf}
             />
           </div>
         )}
@@ -570,9 +558,6 @@ export default function SchemaSelect({
                     ))}
                   </span>
                 )}
-                {badgeOf(paper.paper_id) && (
-                  <Chip>{badgeOf(paper.paper_id)}</Chip>
-                )}
               </span>
               <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                 {terms.length > 0 ? (
@@ -628,13 +613,11 @@ function PaperPicker({
   picked,
   colorFor,
   onToggle,
-  badgeOf,
 }: {
   papers: PaperIndex[];
   picked: string[];
   colorFor: (paperId: string) => TermColor | undefined;
   onToggle: (paperId: string) => void;
-  badgeOf: (paperId: string) => string | undefined;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -648,9 +631,6 @@ function PaperPicker({
         renderItem={(paper) => (
           <span className="flex min-w-0 items-center gap-2">
             <span className="min-w-0 flex-1 truncate">{paperName(paper)}</span>
-            {badgeOf(paper.paper_id) && (
-              <span className="shrink-0 text-[11px] font-semibold text-mc-ink-accent">{badgeOf(paper.paper_id)}</span>
-            )}
           </span>
         )}
         value={null}

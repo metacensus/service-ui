@@ -1,20 +1,14 @@
 import { useMemo, useState } from "react";
-import type {
-  PaperMeta,
-  Row,
-  RunLabels,
-  SchemaPresentation,
-} from "@/features/reviewer-workspace/types";
+import type { PaperMeta, Row, RunLabels } from "@/features/reviewer-workspace/types";
 import { DETAIL_GROUPS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import {
   allFieldNames,
   fieldLabel,
+  cellText,
   isPopulated,
-  normalizedOf,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import { ColumnHeading } from "./parts";
-import NormalizedValue from "./NormalizedValue";
-import type { Selection } from "./selection";
+import { ColumnHeading, ValueButton } from "./parts";
+import { selectionKey, type Selection } from "./selection";
 
 type SelectHandler = (selection: Selection) => void;
 
@@ -25,7 +19,6 @@ export default function RowDetail({
   selectedKey,
   onSelect,
   groupVaryingCount,
-  presentation,
   labels,
   compact = false,
   hiddenFields,
@@ -36,7 +29,6 @@ export default function RowDetail({
   selectedKey: string;
   onSelect: SelectHandler;
   groupVaryingCount: number;
-  presentation?: SchemaPresentation;
   labels: RunLabels;
   /** Narrow container (phone, or evidence pane open): one column, narrower labels. */
   compact?: boolean;
@@ -62,19 +54,9 @@ export default function RowDetail({
     return groups;
   }, [row]);
 
-  // Normalized first: the printed half of a pair is not its own line; it is
-  // revealed from the normalized value (or shown, labelled, when the
-  // normalized value is missing).
-  const printedOf = (field: string) =>
-    presentation?.reported_value_fields?.[field] ?? null;
-  const shownAsOwnLine = (field: string) =>
-    !normalizedOf(field, presentation) && !hiddenFields?.includes(field);
-  const presentOne = (field: string) =>
+  const shownAsOwnLine = (field: string) => !hiddenFields?.includes(field);
+  const present = (field: string) =>
     isPopulated(row, field) || Boolean(row.provenance[field]?.extraction_certainty);
-  const present = (field: string) => {
-    const printed = printedOf(field);
-    return presentOne(field) || (printed ? presentOne(printed) : false);
-  };
   const emptyCount = detail
     .flatMap((group) => group.fields)
     .filter((field) => shownAsOwnLine(field) && !present(field)).length;
@@ -100,7 +82,14 @@ export default function RowDetail({
                 {group.label}
               </div>
               <div className="mt-1 flex flex-col gap-0.5">
-                {fields.map((field) => (
+                {fields.map((field) => {
+                  const selection: Selection = {
+                    kind: "row",
+                    paperId: paper.paper_id,
+                    rowIndex: row.row_index,
+                    field,
+                  };
+                  return (
                   <div key={field} className="flex min-w-0 items-baseline gap-2">
                     <span
                       className={`${compact ? "w-[7.5rem]" : "w-[10rem]"} shrink-0 truncate text-[11px] text-muted-foreground`}
@@ -108,20 +97,18 @@ export default function RowDetail({
                     >
                       {fieldLabel(labels, field)}
                     </span>
-                    <NormalizedValue
-                      paperId={paper.paper_id}
-                      rows={[row]}
+                    <ValueButton
+                      row={row}
                       field={field}
-                      presentation={presentation}
-                      labels={labels}
+                      text={cellText(row, field)}
                       query={query}
                       wrap
-                      selectedKey={selectedKey}
-                      onSelect={onSelect}
-                      scopeLabel={`Finding ${row.row_index + 1}`}
+                      selected={selectedKey === selectionKey(selection)}
+                      onSelect={() => onSelect(selection)}
                     />
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           );
