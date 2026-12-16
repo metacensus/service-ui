@@ -1,7 +1,10 @@
-import { useSelectedRun } from "@/features/extraction";
-import { apiClient } from "@/lib/apiClient";
-import { useQueries } from "@tanstack/react-query";
+import { judgmentsQuery, reviewSetsQuery, useSelectedRun } from "@/features/extraction";
+import { resultsQuery } from "@/features/workbench";
+import { useQueries, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { extractionSummary } from "../model";
+
+/** `resultsQuery`'s retry rule types its error `unknown`, where `useQueries` reads `Error`. */
+const asError = <T, K extends QueryKey>(options: UseQueryOptions<T, unknown, T, K>) => options as UseQueryOptions<T, Error, T, K>;
 
 /** The topic's latest run through the Client: its papers' outcomes, result summaries, review sets and judgments. */
 export const useExtraction = (topicId: string) => {
@@ -10,9 +13,9 @@ export const useExtraction = (topicId: string) => {
   const enabled = runId !== "";
   const [results, reviewSets, judgments] = useQueries({
     queries: [
-      { queryKey: ["dashboard-run-results", topicId, runId], queryFn: () => apiClient.listResults({ topicId, runId }), enabled },
-      { queryKey: ["dashboard-run-review-sets", topicId, runId], queryFn: () => apiClient.unsigned.listReviewSets({ topicId, runId }), enabled },
-      { queryKey: ["dashboard-run-judgments", topicId, runId], queryFn: () => apiClient.unsigned.listJudgments({ topicId, runId }), enabled },
+      { ...asError(resultsQuery(topicId, runId)), enabled },
+      { ...reviewSetsQuery(topicId, runId), enabled },
+      { ...judgmentsQuery(topicId, runId), enabled },
     ],
   });
   const reads = [results, reviewSets, judgments];
