@@ -95,14 +95,28 @@ export interface RunLabels {
   measure_labels: Record<string, string>;
   /** comparison_group_type → the genetic model shown on a result ("per allele"). */
   frame_tags: Record<string, string>;
-  /** A variant offered when one of the haplotypes it tags is picked; its term matches under each of `values`. */
-  tag_variant?: { name: string; offered_for: string[]; category: string; item: string; values: string[] };
-  /** Variant category whose items found in a single paper are hidden. */
-  single_paper_hidden_category?: string;
   /** Papers listed first, in this order, when the export's demo_config.json names none. */
   featured_papers?: string[];
   featured_badge?: string;
 }
+
+/** One entry of a vocabulary the run serves, with the fields of the entity that hold the vocabulary, by the names a row gives them. */
+export type SchemaGroupLabel = { vocabulary: string; id: string; label: string; fields: string[] };
+
+/** One entity of the run's latest frame, placed under its parent. */
+export type SchemaGroup = {
+  /** The entity's name. */
+  name: string;
+  title: string;
+  /** 0 for a root: an entity whose parent is not in the frame. */
+  depth: number;
+  /** Its fields, by their names in the schema summary. */
+  fields: string[];
+  /** The vocabularies its fields name. */
+  vocabularies: string[];
+  /** The entries of those the run serves. */
+  labels: SchemaGroupLabel[];
+};
 
 export interface IdentityDimension {
   field: string;

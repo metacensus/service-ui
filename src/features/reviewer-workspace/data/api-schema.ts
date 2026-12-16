@@ -16,19 +16,17 @@ import {
 } from "@metacensus/library-api";
 
 import { apiClient } from "@/lib/apiClient";
-import {
-  resultQuery,
-  resultsQuery,
-  retryUnlessRefused,
-  runsQuery,
-} from "@/features/workbench";
+import { runsQuery } from "@/features/extraction";
+import { resultQuery, resultsQuery, retryUnlessRefused } from "@/features/workbench";
+import { humanizeSchemaFieldName } from "@/features/reviewer-workspace/model/schemaView";
 import type {
   NumericStats,
   SchemaField,
+  SchemaGroup,
   SchemaSummary,
   TopValue,
 } from "@/features/reviewer-workspace/types";
-import type { SchemaDiagramGroup } from "@/features/reviewer-workspace/model/schemaDiagram";
+import { labelKey } from "@/features/reviewer-workspace/model/schemaDiagram";
 
 /** How many of a field's most frequent values the summary keeps. */
 export const TOP_N = 10;
@@ -36,24 +34,63 @@ export const TOP_N = 10;
 /** How many results are read at once: each is large and slow to serve. */
 export const RESULT_READS = 6;
 
-const vocabulariesQuery = (topicId: string, runId: string) =>
+/** A run's vocabularies are stored once, so every reader of them shares one read per visit. */
+export const vocabulariesQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["run-vocabularies", topicId, runId],
     queryFn: () => apiClient.unsigned.listVocabularies({ topicId, runId }),
     retry: retryUnlessRefused,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
   });
+
+/** One printed spelling of a label, with the cells that carry it and the papers they are in. */
+export type ReportedForm = {
+  /** The label as the paper printed it; empty where the result records none. */
+  printed: string;
+  cells: number;
+  paperIds: string[];
+};
 
 export type ApiSchemaSummary = {
   /** Set once the run is read: its fields at once, their counts over the results read so far. */
   summary: SchemaSummary | undefined;
-  /** Set with `summary`: the diagram's groups, one per entity of the latest frame. */
-  groups: SchemaDiagramGroup[] | undefined;
+  /** Set with `summary`: the run's groups. */
+  groups: SchemaGroup[] | undefined;
+  /** Each label's reported forms over the results read so far, by `labelKey`. */
+  forms: Map<string, ReportedForm[]> | undefined;
+  /** Whether the run's vocabularies could not be read, so no label is listed. */
+  vocabulariesFailed: boolean;
   read: number;
   failed: number;
   total: number | undefined;
   isLoading: boolean;
   isError: boolean;
 };
+
+const NONE: Vocabulary[] = [];
+
+/**
+ * The run's groups, read from its list and vocabularies, which every reader of
+ * the run shares. A failed vocabulary read leaves the groups, with no label,
+ * and sets `vocabulariesFailed`.
+ */
+export function useSchemaGroups(topicId: string, runId: string | null) {
+  const enabled = runId !== null;
+  const runs = useQuery({ ...runsQuery(topicId), enabled });
+  const vocabularies = useQuery({ ...vocabulariesQuery(topicId, runId ?? ""), enabled });
+  const run = runs.data?.find((r) => r.id === runId);
+  const served = vocabularies.data ?? (vocabularies.isError ? NONE : undefined);
+  const groups = useMemo(() => run && served && schemaGroupsOf(run, served), [run, served]);
+  return {
+    run,
+    vocabularies: served,
+    groups,
+    vocabulariesFailed: vocabularies.isError,
+    isLoading: runs.isLoading || vocabularies.isLoading,
+    isError: runs.isError || (runs.isSuccess && run === undefined),
+  };
+}
 
 /**
  * The run's schema summary, read from the API: the latest frame's fields as
@@ -62,12 +99,9 @@ export type ApiSchemaSummary = {
  */
 export function useApiSchemaSummary(topicId: string, runId: string | null): ApiSchemaSummary {
   const queryClient = useQueryClient();
-  const enabled = runId !== null;
   const id = runId ?? "";
-  const runs = useQuery({ ...runsQuery(topicId), enabled });
-  const vocabularies = useQuery({ ...vocabulariesQuery(topicId, id), enabled });
-  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled });
-  const run = runs.data?.find((r) => r.id === runId);
+  const { run, vocabularies, groups, vocabulariesFailed, ...read } = useSchemaGroups(topicId, runId);
+  const summaries = useQuery({ ...resultsQuery(topicId, id), enabled: runId !== null });
 
   const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
   const open = openReads(
@@ -82,22 +116,20 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   });
 
   const summary = useMemo(
-    () => run && vocabularies.data && schemaSummaryOf(run, loaded, vocabularies.data),
-    [run, loaded, vocabularies.data]
+    () => run && vocabularies && schemaSummaryOf(run, loaded, vocabularies, vocabulariesFailed),
+    [run, loaded, vocabularies, vocabulariesFailed]
   );
-  const groups = useMemo(
-    () => run && vocabularies.data && diagramGroupsOf(run, vocabularies.data),
-    [run, vocabularies.data]
-  );
+  const forms = useMemo(() => vocabularies && reportedFormsOf(loaded, vocabularies), [loaded, vocabularies]);
   return {
     summary,
     groups,
+    forms,
+    vocabulariesFailed,
     read: loaded.length,
     failed,
     total: summaries.data?.length,
-    isLoading: runs.isLoading || vocabularies.isLoading,
-    isError:
-      runs.isError || vocabularies.isError || summaries.isError || (runs.isSuccess && run === undefined),
+    isLoading: read.isLoading,
+    isError: read.isError || summaries.isError,
   };
 }
 
@@ -134,29 +166,103 @@ function fieldNames(entities: RunFrame["entities"]): Map<string, string> {
 }
 
 /**
- * The diagram's groups: each entity of the run's latest frame, in the frame's
- * order, with its fields by their summary names and the entries of each
- * vocabulary they hold, once per vocabulary.
+ * The run's groups: each entity of the latest frame, titled, after its parent
+ * and at its depth, siblings in the frame's order, an entity in a parent cycle
+ * a root, with its fields by their summary names and the entries of each
+ * vocabulary they hold, once per vocabulary, each with the fields of the
+ * entity that hold it.
  */
-export function diagramGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaDiagramGroup[] {
+export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGroup[] {
   const entities = run.frames.at(-1)?.entities ?? [];
   const names = fieldNames(entities);
+  const present = new Set(entities.map((entity) => entity.name));
   const served = new Map(vocabularies.map((vocabulary) => [vocabulary.name, vocabulary]));
-  return entities.map((entity) => {
+  const visited = new Set<string>();
+  const groupOf = (entity: RunFrame["entities"][number], depth: number): SchemaGroup[] => {
+    visited.add(entity.name);
     const held = [...new Set(entity.fields.map((field) => field.vocabulary).filter(Boolean))];
-    return {
-      name: entity.name,
-      fields: entity.fields.map((field) => names.get(cellKey(entity.name, field.name))!),
-      vocabularies: held,
-      labels: held.flatMap((name) =>
-        (served.get(name)?.entries ?? []).map((entry) => ({
-          vocabulary: name,
-          id: entry.id,
-          label: entry.label,
-        }))
-      ),
-    };
-  });
+    return [
+      {
+        name: entity.name,
+        title: humanizeSchemaFieldName(entity.name),
+        depth,
+        fields: entity.fields.map((field) => names.get(cellKey(entity.name, field.name))!),
+        vocabularies: held,
+        labels: held.flatMap((name) =>
+          (served.get(name)?.entries ?? []).map((entry) => ({
+            vocabulary: name,
+            id: entry.id,
+            label: entry.label,
+            fields: entity.fields.filter((field) => field.vocabulary === name).map((field) => field.name),
+          }))
+        ),
+      },
+      ...entities
+        .filter((child) => child.parent === entity.name && !visited.has(child.name))
+        .flatMap((child) => groupOf(child, depth + 1)),
+    ];
+  };
+  const roots = entities.filter((entity) => !present.has(entity.parent));
+  // An entity in a parent cycle is reached from no root, so it becomes one.
+  return [...roots, ...entities].flatMap((entity) => (visited.has(entity.name) ? [] : groupOf(entity, 0)));
+}
+
+/**
+ * Each label's reported forms, by `labelKey`: the distinct `printed` spellings
+ * of the Term values that name it, most cells first, then by spelling, and a
+ * value with no printed label last, as one form with an empty `printed`.
+ * A retired id folds onto the entry its `replacedBy` chain ends at; one with
+ * no replacement keeps its own key, which names no entry, so it is listed under
+ * no label. A pending request, which has no id, and a missing value name no
+ * label.
+ */
+export function reportedFormsOf(
+  results: Result[],
+  vocabularies: Vocabulary[]
+): Map<string, ReportedForm[]> {
+  const replaced = new Map(
+    vocabularies.flatMap((vocabulary) =>
+      vocabulary.retired
+        .filter((retired) => retired.replacedBy)
+        .map((retired) => [labelKey(vocabulary.name, retired.oldId), retired.replacedBy] as const)
+    )
+  );
+  const current = (vocabulary: string, id: string) => {
+    const seen = new Set([id]);
+    for (let next = replaced.get(labelKey(vocabulary, id)); next && !seen.has(next); next = replaced.get(labelKey(vocabulary, id))) {
+      seen.add(next);
+      id = next;
+    }
+    return id;
+  };
+  const tallies = new Map<string, Map<string, { cells: number; papers: Set<string> }>>();
+  for (const result of results)
+    for (const row of result.rows)
+      for (const cell of row.cells)
+        for (const value of cell.values) {
+          const term = value.kind === Value_Kind.Term ? value.term : undefined;
+          if (!term?.id) continue;
+          const key = labelKey(term.vocabulary, current(term.vocabulary, term.id));
+          const forms = tallies.get(key) ?? new Map();
+          const form = forms.get(term.printed) ?? { cells: 0, papers: new Set<string>() };
+          form.cells += 1;
+          form.papers.add(result.paperId);
+          forms.set(term.printed, form);
+          tallies.set(key, forms);
+        }
+  return new Map(
+    [...tallies].map(([key, forms]) => [
+      key,
+      [...forms]
+        .map(([printed, { cells, papers }]) => ({ printed, cells, paperIds: [...papers].sort() }))
+        .sort(
+          (a, b) =>
+            Number(a.printed === "") - Number(b.printed === "") ||
+            b.cells - a.cells ||
+            a.printed.localeCompare(b.printed)
+        ),
+    ])
+  );
 }
 
 type Tally = {
@@ -170,7 +276,8 @@ type Tally = {
 export function schemaSummaryOf(
   run: Run,
   results: Result[],
-  vocabularies: Vocabulary[]
+  vocabularies: Vocabulary[],
+  vocabulariesFailed = false
 ): SchemaSummary {
   const frame = run.frames.at(-1);
   const entities = frame?.entities ?? [];
@@ -197,7 +304,7 @@ export function schemaSummaryOf(
         tally.filled += 1;
         tally.papers.add(result.paperId);
         for (const value of present) {
-          const shown = display(value, labels);
+          const shown = display(value, labels, vocabulariesFailed);
           tally.counts.set(shown, (tally.counts.get(shown) ?? 0) + 1);
           const number = numberOf(value);
           if (number !== undefined) tally.numbers.push(number);
@@ -242,8 +349,8 @@ const termLabels = (vocabularies: Vocabulary[]): Map<string, string> =>
     )
   );
 
-/** A value as a reviewer reads it: a term by its entry's label. */
-function display(value: Value, labels: Map<string, string>): string {
+/** A value as a reviewer reads it: a term by its entry's label, or by its id when the vocabularies could not be read. */
+function display(value: Value, labels: Map<string, string>, vocabulariesFailed: boolean): string {
   switch (value.kind) {
     case Value_Kind.Number:
       return value.number;
@@ -252,6 +359,7 @@ function display(value: Value, labels: Map<string, string>): string {
     case Value_Kind.Term: {
       const term = value.term;
       if (!term) return "";
+      if (vocabulariesFailed) return term.id || term.printed;
       return labels.get(cellKey(term.vocabulary, term.id)) || term.printed || term.id;
     }
     case Value_Kind.Quantity:

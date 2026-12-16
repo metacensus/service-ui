@@ -1,27 +1,14 @@
+import type { SchemaGroup, SchemaGroupLabel } from "../types";
 import {
   truncateSchemaValue,
   type SchemaExplorerModel,
   type SchemaFieldView,
 } from "./schemaView";
 
-/** One entry of a vocabulary the run serves. */
-type SchemaDiagramLabel = { vocabulary: string; id: string; label: string };
+/** A label node's key, and the key its reported forms are held under. */
+export const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
 
-/** One group of the diagram, read from the run. */
-export type SchemaDiagramGroup = {
-  name: string;
-  /** Its fields, by their names in the schema summary. */
-  fields: string[];
-  /** The vocabularies its fields name. */
-  vocabularies: string[];
-  /** The entries of those the run serves. */
-  labels: SchemaDiagramLabel[];
-};
-
-/** The group holding the summary's fields that no group of the run holds. */
-export const OTHER_FIELDS = "Other schema fields";
-
-type SchemaDiagramLabelNode = SchemaDiagramLabel & { kind: "label"; key: string };
+type SchemaDiagramLabelNode = SchemaGroupLabel & { kind: "label"; key: string };
 
 type SchemaDiagramFieldNode = {
   kind: "field";
@@ -33,55 +20,57 @@ export type SchemaDiagramNode =
   | SchemaDiagramLabelNode
   | SchemaDiagramFieldNode;
 
+/** The nodes of one vocabulary, under its own heading. */
+type SchemaDiagramPart = { title: string; nodes: SchemaDiagramNode[] };
+
 type SchemaDiagramSection = {
   title: string;
+  /** Every node of the section, across its parts. */
   nodes: SchemaDiagramNode[];
+  /** A section's nodes by the vocabulary they belong to; unset for one without. */
+  parts?: SchemaDiagramPart[];
 };
 
-/** The run's groups, then, if any field of the summary sits in none, `OTHER_FIELDS`. */
-export function withOtherFields(
-  groups: SchemaDiagramGroup[],
-  model: SchemaExplorerModel
-): SchemaDiagramGroup[] {
-  const grouped = new Set(groups.flatMap((group) => group.fields));
-  const other = model.fields
-    .map((field) => field.name)
-    .filter((name) => !grouped.has(name));
-  return other.length === 0
-    ? groups
-    : [...groups, { name: OTHER_FIELDS, fields: other, vocabularies: [], labels: [] }];
-}
+const entryCount = (count: number) =>
+  count === 0 ? "no entries" : `${count} ${count === 1 ? "entry" : "entries"}`;
 
 /**
- * A group's sections, each with at least one node. `labelsAvailable` is false
- * when its fields name vocabularies the run serves no entry of.
+ * A group's sections: Schema fields when it has any, and, when its fields name
+ * a vocabulary, Standardized labels with a part for each one, even a part with
+ * no entries; when the vocabularies could not be read, each part says so in
+ * place of its entry count.
  */
 export function buildDiagramSections(
   model: SchemaExplorerModel,
-  group: SchemaDiagramGroup
-): { sections: SchemaDiagramSection[]; labelsAvailable: boolean } {
+  group: SchemaGroup,
+  vocabulariesFailed = false
+): SchemaDiagramSection[] {
   const present = new Map(model.fields.map((field) => [field.name, field]));
+  const labelNodes = group.labels.map((label) => ({
+    ...label,
+    kind: "label" as const,
+    key: labelKey(label.vocabulary, label.id),
+  }));
   const sections: SchemaDiagramSection[] = [
     {
       title: "Standardized labels",
-      nodes: group.labels.map((label) => ({
-        ...label,
-        kind: "label" as const,
-        key: `${label.vocabulary}:${label.id}`,
-      })),
+      nodes: labelNodes,
+      parts: group.vocabularies.map((name) => {
+        const nodes = labelNodes.filter((node) => node.vocabulary === name);
+        const detail = vocabulariesFailed ? "labels could not be read" : entryCount(nodes.length);
+        return { title: `${name} · ${detail}`, nodes };
+      }),
     },
     {
       title: "Schema fields",
-      nodes: group.fields.flatMap((name) => {
-        const view = present.get(name);
-        return view ? [{ kind: "field" as const, key: `field:${name}`, view }] : [];
-      }),
+      nodes: group.fields.map((name) => ({
+        kind: "field" as const,
+        key: `field:${name}`,
+        view: present.get(name)!,
+      })),
     },
   ];
-  return {
-    sections: sections.filter((section) => section.nodes.length > 0),
-    labelsAvailable: group.vocabularies.length === 0 || group.labels.length > 0,
-  };
+  return sections.filter((section) => section.nodes.length > 0 || section.parts?.length);
 }
 
 function formatCount(value: number): string {

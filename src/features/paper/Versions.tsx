@@ -103,6 +103,7 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
                           ) : (
                             <Button
                               variant="text"
+                              className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
                               aria-pressed={opened?.id === file.id}
                               onClick={() => setOpened(file)}
                             >

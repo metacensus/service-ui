@@ -105,9 +105,9 @@ export function Papers({ topicId }: { topicId: string }) {
   const addButton = <Button onClick={() => setAdding(true)}>Add paper</Button>;
 
   return (
-    <div className="mt-6 grid gap-4">
+    <div className="mt-6 grid grid-cols-1 gap-4">
       {member && (
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={() => setImporting(true)}>
             Import from PubMed
           </Button>

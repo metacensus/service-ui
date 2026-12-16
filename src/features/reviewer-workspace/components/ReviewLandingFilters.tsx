@@ -21,6 +21,8 @@ type ReviewLandingFiltersProps = {
   /** Null when no API serves the working set: the toggle is not offered. */
   useWorkingSet: boolean | null;
   onUseWorkingSet: (use: boolean) => void;
+  showCandidates: boolean;
+  onShowCandidates: (show: boolean) => void;
 };
 
 const STATUS_OPTIONS: ReviewLandingOption<ReviewLandingStatusFilter>[] = [
@@ -37,6 +39,8 @@ const ReviewLandingFilters = ({
   onChange,
   useWorkingSet,
   onUseWorkingSet,
+  showCandidates,
+  onShowCandidates,
 }: ReviewLandingFiltersProps) => {
   const update = (patch: Partial<ReviewTaskFilters>) =>
     onChange({ ...filters, ...patch });
@@ -79,6 +83,15 @@ const ReviewLandingFilters = ({
             Use working set
           </label>
         )}
+        <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
+          <input
+            type="checkbox"
+            className="h-4 w-4"
+            checked={showCandidates}
+            onChange={(event) => onShowCandidates(event.target.checked)}
+          />
+          Show unselected candidates
+        </label>
         <span>
           Showing {visibleCount.toLocaleString("en-US")}/
           {totalCount.toLocaleString("en-US")}

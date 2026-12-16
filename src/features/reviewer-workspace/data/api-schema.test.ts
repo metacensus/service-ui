@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/apiClient", () => ({ apiClient: {}, is4xx: () => false }));
 
-import { diagramGroupsOf, openReads, RESULT_READS, schemaSummaryOf, TOP_N } from "./api-schema";
+import { openReads, reportedFormsOf, RESULT_READS, schemaGroupsOf, schemaSummaryOf, TOP_N } from "./api-schema";
 
 const field = (name: string, over: Partial<RunFrame_Field> = {}): RunFrame_Field => ({
   name,
@@ -163,6 +163,19 @@ describe("schemaSummaryOf", () => {
     expect(size.numeric).toEqual({ min: 4, max: 10, count_non_null: 2 });
   });
 
+  it("counts a term by its id when the vocabularies could not be read, as printed when pending", () => {
+    const rows = [
+      { entity: "arm", key: "a1", parentKey: "", cells: [cell("colour", term("c1", "red"), term("c1", "Red"), term("", "Blue"))] },
+    ];
+    expect(byName(schemaSummaryOf(run, [result("p1", rows)], [], true)).colour).toMatchObject({
+      distinct_values: 2,
+      top_values: [
+        { value: "c1", count: 2 },
+        { value: "Blue", count: 1 },
+      ],
+    });
+  });
+
   it("shows a term by its entry's label, or as printed when pending", () => {
     expect(byName(schemaSummaryOf(run, results, vocabularies)).colour.top_values).toEqual([
       { value: "Red", count: 2 },
@@ -191,26 +204,166 @@ describe("schemaSummaryOf", () => {
   });
 });
 
-describe("diagramGroupsOf", () => {
-  it("makes a group of each entity of the latest frame, its fields by summary name, and its vocabularies' entries", () => {
-    expect(diagramGroupsOf(run, vocabularies)).toEqual([
+describe("schemaGroupsOf", () => {
+  it("makes a group of each entity of the latest frame, titled, its fields by summary name, and its vocabularies' entries with the fields holding them", () => {
+    expect(schemaGroupsOf(run, vocabularies)).toEqual([
       {
         name: "arm",
+        title: "Arm",
+        depth: 0,
         fields: ["arm.label", "colour", "size"],
         vocabularies: ["arm.colour"],
-        labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red" }],
+        labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red", fields: ["colour"] }],
       },
-      { name: "dose", fields: ["dose.label", "amount"], vocabularies: [], labels: [] },
+      { name: "dose", title: "Dose", depth: 1, fields: ["dose.label", "amount"], vocabularies: [], labels: [] },
     ]);
   });
 
   it("names a vocabulary the run does not serve, with no entries", () => {
-    const [arm] = diagramGroupsOf(run, []);
+    const [arm] = schemaGroupsOf(run, []);
     expect(arm).toMatchObject({ vocabularies: ["arm.colour"], labels: [] });
   });
 
   it("has no groups for a run without frames", () => {
-    expect(diagramGroupsOf({ ...run, frames: [] }, vocabularies)).toEqual([]);
+    expect(schemaGroupsOf({ ...run, frames: [] }, vocabularies)).toEqual([]);
+  });
+
+  type Entity = Run["frames"][number]["entities"][number];
+  const entity = (name: string, parent: string): Entity => ({ name, parent, key: [], fields: [] });
+  const framed = (...entities: Entity[]): Run => ({
+    ...run,
+    frames: [{ version: "s", sha256: "", entities }],
+  });
+
+  it("follows each parent with its descendants, siblings in the frame's order", () => {
+    const groups = schemaGroupsOf(
+      framed(entity("study_arm", ""), entity("outcome", "dose"), entity("dose", "study_arm"), entity("site", ""), entity("visit", "study_arm")),
+      []
+    );
+    expect(groups.map((g) => [g.name, g.title, g.depth])).toEqual([
+      ["study_arm", "Study Arm", 0],
+      ["dose", "Dose", 1],
+      ["outcome", "Outcome", 2],
+      ["visit", "Visit", 1],
+      ["site", "Site", 0],
+    ]);
+  });
+
+  it("makes a root of an entity whose parent is not in the frame", () => {
+    const groups = schemaGroupsOf(framed(entity("dose", "gone"), entity("note", "dose")), []);
+    expect(groups.map((g) => [g.name, g.depth])).toEqual([
+      ["dose", 0],
+      ["note", 1],
+    ]);
+  });
+
+  it("makes a root of each entity in a parent cycle, once, in the frame's order", () => {
+    const groups = schemaGroupsOf(
+      framed(entity("self", "self"), entity("a", "b"), entity("b", "a"), entity("tail", "b"), entity("top", "")),
+      []
+    );
+    expect(groups.map((g) => [g.name, g.depth])).toEqual([
+      ["top", 0],
+      ["self", 0],
+      ["a", 0],
+      ["b", 1],
+      ["tail", 2],
+    ]);
+  });
+
+  it("lists the fields of an entity that hold a vocabulary, by the names a row gives them", () => {
+    const held = framed({
+      name: "arm",
+      parent: "",
+      key: [],
+      fields: [field("colour", { vocabulary: "arm.colour" }), field("tint", { vocabulary: "arm.colour" }), field("size")],
+    });
+    expect(schemaGroupsOf(held, vocabularies)[0].labels).toEqual([
+      { vocabulary: "arm.colour", id: "c1", label: "Red", fields: ["colour", "tint"] },
+    ]);
+  });
+});
+
+describe("reportedFormsOf", () => {
+  const colours: Vocabulary[] = [
+    {
+      ...vocabularies[0],
+      retired: [
+        { oldId: "c0", reason: "duplicate", version: "v001", replacedBy: "c1", consider: [], targetField: "", migrationRule: "" },
+        { oldId: "c9", reason: "erroneous", version: "v001", replacedBy: "", consider: [], targetField: "", migrationRule: "" },
+      ],
+    },
+  ];
+  const armOf = (paperId: string, ...values: Value[]) =>
+    result(paperId, [{ entity: "arm", key: `a-${paperId}`, parentKey: "", cells: [cell("colour", ...values)] }]);
+  const formsOf = (...rs: Result[]) => reportedFormsOf(rs, colours).get("arm.colour:c1");
+
+  it("groups a label's Term values by printed form, most cells first, then by spelling", () => {
+    expect(
+      formsOf(
+        armOf("p2", term("c1", "crimson"), term("c1", "red")),
+        armOf("p1", term("c1", "red"), term("c1", "Crimson")),
+        armOf("p3", term("c1", "red"))
+      )
+    ).toEqual([
+      { printed: "red", cells: 3, paperIds: ["p1", "p2", "p3"] },
+      { printed: "crimson", cells: 1, paperIds: ["p2"] },
+      { printed: "Crimson", cells: 1, paperIds: ["p1"] },
+    ]);
+  });
+
+  it("counts a list field's values one by one", () => {
+    expect(formsOf(armOf("p1", term("c1", "red"), term("c1", "red")))).toEqual([
+      { printed: "red", cells: 2, paperIds: ["p1"] },
+    ]);
+  });
+
+  it("puts values with no printed label on one form with an empty printed, last", () => {
+    expect(formsOf(armOf("p1", term("c1"), term("c1", "red")), armOf("p2", term("c1"), term("c1")))).toEqual([
+      { printed: "red", cells: 1, paperIds: ["p1"] },
+      { printed: "", cells: 3, paperIds: ["p1", "p2"] },
+    ]);
+  });
+
+  it("folds a retired id onto its replacement, and keeps one with none under its own id", () => {
+    const forms = reportedFormsOf([armOf("p1", term("c0", "scarlet"), term("c1", "red"), term("c9", "rose"))], colours);
+    expect(forms.get("arm.colour:c1")).toEqual([
+      { printed: "red", cells: 1, paperIds: ["p1"] },
+      { printed: "scarlet", cells: 1, paperIds: ["p1"] },
+    ]);
+    expect(forms.get("arm.colour:c9")).toEqual([{ printed: "rose", cells: 1, paperIds: ["p1"] }]);
+    expect(forms.has("arm.colour:c0")).toBe(false);
+  });
+
+  it("follows a replacedBy chain to its end, and stops at a cycle", () => {
+    const retired = (oldId: string, replacedBy: string) => ({
+      oldId,
+      reason: "duplicate",
+      version: "v001",
+      replacedBy,
+      consider: [],
+      targetField: "",
+      migrationRule: "",
+    });
+    const chained = [{ ...colours[0], retired: [retired("c0", "cx"), retired("cx", "c1"), retired("d0", "d1"), retired("d1", "d0")] }];
+    const forms = reportedFormsOf([armOf("p1", term("c0", "scarlet"), term("cx", "rose"), term("d0", "a"))], chained);
+    expect(forms.get("arm.colour:c1")).toEqual([
+      { printed: "rose", cells: 1, paperIds: ["p1"] },
+      { printed: "scarlet", cells: 1, paperIds: ["p1"] },
+    ]);
+    expect(forms.get("arm.colour:d1")).toEqual([{ printed: "a", cells: 1, paperIds: ["p1"] }]);
+  });
+
+  it("leaves out missing values, other kinds and a pending request, which has no id", () => {
+    const forms = reportedFormsOf([armOf("p1", missing, text("red"), term("", "Blue"))], colours);
+    expect(forms.size).toBe(0);
+  });
+
+  it("is empty before any result is read, and with no vocabularies still groups by the ids", () => {
+    expect(reportedFormsOf([], colours).size).toBe(0);
+    expect(reportedFormsOf([armOf("p1", term("c0", "scarlet"))], []).get("arm.colour:c0")).toEqual([
+      { printed: "scarlet", cells: 1, paperIds: ["p1"] },
+    ]);
   });
 });
 
