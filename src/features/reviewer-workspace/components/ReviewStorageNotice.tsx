@@ -5,8 +5,8 @@ const ReviewStorageNotice = ({ mode }: { mode: "persistent" | "memory" }) => {
 
   return (
     <Notice className="mt-4">
-      Review decisions are only saved for this browser session. Keep this tab
-      open until you have exported your review.
+      Comments are kept only in this browser, and only for this session.
+      Decisions are recorded with the run.
     </Notice>
   );
 };

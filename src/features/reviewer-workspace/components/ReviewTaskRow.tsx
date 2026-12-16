@@ -29,7 +29,7 @@ const ReviewTaskRow = ({ row, href }: ReviewTaskRowProps) => {
           <span aria-hidden="true">·</span>
           <span>{count(task.fieldCount, "field", "fields")}</span>
           <span aria-hidden="true">·</span>
-          <span title="Questions in this task; a decision covers the ones you check">
+          <span title="Questions in this task; one decision covers them all">
             {count(task.questionCount, "question", "questions")}
           </span>
         </div>

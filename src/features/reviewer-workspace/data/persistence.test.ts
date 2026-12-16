@@ -55,8 +55,7 @@ describe("local reviewer persistence", () => {
 
   it("starts empty over a stored state that is not the current shape", async () => {
     indexedDb.get.mockResolvedValue({
-      version: 1,
-      actions: [],
+      version: 2,
       comments: [
         { id: 1, run_id: "run-1", paper_id: "paper-1", row_index: null, field: null, author: "Reviewer", text: "Note", created_at: "2026-01-01T00:00:00Z" },
       ],
@@ -64,10 +63,9 @@ describe("local reviewer persistence", () => {
     const adapter = createLocalReviewerPersistence("topic-shape", "run-1");
 
     expect(await adapter.listComments("run-1")).toEqual([]);
-    expect(await adapter.listActionHistory("run-1")).toEqual([]);
   });
 
-  it("reads the current stored shape", async () => {
+  it("reads the stored comments", async () => {
     const comment = {
       id: 1,
       run_id: "run-1",
@@ -78,7 +76,7 @@ describe("local reviewer persistence", () => {
       text: "Note",
       created_at: "2026-01-01T00:00:00Z",
     };
-    indexedDb.get.mockResolvedValue({ version: 1, actions: [], actionHistory: [], comments: [comment] });
+    indexedDb.get.mockResolvedValue({ version: 1, comments: [comment] });
     const adapter = createLocalReviewerPersistence("topic-current", "run-1");
 
     expect(await adapter.listComments("run-1")).toEqual([comment]);

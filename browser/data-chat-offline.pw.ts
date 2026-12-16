@@ -2,13 +2,12 @@ import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensu
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
-// No API serves the explore or working-set routes, and the demo's review seed is absent: each answers 501 or 404 here on purpose.
+// No API serves the explore or working-set routes: each answers 501 or 404 here on purpose.
 test.use({
   signedIn: true,
   tolerated: [
     `${api}/explore/query`,
     `${api}/topic/t1/runs/r1/working-set`,
-    "/metacensus/demo/review-seed/r1.json",
   ],
 });
 

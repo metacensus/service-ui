@@ -8,8 +8,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
 import { resultQuery, resultsQuery } from "@/features/workbench";
 import { rowsOf } from "@/features/reviewer-workspace/data/api";
+import { judgmentsQuery } from "@/features/extraction";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
-import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
+import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import {
   DATA_WORKSPACE_STATUS_FILTERS,
@@ -31,7 +32,7 @@ import {
   hideUnhighlightedValues,
 } from "@/features/reviewer-workspace/model/drilldown/textHighlight";
 import { hasTextHighlight } from "@/features/reviewer-workspace/model/highlight";
-import { reviewStateFor } from "@/features/reviewer-workspace/model/rowStatus";
+import { cellReviewStates } from "@/features/reviewer-workspace/model/rowStatus";
 import type {
   PaperMeta,
   ProvSource,
@@ -65,8 +66,6 @@ type PaperTreeProps = {
 const hasHighlight = (row: Row) =>
   Object.values(row.provenance).some((entry) => entry.sources.some(hasTextHighlight));
 
-const NO_ACTIONS: Parameters<typeof reviewStateFor>[0] = [];
-
 export default function PaperTree({ topicId, paper, labels, rowFilter, initialState: seed, onStateChange }: PaperTreeProps) {
   const paperId = paper.paper_id;
   const {
@@ -74,10 +73,13 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
     demoConfigQuery,
   } = useRunSnapshot(topicId);
   const schemaFields = useApiSchemaSummary(topicId, runId).summary?.fields;
-  const { actions: reviewActions } = useReviewState(topicId, runId);
-  // useReviewState returns a fresh `[]` while the local store is loading;
-  // pinning the empty case keeps memo identities (and expansion state) stable.
-  const actions = reviewActions.length > 0 ? reviewActions : NO_ACTIONS;
+  // A cell is in the state of the latest judgment on the items covering it; open until both are read.
+  const judgments = useQuery({ ...judgmentsQuery(topicId, runId ?? ""), enabled: runId !== null }).data;
+  const reviewPaper = useReviewIndex(topicId, runId).index?.papers.find((p) => p.paper_id === paperId);
+  const reviewStateOf = useMemo(
+    () => cellReviewStates(reviewPaper, judgments ?? []),
+    [reviewPaper, judgments]
+  );
 
   const focusedSeed = seed?.paper === paperId ? seed : undefined;
   const seededStatus = focusedSeed?.status ?? "all";
@@ -157,10 +159,8 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const matchedIndexes = useMemo(
     () =>
-      matchedRowIndexes(labels, rowFilter ? rows.filter(rowFilter) : rows, { query, fieldFilter, statusFilter }, presentation, (rowIndex, field) =>
-        reviewStateFor(actions, paperId, rowIndex, field)
-      ),
-    [actions, fieldFilter, labels, paperId, presentation, query, rowFilter, rows, statusFilter]
+      matchedRowIndexes(labels, rowFilter ? rows.filter(rowFilter) : rows, { query, fieldFilter, statusFilter }, presentation, reviewStateOf),
+    [fieldFilter, labels, presentation, query, reviewStateOf, rowFilter, rows, statusFilter]
   );
 
   const filtersActive =

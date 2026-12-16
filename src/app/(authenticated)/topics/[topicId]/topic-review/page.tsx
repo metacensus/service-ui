@@ -23,7 +23,6 @@ import {
   withRun,
 } from "@/features/reviewer-workspace/model/returnContext";
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
-import ReviewWorkspaceMenu from "@/features/reviewer-workspace/components/ReviewWorkspaceMenu";
 import {
   readReviewExpansion,
   writeReviewExpansion,
@@ -79,16 +78,8 @@ const TopicReview = ({ params }: Props) => {
   const workingSet = useWorkingSet(topicId, runId);
   // With no API serving the working set, Review covers every paper of the run.
   const workingSetOn = workingSetChosen && !workingSet.unserved;
-  const {
-    actions,
-    actionHistory,
-    comments,
-    reviewerName,
-    storageMode,
-    reviewSeed,
-    reviewSeedPending,
-    resetReviewState,
-  } = useReviewState(topicId, runId);
+  const { judgments, judgmentsStatus, readOnly, nameOf, reviewerName, storageMode } =
+    useReviewState(topicId, runId);
 
   const workingSetReady = !workingSetOn || workingSet.status === "ready";
   const scope = useMemo(
@@ -111,23 +102,22 @@ const TopicReview = ({ params }: Props) => {
   );
   const landing = useMemo(
     () =>
-      tasks && scope && !reviewSeedPending
+      tasks && scope && !judgmentsStatus.isPending && !judgmentsStatus.isError
         ? buildReviewLanding({
             tasks,
             scope,
-            actions,
+            judgments,
             filters: shownFilters,
             includeNonAmbiguous,
             showCandidates,
-            seed: reviewSeed,
           })
         : null,
-    [tasks, scope, reviewSeedPending, actions, shownFilters, includeNonAmbiguous, showCandidates, reviewSeed]
+    [tasks, scope, judgmentsStatus.isPending, judgmentsStatus.isError, judgments, shownFilters, includeNonAmbiguous, showCandidates]
   );
 
   const loading =
     runId !== null &&
-    (indexQuery.isPending || reviewSeedPending || (workingSetOn && workingSet.status === "loading"));
+    (indexQuery.isPending || judgmentsStatus.isPending || (workingSetOn && workingSet.status === "loading"));
   const workingSetFailed =
     !indexQuery.isError && workingSetOn && workingSet.status === "error";
   const emptyWorkingSet = landing?.scope.emptyWorkingSet ?? false;
@@ -135,8 +125,8 @@ const TopicReview = ({ params }: Props) => {
     landing?.sections.reduce((n, s) => n + s.ambiguous.length + s.confident.length, 0) ?? 0;
   const taskHref = (row: ReviewTaskRow) => unitHrefWithOrigin(base, row.task.id, origin, runParam);
   const decided = useMemo(
-    () => (landing ? decidedTaskHistory(landing.rows, actions, reviewSeed) : []),
-    [landing, actions, reviewSeed]
+    () => (landing ? decidedTaskHistory(landing.rows, judgments) : []),
+    [landing, judgments]
   );
 
   const filterBar = (
@@ -178,23 +168,11 @@ const TopicReview = ({ params }: Props) => {
           )
         }
         actions={
-          <>
-            {startNext && (
-              <Button variant="primary" {...startNext.linkProps} href={startNext.href}>
-                Start next task
-              </Button>
-            )}
-            {runId && (
-              <ReviewWorkspaceMenu
-                runId={runId}
-                reviewerName={reviewerName}
-                actions={actions}
-                actionHistory={actionHistory}
-                comments={comments}
-                onReset={resetReviewState}
-              />
-            )}
-          </>
+          startNext && (
+            <Button variant="primary" {...startNext.linkProps} href={startNext.href}>
+              Start next task
+            </Button>
+          )
         }
       />
 
@@ -208,6 +186,18 @@ const TopicReview = ({ params }: Props) => {
           No extraction run is available to review for this topic yet. Run an
           extraction first, then return here to review it.
         </ErrorState>
+      )}
+
+      {judgmentsStatus.isError && (
+        <ErrorState className="mt-6">
+          The review's decisions could not be loaded. Try again later.
+        </ErrorState>
+      )}
+
+      {readOnly && (
+        <Notice className="mt-6" tone="info">
+          {readOnly}
+        </Notice>
       )}
 
       {workingSetFailed && (
@@ -267,11 +257,11 @@ const TopicReview = ({ params }: Props) => {
           ))}
 
           <p data-testid="landing-hint" className="text-xs text-muted-foreground">
-            Select a task above to open it. When every question of a task is
-            decided, the view advances to the next undecided task.
+            Select a task above to open it. Confirming or correcting a task
+            opens the next undecided one.
           </p>
 
-          <ReviewDecidedHistory entries={decided} taskHref={taskHref} />
+          <ReviewDecidedHistory entries={decided} taskHref={taskHref} nameOf={nameOf} />
         </div>
       )}
     </div>
