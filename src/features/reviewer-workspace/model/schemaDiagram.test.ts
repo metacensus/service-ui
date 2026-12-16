@@ -3,6 +3,7 @@ import {
   buildDiagramSections,
   buildFieldStatsView,
   formatFillRate,
+  paperNamesOf,
   type SchemaDiagramNode,
 } from "./schemaDiagram";
 import type { SchemaGroup } from "../types";
@@ -87,6 +88,18 @@ describe("diagram sections", () => {
     ]);
   });
 
+  it("says the labels could not be read, in place of an entry count, when the vocabularies failed", () => {
+    const sections = buildDiagramSections(
+      modelWith(["material"]),
+      { ...batch, vocabularies: ["batch.material", "batch.grade"], labels: [] },
+      true
+    );
+    expect(sections[0].parts?.map((p) => p.title)).toEqual([
+      "batch.material · labels could not be read",
+      "batch.grade · labels could not be read",
+    ]);
+  });
+
   it("claims nothing for a group whose fields name no vocabulary", () => {
     const group = { ...batch, name: "trial", fields: ["phase"], vocabularies: [], labels: [] };
     expect(buildDiagramSections(modelWith(["phase"]), group).map((s) => s.title)).toEqual(["Schema fields"]);
@@ -95,6 +108,24 @@ describe("diagram sections", () => {
   it("leaves out a section with no nodes", () => {
     const group = { ...batch, name: "trial", fields: [], vocabularies: [], labels: [] };
     expect(buildDiagramSections(modelWith([]), group)).toEqual([]);
+  });
+});
+
+describe("paper names", () => {
+  it("names papers by title, then id, and by id where no title is known", () => {
+    const titles = new Map([
+      ["p1", "Beta study"],
+      ["p2", "Alpha study"],
+      ["p3", ""],
+      ["p4", "Alpha study"],
+    ]);
+    expect(paperNamesOf(["p1", "p5", "p4", "p3", "p2"], titles)).toEqual([
+      { id: "p2", title: "Alpha study" },
+      { id: "p4", title: "Alpha study" },
+      { id: "p1", title: "Beta study" },
+      { id: "p3", title: "p3" },
+      { id: "p5", title: "p5" },
+    ]);
   });
 });
 

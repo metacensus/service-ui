@@ -13,34 +13,36 @@ import {
   type SchemaExplorerModel,
 } from "../../model/schemaView";
 import type { SchemaGroup } from "../../types";
+import type { ReportedForm } from "../../data/api-schema";
+import { ReportedForms } from "./ReportedForms";
 
-export function SchemaDiagram({
-  groups,
-  initialGroup = null,
-  model,
-  runId,
-}: {
+type SchemaDiagramProps = {
   groups: SchemaGroup[];
   /** The group open at first, by name. */
   initialGroup?: string | null;
+  /** Each label's reported forms, by label key, over the results read so far. */
+  forms?: Map<string, ReportedForm[]>;
   model: SchemaExplorerModel;
+  /** Each paper's title, by paper id. */
+  paperTitles: Map<string, string>;
   runId: string | null;
-}) {
+  /** Whether the run's vocabularies could not be read. */
+  vocabulariesFailed?: boolean;
+};
+
+export function SchemaDiagram({ runId, ...props }: SchemaDiagramProps) {
   if (!runId) return null;
-  return (
-    <SchemaDiagramBody groups={groups} initialGroup={initialGroup} key={runId} model={model} />
-  );
+  return <SchemaDiagramBody key={runId} {...props} />;
 }
 
 function SchemaDiagramBody({
   groups,
-  initialGroup,
+  initialGroup = null,
+  forms,
   model,
-}: {
-  groups: SchemaGroup[];
-  initialGroup: string | null;
-  model: SchemaExplorerModel;
-}) {
+  paperTitles,
+  vocabulariesFailed = false,
+}: Omit<SchemaDiagramProps, "runId">) {
   const [groupName, setGroupName] = useState<string | null>(initialGroup);
   const group = groups.find((entry) => entry.name === groupName) ?? null;
   const [nodeKey, setNodeKey] = useState<string | null>(null);
@@ -50,7 +52,7 @@ function SchemaDiagramBody({
   const svgRef = useRef<SVGSVGElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
-  const sections = group ? buildDiagramSections(model, group) : [];
+  const sections = group ? buildDiagramSections(model, group, vocabulariesFailed) : [];
   const nodes = sections.flatMap((section) => section.nodes);
   const node = nodes.find((entry) => entry.key === nodeKey) ?? null;
   const labelNode = node?.kind === "label" ? node : null;
@@ -237,6 +239,11 @@ function SchemaDiagramBody({
                   {labelNode.id}
                 </dd>
               </dl>
+              <ReportedForms
+                forms={forms?.get(labelNode.key)}
+                key={labelNode.key}
+                paperTitles={paperTitles}
+              />
             </div>
           )}
           {fieldStats && (

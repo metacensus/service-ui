@@ -2,11 +2,10 @@ import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensu
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { RESULT_FIELDS } from "../src/features/reviewer-workspace/model/drilldown/fieldMap";
-import { SPEC, TITLES, studiesFixture } from "../src/features/workbench/studies/fixtures";
+import { SPEC, TITLES, studiesFixture, uncountedFixture } from "../src/features/workbench/studies/fixtures";
 import { axe, expect, test } from "./app";
 
-test.use({ signedIn: true, viewport: { width: 1440, height: 900 }, tolerated: [`${api}/topic/t1/analysis-spec/${SPEC}/confirmation`] });
+test.use({ signedIn: true, viewport: { width: 1440, height: 900 }, tolerated: [`${api}/topic/t1/analysis-spec/${SPEC}/confirmation`, `${api}/topic/t1/run/run-gone/result`] });
 
 const paper = (id: string, title: string): PaperSigned => ({
   id,
@@ -96,25 +95,61 @@ test("confirming a revision another write has passed rereads and says so", async
 });
 
 test.describe("a revision the server serves uncounted", () => {
-  test("counts the studies its filters keep, and confirms them for a run", async ({ page }) => {
-    const { studies } = await open(page, { uncounted: true });
-    await expect(studies.getByText(/match these filters/)).toBeVisible();
-    await studies.getByRole("button", { name: /^Confirm \d+ stud(y|ies) as inputs$/ }).click();
+  const KEPT = "4 rows match these filters. The run decides which studies it pools.";
+
+  test("counts the rows its filters keep and lists the studies the spec names", async ({ page }) => {
+    const { studies } = await open(page, { fixture: uncountedFixture(), uncounted: true });
+    await expect(studies.getByText(KEPT)).toBeVisible();
+    await expect(studies.getByText(/stud(y|ies) found/)).toHaveCount(0);
+    const table = studies.getByRole("grid", { name: "Studies" });
+    await expect(table.getByRole("row")).toHaveCount(5);
+    await expect(table.getByText("In the spec", { exact: true })).toHaveCount(3);
+    await expect(table.getByText("Left out", { exact: true })).toHaveCount(1);
+    await expect(table.getByText("Used", { exact: true })).toHaveCount(0);
+    await expect(table.getByText(TITLES.p5!)).toBeVisible();
+    await expect(table.getByText("1.8 (95% CI 1.1–2.9)")).toBeVisible();
+    await expect(studies.getByRole("button", { name: `Put back ${TITLES.p3}` })).toBeVisible();
+    await expect(studies.getByRole("button", { name: `Leave out ${TITLES.p1}` })).toBeVisible();
+  });
+
+  test("Leave out writes an exclusion and Put back removes one already written", async ({ page }) => {
+    const { fake, studies } = await open(page, { fixture: uncountedFixture(), uncounted: true });
+    const excluded = () => fake.state().specs.filter((s) => s.id === SPEC).at(-1)?.comparability?.exclusions.map((e) => e.paperId);
+
+    await studies.getByRole("button", { name: `Put back ${TITLES.p3}` }).click();
+    await expect(studies.getByRole("button", { name: `Leave out ${TITLES.p3}` })).toBeVisible();
+    expect(excluded()).toEqual([]);
+
+    await studies.getByRole("button", { name: `Leave out ${TITLES.p5}` }).click();
+    await expect(studies.getByRole("button", { name: `Put back ${TITLES.p5}` })).toBeVisible();
+    expect(excluded()).toEqual(["p5"]);
+    await expect(studies.getByText(KEPT)).toBeVisible();
+  });
+
+  test("confirms the rows without naming a number, for a run", async ({ page }) => {
+    const { studies } = await open(page, { fixture: uncountedFixture(), uncounted: true });
+    await studies.getByRole("button", { name: "Confirm these rows as inputs" }).click();
     await expect(studies.getByText("confirmed · rev 1")).toBeVisible();
     await expect(page.getByRole("button", { name: "Run" })).toBeVisible();
   });
 
-  test("says so when its filters keep no study, and offers no confirmation", async ({ page }) => {
-    const fixture = studiesFixture();
+  test("says so when its filters keep no row, and withholds the confirmation", async ({ page }) => {
+    const fixture = uncountedFixture();
     fixture.specs = fixture.specs.map((spec) => ({
       ...spec,
-      selection: spec.selection && {
-        ...spec.selection,
-        outcome: spec.selection.outcome && { ...spec.selection.outcome, field: RESULT_FIELDS.measureType, values: ["nothing"] },
-      },
+      selection: spec.selection && { ...spec.selection, outcome: spec.selection.outcome && { ...spec.selection.outcome, values: ["nothing"] } },
     }));
     const { studies } = await open(page, { fixture, uncounted: true });
-    await expect(studies.getByText("No study matches these filters. Change them under Your data to keep some.")).toBeVisible();
-    await expect(studies.getByRole("button", { name: /^Confirm/ })).toHaveCount(0);
+    await expect(studies.getByText("No row matches these filters. Change them under Your data to keep some.")).toBeVisible();
+    await expect(studies.getByRole("button", { name: "Confirm these rows as inputs" })).toBeDisabled();
+  });
+
+  test("says when the run its selection names is not there", async ({ page }) => {
+    const fixture = uncountedFixture();
+    fixture.specs = fixture.specs.map((spec) => ({ ...spec, selection: spec.selection && { ...spec.selection, runId: "run-gone" } }));
+    const { studies } = await open(page, { fixture, uncounted: true });
+    await expect(studies.getByText("The run or schema version this selection names is not there, so its rows cannot be counted.")).toBeVisible();
+    await expect(studies.getByText(/Counting/)).toHaveCount(0);
+    await expect(studies.getByRole("button", { name: "Confirm these rows as inputs" })).toBeDisabled();
   });
 });
