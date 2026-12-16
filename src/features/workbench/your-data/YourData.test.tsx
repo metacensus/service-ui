@@ -16,7 +16,7 @@ import { dataOf, type RunData } from "./model";
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
 
-import YourData from "./YourData";
+import YourData, { heldBy, ValueList } from "./YourData";
 
 const fixture = yourDataFixture();
 let data: RunData;
@@ -150,6 +150,36 @@ describe("the filter picker", () => {
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>Add filter<\/button>/);
     expect(markup).toContain("Cancel");
     expect(markup).toContain("Pick a field to see its values.");
+  });
+});
+
+describe("an arm's values", () => {
+  const listed = (held: string[], values: string[]) => {
+    const exposure = latest.selection!.exposure!;
+    return renderToStaticMarkup(
+      <ValueList data={data} includeDerived={false} filter={{ ...exposure, values }} held={held} onChange={() => {}} />,
+    );
+  };
+
+  it("leave out the values the other arm holds", () => {
+    const markup = listed(["other"], ["variant"]);
+    expect(markup).toContain("variant ·");
+    expect(markup).not.toContain("other ·");
+    expect(listed([], ["variant"])).toContain("other ·");
+  });
+
+  it("keep one the arm already holds, so it can be unticked", () => {
+    expect(listed(["variant"], ["variant", "other"])).toContain("variant ·");
+  });
+
+  it("are held to the other arm only under counts, and only on a shared field", () => {
+    const exposure = { ...latest.selection!.exposure!, values: ["variant"] };
+    const comparator = { ...exposure, values: ["other"] };
+    const counts = { events: "events", total: "total" };
+    const of = (patch: object) => ({ ...latest.selection!, exposure, comparator, ...patch });
+    expect(heldBy(of({ counts }), "exposure", exposure)).toEqual(["other"]);
+    expect(heldBy(of({ counts: undefined }), "exposure", exposure)).toEqual([]);
+    expect(heldBy(of({ counts, comparator: { ...comparator, field: "elsewhere" } }), "exposure", exposure)).toEqual([]);
   });
 });
 

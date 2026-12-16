@@ -34,19 +34,27 @@ const CLAUSES: [Clause, string, AnalysisSpec_Part][] = [
 const pairOf = (selection: AnalysisSelection, clause: Clause) =>
   clause === "exposure" ? selection.comparator : clause === "comparator" ? selection.exposure : undefined;
 
+/** The values the pair keeps of `filter`'s field: under counts the contract lets the arms share a field, with no value in both. */
+export const heldBy = (selection: AnalysisSelection | undefined, clause: Clause, filter: AnalysisFilter) => {
+  const pair = selection?.counts && pairOf(selection, clause);
+  return pair && pair.field === filter.field ? pair.values : [];
+};
+
 type Edit = (patch: Partial<AnalysisSelection>) => void;
 
 /** The values of a filter's field, each ticked where the filter keeps it, with the rows that hold it.
- *  At least one stays ticked. */
-const ValueList = ({ data, includeDerived, filter, onChange, onRemove }: {
+ *  At least one stays ticked. Values the other arm `held` keeps are left out, unless this filter already keeps one. */
+export const ValueList = ({ data, includeDerived, filter, held = [], onChange, onRemove }: {
   data: RunData | undefined;
   includeDerived: boolean;
   filter: AnalysisFilter;
+  held?: string[];
   onChange: (values: string[]) => void;
   onRemove?: () => void;
 }) => {
   const field = data && fieldOf(data, filter.field);
-  const values = field && data ? statsOf(data, field, includeDerived).values : filter.values.map((id) => ({ id, label: id, rows: undefined, studies: 0 }));
+  const all = field && data ? statsOf(data, field, includeDerived).values : filter.values.map((id) => ({ id, label: id, rows: undefined, studies: 0 }));
+  const values = all.filter((value) => !held.includes(value.id) || filter.values.includes(value.id));
   return (
     <div className="flex flex-col gap-2 p-2">
       <ul aria-label={`${filter.field} values`} className="flex max-h-72 flex-col gap-1 overflow-y-auto">
@@ -111,7 +119,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           return (
             <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} {...rest(part)}>
               {filter ? (
-                <ValueList data={data} includeDerived={includeDerived} filter={filter} onChange={(values) => edit({ [key]: { ...filter, values } })} />
+                <ValueList data={data} includeDerived={includeDerived} filter={filter} held={heldBy(selection, key, filter)} onChange={(values) => edit({ [key]: { ...filter, values } })} />
               ) : (
                 <div className="p-2">
                   <button type="button" className="text-sm underline" disabled={!data} onClick={() => setChoosing(clause)}>
