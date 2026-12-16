@@ -8,7 +8,7 @@ const publication = (id: string): Publication => ({
   id,
   identifiers: [
     { scheme: Identifier_Scheme.Doi, value: "10.1000/xyz123" },
-    { scheme: Identifier_Scheme.Pmid, value: "31452104" },
+    { scheme: Identifier_Scheme.Pmid, value: "12345678" },
   ],
   title: "Sleep",
   journal: "",
@@ -47,7 +47,7 @@ describe("importHit", () => {
 
     expect(await importHit("t1", hit(""), client as never)).toBe("added");
     expect(client.unsigned.createPublication).toHaveBeenCalledWith({
-      identifier: { scheme: Identifier_Scheme.Pmid, value: "31452104" },
+      identifier: { scheme: Identifier_Scheme.Pmid, value: "12345678" },
     });
     expect(client.createPaper).toHaveBeenCalledWith({
       topicId: "t1",

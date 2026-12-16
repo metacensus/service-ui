@@ -8,7 +8,7 @@ function panel(props: Partial<MembershipEditorPanelProps> & Pick<MembershipEdito
   return renderToStaticMarkup(
     <MembershipEditorPanel
       idBase="paper-1"
-      subject="Amstutz 2009 (Pharmacogenomics)"
+      subject="Alpha 2001 (Journal A)"
       currentLine="Current: Excluded by default — no decision recorded — no recorded reason"
       confirmLabel="Add to set"
       reason=""
@@ -27,7 +27,7 @@ describe("membership editor panel", () => {
     const html = panel({ reasonRequired: true });
     expect(html).toBe(
       [
-        '<h3 id="membership-editor-paper-1" class="text-[13px] font-bold text-foreground">Paper selection — Amstutz 2009 (Pharmacogenomics)</h3>',
+        '<h3 id="membership-editor-paper-1" class="text-[13px] font-bold text-foreground">Paper selection — Alpha 2001 (Journal A)</h3>',
         '<p class="mt-1.5 text-xs leading-5 text-foreground">Current: Excluded by default — no decision recorded — no recorded reason</p>',
         '<label for="membership-reason-paper-1" class="mt-2 block text-[11px] font-extrabold uppercase text-muted-foreground">Reason (required)</label>',
         '<textarea id="membership-reason-paper-1" aria-label="Reason for changing paper selection" rows="3" class="mc-control mt-1 resize-y text-[13px]"></textarea>',
