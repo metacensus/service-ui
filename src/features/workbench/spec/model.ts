@@ -2,6 +2,7 @@ import {
   AnalysisMeasure_Kind,
   AnalysisSandbox_Kind,
   type AnalysisComparability,
+  type AnalysisCounts,
   type AnalysisSelection,
   type AnalysisSpec,
   type AnalysisSpecCreateRequest,
@@ -41,8 +42,13 @@ export const contentOf = ({ question, selection, comparability, plan, sandbox }:
 
 const EMPTY_COMPARABILITY: AnalysisComparability = { variants: [], studies: [], overlaps: [], exclusions: [] };
 
-/** A new exploration of a run, at the run's latest schema version, in the sandbox the member chose, with nothing selected. */
-export const draftFor = (runId: string, schemaVersion: string, sandbox = AnalysisSandbox_Kind.Unspecified): SpecContent => ({
+/** A new exploration of a run, at the run's latest schema version, in the sandbox the member chose, with nothing selected but the counts the frame suggests. */
+export const draftFor = (
+  runId: string,
+  schemaVersion: string,
+  sandbox = AnalysisSandbox_Kind.Unspecified,
+  counts?: AnalysisCounts,
+): SpecContent => ({
   question: "",
   selection: {
     runId,
@@ -50,6 +56,7 @@ export const draftFor = (runId: string, schemaVersion: string, sandbox = Analysi
     measure: AnalysisMeasure_Kind.Unspecified,
     includeDerived: false,
     filters: [],
+    counts,
   },
   comparability: EMPTY_COMPARABILITY,
   plan: [],

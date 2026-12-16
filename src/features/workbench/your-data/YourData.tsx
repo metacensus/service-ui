@@ -8,6 +8,7 @@ import {
 } from "@metacensus/library-api";
 import { Checkbox, Notice, RadioGroup } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionProps } from "../shell/section";
+import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterDialog } from "./AddFilter";
 import { LabelledValue } from "./LabelledValue";
 import { fieldOf, filterText, filtersOf, plural, statsOf, toggled, type RunData } from "./model";
@@ -135,6 +136,18 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               }))}
             />
           </div>
+        </LabelledValue>
+        <LabelledValue
+          label="Counts"
+          value={countsText(selection?.counts)}
+          proposed={mark(AnalysisSpec_Part.Counts, "", countsText(was?.counts))}
+          {...rest(AnalysisSpec_Part.Counts)}
+        >
+          {data ? (
+            <CountsPicker data={data} counts={selection?.counts} onChange={(counts) => edit({ counts })} />
+          ) : (
+            <p className="p-2 text-sm">The data set's fields are not loaded.</p>
+          )}
         </LabelledValue>
         <LabelledValue label="Values" value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))} {...rest(AnalysisSpec_Part.Derived)}>
           <div className="p-2">

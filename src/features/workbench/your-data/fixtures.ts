@@ -46,8 +46,8 @@ const keeps = (field: string, values: string[]): AnalysisFilter => ({ field, ope
  *  sparse, and the rows `ROWS` gives it, at the schema version its specs name,
  *  plus one result of an older version. Its spec `as2` keeps toxicity of the
  *  variant against the wild type, which keeps four of the eight rows and three
- *  of the three studies. `names` renames the fields. */
-export const yourDataFixture = (names: Roles = CLAUSE_FIELDS): Fixture => {
+ *  of the three studies. `names` renames the fields, and `counts` adds an integer field of each name to the entity. */
+export const yourDataFixture = (names: Roles = CLAUSE_FIELDS, counts: string[] = []): Fixture => {
   const vocabulary = (role: (typeof ROLES)[number]) => `finding.${names[role]}`;
   const built = new FixtureBuilder()
     .run(RUN, { name: "PLUGS2 run 1", papers: { "paper-1": 3, "paper-2": 3, "paper-3": 2 }, fields: Object.values(names) })
@@ -83,7 +83,7 @@ export const yourDataFixture = (names: Roles = CLAUSE_FIELDS): Fixture => {
             const role = ROLES.find((r) => names[r] === field.name)!;
             const [description, required] = DESCRIPTIONS[role];
             return { ...field, description, required, vocabulary: vocabulary(role) };
-          }),
+          }).concat(counts.map((name) => ({ name, type: "integer", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", missingReasons: [] }))),
         })),
       })),
     })),

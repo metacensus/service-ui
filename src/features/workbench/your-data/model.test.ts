@@ -152,9 +152,11 @@ describe("the run's data", () => {
     const data: RunData = {
       parents: { study: "", finding: "study" },
       fields: [
-        { name: "region", entity: "study", description: "", required: false, derived: false, vocabulary: "r" },
-        { name: "outcome", entity: "finding", description: "", required: false, derived: false, vocabulary: "o" },
+        { name: "region", type: "string", entity: "study", description: "", required: false, derived: false, vocabulary: "r" },
+        { name: "outcome", type: "string", entity: "finding", description: "", required: false, derived: false, vocabulary: "o" },
       ],
+      countFields: [],
+      defaultCounts: undefined,
       rows: [
         row("study", "s1", "", "p1", { region: ["EU"] }),
         row("finding", "f1", "s1", "p1", { outcome: ["tox"] }),
