@@ -9,5 +9,4 @@ dist-ssr
 .DS_Store
 *.log
 .claude/settings.local.json
-public/reviewer-snapshots/
 test-results/

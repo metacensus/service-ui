@@ -62,7 +62,7 @@ describe("SchemaDiagram server render", () => {
       },
     ];
     const html = renderDiagram(RUN, held, "batch");
-    expect(html.match(/<h4[^>]*>([^<]*)<\/h4>/g)?.map((h) => h.replace(/<[^>]*>/g, ""))).toEqual([
+    expect(html.match(/<h3[^>]*>([^<]*)<\/h3>/g)?.map((h) => h.replace(/<[^>]*>/g, ""))).toEqual([
       "batch.material · 1 entry",
       "batch.grade · no entries",
     ]);

@@ -78,7 +78,7 @@ test.describe("Schema", () => {
     await page.goto("/topics/t1/topic-review/schema");
     await page.locator('button[data-group="site"]').click();
     const diagram = page.getByTestId("schema-diagram");
-    await expect(diagram.getByRole("heading", { level: 3 })).toHaveText(["Schema fields"]);
+    await expect(diagram.getByRole("heading", { level: 2 })).toHaveText(["Schema fields"]);
     await expect(page.locator("button[data-label]")).toHaveCount(0);
     await expect(page.locator("button[data-field]")).toHaveCount(1);
   });

@@ -88,9 +88,9 @@ export function ReportedForms({
 
   return (
     <div className="mt-3" data-testid="reported-forms">
-      <h4 className="text-xs font-bold uppercase text-muted-foreground">
+      <h3 className="text-xs font-bold uppercase text-muted-foreground">
         Reported forms
-      </h4>
+      </h3>
       {forms === undefined ? (
         <p className="mt-1 text-sm text-muted-foreground">
           No cell of the results read carries this label.
