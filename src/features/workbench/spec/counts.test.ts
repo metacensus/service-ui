@@ -43,6 +43,11 @@ describe("counts fields", () => {
     expect(defaultCounts([arm2, result])).toEqual({ events: "event_count", total: "sample_size" });
   });
 
+  it("take a denominator as the total", () => {
+    const arm2 = entity("arm", [["ordinal", "integer"], ["events", "integer"], ["denominator", "integer"], ["non_events", "integer"]]);
+    expect(defaultCounts([arm2])).toEqual({ events: "events", total: "denominator" });
+  });
+
   it("default to the first two when none is named for events or a total", () => {
     expect(defaultCounts([entity("arm", [["a", "integer"], ["b", "integer"], ["c", "integer"]])])).toEqual({ events: "a", total: "b" });
   });
