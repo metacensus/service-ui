@@ -75,15 +75,19 @@ describe("whether Apply also confirms and runs", () => {
   const mixed = linesOf(base, patch);
 
   it("does for steps alone over a confirmed revision, with a sandbox to run in", () => {
-    expect(runsOnApply(steps, true, true)).toBe(true);
+    expect(runsOnApply(steps, true, true, 1)).toBe(true);
+  });
+
+  it("does not when the patched plan has no steps", () => {
+    expect(runsOnApply(steps, true, true, 0)).toBe(false);
   });
 
   it("does not once the selection, studies or data change too, over an unconfirmed revision, without a sandbox, or with nothing ticked", () => {
-    expect(runsOnApply(mixed, true, true)).toBe(false);
-    expect(runsOnApply([{ part: Part.Study, key: "p1", kind: Kind.Added }], true, true)).toBe(false);
-    expect(runsOnApply(steps, false, true)).toBe(false);
-    expect(runsOnApply(steps, true, false)).toBe(false);
-    expect(runsOnApply([], true, true)).toBe(false);
+    expect(runsOnApply(mixed, true, true, 1)).toBe(false);
+    expect(runsOnApply([{ part: Part.Study, key: "p1", kind: Kind.Added }], true, true, 1)).toBe(false);
+    expect(runsOnApply(steps, false, true, 1)).toBe(false);
+    expect(runsOnApply(steps, true, false, 1)).toBe(false);
+    expect(runsOnApply([], true, true, 1)).toBe(false);
   });
 });
 

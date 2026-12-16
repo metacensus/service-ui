@@ -60,9 +60,10 @@ export const linesOf = (base: SpecContent, patch: SpecPatch) => changesOf(base, 
 export const changesModel = (lines: readonly AnalysisSpec_Change[]) => lines.some((line) => line.part === Part.Step);
 
 /** Whether one click applies, confirms in the member's name, and runs: steps
- *  alone leave the studies the member confirmed as the inputs. */
-export const runsOnApply = (lines: readonly AnalysisSpec_Change[], confirmed: boolean, sandbox: boolean) =>
-  confirmed && sandbox && lines.length > 0 && lines.every((line) => line.part === Part.Step);
+ *  alone leave the studies the member confirmed as the inputs, and the patched
+ *  plan, `steps` long, has a step to run. */
+export const runsOnApply = (lines: readonly AnalysisSpec_Change[], confirmed: boolean, sandbox: boolean, steps: number) =>
+  confirmed && sandbox && steps > 0 && lines.length > 0 && lines.every((line) => line.part === Part.Step);
 
 /** A patch that writes `content` back whole: every clause of the selection is
  *  named, so one the content leaves unset is cleared. */

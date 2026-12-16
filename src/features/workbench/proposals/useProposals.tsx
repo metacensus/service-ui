@@ -54,7 +54,6 @@ export function useProposals(chat: ChatThread, spec: SpecHandle, run: ProposalRu
   const [applied, setApplied] = useState<Proposed>();
   const base = spec.content;
   const { sandbox } = run;
-  const runs = (ticked: readonly AnalysisSpec_Change[]) => runsOnApply(ticked, Boolean(spec.latest?.confirmation), sandbox !== undefined);
 
   useEffect(() => {
     if (!applied) return;
@@ -123,6 +122,8 @@ export function useProposals(chat: ChatThread, spec: SpecHandle, run: ProposalRu
   };
 
   const block = (reply: Proposal, index: number) => {
+    const stepsAfter = (ticked: readonly AnalysisSpec_Change[]) => (base ? (picked(base, reply.patch, ticked).plan?.length ?? 0) : 0);
+    const runs = (ticked: readonly AnalysisSpec_Change[]) => runsOnApply(ticked, Boolean(spec.latest?.confirmation), sandbox !== undefined, stepsAfter(ticked));
     const done = acted.get(index);
     const canUndo = done?.status === "applied" && undoable(done.revision, spec.latest?.revision);
     return (
@@ -147,7 +148,7 @@ export function useProposals(chat: ChatThread, spec: SpecHandle, run: ProposalRu
               count: ticked.length,
               previous,
               revision,
-              note: note ?? (changesModel(ticked) ? CONFIRM_THEN_RUN : undefined),
+              note: note ?? (changesModel(ticked) && stepsAfter(ticked) > 0 ? CONFIRM_THEN_RUN : undefined),
             }),
             runs(ticked),
           )
