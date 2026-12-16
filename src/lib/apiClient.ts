@@ -21,6 +21,13 @@ const exempt = new Set(
 export const is4xx = (error: unknown): boolean =>
   error instanceof ApiError && error.status >= 400 && error.status < 500;
 
+/** The API's refusal for rate: a 429, its `retryAfter` saying when to try again if it names a time. */
+export const isRateLimited = (error: unknown): error is ApiError =>
+  error instanceof ApiError && error.status === 429;
+
+/** A refresh the server refused for the session itself, which ends it; a 429 refuses only the moment. */
+const endsSession = (error: unknown): boolean => is4xx(error) && !isRateLimited(error);
+
 /**
  * A route the API does not serve: 501, or 503 coded `unavailable` while it has no store behind it.
  * `unmounted` also reads a 404 as unserved, for the routes whose path staging answers 404 until the API mounts it
@@ -32,24 +39,6 @@ export const isUnserved = (error: unknown, unmounted = false): boolean =>
     (error.status === 503 && error.failure?.code === "unavailable") ||
     (unmounted && error.status === 404));
 
-/** The API's refusal for rate: a 429, with `Retry-After` when it says when to try again. */
-export class RateLimitedError extends ApiError {
-  readonly retryAfterSeconds?: number;
-
-  constructor(method: string, url: string, body: string, seconds?: number) {
-    super(method, url, 429, body);
-    this.name = "RateLimitedError";
-    this.retryAfterSeconds = seconds;
-  }
-}
-
-/** `Retry-After` as seconds: a count of seconds or an HTTP date; anything else is unsaid. */
-const retryAfterSeconds = (value: string | null): number | undefined => {
-  if (!value) return undefined;
-  const seconds = /^\d+$/.test(value) ? Number(value) : (Date.parse(value) - Date.now()) / 1000;
-  return Number.isFinite(seconds) ? Math.max(1, Math.ceil(seconds)) : undefined;
-};
-
 const afterWords = (seconds: number): string =>
   seconds < 90
     ? `${seconds} second${seconds === 1 ? "" : "s"}`
@@ -60,9 +49,9 @@ const afterWords = (seconds: number): string =>
  * when to try again if the server said when; undefined for any other error.
  */
 export const rateLimitMessage = (error: unknown, action: string): string | undefined => {
-  if (!(error instanceof RateLimitedError)) return undefined;
-  const when = error.retryAfterSeconds !== undefined
-    ? `Try again in ${afterWords(error.retryAfterSeconds)}.`
+  if (!isRateLimited(error)) return undefined;
+  const when = error.retryAfter !== undefined
+    ? `Try again in ${afterWords(Math.max(1, error.retryAfter))}.`
     : "Try again in a few minutes.";
   return `Too many attempts to ${action}: the rate limit is reached. ${when}`;
 };
@@ -80,41 +69,32 @@ const timeoutFor = (body: BodyInit | null | undefined): number =>
 const send: typeof globalThis.fetch = (input, init) =>
   fetch(input, { ...init, signal: AbortSignal.timeout(timeoutFor(init?.body)) });
 
-/** `send`, with a 429 thrown as a RateLimitedError: the generated Client reads only the status and body, so the header travels in the error. */
-const sendLimited: typeof globalThis.fetch = async (input, init) => {
-  const response = await send(input, init);
-  if (response.status === 429)
-    throw new RateLimitedError(
-      init?.method ?? "GET",
-      String(input),
-      await response.text(),
-      retryAfterSeconds(response.headers.get("Retry-After"))
-    );
-  return response;
-};
-
 /**
  * The seam under the generated Client. A 401 refreshes once and retries with
  * the new token. A refresh the server rejects, or a second 401, ends the
- * session; any other failed refresh fails the request.
+ * session; any other failed refresh, a 429 among them, fails the request.
  */
 const apiTransport: typeof globalThis.fetch = async (input, init) => {
-  const response = await sendLimited(input, init);
+  const response = await send(input, init);
   if (response.status !== 401 || exempt.has(String(input))) return response;
   const retried = await apiClient.refresh().then(
     () => {
       const headers = new Headers(init?.headers);
       headers.set("Authorization", `Bearer ${apiClient.token}`);
-      return sendLimited(input, { ...init, headers });
+      return send(input, { ...init, headers });
     },
     (error) => {
-      if (is4xx(error)) return response;
+      if (endsSession(error)) return response;
       throw error;
     }
   );
   if (retried.status === 401) window.location.assign(LOGIN_PATH);
   return retried;
 };
+
+/** How long a refresh waits out a 429, and how often it tries, before the request fails instead. */
+const REFRESH_WAIT_LIMIT_S = 60;
+const REFRESH_ATTEMPTS = 3;
 
 /** The passkey the sign-up in flight signs with, before it is stored. */
 let enrolling: Passkey | undefined;
@@ -148,13 +128,25 @@ class SessionClient extends Client {
 
   /** `mc_refresh` rotates on use, so concurrent callers share one call. */
   refresh(req: RefreshRequest = { refreshToken: "" }): Promise<Session> {
-    this.#refreshing ??= super
-      .refresh(req)
+    this.#refreshing ??= this.#refreshWaiting(req)
       .then(this.#record)
       .finally(() => {
         this.#refreshing = undefined;
       });
     return this.#refreshing;
+  }
+
+  /** A 429 that names a wait within REFRESH_WAIT_LIMIT_S is waited out, and the refresh tried again. */
+  async #refreshWaiting(req: RefreshRequest): Promise<Session> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await super.refresh(req);
+      } catch (error) {
+        const wait = isRateLimited(error) ? error.retryAfter : undefined;
+        if (wait === undefined || wait > REFRESH_WAIT_LIMIT_S || attempt >= REFRESH_ATTEMPTS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+      }
+    }
   }
 
   async logout(
@@ -171,7 +163,7 @@ class SessionClient extends Client {
     return this.refresh().then(
       () => true,
       (error) => {
-        if (is4xx(error)) return false;
+        if (endsSession(error)) return false;
         throw error;
       }
     );
