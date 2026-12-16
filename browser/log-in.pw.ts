@@ -179,3 +179,12 @@ test.describe("a browser without the account's passkey", () => {
     expect(await storedPasskey(page)).toBeNull();
   });
 });
+
+test("at 375 px log-in's header keeps the full lockup", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/log-in");
+  const home = page.getByRole("banner").locator(".mc-header-home");
+  const lockup = (await home.locator("svg").boundingBox())!;
+  expect(lockup.width).toBeGreaterThan(28);
+  expect((await home.boundingBox())!.width).toBeGreaterThanOrEqual(lockup.width - 0.5);
+});
