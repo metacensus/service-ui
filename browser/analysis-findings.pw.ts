@@ -121,6 +121,8 @@ test("the analysis page plots the latest finished run's agreed effects, and says
   await expect(
     page.getByText("Beta cohort: The extractors disagree on its odds_ratio, and no member has settled it."),
   ).toBeVisible();
+  await page.getByText("Show the data as a table").click();
+  await expect(page.getByRole("table").getByRole("row", { name: "Alpha trial 1.40 1.10 to 1.80" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -138,6 +140,7 @@ test("a finding opens its passage, and the paper's PDF beside it", async ({ page
   await serveRuns(page);
   await page.goto("/topics/t1/topic-analysis");
   const alpha = page.getByRole("region", { name: "Alpha trial" });
+  await alpha.getByRole("button", { name: "Show its findings" }).click();
   await alpha.getByRole("button", { name: /1\.4/ }).click();
   const note = page.getByRole("dialog");
   await expect(note).toBeVisible();

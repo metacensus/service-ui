@@ -54,12 +54,12 @@ describe("settled", () => {
     expect(settled(agreement([set("", [item("c", "conflict", ["r1", "or"])])], []), "r1", "or", values)).toBe("unsettled");
   });
 
-  it("goes by the latest judgment on a conflict: confirmed keeps it, rejected leaves it out", () => {
+  it("goes by the latest judgment on a conflict: confirmed keeps it, rejected withdraws it", () => {
     const sets = [set("", [item("c", "conflict", ["r1", "or"])])];
     const confirmed = judged("c", Provenance_Act.Confirmed, "2026-01-02T00:00:00Z");
     const rejected = judged("c", Provenance_Act.Rejected, "2026-01-01T00:00:00Z");
     expect(settled(agreement(sets, [rejected, confirmed]), "r1", "or", values)).toEqual(values);
-    expect(settled(agreement(sets, [{ ...rejected, recorded: "2026-01-03T00:00:00Z" }, confirmed]), "r1", "or", values)).toBe("missing");
+    expect(settled(agreement(sets, [{ ...rejected, recorded: "2026-01-03T00:00:00Z" }, confirmed]), "r1", "or", values)).toBe("rejected");
   });
 
   it("uses a corrected value", () => {
@@ -105,7 +105,7 @@ describe("effects", () => {
   });
 
   it("draws agreed effects and says why each other paper or row is left out", () => {
-    const papers = [
+    const papers: Parameters<typeof effects>[0] = [
       { paperId: "p1", title: "Alpha", result: result("p1", [row("a", [["or", [number("1.4")]], ["ci", [range("1.1", "1.8")]]])]) },
       { paperId: "p2", title: "Beta", result: result("p2", [row("b", [["n", [number("40")]]], "study")]) },
       { paperId: "p3", title: "Gamma", result: undefined },
@@ -117,8 +117,14 @@ describe("effects", () => {
           row("d2", [["or", [number("0.7")]], ["ci", [range("0.5", "0.9")]]]),
         ]),
       },
+      { paperId: "p5", title: "Epsilon", result: undefined, unread: "failed" },
+      { paperId: "p6", title: "Zeta", result: undefined, unread: "unreadable" },
+      { paperId: "p7", title: "Eta", result: result("p7", [row("e", [["or", [number("2")]], ["ci", [range("1", "3")]]])]) },
     ];
-    const agreed = agreement([set("", [item("c", "conflict", ["d2", "or"])])], []);
+    const agreed = agreement(
+      [set("", [item("c", "conflict", ["d2", "or"])]), set("p7", [item("v", "value", ["e", "ci"])])],
+      [judged("v", Provenance_Act.Rejected, "2026-01-01T00:00:00Z")],
+    );
     expect(effects(papers, fields, agreed)).toEqual({
       rows: [{ key: "a", label: "Alpha", estimate: 1.4, low: 1.1, high: 1.8 }],
       leftOut: [
@@ -126,8 +132,28 @@ describe("effects", () => {
         { key: "p3", label: "Gamma", reason: "no-row" },
         { key: "d1", label: "Delta, row 1", reason: "missing", field: "ci" },
         { key: "d2", label: "Delta, row 2", reason: "unsettled", field: "or" },
+        { key: "p5", label: "Epsilon", reason: "failed" },
+        { key: "p6", label: "Zeta", reason: "unreadable" },
+        { key: "e", label: "Eta", reason: "rejected", field: "ci" },
       ],
     });
+  });
+
+  it("tells several rows of a paper apart by the entity's key fields", () => {
+    const papers = [
+      {
+        paperId: "p1",
+        title: "Alpha",
+        result: result("p1", [
+          row("a1", [["arm", [{ kind: Value_Kind.Text, text: "low dose" } as Value]], ["or", [number("1.2")]]]),
+          row("a2", [["arm", [{ kind: Value_Kind.Text, text: "high dose" } as Value]], ["or", [number("1.6")]]]),
+        ]),
+      },
+    ];
+    const labels = (keys: string[]) =>
+      effects(papers, { ...fields, lower: "or", upper: "or" }, agreement([], []), keys).rows.map((r) => r.label);
+    expect(labels(["arm"])).toEqual(["Alpha, low dose", "Alpha, high dose"]);
+    expect(labels([])).toEqual(["Alpha, row 1", "Alpha, row 2"]);
   });
 });
 

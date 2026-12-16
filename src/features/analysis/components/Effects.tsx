@@ -12,7 +12,7 @@ import {
   type PaperResult,
 } from "../model/findings";
 
-const SCALES = { linear: "Linear", log: "Log" } as const;
+const SCALES = { log: "Log", linear: "Linear" } as const;
 
 function Picker({
   label,
@@ -41,11 +41,14 @@ function Picker({
 }
 
 const why = ({ reason, field }: LeftOut, entity: string) =>
-  reason === "no-row"
-    ? `It holds no ${entity} row.`
-    : reason === "missing"
-      ? `Its ${field} has no value.`
-      : `The extractors disagree on its ${field}, and no member has settled it.`;
+  ({
+    failed: "The run could not read it.",
+    unreadable: "Its results could not be loaded.",
+    "no-row": `It holds no ${entity} row.`,
+    missing: `Its ${field} has no value.`,
+    rejected: `A member rejected its ${field}.`,
+    unsettled: `The extractors disagree on its ${field}, and no member has settled it.`,
+  })[reason];
 
 /** The run's effects as a forest plot, over the entity and fields a member picks from its frame; the picks travel in the URL. */
 export default function Effects({ run, papers, agreed }: { run: Run; papers: readonly PaperResult[]; agreed: Agreement }) {
@@ -53,7 +56,7 @@ export default function Effects({ run, papers, agreed }: { run: Run; papers: rea
   const [estimate, setEstimate] = useQueryState("estimate");
   const [lower, setLower] = useQueryState("lower");
   const [upper, setUpper] = useQueryState("upper");
-  const [scale, setScale] = useQueryState("scale", { defaultValue: "linear" });
+  const [scale, setScale] = useQueryState("scale", { defaultValue: "log" });
   const entities = frameEntities(run);
   const fieldsOf = numericFields(entities, entity);
   const held = (field: string) => (fieldsOf.includes(field) ? field : "");
@@ -63,8 +66,9 @@ export default function Effects({ run, papers, agreed }: { run: Run; papers: rea
     lower: held(lower),
     upper: held(upper),
   };
-  const plotted = isComplete(fields) ? effects(papers, fields, agreed) : undefined;
-  const log = scale === "log";
+  const keyFields = entities.find((e) => e.name === fields.entity)?.key ?? [];
+  const plotted = isComplete(fields) ? effects(papers, fields, agreed, keyFields) : undefined;
+  const log = scale !== "linear";
 
   return (
     <section aria-labelledby="found-effects" className="flex flex-col gap-4">

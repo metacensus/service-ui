@@ -72,10 +72,10 @@ export function agreement(sets: readonly ReviewSet[], judgments: readonly Judgme
   return { covering, latest };
 }
 
-/** Why a cell's value is not drawn: a value it lacks, or holds unsettled. */
-export type Withheld = "missing" | "unsettled";
+/** Why a cell's value is not drawn: a value it lacks, one a member rejected, or one it holds unsettled. */
+export type Withheld = "missing" | "rejected" | "unsettled";
 
-/** The cell's values as its judgments leave them: a `conflict` item no one has judged withholds them, a rejection leaves none, a correction replaces them. */
+/** The cell's values as its judgments leave them: a `conflict` item no one has judged withholds them, a rejection withdraws them, a correction replaces them. */
 export function settled(
   { covering, latest }: Agreement,
   rowKey: string,
@@ -87,7 +87,7 @@ export function settled(
     const judgment = latest.get(item.key);
     switch (judgment?.acts[0]?.act) {
       case Provenance_Act.Rejected:
-        return "missing";
+        return "rejected";
       case Provenance_Act.Corrected:
         kept = judgment.corrected;
         break;
@@ -111,7 +111,8 @@ export function numberOf(value: Value | undefined, bound?: "lower" | "upper"): n
   return finite(q?.value) ?? (bound ? finite(q?.[bound]?.value) : undefined);
 }
 
-export type PaperResult = { paperId: string; title: string; result: Result | undefined };
+/** A paper the run read: its result, or why there is none to read — the run failed on the paper, or its result could not be read. */
+export type PaperResult = { paperId: string; title: string; result: Result | undefined; unread?: "failed" | "unreadable" };
 
 /** The subject a cell's SourceRef names. */
 export const cellSubject = cellKey;
@@ -143,18 +144,24 @@ export function paperEvidence({ paperId, title, result }: PaperResult, pdf?: Pdf
   };
 }
 
-export type LeftOut = { key: string; label: string; reason: "no-row" | Withheld; field?: string };
+export type LeftOut = { key: string; label: string; reason: "failed" | "unreadable" | "no-row" | Withheld; field?: string };
 
 export type Effects = { rows: ForestRow[]; leftOut: LeftOut[] };
 
-/** Each paper's rows of the entity as effects, drawn only where every picked cell holds a settled number; every paper or row left out, with why. */
-export function effects(papers: readonly PaperResult[], fields: EffectFields, agreed: Agreement): Effects {
+/** Each paper's rows of the entity as effects, drawn only where every picked cell holds a settled number; every paper or row left out, with why. Several rows of one paper are told apart by the entity's `key` fields, else by their order. */
+export function effects(
+  papers: readonly PaperResult[],
+  fields: EffectFields,
+  agreed: Agreement,
+  keyFields: readonly string[] = [],
+): Effects {
   const out: Effects = { rows: [], leftOut: [] };
-  for (const { paperId, title, result } of papers) {
+  for (const { paperId, title, result, unread } of papers) {
     const rows = (result?.rows ?? []).filter((r) => r.entity === fields.entity);
-    if (rows.length === 0) out.leftOut.push({ key: paperId, label: title, reason: "no-row" });
+    if (rows.length === 0) out.leftOut.push({ key: paperId, label: title, reason: unread ?? "no-row" });
     rows.forEach((row, i) => {
-      const label = rows.length > 1 ? `${title}, row ${i + 1}` : title;
+      const keyed = keyFields.flatMap((k) => row.cells.filter((c) => c.field === k).map(cellText)).filter(Boolean);
+      const label = rows.length > 1 ? `${title}, ${keyed.length > 0 ? keyed.join(", ") : `row ${i + 1}`}` : title;
       const read = (field: string, bound?: "lower" | "upper") => {
         const values = settled(agreed, row.key, field, row.cells.find((c) => c.field === field)?.values ?? []);
         if (typeof values === "string") return values;
@@ -165,7 +172,10 @@ export function effects(papers: readonly PaperResult[], fields: EffectFields, ag
         [fields.lower, read(fields.lower, "lower")],
         [fields.upper, read(fields.upper, "upper")],
       ] as const;
-      const withheld = picked.find(([, v]) => v === "unsettled") ?? picked.find(([, v]) => typeof v === "string");
+      const withheld =
+        picked.find(([, v]) => v === "unsettled") ??
+        picked.find(([, v]) => v === "rejected") ??
+        picked.find(([, v]) => typeof v === "string");
       if (withheld) {
         out.leftOut.push({ key: row.key, label, reason: withheld[1] as Withheld, field: withheld[0] });
         return;

@@ -1,7 +1,8 @@
 import "@/features/pdf-reader";
-import { Card, DescriptionList, EmptyState, ErrorState, LoadingState, Notice, SourceRef } from "@metacensus/library-ui";
+import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Notice, SourceRef } from "@metacensus/library-ui";
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { cellText } from "@/features/extraction";
 import { fileSource, filesQuery } from "@/features/paper";
 import { formatDateTime } from "@/lib/date";
@@ -18,36 +19,61 @@ function usePdf({ publicationId, publicationFileId }: FoundPaper) {
   return publicationId && file ? fileSource(publicationId, file.id, file.sha256) : undefined;
 }
 
-function PaperFindings({ paper }: { paper: FoundPaper }) {
+const UNREAD = {
+  failed: "The run could not read this paper.",
+  unreadable: "This paper's results could not be loaded.",
+};
+
+/** A paper's rows, cited into its PDF; mounted only once its findings are opened, so no file list is read before. */
+function PaperRows({ paper }: { paper: FoundPaper }) {
   const evidence = paperEvidence(paper, usePdf(paper));
-  const rows = paper.result?.rows ?? [];
+  return (
+    <ReadingLayout evidence={evidence}>
+      {(paper.result?.rows ?? []).map((row) => (
+        <div key={row.key} className={row.parentKey ? "ml-6" : undefined}>
+          <Card level={5} title={row.entity}>
+            <DescriptionList
+              items={row.cells.map((cell) => ({
+                label: cell.field,
+                value: (
+                  <SourceRef evidence={evidence} subject={cellSubject(row.key, cell.field)}>
+                    {cellText(cell)}
+                  </SourceRef>
+                ),
+              }))}
+            />
+          </Card>
+        </div>
+      ))}
+    </ReadingLayout>
+  );
+}
+
+function PaperFindings({ paper }: { paper: FoundPaper }) {
+  const [open, setOpen] = useState(false);
+  const rows = paper.result?.rows.length ?? 0;
   const heading = `found-${paper.paperId}`;
+  const body = `${heading}-rows`;
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-3">
       <h4 id={heading} className="font-semibold">
         {paper.title}
       </h4>
-      {rows.length === 0 ? (
+      {paper.unread ? (
+        <p className="text-sm text-muted-foreground">{UNREAD[paper.unread]}</p>
+      ) : rows === 0 ? (
         <p className="text-sm text-muted-foreground">The run holds no rows for this paper.</p>
       ) : (
-        <ReadingLayout evidence={evidence}>
-          {rows.map((row) => (
-            <div key={row.key} className={row.parentKey ? "ml-6" : undefined}>
-              <Card level={3} title={row.entity}>
-                <DescriptionList
-                  items={row.cells.map((cell) => ({
-                    label: cell.field,
-                    value: (
-                      <SourceRef evidence={evidence} subject={cellSubject(row.key, cell.field)}>
-                        {cellText(cell)}
-                      </SourceRef>
-                    ),
-                  }))}
-                />
-              </Card>
-            </div>
-          ))}
-        </ReadingLayout>
+        <>
+          <div>
+            <Button variant="secondary" aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)}>
+              {open ? "Hide its findings" : "Show its findings"}
+            </Button>
+          </div>
+          <div id={body} className="flex flex-col gap-3">
+            {open && <PaperRows paper={paper} />}
+          </div>
+        </>
       )}
     </section>
   );
