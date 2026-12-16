@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { reviewTaskId } from "../data/api-units";
 import { activePaperIds, fetchWorkingSet, type WorkingSet } from "../data/workingSet";
-import type { ReviewAction, StoredReviewAction } from "../types";
+import { Provenance_Act, type Judgment } from "@metacensus/library-api";
 import {
   DISPLAY_ORDER,
   fixtureIndex,
+  judgment,
   RUN,
-  stored,
   stubFetch,
   T1,
   T2,
@@ -17,7 +18,6 @@ import {
   V1,
   workingSetOf,
 } from "./__fixtures__/reviewTaskFixtures";
-import { buildActions } from "./actionBuilders";
 import { kindsOf } from "./unitMeta";
 import {
   buildReviewLanding,
@@ -33,21 +33,19 @@ import {
   type ReviewTask,
   type ReviewTaskFilters,
 } from "./reviewTasks";
-import { clearedMembersFor, computeUnitProgress } from "./unitProgress";
 
 const tasks = reviewTasksFromIndex(fixtureIndex());
 const byId = new Map(tasks.map((t) => [t.id, t]));
-const approve = (...ids: string[]): ReviewAction[] =>
-  ids.flatMap((id) => buildActions(byId.get(id)!.unit, RUN, "Reviewer", { action: "approve" }));
+const approve = (...ids: string[]): Judgment[] => ids.map((id) => judgment(byId.get(id)!.itemKey));
 const active = (workingSet: WorkingSet) => new Set(activePaperIds(workingSet));
 
 function landing(
   scope: ReturnType<typeof resolveReviewScope>,
-  actions: StoredReviewAction[] = [],
+  judgments: Judgment[] = [],
   filters: ReviewTaskFilters = REVIEW_TASK_DEFAULT_FILTERS,
   includeNonAmbiguous = false
 ) {
-  return buildReviewLanding({ tasks, scope, actions, filters, includeNonAmbiguous });
+  return buildReviewLanding({ tasks, scope, judgments, filters, includeNonAmbiguous });
 }
 
 const ids = (rows: { task: ReviewTask }[]) => rows.map((row) => row.task.id);
@@ -103,7 +101,7 @@ describe("scope: only active papers' tasks enter the queue, panel and sections",
 describe("scope: turning the working set off and on changes no membership or decision", () => {
   it("off gives every index paper with the filters kept; on restores the active ones; nothing is written", () => {
     const workingSet = workingSetOf(["P2"]);
-    const actions = stored(approve(U1.id));
+    const actions = approve(U1.id);
     const before = JSON.parse(JSON.stringify({ workingSet, actions }));
     const filters: ReviewTaskFilters = { paperId: "all", status: "open" };
 
@@ -148,7 +146,7 @@ describe("scope: an empty or failed working set never becomes all papers", () =>
 
 describe("scope: decisions stay recorded while their paper is out of the set", () => {
   it("a decided task's paper leaves the set and returns; its task is decided again, no action removed", () => {
-    const actions = stored(approve(U1.id));
+    const actions = approve(U1.id);
     const count = actions.length;
     const all = resolveReviewScope(fixtureIndex(), true, active(workingSetOf(["P1", "P2", "P3"])));
     const without = resolveReviewScope(fixtureIndex(), true, active(workingSetOf(["P1", "P3"])));
@@ -175,7 +173,7 @@ describe("the panel counts ambiguous tasks unless non-ambiguous are included", (
   const all = resolveReviewScope(fixtureIndex(), false, null);
 
   it("off counts ambiguous tasks only; on counts every task; Confident keeps its own counts", () => {
-    const actions = stored(approve(T2.id, U1.id));
+    const actions = approve(T2.id, U1.id);
     const off = landing(all, actions);
     expect(off.panel).toMatchObject({
       includeNonAmbiguous: false,
@@ -215,7 +213,7 @@ describe("kind headers follow the selector; Confident keeps its own counts", () 
     view.sections.map((s) => [s.heading, s.decided, s.total, s.ambiguous.length, s.confident.length]);
 
   it("off counts the listed ambiguous tasks; on counts every listed task", () => {
-    const actions = stored(approve(T2.id, U1.id));
+    const actions = approve(T2.id, U1.id);
     expect(header(landing(all, actions))).toEqual([
       ["Inferred", 0, 1, 1, 1],
       ["Derived", 1, 2, 2, 1],
@@ -229,7 +227,7 @@ describe("kind headers follow the selector; Confident keeps its own counts", () 
   });
 
   it("headers count over the filtered rows in both states", () => {
-    const actions = stored(approve(T2.id, U1.id));
+    const actions = approve(T2.id, U1.id);
     const filters: ReviewTaskFilters = { paperId: "all", status: "open" };
     expect(header(landing(all, actions, filters))).toEqual([
       ["Inferred", 0, 1, 1, 0],
@@ -248,7 +246,7 @@ describe("completion: every counted task decided", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
 
   it("off: deciding every ambiguous task completes with clean tasks open; on: not until they are decided", () => {
-    const actions = stored(approve(T1.id, T3.id, U1.id));
+    const actions = approve(T1.id, T3.id, U1.id);
     const off = landing(all, actions);
     expect(off.panel).toMatchObject({ made: 3, total: 3, remaining: 0, allDecided: true });
     expect(off.next).toBeNull();
@@ -258,7 +256,7 @@ describe("completion: every counted task decided", () => {
     expect(on.panel).toMatchObject({ made: 3, total: 7, remaining: 4, allDecided: false });
     expect(on.next?.task.id).toBe(T2.id);
 
-    const every = stored(approve(T2.id, U2.id, T4.id, V1.id), actions);
+    const every = [...actions, ...approve(T2.id, U2.id, T4.id, V1.id)];
     const onDone = landing(all, every, REVIEW_TASK_DEFAULT_FILTERS, true);
     expect(onDone.panel).toMatchObject({ made: 7, total: 7, remaining: 0, allDecided: true });
     expect(onDone.next).toBeNull();
@@ -280,10 +278,7 @@ describe("completion: every counted task decided", () => {
   });
 
   it("a flag leaves the task open, so the scope is not complete", () => {
-    const flagged = stored([
-      ...approve(T1.id, U1.id),
-      ...buildActions(byId.get(T3.id)!.unit, RUN, "Reviewer", { action: "flag", reason: "wrong cell" }),
-    ]);
+    const flagged = [...approve(T1.id, U1.id), judgment(T3.item_key, Provenance_Act.Rejected)];
     const view = landing(all, flagged);
     expect(view.panel).toMatchObject({ made: 2, total: 3, allDecided: false });
     expect(view.next?.task.id).toBe(T3.id);
@@ -294,7 +289,7 @@ describe("the queue follows the selector, in display order", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
 
   it("on: next-undecided walks display order across kinds and levels, clean included, skipping decided tasks", () => {
-    const rows = reviewTaskRows(tasks, all, stored(approve(T1.id, T3.id)));
+    const rows = reviewTaskRows(tasks, all, approve(T1.id, T3.id));
     expect(nextUndecidedTask(rows, true)?.task.id).toBe(T2.id); // clean, before the Derived tasks
     expect(nextUndecidedTask(rows, true, T2.id)?.task.id).toBe(U1.id); // T3 is decided
     expect(nextUndecidedTask(rows, true, U2.id)?.task.id).toBe(T4.id);
@@ -303,7 +298,7 @@ describe("the queue follows the selector, in display order", () => {
   });
 
   it("off: next-undecided walks only the ambiguous tasks, skipping clean and decided ones", () => {
-    const rows = reviewTaskRows(tasks, all, stored(approve(T1.id)));
+    const rows = reviewTaskRows(tasks, all, approve(T1.id));
     expect(nextUndecidedTask(rows, false)?.task.id).toBe(T3.id); // T2 is clean
     expect(nextUndecidedTask(rows, false, T1.id)?.task.id).toBe(T3.id);
     expect(nextUndecidedTask(rows, false, T3.id)?.task.id).toBe(U1.id);
@@ -315,60 +310,72 @@ describe("the queue follows the selector, in display order", () => {
     const rows = reviewTaskRows(tasks, all, []);
     expect(nextUndecidedTask(rows, false, T2.id)?.task.id).toBe(T3.id); // T2 is clean
     expect(nextUndecidedTask(rows, false, U2.id)).toBeNull(); // only clean tasks follow U2
-    const decidedT3 = reviewTaskRows(tasks, all, stored(approve(T3.id)));
+    const decidedT3 = reviewTaskRows(tasks, all, approve(T3.id));
     expect(nextUndecidedTask(decidedT3, false, T2.id)?.task.id).toBe(U1.id);
     // Earlier undecided ambiguous tasks are not revisited: no wrap-around.
     expect(nextUndecidedTask(rows, false, V1.id)).toBeNull();
   });
 
   it("the landing's next follows the selector", () => {
-    const actions = stored(approve(T1.id));
+    const actions = approve(T1.id);
     expect(landing(all, actions).next?.task.id).toBe(T3.id);
     expect(landing(all, actions, REVIEW_TASK_DEFAULT_FILTERS, true).next?.task.id).toBe(T2.id);
   });
 
   it("the status filter does not change the queue", () => {
-    const actions = stored(approve(T1.id));
+    const actions = approve(T1.id);
     const open = landing(all, actions, { paperId: "P2", status: "open" });
     expect(open.next?.task.id).toBe(T3.id);
     expect(landing(all, actions, { paperId: "P2", status: "open" }, true).next?.task.id).toBe(T2.id);
     expect(ids(open.rows)).toEqual(DISPLAY_ORDER);
   });
 
-  it("progress is computeUnitProgress over the task's members", () => {
-    const actions = stored(approve(T1.id).slice(0, 2));
-    const rows = reviewTaskRows(tasks, all, actions);
-    for (const row of rows) {
-      expect(row.progress).toEqual(computeUnitProgress(row.task.unit, clearedMembersFor(actions)));
-    }
-    expect(rows[0].progress).toEqual({ cleared: false, clearedMembers: 2 });
+  it("a task is in the state of the latest judgment on its item, by any member", () => {
+    const t1 = (judgments: Judgment[]) => reviewTaskRows(tasks, all, judgments).find((row) => row.task.id === T1.id)!.progress;
+    expect(t1([judgment(T1.item_key)])).toEqual({ cleared: true, clearedMembers: 3 });
+    expect(t1([judgment(T1.item_key), judgment(T1.item_key, Provenance_Act.Rejected, "u2", "2026-07-14T00:00:00Z")])).toEqual({
+      cleared: false,
+      clearedMembers: 0,
+    });
+    expect(t1([judgment(T1.item_key, Provenance_Act.Rejected, "u2"), judgment(T1.item_key, Provenance_Act.Corrected)]).cleared).toBe(true);
   });
 });
 
 describe("decided history", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
 
-  it("lists every decided task in scope, both levels, in display order, with its latest action", () => {
+  it("lists every decided task in scope, both levels, in display order, with its latest judgment", () => {
     expect(decidedTaskHistory(landing(all).rows, [])).toEqual([]);
-    const first = stored(approve(T3.id, T2.id));
-    const corrected = stored(
-      buildActions(byId.get(T3.id)!.unit, RUN, "Reviewer", { action: "correct", corrected: { value: 2 } }),
-      first
-    );
-    const flagged = stored(
-      buildActions(byId.get(U1.id)!.unit, RUN, "Reviewer", { action: "flag", reason: "check" }),
-      corrected
-    );
+    const flagged = [
+      ...approve(T3.id, T2.id),
+      judgment(T3.item_key, Provenance_Act.Corrected, "u2", "2026-07-14T00:00:00Z"),
+      judgment(U1.item_key, Provenance_Act.Rejected),
+    ];
     const entries = decidedTaskHistory(landing(all, flagged).rows, flagged);
-    expect(entries.map((e) => [e.row.task.id, e.action])).toEqual([
-      [T2.id, "approve"],
-      [T3.id, "correct"],
+    expect(entries.map((e) => [e.row.task.id, e.state, e.userId, e.at])).toEqual([
+      [T2.id, "approved", "u1", "2026-07-13T00:00:00Z"],
+      [T3.id, "corrected", "u2", "2026-07-14T00:00:00Z"],
     ]);
-    expect(entries.map((e) => [e.reviewer, e.at])).toEqual(
-      entries.map((e) => ["Reviewer", expect.any(String)])
-    );
     const p2Only = resolveReviewScope(fixtureIndex(), true, active(workingSetOf(["P2"])));
     expect(decidedTaskHistory(landing(p2Only, flagged).rows, flagged)).toEqual([]);
+  });
+});
+
+describe("a run-wide item", () => {
+  it("is decided in every paper that lists it by one judgment", () => {
+    const runWide = (paper_id: string) => ({
+      paper_id,
+      fields: ["a"],
+      task_list: [{ ...T4, id: reviewTaskId(paper_id, '["rule",1]'), item_key: '["rule",1]', members: [[0, 0]] as [number, number][] }],
+    });
+    const index = { run_id: RUN, papers: [runWide("P1"), runWide("P2")] };
+    const rows = reviewTaskRows(reviewTasksFromIndex(index), resolveReviewScope(index, false, null), [
+      judgment('["rule",1]'),
+    ]);
+    expect(rows.map((row) => [row.task.paperId, row.progress.cleared])).toEqual([
+      ["P1", true],
+      ["P2", true],
+    ]);
   });
 });
 
@@ -402,7 +409,7 @@ describe("the default list", () => {
     buildReviewLanding({
       tasks: flaggedTasks,
       scope,
-      actions: [],
+      judgments: [],
       filters: REVIEW_TASK_DEFAULT_FILTERS,
       includeNonAmbiguous: true,
       showCandidates,

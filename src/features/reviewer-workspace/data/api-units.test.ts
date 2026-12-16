@@ -142,6 +142,7 @@ describe("reviewIndexFromSets", () => {
   it("makes a run-wide item a task in each paper it covers, on that paper's rows only", () => {
     const p2 = index.papers.find((p) => p.paper_id === "P2")!;
     expect(p2.task_list.map((t) => t.id)).toEqual([reviewTaskId("P2", "w"), reviewTaskId("P2", "rule")]);
+    expect(p2.task_list.map((t) => t.item_key)).toEqual(["w", "rule"]);
     expect(p1.task_list[2].members).toEqual([[0, 0]]);
   });
 
@@ -163,7 +164,7 @@ describe("reviewTasksFromSets", () => {
     expect(question).toEqual({
       field: "dose",
       value_text: "5",
-      values: [{ field: "dose", value: "5", sources: [0], rows: [0, 1] }],
+      values: [{ field: "dose", value: "5", sources: [0], rows: [0, 1], cell: text("5") }],
     });
     expect(doc.tasks[0].citations.map((c) => [c.label, c.quote, c.source])).toEqual([["Quote", "q1", 0]]);
   });
@@ -189,7 +190,7 @@ describe("a parent row's cell", () => {
       [1, 0],
     ]);
     const [question] = reviewTasksFromSets("P3", sets, P3).tasks[0].questions;
-    expect(question.values).toEqual([{ field: "design", value: "RCT", sources: [], rows: [0, 1] }]);
+    expect(question.values).toEqual([{ field: "design", value: "RCT", sources: [], rows: [0, 1], cell: text("RCT") }]);
   });
 });
 

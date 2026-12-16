@@ -1,3 +1,7 @@
+import { ApiError, type Judgment } from "@metacensus/library-api";
+import { cellText } from "@/features/extraction";
+import { refusal } from "@/features/analysis/model/refusal";
+import { isUnserved } from "@/lib/apiClient";
 import type {
   ReviewSource,
   ReviewTaskDetail,
@@ -5,10 +9,8 @@ import type {
   ReviewTaskQuestion,
   ReviewTasksDocument,
 } from "../data/reviewIndex";
-import type { StoredReviewAction, UnitMember } from "../types";
-import { isDecided, resolveReview, type ReviewSeed, type RowReviewState } from "./rowStatus";
-
-export { isDecided };
+import type { UnitMember } from "../types";
+import { reviewState, type RowReviewState } from "./rowStatus";
 
 export type TaskRowHeader = ReviewTaskHeader & {
   /** Rows of this task under the header. */
@@ -95,78 +97,46 @@ export function questionDetail(
 }
 
 export type TaskHistoryEntry = {
-  action: StoredReviewAction["action"];
-  reviewedBy: string;
-  reviewedAt: string;
-  rowEntries: number;
-  /** The simulated seed baseline, not a stored action. */
-  seeded?: true;
+  id: string;
+  state: RowReviewState;
+  userId: string;
+  at: string;
+  /** A correction's value, as the cell shows it. */
+  corrected: string;
+  note: string;
 };
 
-/** Newest first; one entry per action, reviewer and time. With `seeded`, one
- *  more entry for the task's members still resolved by the seed. */
-export function taskDecisionHistory(
-  actions: readonly StoredReviewAction[],
-  history: readonly StoredReviewAction[],
-  taskId: string,
-  seeded?: { seed: ReviewSeed | null; paperId: string; members: readonly UnitMember[] }
-): TaskHistoryEntry[] {
-  const seen = new Set<number>();
-  const byDecision = new Map<string, TaskHistoryEntry>();
-  for (const a of [...history, ...actions]) {
-    if (a.via_unit !== taskId || seen.has(a.id)) continue;
-    seen.add(a.id);
-    const key = `${a.action}|${a.reviewed_by}|${a.reviewed_at}`;
-    const entry = byDecision.get(key) ?? {
-      action: a.action,
-      reviewedBy: a.reviewed_by,
-      reviewedAt: a.reviewed_at,
-      rowEntries: 0,
-    };
-    entry.rowEntries += 1;
-    byDecision.set(key, entry);
-  }
-  if (seeded?.seed) {
-    const { seed, paperId, members } = seeded;
-    const rowEntries = members.filter(
-      (m) => resolveReview(actions, paperId, m.row_index, m.field, seed).seeded
-    ).length;
-    if (rowEntries > 0) {
-      byDecision.set("seed", {
-        action: seed.action,
-        reviewedBy: seed.reviewer,
-        reviewedAt: seed.reviewedAt,
-        rowEntries,
-        seeded: true,
-      });
-    }
-  }
-  return [...byDecision.values()].sort((a, b) =>
-    b.reviewedAt < a.reviewedAt ? -1 : b.reviewedAt > a.reviewedAt ? 1 : 0
-  );
+/** Every member's judgments on the item, newest first. */
+export function taskHistory(judgments: readonly Judgment[], itemKey: string): TaskHistoryEntry[] {
+  return judgments
+    .filter((judgment) => judgment.itemKey === itemKey)
+    .map((judgment) => ({
+      id: judgment.id,
+      state: reviewState([judgment], itemKey),
+      userId: judgment.userId,
+      at: judgment.recorded || judgment.acts[0]?.time || "",
+      corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [] }),
+      note: judgment.acts[0]?.note ?? "",
+    }))
+    .reverse();
 }
 
-export const openQuestions = (states: readonly RowReviewState[]) =>
-  states.flatMap((state, i) => (isDecided(state) ? [] : [i]));
+export const NOT_MEMBER = "Only the topic's members decide review items.";
+const UNSERVED = "Review decisions aren't served here yet, so this review is read-only.";
 
-export const combinedState = (states: readonly RowReviewState[]): RowReviewState =>
-  states.length > 0 && states.every(isDecided)
-    ? states.includes("corrected")
-      ? "corrected"
-      : "approved"
-    : states.includes("flagged")
-      ? "flagged"
-      : "open";
-
-export function taskQuestionStates(
-  paperId: string,
-  task: ReviewTaskDetail,
-  actions: readonly StoredReviewAction[],
-  seed?: ReviewSeed | null
-): RowReviewState[] {
-  return taskQuestionMembers(task).map((members) =>
-    combinedState(
-      members.map((m) => resolveReview(actions, paperId, m.row_index, m.field, seed).state)
-    )
-  );
+/** Why the run's judgments can be read but not decided here, from their failed read; null otherwise. */
+export function readOnlyReason(error: unknown): string | null {
+  if (isUnserved(error)) return UNSERVED;
+  return error instanceof ApiError && error.failure?.code === "not_member" ? NOT_MEMBER : null;
 }
+
+/** A refused decision, in the words shown at the controls. */
+export const decisionRefusal = (error: unknown): string =>
+  refusal(error, {
+    unavailable: UNSERVED,
+    notMember: NOT_MEMBER,
+    invalidContent: "This item is no longer in the run's review, or it can't be corrected.",
+    notFound: "This item is no longer in the run's review.",
+    fallback:
+      (error instanceof ApiError && error.failure?.error) || "Could not record the decision. Try again.",
+  });

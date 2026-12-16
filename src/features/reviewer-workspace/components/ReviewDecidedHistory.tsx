@@ -8,23 +8,24 @@ import type { DecidedTaskEntry, ReviewTaskRow } from "../model/reviewTasks";
 type ReviewDecidedHistoryProps = {
   entries: DecidedTaskEntry[];
   taskHref: (row: ReviewTaskRow) => string;
+  /** A member's name, by user id. */
+  nameOf: (userId: string) => string;
 };
 
-const ReviewDecidedHistory = ({ entries, taskHref }: ReviewDecidedHistoryProps) => {
+const ReviewDecidedHistory = ({ entries, taskHref, nameOf }: ReviewDecidedHistoryProps) => {
   const routerLink = useRouterLink();
   const events: TimelineEvent[] = entries.map(
-    ({ row, action, reviewer, at, seeded }) => {
+    ({ row, state, userId, at }) => {
       const link = routerLink(taskHref(row));
       return {
         id: row.task.id,
         at,
-        actor: { kind: "person", name: reviewer },
+        actor: { kind: "person", name: nameOf(userId) },
         act: (
           <a {...link.linkProps} href={link.href} data-task-id={row.task.id}>
-            {row.task.paperLabel} · {row.task.title} → <strong>{action}</strong>
+            {row.task.paperLabel} · {row.task.title} → <strong>{state}</strong>
           </a>
         ),
-        detail: seeded ? "Simulated seed" : undefined,
       };
     }
   );

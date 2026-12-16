@@ -14,7 +14,6 @@ import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav"
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
-import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useRunParam, useSelectedRun } from "@/features/extraction";
 import { isListed, resolveReviewScope, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
@@ -49,15 +48,15 @@ const TopicReviewUnit = ({ params }: Props) => {
   const [includeNonAmbiguous] = useReviewSessionFlag("includeNonAmbiguous");
   const [showCandidates] = useReviewSessionFlag("showCandidates");
   const {
-    actions,
-    actionHistory,
+    judgments,
+    judgmentsStatus,
+    readOnly,
+    userId,
+    decide,
+    nameOf,
     comments,
     reviewerName,
     storageMode,
-    reviewSeed,
-    reviewSeedPending,
-    actionsQuery,
-    bulkUpsertActions,
     addComment,
   } = useReviewState(topicId, runId);
 
@@ -82,16 +81,10 @@ const TopicReviewUnit = ({ params }: Props) => {
         ? reviewTaskRows(
             tasks.filter((t) => t.id === taskId || isListed(t, showCandidates)),
             scope,
-            actions,
-            reviewSeed
+            judgments
           )
         : [],
-    [tasks, scope, taskId, showCandidates, actions, reviewSeed]
-  );
-  const schema = useApiSchemaSummary(topicId, runId).summary;
-  const fieldTypes = useMemo(
-    () => new Map((schema?.fields ?? []).map((field) => [field.name, field.type])),
-    [schema]
+    [tasks, scope, taskId, showCandidates, judgments]
   );
 
   const frame = (children: ReactNode, { back = true }: { back?: boolean } = {}) => (
@@ -148,7 +141,10 @@ const TopicReviewUnit = ({ params }: Props) => {
       `This task's paper (${task.paperLabel}) isn't in the working set, so the task isn't shown. Add the paper in Data → Table, or turn off “Use working set” on the Review page.`
     );
   }
-  if (!inScope || docQuery.isPending || actionsQuery.isPending || reviewSeedPending) return loading;
+  if (!inScope || docQuery.isPending || judgmentsStatus.isPending) return loading;
+  if (judgmentsStatus.isError) {
+    return message("This task's decisions could not be loaded, so it can't be shown.", "error");
+  }
   if (docQuery.isError) {
     return message("This paper's review tasks could not be loaded, so this task can't be shown.", "error");
   }
@@ -170,13 +166,13 @@ const TopicReviewUnit = ({ params }: Props) => {
       task={inScope}
       queue={queue}
       includeNonAmbiguous={includeNonAmbiguous}
-      fieldTypes={fieldTypes}
-      actions={actions}
-      actionHistory={actionHistory}
-      reviewSeed={reviewSeed}
+      judgments={judgments}
+      userId={userId}
+      readOnly={readOnly}
+      decide={decide}
+      nameOf={nameOf}
       comments={comments}
       reviewerName={reviewerName}
-      bulkUpsertActions={bulkUpsertActions}
       addComment={addComment}
     />,
     { back: false }

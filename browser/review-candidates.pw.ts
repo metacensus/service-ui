@@ -3,10 +3,10 @@ import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
 // Review's default list is the mandatory and the selected items; the unselected candidates sit behind a toggle.
-// No API serves the working set, and the demo's review seed is absent: each answers 404 here on purpose.
+// No API serves the working set: it answers 404 here on purpose.
 test.use({
   signedIn: true,
-  tolerated: [`${api}/topic/t1/runs/r1/working-set`, "/metacensus/demo/review-seed/r1.json"],
+  tolerated: [`${api}/topic/t1/runs/r1/working-set`],
 });
 
 const publication: Publication = {

@@ -8,14 +8,13 @@ import type {
   ReviewTaskDetail,
   ReviewTasksDocument,
 } from "../../data/reviewIndex";
-import type { ReviewAction, StoredReviewAction } from "../../types";
+import { Provenance_Act, type Judgment } from "@metacensus/library-api";
+import { reviewTaskId } from "../../data/api-units";
 import type { WorkingSet } from "../../data/workingSet";
 
 export const RUN = "run-fixture";
 export const TOPIC = "topc:fixture";
 
-const id = (paper: string, kind: string, n: number) =>
-  `src:${paper}:${kind}:tables/table_1.md:${String(n).padStart(10, "0")}`;
 
 function task(
   paper: string,
@@ -25,8 +24,10 @@ function task(
   question_count: number,
   members: [number, number][]
 ): ReviewIndexTask {
+  const item_key = `["${kind}",${n}]`;
   return {
-    id: id(paper, kind, n),
+    id: reviewTaskId(paper, item_key),
+    item_key,
     kind,
     certainty,
     title: `${paper} ${kind} ${certainty} ${n}`,
@@ -156,14 +157,21 @@ export function stubFetch(body: unknown, status = 200) {
   return { urls, fetchFn };
 }
 
-let nextActionId = 1;
-
-/** Stored actions as `bulkUpsertActions` keeps them: the latest per member. */
-export function stored(actions: ReviewAction[], prior: StoredReviewAction[] = []): StoredReviewAction[] {
-  const key = (a: ReviewAction) => `${a.paper_id}::${a.row_index}::${a.field}`;
-  const incoming = new Set(actions.map(key));
-  return [
-    ...prior.filter((a) => !incoming.has(key(a))),
-    ...actions.map((a) => ({ ...a, id: nextActionId++, created_at: a.reviewed_at })),
-  ];
+/** A member's judgment on an item, as the API lists it. */
+export function judgment(
+  itemKey: string,
+  act: Provenance_Act.Confirmed | Provenance_Act.Corrected | Provenance_Act.Rejected = Provenance_Act.Confirmed,
+  userId = "u1",
+  time = "2026-07-13T00:00:00Z"
+): Judgment {
+  return {
+    id: `${itemKey} ${userId} ${time}`,
+    topicId: TOPIC,
+    runId: RUN,
+    userId,
+    itemKey,
+    contentSha256: "",
+    acts: [{ producer: { userId, runId: "", role: "", tool: "" }, act, method: "read", note: "", time }],
+    corrected: [],
+  };
 }

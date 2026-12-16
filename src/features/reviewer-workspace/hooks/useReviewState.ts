@@ -2,14 +2,12 @@
 
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { judgmentsQuery, useCreateJudgment } from "@/features/extraction";
+import { memberName, useTopicMembers } from "@/features/members";
+import { useGetUserId } from "@/hooks/useGetUserId";
 import { createLocalReviewerPersistence } from "../data/persistence";
-import { reviewSeedQuery } from "../data/reviewSeed";
-import { reviewSeedForRun } from "../model/rowStatus";
-import type {
-  NewReviewComment,
-  ReviewAction,
-  ReviewerPersistenceAdapter,
-} from "../types";
+import { readOnlyReason } from "../model/reviewTaskPage";
+import type { NewReviewComment, ReviewerPersistenceAdapter } from "../types";
 import { useReviewerIdentity } from "./useReviewerIdentity";
 import { reviewerWorkspaceQueryKeys } from "./useRunSnapshot";
 
@@ -20,9 +18,11 @@ function requireAdapter(
   return adapter;
 }
 
+/** The run's judgments, which decide its review tasks, and the comments this browser keeps on them. */
 export function useReviewState(topicId: string, runId: string | null) {
   const queryClient = useQueryClient();
   const member = useReviewerIdentity();
+  const { userId } = useGetUserId();
   const enabled = runId !== null;
   const queryRunId = runId ?? "unresolved";
 
@@ -45,17 +45,8 @@ export function useReviewState(topicId: string, runId: string | null) {
     enabled,
   });
 
-  const actionsQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.actions(queryRunId, topicId),
-    queryFn: () => requireAdapter(adapter).listActions(queryRunId),
-    enabled,
-  });
-
-  const actionHistoryQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.actionHistory(queryRunId, topicId),
-    queryFn: () => requireAdapter(adapter).listActionHistory(queryRunId),
-    enabled,
-  });
+  const judgments = useQuery({ ...judgmentsQuery(topicId, queryRunId), enabled });
+  const createJudgment = useCreateJudgment(topicId, queryRunId);
 
   const commentsQuery = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.comments(queryRunId, topicId),
@@ -63,89 +54,35 @@ export function useReviewState(topicId: string, runId: string | null) {
     enabled,
   });
 
-  const seedQuery = useQuery({ ...reviewSeedQuery(queryRunId), enabled });
-
-  const invalidateActions = () =>
-    Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: reviewerWorkspaceQueryKeys.actions(queryRunId, topicId),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: reviewerWorkspaceQueryKeys.actionHistory(queryRunId, topicId),
-      }),
-    ]);
-
-  const invalidateComments = () =>
-    queryClient.invalidateQueries({
-      queryKey: reviewerWorkspaceQueryKeys.comments(queryRunId, topicId),
-    });
-
-  const invalidateReviewState = () =>
-    queryClient.invalidateQueries({
-      queryKey: reviewerWorkspaceQueryKeys.reviewState(queryRunId, topicId),
-    });
-
-  const invalidateStorageMode = () =>
-    queryClient.invalidateQueries({ queryKey: storageModeKey });
-
-  const upsertActionMutation = useMutation({
-    mutationFn: (action: ReviewAction) =>
-      requireAdapter(adapter).upsertAction(action),
-    onSuccess: invalidateActions,
-    onSettled: invalidateStorageMode,
-  });
-
-  const bulkUpsertActionsMutation = useMutation({
-    mutationFn: (actions: ReviewAction[]) =>
-      requireAdapter(adapter).bulkUpsertActions(queryRunId, actions),
-    onSuccess: invalidateActions,
-    onSettled: invalidateStorageMode,
-  });
-
   const addCommentMutation = useMutation({
     mutationFn: (comment: NewReviewComment) =>
       requireAdapter(adapter).addComment(comment),
-    onSuccess: invalidateComments,
-    onSettled: invalidateStorageMode,
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: reviewerWorkspaceQueryKeys.comments(queryRunId, topicId),
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: storageModeKey }),
   });
 
-  const deleteActionMutation = useMutation({
-    mutationFn: (id: number) => requireAdapter(adapter).deleteAction(id),
-    onSuccess: invalidateActions,
-    onSettled: invalidateStorageMode,
-  });
-
-  const resetReviewStateMutation = useMutation({
-    mutationFn: () => requireAdapter(adapter).resetReviewState(queryRunId),
-    onSuccess: invalidateReviewState,
-    onSettled: invalidateStorageMode,
-  });
-
+  const members = useTopicMembers(topicId).members;
+  const readOnly = readOnlyReason(judgments.error);
   return {
-    actions: actionsQuery.data ?? [],
-    /** The static seed baseline for this run, or null. Never stored. */
-    reviewSeed: reviewSeedForRun(seedQuery.data, runId),
-    /** True until the seed fetch settles (found, absent or failed): gate on it with the index. */
-    reviewSeedPending: enabled && seedQuery.isPending,
-    actionHistory: actionHistoryQuery.data ?? [],
+    judgments: judgments.data ?? [],
+    /** Pending until the judgments are read; failed only where the review can't be shown read-only. */
+    judgmentsStatus: { isPending: enabled && judgments.isPending, isError: judgments.isError && !readOnly },
+    /** Why no member decides here, shown in place of the controls; null where they can. */
+    readOnly,
+    /** The signed-in member, whose decisions the task page shows as theirs. */
+    userId,
+    decide: createJudgment.mutateAsync,
+    /** A member's name, by user id; the id until the members are read. */
+    nameOf: (id: string) => {
+      const found = members?.find((m) => m.id === id);
+      return found ? memberName(found) : id;
+    },
     comments: commentsQuery.data ?? [],
     reviewerName: member,
     storageMode: storageModeQuery.data ?? "persistent",
-    actionsQuery,
-    actionHistoryQuery,
-    commentsQuery,
-    storageModeQuery,
-    upsertAction: upsertActionMutation.mutateAsync,
-    deleteAction: deleteActionMutation.mutateAsync,
-    bulkUpsertActions: bulkUpsertActionsMutation.mutateAsync,
     addComment: addCommentMutation.mutateAsync,
-    resetReviewState: resetReviewStateMutation.mutateAsync,
-    mutations: {
-      upsertAction: upsertActionMutation,
-      deleteAction: deleteActionMutation,
-      bulkUpsertActions: bulkUpsertActionsMutation,
-      addComment: addCommentMutation,
-      resetReviewState: resetReviewStateMutation,
-    },
   };
 }
