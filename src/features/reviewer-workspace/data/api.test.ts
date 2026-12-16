@@ -10,7 +10,7 @@ import {
 } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
-import { runsQuery } from "@/features/extraction";
+import { resultsQuery, runsQuery } from "@/features/extraction";
 import { fetchSchemaIndex, labelsOf, manifestOf, rowsOf, type ReviewReader } from "./api";
 
 const value = (v: Partial<Value> & Pick<Value, "kind">): Value => ({
@@ -132,12 +132,12 @@ describe("labelsOf", () => {
 
 describe("the reads", () => {
   const reader = (): ReviewReader => ({
-    listResults: vi.fn(async () => summaries),
     listPapers: vi.fn(async () => papers),
   });
   const served = () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(runsQuery("topic-1").queryKey, [run]);
+    queryClient.setQueryData(resultsQuery("topic-1", "run-1").queryKey, summaries);
     return queryClient;
   };
 

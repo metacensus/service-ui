@@ -12,6 +12,7 @@ const { useQuery } = vi.hoisted(() => ({ useQuery: vi.fn() }));
 vi.mock("@tanstack/react-query", () => ({ useQuery, queryOptions: (o: unknown) => o }));
 vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/features/papers", () => ({ papersQuery: () => ({}) }));
+vi.mock("@/features/paper/files", () => ({ filesQuery: () => ({}), fileSource: vi.fn() }));
 
 import { RunResults, RunResultsView } from "./RunResults";
 import { retryUnlessRefused } from "./runQueries";

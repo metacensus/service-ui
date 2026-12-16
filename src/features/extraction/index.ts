@@ -10,6 +10,7 @@ export {
   useResultsPapers,
   useRunParam,
   useSelectedRun,
+  usePaperPdf,
   useSortParam,
 } from "./runQueries";
 export type { ExtractionValue } from "./model";

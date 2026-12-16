@@ -1,8 +1,10 @@
 import { queryOptions, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { Run } from "@metacensus/library-api";
+import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { apiClient, is4xx } from "@/lib/apiClient";
 import { useSearchParams } from "@/lib/next-navigation-compat";
 import { isRefusal } from "@/features/analysis/model/refusal";
+import { fileSource, filesQuery } from "@/features/paper/files";
 import { papersQuery } from "@/features/papers";
 import { resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
 
@@ -47,6 +49,14 @@ export const reviewSetsQuery = (topicId: string, runId: string) =>
     gcTime: 30 * 60_000,
     retry: retryUnlessRefused,
   });
+
+/** The PDF a run read for a paper, from its publication's live files: the one the run names, else the first; none without a publication or a file. */
+export function usePaperPdf({ publicationId, publicationFileId }: { publicationId?: string; publicationFileId: string }): PdfSource | undefined {
+  const files = useQuery({ ...filesQuery(publicationId ?? ""), enabled: !!publicationId });
+  const live = files.data?.filter((f) => !f.removal) ?? [];
+  const file = live.find((f) => f.id === publicationFileId) ?? live[0];
+  return publicationId && file ? fileSource(publicationId, file.id, file.sha256) : undefined;
+}
 
 const RUN_PARAM = "run";
 
@@ -126,7 +136,7 @@ export function useRunResults(topicId: string, paperId: string) {
     data: run.data && paperResult !== undefined && sets.isSuccess ? runResultsData(run.data, paperResult, sets.data, paperId) : undefined,
     error: summaries.error ?? result.error ?? sets.error,
     isPending: summaries.isPending || (summary !== undefined && result.isPending) || sets.isPending,
-    refetch: () => Promise.all([summaries.refetch(), result.refetch(), sets.refetch()]),
+    refetch: () => Promise.all([summaries.refetch(), ...(summary ? [result.refetch()] : []), sets.refetch()]),
   };
   return afterRun<RunResultsData | null>(run, read, null);
 }
