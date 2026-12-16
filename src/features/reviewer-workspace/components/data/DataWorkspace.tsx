@@ -120,11 +120,6 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
       : null
   );
 
-  const customOrder = useMemo(
-    () => runLabels.featured_papers ?? [],
-    [runLabels]
-  );
-
   const terms: Term[] = useMemo(() => {
     if (!index) return [];
     const names = new Map(index.papers.map((paper) => [paper.paper_id, paperName(paper)]));
@@ -215,13 +210,11 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
         <SchemaSelect
           index={index}
           countsNote={countsNote}
-          labels={runLabels}
           catalog={catalog}
           state={state}
           setState={setState}
           terms={terms}
           colorOf={colorOf}
-          customOrder={customOrder}
           workingSet={workingSet}
           renderPaper={(paperId) => {
             const paper = paperById.get(paperId);

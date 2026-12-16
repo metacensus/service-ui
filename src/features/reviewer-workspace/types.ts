@@ -48,25 +48,6 @@ export type SchemaSemanticRole =
   | "provenance"
   | "technical";
 
-export interface SchemaPresentationGroup {
-  id: string;
-  label: string;
-  description?: string;
-  fields: string[];
-}
-
-export interface SchemaPresentation {
-  schema_version?: string;
-  run_id?: string;
-  finding_label?: string;
-  groups?: SchemaPresentationGroup[];
-  field_roles?: Record<string, SchemaSemanticRole | SchemaSemanticRole[]>;
-  /** Explicit standardized-field -> paper-reported-field relationships. */
-  reported_value_fields?: Record<string, string>;
-  /** Human-authored display copy; never generated from extraction guidance. */
-  reviewer_descriptions?: Record<string, string>;
-}
-
 export interface RectStats {
   exact?: number;
   table_region?: number;
@@ -76,7 +57,7 @@ export interface RectStats {
 }
 
 /**
- * Authored display text for one run, served by the demo: the export has no display labels.
+ * Display labels for one run, drawn from the run's vocabularies.
  * Stored values stay in tooltips and in "All extracted fields"; anything unlabeled shows as stored.
  */
 export interface RunLabels {
@@ -87,9 +68,6 @@ export interface RunLabels {
   measure_labels: Record<string, string>;
   /** comparison_group_type → the genetic model shown on a result ("per allele"). */
   frame_tags: Record<string, string>;
-  /** Papers listed first, in this order. */
-  featured_papers?: string[];
-  featured_badge?: string;
 }
 
 /** One entry of a vocabulary the run serves, with the fields of the entity that hold the vocabulary, by the names a row gives them. */

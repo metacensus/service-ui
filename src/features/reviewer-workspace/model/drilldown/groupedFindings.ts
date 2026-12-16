@@ -15,13 +15,8 @@ import {
   humanizeDataWorkspaceField,
   type DataWorkspaceStatusFilter,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
-import { rawLabelFor } from "@/features/reviewer-workspace/model/display";
 import type { RowReviewState } from "@/features/reviewer-workspace/model/rowStatus";
-import type {
-  Row,
-  RunLabels,
-  SchemaPresentation,
-} from "@/features/reviewer-workspace/types";
+import type { Row, RunLabels } from "@/features/reviewer-workspace/types";
 import { prettyValue } from "./displayLabel";
 import {
   TREE_IDENTITY_CANDIDATES,
@@ -95,67 +90,6 @@ export function hasProvenance(row: Row, field: string): boolean {
   return Boolean(row.provenance[field]);
 }
 
-/* ------------------------------------------------------- raw / normalized */
-
-export type Partner = {
-  field: string;
-  label: string;
-  text: string;
-  role: "standardized" | "as printed";
-};
-
-/** The configured counterpart of a field, from demo_config.reported_value_fields. */
-export function partnerField(
-  field: string,
-  presentation?: SchemaPresentation
-): { field: string; role: Partner["role"] } | null {
-  const map = presentation?.reported_value_fields;
-  if (!map) return null;
-  const reported = map[field];
-  if (reported) return { field: reported, role: "as printed" };
-  const normalized = Object.entries(map).find(
-    ([, reportedField]) => reportedField === field
-  )?.[0];
-  return normalized ? { field: normalized, role: "standardized" } : null;
-}
-
-/** The normalized half of a pair when `field` is its printed half. */
-export function normalizedOf(
-  field: string,
-  presentation?: SchemaPresentation
-): string | null {
-  const partner = partnerField(field, presentation);
-  return partner && partner.role === "standardized" ? partner.field : null;
-}
-
-/** Priority lists name printed fields; the normalized half ranks just before. */
-function withNormalized(priority: string[], presentation?: SchemaPresentation): string[] {
-  return priority.flatMap((field) => {
-    const normalized = normalizedOf(field, presentation);
-    return normalized && !priority.includes(normalized) ? [normalized, field] : [field];
-  });
-}
-
-export function buildPartner(
-  labels: RunLabels,
-  row: Row,
-  field: string,
-  presentation?: SchemaPresentation
-): Partner | null {
-  const partner = partnerField(field, presentation);
-  if (!partner || !isPopulated(row, partner.field)) return null;
-  const text = displayText(row, partner.field);
-  // Printing "not applicable / standardized: not applicable" twice adds noise
-  // and no information; the pair is still visible in the row detail.
-  if (text === displayText(row, field)) return null;
-  return {
-    field: partner.field,
-    label: fieldLabel(labels, partner.field),
-    text,
-    role: partner.role,
-  };
-}
-
 /* ----------------------------------------------------------------- fields */
 
 export function allFieldNames(rows: Row[]): string[] {
@@ -223,9 +157,6 @@ export type SharedChip = {
   field: string;
   label: string;
   text: string;
-  partner: Partner | null;
-  /** set when only one half of a raw/normalized pair is actually shared */
-  note: string | null;
   rowIndexes: number[];
 };
 
@@ -234,7 +165,6 @@ export function buildSharedChips(
   rows: Row[],
   sharedFields: string[],
   varyingFields: string[],
-  presentation: SchemaPresentation | undefined,
   exclude: Set<string>,
   priority: string[] = SHARED_STRIP_PRIORITY
 ): SharedChip[] {
@@ -244,38 +174,13 @@ export function buildSharedChips(
   const chips: SharedChip[] = [];
   const rowIndexes = rows.map((row) => row.row_index);
 
-  // Normalized first: a printed field that has a normalized half never gets a
-  // chip of its own. It is revealed from the normalized chip instead — either
-  // as the one shared printed form or as the list of printed forms.
-  const anchored = sharedFields.filter((field) => !normalizedOf(field, presentation));
-
-  for (const field of orderBy(anchored, withNormalized(priority, presentation))) {
+  for (const field of orderBy(sharedFields, priority)) {
     if (consumed.has(field)) continue;
     consumed.add(field);
-    const partnerRef = partnerField(field, presentation);
-    let partner: Partner | null = null;
-    let note: string | null = null;
-
-    if (partnerRef && sharedSet.has(partnerRef.field)) {
-      // Both halves agree across the whole group: one chip carries both.
-      consumed.add(partnerRef.field);
-      partner = buildPartner(labels, rows[0], field, presentation);
-    } else if (partnerRef && varyingSet.has(partnerRef.field)) {
-      const forms = new Set(
-        rows.map((row) => valueKey(dataWorkspaceFieldValue(row, partnerRef.field)))
-      );
-      note =
-        partnerRef.role === "as printed"
-          ? `${forms.size} printed forms across these findings — see each row`
-          : `${forms.size} standardized values across these findings — see each row`;
-    }
-
     chips.push({
       field,
       label: fieldLabel(labels, field),
       text: displayText(rows[0], field),
-      partner,
-      note,
       rowIndexes,
     });
   }
@@ -300,8 +205,7 @@ export type PaperContext = {
 
 export function buildPaperContext(
   labels: RunLabels,
-  rows: Row[],
-  presentation?: SchemaPresentation
+  rows: Row[]
 ): PaperContext {
   const rowIndexes = rows.map((row) => row.row_index);
   const citationAgreement = agreementOver(rows, [...CITATION_FIELDS]);
@@ -328,7 +232,6 @@ export function buildPaperContext(
     rows,
     agreement.shared,
     agreement.varying,
-    presentation,
     new Set(),
     PAPER_STRIP_PRIORITY
   );
@@ -443,7 +346,6 @@ export type Cell = {
   label: string;
   text: string;
   populated: boolean;
-  partner: Partner | null;
 };
 
 export type ResultAtom =
@@ -486,18 +388,12 @@ export type GroupProjection = {
   byRowIndex: Map<number, RowProjection>;
 };
 
-function buildCell(
-  labels: RunLabels,
-  row: Row,
-  field: string,
-  presentation?: SchemaPresentation
-): Cell {
+function buildCell(labels: RunLabels, row: Row, field: string): Cell {
   return {
     field,
     label: fieldLabel(labels, field),
     text: cellText(row, field),
     populated: isPopulated(row, field),
-    partner: buildPartner(labels, row, field, presentation),
   };
 }
 
@@ -505,7 +401,7 @@ function numberText(row: Row, field: string): string {
   return displayText(row, field);
 }
 
-function buildResult(labels: RunLabels, row: Row, presentation?: SchemaPresentation): ResultLine[] {
+function buildResult(labels: RunLabels, row: Row): ResultLine[] {
   const lines: ResultLine[] = [];
   const measureType = dataWorkspaceFieldValue(row, RESULT_FIELDS.measureType);
   const measureLabel =
@@ -712,7 +608,6 @@ function resultSignature(lines: ResultLine[]): string {
 export function projectGroup(
   labels: RunLabels,
   group: FindingGroup,
-  presentation: SchemaPresentation | undefined,
   paperLifted: Set<string>,
   /** fields the group header already states, so the strip does not repeat them */
   headerFields: string[] = [],
@@ -737,11 +632,8 @@ export function projectGroup(
   // group becomes the identity column, so the column always earns its width.
   const varying = new Set(agreement.varying);
   const header = new Set(headerFields);
-  // Normalized first: a printed candidate is replaced by its normalized half.
   const identityField =
-    identityCandidates
-      .map((field) => normalizedOf(field, presentation) ?? field)
-      .find((field) => varying.has(field) && !header.has(field)) ?? null;
+    identityCandidates.find((field) => varying.has(field) && !header.has(field)) ?? null;
 
   const comparisonVaries =
     varying.has(COMPARISON_FIELDS.group) && COMPARISON_FIELDS.group !== identityField;
@@ -770,23 +662,15 @@ export function projectGroup(
       showComparisonColumn ? COMPARISON_FIELDS.reference : null,
     ].filter(Boolean) as string[]
   );
-  // The normalized counterpart of a column field rides along with it.
-  for (const field of [...columnFields]) {
-    const partner = partnerField(field, presentation);
-    if (partner) columnFields.add(partner.field);
-  }
 
-  // Normalized first: printed halves of a pair never take a column; they are
-  // revealed from the normalized value they belong to.
   const distinguishingCandidates = orderBy(
     agreement.varying.filter(
       (field) =>
         !columnFields.has(field) &&
         !paperLifted.has(field) &&
-        !header.has(field) &&
-        !normalizedOf(field, presentation)
+        !header.has(field)
     ),
-    withNormalized(DISTINGUISHING_PRIORITY, presentation)
+    DISTINGUISHING_PRIORITY
   );
 
   const distinguishingFields = distinguishingCandidates.slice(
@@ -800,28 +684,27 @@ export function projectGroup(
     rows,
     agreement.shared.filter((field) => !paperLifted.has(field)),
     agreement.varying,
-    presentation,
     new Set(headerFields)
   );
 
   const projections: RowProjection[] = rows.map((row) => {
-    const identity = identityField ? buildCell(labels, row, identityField, presentation) : null;
+    const identity = identityField ? buildCell(labels, row, identityField) : null;
     const comparison =
       showComparisonColumn &&
       COMPARISON_FIELDS.group !== identityField &&
       !comparisonMirrorsIdentity
-        ? buildCell(labels, row, COMPARISON_FIELDS.group, presentation)
+        ? buildCell(labels, row, COMPARISON_FIELDS.group)
         : null;
     const reference = showComparisonColumn
-      ? buildCell(labels, row, COMPARISON_FIELDS.reference, presentation)
+      ? buildCell(labels, row, COMPARISON_FIELDS.reference)
       : null;
     const comparisonType = varying.has(COMPARISON_FIELDS.type)
-      ? buildCell(labels, row, COMPARISON_FIELDS.type, presentation)
+      ? buildCell(labels, row, COMPARISON_FIELDS.type)
       : null;
     const distinguishing = distinguishingFields.map((field) =>
-      buildCell(labels, row, field, presentation)
+      buildCell(labels, row, field)
     );
-    const result = buildResult(labels, row, presentation);
+    const result = buildResult(labels, row);
     const signature = [
       identity?.text ?? "",
       comparison?.text ?? "",
@@ -868,10 +751,7 @@ export function projectGroup(
         .filter((twin) => twin !== projection)
         .map((twin) => `Finding ${twin.row.row_index + 1}`)
         .join(", ");
-      const named = orderBy(
-        differing,
-        withNormalized(DISTINGUISHING_PRIORITY, presentation)
-      ).slice(0, 3);
+      const named = orderBy(differing, DISTINGUISHING_PRIORITY).slice(0, 3);
       projection.twinNote =
         differing.length > 0
           ? `Same summary as ${others} — differs in ${named
@@ -912,17 +792,12 @@ export function projectGroup(
 /* -------------------------------------------------------------- searching */
 
 /**
- * Literal matching over the stored value, the paper's printed wording and the
- * displayed label of a normalized value: the case-insensitive query
- * must be a literal substring of one of those three. Field names are never
- * searched. There is no synonym expansion beyond the displayed labels.
+ * Literal matching over the stored value and the displayed label of a
+ * normalized value: the case-insensitive query must be a literal substring of
+ * one of those two. Field names are never searched. There is no synonym
+ * expansion beyond the displayed labels.
  */
-export function rowMatchesQuery(
-  labels: RunLabels,
-  row: Row,
-  query: string,
-  presentation?: SchemaPresentation
-): boolean {
+export function rowMatchesQuery(labels: RunLabels, row: Row, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   for (const value of Object.values(row.identity)) {
@@ -933,8 +808,6 @@ export function rowMatchesQuery(
     if (!isPopulated(row, field)) continue;
     const text = dataWorkspaceValueText(value, row.provenance[field]);
     if (text && text.toLowerCase().includes(needle)) return true;
-    const raw = rawLabelFor(row, field, presentation);
-    if (raw && raw.toLowerCase().includes(needle)) return true;
   }
   // The tree displays the normalized value through prettyValue, so
   // the query must also match that displayed label (e.g. "Diarrhea" for
@@ -967,12 +840,11 @@ export function matchedRowIndexes(
     fieldFilter: string;
     statusFilter: DataWorkspaceStatusFilter;
   },
-  presentation: SchemaPresentation | undefined,
   reviewStateOf: (rowIndex: number, field: string) => RowReviewState
 ): Set<number> {
   const matched = new Set<number>();
   for (const row of rows) {
-    if (!rowMatchesQuery(labels, row, filters.query, presentation)) continue;
+    if (!rowMatchesQuery(labels, row, filters.query)) continue;
     if (!dataWorkspaceRowMatchesField(row, filters.fieldFilter)) continue;
     if (filters.statusFilter !== "all") {
       const targets = dataWorkspaceFieldStatusTargets(row, filters.fieldFilter);
@@ -1048,57 +920,6 @@ export function sharedSourcesFor(
 
 export { humanizeDataWorkspaceField, dataWorkspaceValueText };
 
-/* ------------------------------------------------------- printed forms */
-
-export type PrintedForm = {
-  text: string;
-  rowIndexes: number[];
-  /** distinct (location, page, quote) sources recorded for the printed field */
-  sourceCount: number;
-};
-
-/**
- * The printed forms behind one normalized value, over a scope of rows. Three
- * quantities stay separate: distinct printed forms, findings (rows) carrying
- * each, and distinct recorded sources for each.
- */
-export function printedFormsFor(
-  rows: Row[],
-  normalizedField: string,
-  presentation?: SchemaPresentation
-): { printedField: string | null; forms: PrintedForm[]; rowsWithoutPrinted: number[] } {
-  const partner = partnerField(normalizedField, presentation);
-  if (!partner || partner.role !== "as printed") {
-    return { printedField: null, forms: [], rowsWithoutPrinted: [] };
-  }
-  const byText = new Map<string, { rowIndexes: number[]; sources: Set<string> }>();
-  const rowsWithoutPrinted: number[] = [];
-  for (const row of rows) {
-    if (!isPopulated(row, partner.field)) {
-      rowsWithoutPrinted.push(row.row_index);
-      continue;
-    }
-    const text = displayText(row, partner.field);
-    const entry = byText.get(text) ?? { rowIndexes: [], sources: new Set<string>() };
-    entry.rowIndexes.push(row.row_index);
-    for (const source of row.provenance[partner.field]?.sources ?? []) {
-      entry.sources.add(`${source.location}::${source.page}::${source.quote}`);
-    }
-    byText.set(text, entry);
-  }
-  return {
-    printedField: partner.field,
-    forms: [...byText.entries()]
-      .map(([text, entry]) => ({
-        text,
-        rowIndexes: entry.rowIndexes,
-        sourceCount: entry.sources.size,
-      }))
-      .sort((a, b) => b.rowIndexes.length - a.rowIndexes.length || a.text.localeCompare(b.text)),
-    rowsWithoutPrinted,
-  };
-}
-
 /* ------------------------------------------------------------ study tree */
 
 export type TreeNode = {
@@ -1132,18 +953,17 @@ const EMPTY_KEY = "∅";
  * A field splits only once its TREE_PARENTS are constant. A level with one
  * value is never made; its value is lifted into the node. A node with
  * ≤ TREE_TABLE_MAX findings, or whose remaining splits would have more values
- * than half its findings, is a findings table. Results and printed halves of
- * pairs never become levels. Always built from all of the paper's rows —
+ * than half its findings, is a findings table. Results never become
+ * levels. Always built from all of the paper's rows —
  * filters only hide nodes, they never reshape the tree.
  */
 export function buildTieredTree(
   labels: RunLabels,
   rows: Row[],
-  presentation: SchemaPresentation | undefined,
   paperLifted: Set<string>,
   order: TreeOrder
 ): TreeNode {
-  const fields = allFieldNames(rows).filter((field) => !normalizedOf(field, presentation));
+  const fields = allFieldNames(rows);
   const keys = new Map<number, Map<string, string>>();
   for (const row of rows) {
     const map = new Map<string, string>();
@@ -1176,11 +996,6 @@ export function buildTieredTree(
     return gained / group.length / Math.log2(buckets.size + 1);
   };
 
-  const withPartner = (field: string) => {
-    const partner = partnerField(field, presentation);
-    return partner ? [field, partner.field] : [field];
-  };
-
   const build = (
     group: Row[],
     depth: number,
@@ -1191,7 +1006,7 @@ export function buildTieredTree(
     const constant = fields.filter(
       (field) => !shownAbove.has(field) && !RESULT_FIELD_SET.has(field) && distinct(group, field) === 1
     );
-    const shownHere = new Set([...shownAbove, ...constant.flatMap(withPartner)]);
+    const shownHere = new Set([...shownAbove, ...constant]);
 
     let split: { tier: TreeTierId; field: string } | null = null;
     if (group.length > TREE_TABLE_MAX) {
@@ -1224,7 +1039,7 @@ export function buildTieredTree(
         reportedAs: [],
         categoryText: null,
       };
-      const headerFields = node.path.flatMap((step) => withPartner(step.field));
+      const headerFields = node.path.map((step) => step.field);
       return {
         ...base,
         lifted: [],
@@ -1234,7 +1049,6 @@ export function buildTieredTree(
         projection: projectGroup(
           labels,
           findingGroup,
-          presentation,
           new Set([...paperLifted, ...shownAbove]),
           headerFields,
           TREE_IDENTITY_CANDIDATES[order]
@@ -1250,8 +1064,7 @@ export function buildTieredTree(
           group,
           agreement.shared.filter((field) => !paperLifted.has(field) && field !== node.field),
           [],
-          presentation,
-          new Set(node.field ? withPartner(node.field) : [])
+          new Set(node.field ? [node.field] : [])
         );
 
     const buckets = new Map<string, Row[]>();
@@ -1279,7 +1092,7 @@ export function buildTieredTree(
             populated,
             path: [...node.path, { field: splitField, text: valueText }],
           },
-          new Set([...shownHere, ...withPartner(splitField)])
+          new Set([...shownHere, splitField])
         );
       });
 
@@ -1305,7 +1118,6 @@ export function buildTieredTree(
 function paperLiftedOf(paperContext: ReturnType<typeof buildPaperContext> | null): Set<string> {
   return new Set<string>([
     ...(paperContext?.lifted.map((chip) => chip.field) ?? []),
-    ...(paperContext?.lifted.flatMap((chip) => (chip.partner ? [chip.partner.field] : [])) ?? []),
     ...(paperContext?.citation.filter((entry) => entry.populated).map((entry) => entry.field) ?? []),
   ]);
 }
@@ -1313,11 +1125,10 @@ function paperLiftedOf(paperContext: ReturnType<typeof buildPaperContext> | null
 export function buildPaperTree(
   labels: RunLabels,
   rows: Row[],
-  presentation: SchemaPresentation | undefined,
   order: TreeOrder
 ): TreeNode {
-  const paperContext = rows.length > 0 ? buildPaperContext(labels, rows, presentation) : null;
-  return buildTieredTree(labels, rows, presentation, paperLiftedOf(paperContext), order);
+  const paperContext = rows.length > 0 ? buildPaperContext(labels, rows) : null;
+  return buildTieredTree(labels, rows, paperLiftedOf(paperContext), order);
 }
 
 export function treeLeaves(node: TreeNode): TreeNode[] {

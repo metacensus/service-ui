@@ -6,12 +6,11 @@
 import { describe, expect, it } from "vitest";
 import { demoReachable, exportJson } from "../../data/loadExportRows.testutil";
 import { NO_LABELS } from "../../data/api";
-import type { Manifest, Row, SchemaPresentation } from "../../types";
+import type { Manifest, Row } from "../../types";
 import { TREE_TABLE_MAX, type TreeOrder } from "./fieldMap";
 import {
   buildPaperContext,
   buildTieredTree,
-  normalizedOf,
   treeLeaves,
   type TreeNode,
 } from "./groupedFindings";
@@ -32,8 +31,6 @@ const PYTHON_TABLES: Record<string, Record<TreeOrder, number>> = {
 describe.skipIf(!DEMO_UP)(SUITE, () => {
   it("reproduces the mock-up audit: 43 papers, 12556 rows, 86 trees, 5289 tables, 0 failures", async () => {
     const manifest = await exportJson<Manifest>("manifest.json");
-    const presentation = (await exportJson<{ schema_presentation?: SchemaPresentation }>("demo_config.json"))
-      .schema_presentation;
     const failures: string[] = [];
     const parity: string[] = [];
     const stats = {
@@ -44,7 +41,6 @@ describe.skipIf(!DEMO_UP)(SUITE, () => {
       maxDepth: 0,
       maxTable: 0,
       largeTables: 0,
-      printedLeaks: 0,
       repeatedChips: 0,
     };
 
@@ -54,15 +50,14 @@ describe.skipIf(!DEMO_UP)(SUITE, () => {
       stats.rows += rows.length;
       // Cross-check against the manifest row_count per paper.
       expect(rows.length, `${paper.paper_id} row count vs manifest`).toBe(paper.row_count);
-      const context = buildPaperContext(NO_LABELS, rows, presentation);
+      const context = buildPaperContext(NO_LABELS, rows);
       const lifted = new Set<string>([
         ...context.lifted.map((chip) => chip.field),
-        ...context.lifted.flatMap((chip) => (chip.partner ? [chip.partner.field] : [])),
         ...context.citation.filter((entry) => entry.populated).map((entry) => entry.field),
       ]);
 
       for (const order of ORDERS) {
-        const tree = buildTieredTree(NO_LABELS, rows, presentation, lifted, order);
+        const tree = buildTieredTree(NO_LABELS, rows, lifted, order);
         stats.trees += 1;
         const leaves = treeLeaves(tree);
         stats.tables += leaves.length;
@@ -80,14 +75,6 @@ describe.skipIf(!DEMO_UP)(SUITE, () => {
           // 2. the table shows exactly the leaf's rows
           if (projection.rows.length !== leaf.rows.length)
             failures.push(`${paper.paper_id} ${order} ${leaf.key}: projection ${projection.rows.length} ≠ ${leaf.rows.length}`);
-          // 3. printed halves never take a column or a chip
-          for (const field of [
-            ...projection.distinguishingFields,
-            ...(projection.identityField ? [projection.identityField] : []),
-            ...[...projection.shared, ...projection.sharedOverflow].map((chip) => chip.field),
-          ]) {
-            if (normalizedOf(field, presentation)) stats.printedLeaks += 1;
-          }
         }
         if (seen.size !== rows.length) failures.push(`${paper.paper_id} ${order}: ${seen.size} rows placed of ${rows.length}`);
         for (const [index, count] of seen) if (count !== 1) failures.push(`${paper.paper_id} ${order} row ${index} placed ${count}×`);
@@ -103,7 +90,6 @@ describe.skipIf(!DEMO_UP)(SUITE, () => {
           const here = new Set(above);
           for (const chip of [...node.lifted, ...node.liftedOverflow]) {
             if (above.has(chip.field)) stats.repeatedChips += 1;
-            if (normalizedOf(chip.field, presentation)) stats.printedLeaks += 1;
             here.add(chip.field);
           }
           for (const child of node.children) walk(child, here);
@@ -120,7 +106,6 @@ describe.skipIf(!DEMO_UP)(SUITE, () => {
     expect(stats.maxDepth).toBe(6);
     expect(stats.maxTable).toBe(263);
     expect(stats.largeTables).toBe(290);
-    expect(stats.printedLeaks).toBe(0);
     expect(stats.repeatedChips).toBe(0);
     // The 8 Python parity counts.
     expect(parity).toHaveLength(8);

@@ -1,5 +1,5 @@
-// Search over displayed raw and normalized field values, the printed wording
-// and the displayed label, composed with the Field and Review-status filters.
+// Search over displayed field values and the displayed label, composed with
+// the Field and Review-status filters.
 // Expected counts are frozen from the reference implementation — never edit them; a
 // mismatch needs investigating with evidence.
 
@@ -7,12 +7,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { routes } from "@/lib/routes";
 import { demoJson, demoReachable, EXPORT_RUN, exportJson } from "../../data/loadExportRows.testutil";
 import { NO_LABELS } from "../../data/api";
-import type { Row, RunLabels, SchemaPresentation } from "../../types";
+import type { Row, RunLabels } from "../../types";
 import {
   dataWorkspaceRowMatchesField,
   dataWorkspaceValueText,
 } from "../dataWorkspace";
-import { rawLabelFor } from "../display";
 import type { RowReviewState } from "../rowStatus";
 import {
   allFieldNames,
@@ -38,14 +37,13 @@ const withExport = (name: string, body: () => void) =>
 // The run's authored labels.
 const labels: RunLabels = DEMO_UP ? await demoJson<RunLabels>(routes.demo.labels(EXPORT_RUN)) : NO_LABELS;
 
-async function loadPaper(paperId: string): Promise<{ rows: Row[]; presentation?: SchemaPresentation }> {
+async function loadPaper(paperId: string): Promise<{ rows: Row[] }> {
   const rows = await exportJson<Row[]>(`rows/${paperId}.json`);
-  const config = await exportJson<{ schema_presentation?: SchemaPresentation }>("demo_config.json");
-  return { rows, presentation: config.schema_presentation };
+  return { rows };
 }
 
 /** The mock-up's stored-plus-printed matcher, before the displayed-label addition. */
-function storedOnlySet(rows: Row[], query: string, presentation?: SchemaPresentation): Set<number> {
+function storedOnlySet(rows: Row[], query: string): Set<number> {
   const needle = query.trim().toLowerCase();
   const matched = new Set<number>();
   if (!needle) {
@@ -69,11 +67,6 @@ function storedOnlySet(rows: Row[], query: string, presentation?: SchemaPresenta
           hit = true;
           break;
         }
-        const raw = rawLabelFor(row, field, presentation);
-        if (raw && raw.toLowerCase().includes(needle)) {
-          hit = true;
-          break;
-        }
       }
     }
     if (hit) matched.add(row.row_index);
@@ -81,78 +74,76 @@ function storedOnlySet(rows: Row[], query: string, presentation?: SchemaPresenta
   return matched;
 }
 
-function matchedSet(rows: Row[], query: string, presentation?: SchemaPresentation): Set<number> {
+function matchedSet(rows: Row[], query: string): Set<number> {
   const matched = new Set<number>();
   for (const row of rows) {
-    if (rowMatchesQuery(labels, row, query, presentation)) matched.add(row.row_index);
+    if (rowMatchesQuery(labels, row, query)) matched.add(row.row_index);
   }
   return matched;
 }
 
 withExport("search over displayed values", () => {
   let rows: Row[] = [];
-  let presentation: SchemaPresentation | undefined;
   beforeAll(async () => {
-    ({ rows, presentation } = await loadPaper("Boige_2016_26794347"));
+    ({ rows } = await loadPaper("Boige_2016_26794347"));
   });
 
   it("finds the same 63 rows for every case/whitespace form of diarrhea", () => {
     expect(rows).toHaveLength(207);
-    const expected = matchedSet(rows, "diarrhea", presentation);
+    const expected = matchedSet(rows, "diarrhea");
     expect(expected.size).toBe(63);
     for (const query of ["DIARRHEA", "dIaRrHeA", "  diarrhea  "]) {
-      expect(matchedSet(rows, query, presentation)).toEqual(expected);
+      expect(matchedSet(rows, query)).toEqual(expected);
     }
   });
 
   it("finds 34 rows for neutropenia in either case", () => {
-    expect(matchedSet(rows, "neutropenia", presentation).size).toBe(34);
-    expect(matchedSet(rows, "NEUTROPENIA", presentation)).toEqual(
-      matchedSet(rows, "neutropenia", presentation)
+    expect(matchedSet(rows, "neutropenia").size).toBe(34);
+    expect(matchedSet(rows, "NEUTROPENIA")).toEqual(
+      matchedSet(rows, "neutropenia")
     );
   });
 
   it("restores all 207 rows on empty query and has a no-match state", () => {
-    expect(matchedSet(rows, "", presentation).size).toBe(207);
-    expect(matchedSet(rows, "grade 3 diarrhea", presentation).size).toBe(0);
+    expect(matchedSet(rows, "").size).toBe(207);
+    expect(matchedSet(rows, "grade 3 diarrhea").size).toBe(0);
   });
 
   it("matches Lee 89/89 and Jennings 0/0", async () => {
     const lee = await loadPaper("Lee_2016_26658227");
     expect(lee.rows).toHaveLength(246);
-    expect(matchedSet(lee.rows, "diarrhea", lee.presentation).size).toBe(89);
-    expect(matchedSet(lee.rows, "neutropenia", lee.presentation).size).toBe(89);
+    expect(matchedSet(lee.rows, "diarrhea").size).toBe(89);
+    expect(matchedSet(lee.rows, "neutropenia").size).toBe(89);
     const jennings = await loadPaper("Jennings_2013_24167597");
     expect(jennings.rows).toHaveLength(351);
-    expect(matchedSet(jennings.rows, "diarrhea", jennings.presentation).size).toBe(0);
-    expect(matchedSet(jennings.rows, "neutropenia", jennings.presentation).size).toBe(0);
+    expect(matchedSet(jennings.rows, "diarrhea").size).toBe(0);
+    expect(matchedSet(jennings.rows, "neutropenia").size).toBe(0);
   });
 });
 
 withExport("literal matching", () => {
   let rows: Row[] = [];
-  let presentation: SchemaPresentation | undefined;
   beforeAll(async () => {
-    ({ rows, presentation } = await loadPaper("Boige_2016_26794347"));
+    ({ rows } = await loadPaper("Boige_2016_26794347"));
   });
 
   it("does not search field names and does not expand synonyms", () => {
-    expect(matchedSet(rows, "outcome_raw", presentation).size).toBe(0);
-    expect(matchedSet(rows, "low neutrophils", presentation).size).toBe(0);
+    expect(matchedSet(rows, "outcome_raw").size).toBe(0);
+    expect(matchedSet(rows, "low neutrophils").size).toBe(0);
   });
 
   it("finds 18 rows for Diarrhoea, a different set from diarrhea's 63", () => {
-    const latin = matchedSet(rows, "Diarrhoea", presentation);
+    const latin = matchedSet(rows, "Diarrhoea");
     expect(latin.size).toBe(18);
-    expect(latin).not.toEqual(matchedSet(rows, "diarrhea", presentation));
+    expect(latin).not.toEqual(matchedSet(rows, "diarrhea"));
   });
 });
 
 withExport("displayed labels", () => {
   it("finds the Loganayagam label-only rows: diarrhea 181, neutropenia 180", async () => {
-    const { rows, presentation } = await loadPaper("Loganayagam_2013_23736036");
+    const { rows } = await loadPaper("Loganayagam_2013_23736036");
     expect(rows).toHaveLength(277);
-    const diarrhea = matchedSet(rows, "diarrhea", presentation);
+    const diarrhea = matchedSet(rows, "diarrhea");
     expect(diarrhea.size).toBe(181);
     // Label breakdown: 175 composite_dmn_severe_toxicity + 6 diarrhoea.
     const composite = rows.filter(
@@ -163,10 +154,10 @@ withExport("displayed labels", () => {
     const diarrhoea = rows.filter((row) => row.fields.outcome_id === "diarrhoea");
     expect(diarrhoea).toHaveLength(6);
     for (const row of diarrhoea) expect(diarrhea).toContain(row.row_index);
-    const neutropenia = matchedSet(rows, "neutropenia", presentation);
+    const neutropenia = matchedSet(rows, "neutropenia");
     expect(neutropenia.size).toBe(180);
     // Label-only rows: matched by the displayed-label rule but not by the stored/printed matcher.
-    const storedOnly = storedOnlySet(rows, "neutropenia", presentation);
+    const storedOnly = storedOnlySet(rows, "neutropenia");
     expect(storedOnly.size).toBe(147);
     const labelOnly = [...neutropenia].filter((index) => !storedOnly.has(index));
     expect(labelOnly).toHaveLength(33);
@@ -182,27 +173,27 @@ withExport("displayed labels", () => {
   it("matches displayed labels case-insensitively", async () => {
     const logan = await loadPaper("Loganayagam_2013_23736036");
     // Every Loganayagam diarrhea match is label-only, so this exercises the label path.
-    expect(storedOnlySet(logan.rows, "Diarrhea", logan.presentation).size).toBe(0);
-    const diarrhea = matchedSet(logan.rows, "diarrhea", logan.presentation);
+    expect(storedOnlySet(logan.rows, "Diarrhea").size).toBe(0);
+    const diarrhea = matchedSet(logan.rows, "diarrhea");
     for (const query of ["Diarrhea", "DIARRHEA"]) {
-      const found = matchedSet(logan.rows, query, logan.presentation);
+      const found = matchedSet(logan.rows, query);
       expect(found.size, query).toBe(181);
       expect(found, query).toEqual(diarrhea);
     }
-    const neutropenia = matchedSet(logan.rows, "NEUTROPENIA", logan.presentation);
+    const neutropenia = matchedSet(logan.rows, "NEUTROPENIA");
     expect(neutropenia.size).toBe(180);
-    expect(neutropenia).toEqual(matchedSet(logan.rows, "neutropenia", logan.presentation));
+    expect(neutropenia).toEqual(matchedSet(logan.rows, "neutropenia"));
     const boige = await loadPaper("Boige_2016_26794347");
-    const boigeDiarrhea = matchedSet(boige.rows, "Diarrhea", boige.presentation);
+    const boigeDiarrhea = matchedSet(boige.rows, "Diarrhea");
     expect(boigeDiarrhea.size).toBe(63);
-    expect(boigeDiarrhea).toEqual(matchedSet(boige.rows, "diarrhea", boige.presentation));
+    expect(boigeDiarrhea).toEqual(matchedSet(boige.rows, "diarrhea"));
   });
 
   it("finds Madi 158 and Rosmarin 94 for diarrhea", async () => {
     const madi = await loadPaper("Madi_2018_30114658");
-    expect(matchedSet(madi.rows, "diarrhea", madi.presentation).size).toBe(158);
+    expect(matchedSet(madi.rows, "diarrhea").size).toBe(158);
     const rosmarin = await loadPaper("Rosmarin_2015_24647007");
-    expect(matchedSet(rosmarin.rows, "diarrhea", rosmarin.presentation).size).toBe(94);
+    expect(matchedSet(rosmarin.rows, "diarrhea").size).toBe(94);
   });
 
   it("matches the six small-paper diarrhea totals", async () => {
@@ -215,25 +206,24 @@ withExport("displayed labels", () => {
       ["Iachetta_2019_30858516", 1],
     ];
     for (const [paperId, total] of expected) {
-      const { rows, presentation } = await loadPaper(paperId);
-      expect(matchedSet(rows, "diarrhea", presentation).size, paperId).toBe(total);
+      const { rows } = await loadPaper(paperId);
+      expect(matchedSet(rows, "diarrhea").size, paperId).toBe(total);
     }
   });
 
   it("Lee neutropenia/Diarrhoea totals hold", async () => {
-    const { rows, presentation } = await loadPaper("Lee_2016_26658227");
-    expect(matchedSet(rows, "neutropenia", presentation).size).toBe(89);
-    expect(matchedSet(rows, "Diarrhoea", presentation).size).toBe(12);
+    const { rows } = await loadPaper("Lee_2016_26658227");
+    expect(matchedSet(rows, "neutropenia").size).toBe(89);
+    expect(matchedSet(rows, "Diarrhoea").size).toBe(12);
   });
 });
 
 withExport("search composed with filters", () => {
   let rows: Row[] = [];
-  let presentation: SchemaPresentation | undefined;
   beforeAll(async () => {
-    ({ rows, presentation } = await loadPaper("Boige_2016_26794347"));
+    ({ rows } = await loadPaper("Boige_2016_26794347"));
   });
-  const querySet = () => matchedSet(rows, "diarrhea", presentation);
+  const querySet = () => matchedSet(rows, "diarrhea");
 
   it("composes with the Field filter as an intersection", () => {
     const query = querySet();
@@ -257,7 +247,6 @@ withExport("search composed with filters", () => {
         labels,
         rows,
         { query: "diarrhea", fieldFilter: nonEmpty!, statusFilter: "all" },
-        presentation,
         () => "open"
       )
     ).toEqual(expected);
@@ -274,7 +263,6 @@ withExport("search composed with filters", () => {
         labels,
         rows,
         { query: "diarrhea", fieldFilter: emptyField!, statusFilter: "all" },
-        presentation,
         () => "open"
       )
     ).toEqual(new Set());
@@ -294,7 +282,6 @@ withExport("search composed with filters", () => {
         labels,
         rows,
         { query: "diarrhea", fieldFilter: "all", statusFilter: "approved" },
-        presentation,
         reviewStateOf
       )
     ).toEqual(new Set(inQuery));
@@ -305,10 +292,9 @@ withExport("search composed with filters", () => {
     // same structure. Rebuilding twice from the same rows proves the build is
     // query-independent; matching against each query then proves the filters
     // narrow within it without redefining membership.
-    const context = buildPaperContext(labels, rows, presentation);
+    const context = buildPaperContext(labels, rows);
     const lifted = new Set<string>([
       ...context.lifted.map((chip) => chip.field),
-      ...context.lifted.flatMap((chip) => (chip.partner ? [chip.partner.field] : [])),
       ...context.citation.filter((entry) => entry.populated).map((entry) => entry.field),
     ]);
     // buildTieredTree takes no query argument: the same call serves every
@@ -316,7 +302,7 @@ withExport("search composed with filters", () => {
     // rebuilds) and that each query's matches sit strictly inside the
     // full-set leaves — filters narrow within the tree, never reshape it.
     const structureOf = (order: "variant_first" | "outcome_first") =>
-      treeLeaves(buildTieredTree(labels, rows, presentation, lifted, order)).map(
+      treeLeaves(buildTieredTree(labels, rows, lifted, order)).map(
         (leaf) => `${leaf.key}:${leaf.rows.length}`
       );
     const variant = structureOf("variant_first");
@@ -324,7 +310,7 @@ withExport("search composed with filters", () => {
     const outcome = structureOf("outcome_first");
     expect(structureOf("outcome_first"), "outcome_first is deterministic").toEqual(outcome);
     const leafRows = new Set(
-      treeLeaves(buildTieredTree(labels, rows, presentation, lifted, "variant_first")).flatMap((leaf) =>
+      treeLeaves(buildTieredTree(labels, rows, lifted, "variant_first")).flatMap((leaf) =>
         leaf.rows.map((row) => row.row_index)
       )
     );
@@ -334,7 +320,6 @@ withExport("search composed with filters", () => {
         labels,
         rows,
         { query, fieldFilter: "all", statusFilter: "all" },
-        presentation,
         () => "open"
       );
       for (const index of narrowed) expect(leafRows, `query ${query}`).toContain(index);

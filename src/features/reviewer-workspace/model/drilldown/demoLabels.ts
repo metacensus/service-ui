@@ -3,18 +3,6 @@
 
 import type { RunLabels } from "@/features/reviewer-workspace/types";
 
-/** Featured papers first, in the configured order; the rest keep theirs. */
-export function orderFeatured<T extends { paper_id: string }>(papers: T[], featured: string[]): T[] {
-  const rank = (id: string) => {
-    const index = featured.indexOf(id);
-    return index === -1 ? featured.length : index;
-  };
-  return papers
-    .map((paper, index) => ({ paper, index }))
-    .sort((a, b) => rank(a.paper.paper_id) - rank(b.paper.paper_id) || a.index - b.index)
-    .map(({ paper }) => paper);
-}
-
 /* ------------------------------------------------------------------ rules */
 
 /** HGVS-ish tail: nucleotides upper-case, ins/del/dup kept lower-case ("c.-943insC", "c.1905+1G>A"). */

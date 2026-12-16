@@ -3,7 +3,6 @@ import type {
   Manifest,
   NumericStats,
   SchemaField,
-  SchemaPresentation,
   SchemaSemanticRole,
   SchemaSummary,
   TopValue,
@@ -57,7 +56,6 @@ export type SchemaTotals = {
 
 export type SchemaOverview = {
   [key: string]: unknown;
-  findingLabel: string;
   summarizableFieldCount: number;
 };
 
@@ -382,8 +380,6 @@ const SEMANTIC_ROLE_ORDER: SchemaSemanticRole[] = [
   "technical",
 ];
 
-const VALID_SEMANTIC_ROLES = new Set<SchemaSemanticRole>(SEMANTIC_ROLE_ORDER);
-
 const SYNTHESIS_ROLES = new Set<SchemaSemanticRole>([
   "count",
   "percentage",
@@ -416,32 +412,25 @@ export function identityDimensionsByField(
 
 export function buildSchemaFieldViews(
   summary: SchemaSummary,
-  manifest: Manifest,
-  presentation?: SchemaPresentation
+  manifest: Manifest
 ): SchemaFieldView[] {
   const identityByField = identityDimensionsByField(manifest);
-  const presentationGroups = buildPresentationGroups(presentation);
 
   return summary.fields.map((field) => {
-    const reviewerDescription =
-      presentation?.reviewer_descriptions?.[field.name];
-    const displayField = reviewerDescription
-      ? { ...field, description: reviewerDescription }
-      : field;
     const identityDimension = identityByField[field.name] ?? null;
     const isIdentityDimension =
       field.identity_dimension === true || identityDimension !== null;
-    const semanticRoles = semanticRolesForSchemaField(field, presentation);
-    const group = groupForSchemaField(field.name, semanticRoles, presentationGroups);
+    const semanticRoles = semanticRolesForSchemaField(field);
+    const group = groupForSchemaField(field.name, semanticRoles);
     const role = roleForSchemaField(
-      displayField,
+      field,
       group,
       isIdentityDimension,
       semanticRoles
     );
 
     return {
-      field: displayField,
+      field,
       name: field.name,
       label: FRIENDLY_LABELS[field.name] ?? humanizeSchemaFieldName(field.name),
       group,
@@ -460,20 +449,16 @@ export function buildSchemaFieldViews(
 
 export function buildSchemaExplorerModel(
   summary: SchemaSummary,
-  manifest: Manifest,
-  presentation?: SchemaPresentation
+  manifest: Manifest
 ): SchemaExplorerModel {
-  const fields = buildSchemaFieldViews(summary, manifest, presentation);
+  const fields = buildSchemaFieldViews(summary, manifest);
   const identityFieldCount = fields.filter(
     (field) => field.isIdentityDimension
   ).length;
   const synthesisFieldNames = fields
     .filter((field) => field.semanticRoles.some((role) => SYNTHESIS_ROLES.has(role)))
     .map((field) => field.name);
-  const overview = buildSchemaOverview(
-    presentation,
-    new Set(synthesisFieldNames)
-  );
+  const overview = buildSchemaOverview(new Set(synthesisFieldNames));
 
   return {
     schemaVersion: summary.schema_version ?? manifest.schema_version,
@@ -495,11 +480,6 @@ export function truncateSchemaValue(value: string, maxLength = 58): string {
   return `${value.slice(0, maxLength - 1)}...`;
 }
 
-type PresentationGroups = {
-  groups: SchemaGroup[];
-  fieldToGroup: Map<string, SchemaGroup>;
-};
-
 const resultValueRoles = new Set<SchemaSemanticRole>([
   "count",
   "percentage",
@@ -512,53 +492,7 @@ const statisticRoles = new Set<SchemaSemanticRole>([
   "uncertainty",
 ]);
 
-function buildPresentationGroups(
-  presentation?: SchemaPresentation
-): PresentationGroups {
-  const groups =
-    presentation?.groups?.map((group) => ({
-      id: group.id,
-      label: group.label,
-      shortLabel: group.label,
-      description: group.description ?? "",
-      answer: group.description ?? "Configured schema presentation group.",
-      exact: group.fields,
-      patterns: [],
-    })) ?? [];
-
-  const fieldToGroup = new Map<string, SchemaGroup>();
-  for (const group of groups) {
-    for (const field of group.exact) fieldToGroup.set(field, group);
-  }
-
-  return { groups, fieldToGroup };
-}
-
-function normalizeConfiguredRoles(
-  fieldName: string,
-  presentation?: SchemaPresentation
-): SchemaSemanticRole[] {
-  const configured = presentation?.field_roles?.[fieldName];
-  const roles = Array.isArray(configured)
-    ? configured
-    : configured
-      ? [configured]
-      : [];
-
-  return orderedUniqueRoles(
-    roles.filter((role): role is SchemaSemanticRole =>
-      VALID_SEMANTIC_ROLES.has(role)
-    )
-  );
-}
-
-function semanticRolesForSchemaField(
-  field: SchemaField,
-  presentation?: SchemaPresentation
-): SchemaSemanticRole[] {
-  const configuredRoles = normalizeConfiguredRoles(field.name, presentation);
-  if (configuredRoles.length > 0) return configuredRoles;
-
+function semanticRolesForSchemaField(field: SchemaField): SchemaSemanticRole[] {
   const name = field.name;
   const lower = name.toLowerCase();
   const roles: SchemaSemanticRole[] = [];
@@ -717,12 +651,8 @@ function isCountFieldName(name: string): boolean {
 
 export function groupForSchemaField(
   fieldName: string,
-  semanticRoles: SchemaSemanticRole[] = [],
-  presentationGroups = buildPresentationGroups()
+  semanticRoles: SchemaSemanticRole[] = []
 ): SchemaGroup {
-  const configuredGroup = presentationGroups.fieldToGroup.get(fieldName);
-  if (configuredGroup) return configuredGroup;
-
   const roleGroup = groupForSemanticRoles(semanticRoles);
   if (roleGroup) return roleGroup;
 
@@ -799,12 +729,8 @@ function isAnalysisReadySchemaField(
   return false;
 }
 
-function buildSchemaOverview(
-  presentation: SchemaPresentation | undefined,
-  synthesisFieldNames: Set<string>
-): SchemaOverview {
+function buildSchemaOverview(synthesisFieldNames: Set<string>): SchemaOverview {
   return {
-    findingLabel: presentation?.finding_label?.trim() || "finding",
     summarizableFieldCount: synthesisFieldNames.size,
   };
 }

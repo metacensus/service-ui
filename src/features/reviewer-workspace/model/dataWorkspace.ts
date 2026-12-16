@@ -3,8 +3,6 @@ import type {
   ProvenanceEntry,
   Row,
   SchemaField,
-  SchemaPresentation,
-  SchemaSemanticRole,
 } from "../types";
 
 export type DataWorkspaceStatusFilter =
@@ -36,8 +34,6 @@ export type DataWorkspaceSelectedValue = {
 
 export type DataWorkspaceFieldOptionGroupId =
   | "key"
-  | "results"
-  | "context"
   | "other";
 
 export type DataWorkspaceFieldOption = {
@@ -52,41 +48,13 @@ export type DataWorkspaceFieldOptionGroup = {
   options: DataWorkspaceFieldOption[];
 };
 
-type DataWorkspaceFieldEntry = {
-  field: string;
-  label: string;
-  value: unknown;
-  roles: SchemaSemanticRole[];
-  order: number;
-};
-
 const DATA_WORKSPACE_FIELD_OPTION_GROUPS: Array<{
   id: DataWorkspaceFieldOptionGroupId;
   label: string;
 }> = [
   { id: "key", label: "Finding key" },
-  { id: "results", label: "Results" },
-  { id: "context", label: "Study context" },
   { id: "other", label: "Other fields" },
 ];
-
-const DATA_WORKSPACE_RESULT_ROLES = new Set<SchemaSemanticRole>([
-  "count",
-  "percentage",
-  "continuous_result",
-  "effect_estimate",
-  "uncertainty",
-]);
-
-const DATA_WORKSPACE_CONTEXT_ROLES = new Set<SchemaSemanticRole>([
-  "citation",
-  "study",
-  "population",
-  "exposure",
-  "comparator",
-  "outcome",
-  "subgroup",
-]);
 
 const DATA_WORKSPACE_RESEARCH_ACRONYMS = new Set([
   "id",
@@ -135,8 +103,7 @@ export function dataWorkspaceFieldIsVisible(row: Row, field: string): boolean {
 }
 
 export function buildDataWorkspaceFieldOptionGroups(
-  fields: SchemaField[],
-  presentation?: SchemaPresentation
+  fields: SchemaField[]
 ): DataWorkspaceFieldOptionGroup[] {
   const optionsByGroup = new Map<
     DataWorkspaceFieldOptionGroupId,
@@ -159,7 +126,7 @@ export function buildDataWorkspaceFieldOptionGroups(
       field,
     };
     optionsByGroup
-      .get(dataWorkspaceFieldOptionGroupId(field, presentation))
+      .get(field.identity_dimension ? "key" : "other")
       ?.push(option);
   }
 
@@ -202,95 +169,4 @@ export function humanizeDataWorkspaceField(field: string): string {
       return normalized.charAt(0).toUpperCase() + normalized.slice(1);
     })
     .join(" ");
-}
-
-function dataWorkspaceFieldOptionGroupId(
-  field: SchemaField,
-  presentation?: SchemaPresentation
-): DataWorkspaceFieldOptionGroupId {
-  if (field.identity_dimension) return "key";
-
-  const roles = dataWorkspaceSemanticRolesForField(field, presentation);
-  if (roles.some((role) => DATA_WORKSPACE_RESULT_ROLES.has(role))) {
-    return "results";
-  }
-  if (roles.some((role) => DATA_WORKSPACE_CONTEXT_ROLES.has(role))) {
-    return "context";
-  }
-  return "other";
-}
-
-function dataWorkspaceSemanticRolesForField(
-  field: SchemaField,
-  presentation?: SchemaPresentation
-): SchemaSemanticRole[] {
-  return dataWorkspaceSemanticRolesForFieldName(field.name, presentation);
-}
-
-function dataWorkspaceSemanticRolesForFieldName(
-  name: string,
-  presentation?: SchemaPresentation
-): SchemaSemanticRole[] {
-  const configured = presentation?.field_roles?.[name];
-  const configuredRoles = Array.isArray(configured)
-    ? configured
-    : configured
-      ? [configured]
-      : [];
-  return [...new Set(configuredRoles)];
-}
-
-function buildDataWorkspaceFieldEntries(
-  row: Row,
-  presentation?: SchemaPresentation
-): DataWorkspaceFieldEntry[] {
-  return dataWorkspaceOrderedFieldNames(row, presentation).flatMap(
-    (field, order) => {
-      const value = dataWorkspaceFieldValue(row, field);
-      if (!dataWorkspaceFieldIsVisible(row, field)) return [];
-
-      return [
-        {
-          field,
-          label: humanizeDataWorkspaceField(field),
-          value,
-          roles: dataWorkspaceSemanticRolesForFieldName(field, presentation),
-          order,
-        },
-      ];
-    }
-  );
-}
-
-function dataWorkspaceOrderedFieldNames(
-  row: Row,
-  presentation?: SchemaPresentation
-): string[] {
-  const fields: string[] = [];
-  const seen = new Set<string>();
-  const addField = (field: string) => {
-    if (seen.has(field)) return;
-    seen.add(field);
-    fields.push(field);
-  };
-
-  for (const group of presentation?.groups ?? []) {
-    group.fields.forEach(addField);
-  }
-  Object.keys(row.identity).forEach(addField);
-  Object.keys(row.fields).forEach(addField);
-
-  return fields;
-}
-
-function dataWorkspaceCellFromEntry(entry: DataWorkspaceFieldEntry): {
-  field: string;
-  label: string;
-  value: unknown;
-} {
-  return {
-    field: entry.field,
-    label: entry.label,
-    value: entry.value,
-  };
 }
