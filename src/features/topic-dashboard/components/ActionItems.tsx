@@ -87,7 +87,7 @@ const ActionItems = ({ topicId, selfQuery, membersQuery, propsQuery, myVotesQuer
                                       {listed.length > 0 && <Groups groups={listed} />}
                                       {extraction.isPending && listed.length === 0 && loading}
                                       {extraction.isError && (
-                                        <ErrorState onRetry={() => void extraction.refetch()}>Could not load the extraction review counts.</ErrorState>
+                                        <ErrorState onRetry={() => void extraction.refetch()}>Could not check the extraction for items to review.</ErrorState>
                                       )}
                                     </>
                                   );

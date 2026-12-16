@@ -81,7 +81,7 @@ describe("ActionItems", () => {
   it("offers a retry when the review counts fail, beside the items it has", () => {
     const html = render(loaded([statement]), loaded([]), undefined, undefined, undefined, undefined, { ...read, isError: true });
     expect(html).toContain("Vote on consensus statements (1)");
-    expect(html).toContain("Could not load the extraction review counts.");
+    expect(html).toContain("Could not check the extraction for items to review.");
     expect(html).not.toContain("all caught up");
   });
 
