@@ -30,6 +30,10 @@ const CLAUSES: [Clause, string, AnalysisSpec_Part][] = [
   ["comparator", "Comparator", AnalysisSpec_Part.Comparator],
 ];
 
+/** The exposure's pair is the comparator, and the comparator's the exposure. */
+const pairOf = (selection: AnalysisSelection, clause: Clause) =>
+  clause === "exposure" ? selection.comparator : clause === "comparator" ? selection.exposure : undefined;
+
 type Edit = (patch: Partial<AnalysisSelection>) => void;
 
 /** The values of a filter's field, each ticked where the filter keeps it, with the rows that hold it.
@@ -196,6 +200,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               onClose={() => setChoosing(undefined)}
               data={data}
               filters={filtersOf(selection)}
+              pairedWith={choosing && selection?.counts ? pairOf(selection, choosing[0]) : undefined}
               includeDerived={includeDerived}
               onAdd={(filter) => choosing && edit({ [choosing[0]]: filter })}
             />
