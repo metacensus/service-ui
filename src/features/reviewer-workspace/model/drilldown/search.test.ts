@@ -42,7 +42,7 @@ async function loadPaper(paperId: string): Promise<{ rows: Row[] }> {
   return { rows };
 }
 
-/** The mock-up's stored-plus-printed matcher, before the displayed-label addition. */
+/** The stored-value matcher, before the displayed-label addition. */
 function storedOnlySet(rows: Row[], query: string): Set<number> {
   const needle = query.trim().toLowerCase();
   const matched = new Set<number>();

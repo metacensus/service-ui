@@ -164,12 +164,9 @@ export function buildSharedChips(
   labels: RunLabels,
   rows: Row[],
   sharedFields: string[],
-  varyingFields: string[],
   exclude: Set<string>,
   priority: string[] = SHARED_STRIP_PRIORITY
 ): SharedChip[] {
-  const sharedSet = new Set(sharedFields);
-  const varyingSet = new Set(varyingFields);
   const consumed = new Set<string>(exclude);
   const chips: SharedChip[] = [];
   const rowIndexes = rows.map((row) => row.row_index);
@@ -231,7 +228,6 @@ export function buildPaperContext(
     labels,
     rows,
     agreement.shared,
-    agreement.varying,
     new Set(),
     PAPER_STRIP_PRIORITY
   );
@@ -683,7 +679,6 @@ export function projectGroup(
     labels,
     rows,
     agreement.shared.filter((field) => !paperLifted.has(field)),
-    agreement.varying,
     new Set(headerFields)
   );
 
@@ -1063,7 +1058,6 @@ export function buildTieredTree(
           labels,
           group,
           agreement.shared.filter((field) => !paperLifted.has(field) && field !== node.field),
-          [],
           new Set(node.field ? [node.field] : [])
         );
 
