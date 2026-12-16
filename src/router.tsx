@@ -55,6 +55,7 @@ import {
 } from "@/features/reviewer-workspace/model/dataMode";
 
 import TopicLayout from "@/components/partials/TopicLayout";
+import TopicTabHeading from "@/components/partials/TopicTabHeading";
 
 // ---------------------------------------------------------------------------
 // Root route — ports `app/layout.tsx` + `app/providers.tsx`.
@@ -202,7 +203,12 @@ const topicDetailsRoute = createRoute({
   head: topicHead("Details"),
   component: function TopicDetailsRoute() {
     const { topicId } = topicDetailsRoute.useParams();
-    return <TopicDetailsPage topicId={topicId} />;
+    return (
+      <>
+        <TopicTabHeading>Details</TopicTabHeading>
+        <TopicDetailsPage topicId={topicId} />
+      </>
+    );
   },
 });
 
@@ -212,7 +218,12 @@ const topicPapersRoute = createRoute({
   head: topicHead("Papers"),
   component: function TopicPapersRoute() {
     const { topicId } = topicPapersRoute.useParams();
-    return <Papers topicId={topicId} />;
+    return (
+      <>
+        <TopicTabHeading>Papers</TopicTabHeading>
+        <Papers topicId={topicId} />
+      </>
+    );
   },
 });
 
@@ -232,7 +243,12 @@ const topicContributorsRoute = createRoute({
   head: topicHead("Contributors"),
   component: function TopicContributorsRoute() {
     const { topicId } = topicContributorsRoute.useParams();
-    return <MembersPage topicId={topicId} />;
+    return (
+      <>
+        <TopicTabHeading>Contributors</TopicTabHeading>
+        <MembersPage topicId={topicId} />
+      </>
+    );
   },
 });
 
@@ -242,7 +258,12 @@ const topicConsensusStatementsRoute = createRoute({
   head: topicHead("Statements"),
   component: function TopicConsensusStatementsRoute() {
     const { topicId } = topicConsensusStatementsRoute.useParams();
-    return <ConsensusStatementsPage topicId={topicId} />;
+    return (
+      <>
+        <TopicTabHeading>Statements</TopicTabHeading>
+        <ConsensusStatementsPage topicId={topicId} />
+      </>
+    );
   },
 });
 
