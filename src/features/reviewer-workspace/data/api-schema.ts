@@ -207,6 +207,25 @@ export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGrou
   return [...roots, ...entities].flatMap((entity) => (visited.has(entity.name) ? [] : groupOf(entity, 0)));
 }
 
+/** The id a term resolves to: the end of its `replacedBy` chain, which stops at a cycle; an id with no replacement is its own. */
+function currentIdOf(vocabularies: Vocabulary[]): (vocabulary: string, id: string) => string {
+  const replaced = new Map(
+    vocabularies.flatMap((vocabulary) =>
+      vocabulary.retired
+        .filter((retired) => retired.replacedBy)
+        .map((retired) => [labelKey(vocabulary.name, retired.oldId), retired.replacedBy] as const)
+    )
+  );
+  return (vocabulary, id) => {
+    const seen = new Set([id]);
+    for (let next = replaced.get(labelKey(vocabulary, id)); next && !seen.has(next); next = replaced.get(labelKey(vocabulary, id))) {
+      seen.add(next);
+      id = next;
+    }
+    return id;
+  };
+}
+
 /**
  * Each label's reported forms, by `labelKey`: the distinct `printed` spellings
  * of the Term values that name it, most cells first, then by spelling, and a
@@ -220,21 +239,7 @@ export function reportedFormsOf(
   results: Result[],
   vocabularies: Vocabulary[]
 ): Map<string, ReportedForm[]> {
-  const replaced = new Map(
-    vocabularies.flatMap((vocabulary) =>
-      vocabulary.retired
-        .filter((retired) => retired.replacedBy)
-        .map((retired) => [labelKey(vocabulary.name, retired.oldId), retired.replacedBy] as const)
-    )
-  );
-  const current = (vocabulary: string, id: string) => {
-    const seen = new Set([id]);
-    for (let next = replaced.get(labelKey(vocabulary, id)); next && !seen.has(next); next = replaced.get(labelKey(vocabulary, id))) {
-      seen.add(next);
-      id = next;
-    }
-    return id;
-  };
+  const current = currentIdOf(vocabularies);
   const tallies = new Map<string, Map<string, { cells: number; papers: Set<string> }>>();
   for (const result of results)
     for (const row of result.rows)
@@ -283,6 +288,7 @@ export function schemaSummaryOf(
   const entities = frame?.entities ?? [];
   const names = fieldNames(entities);
   const labels = termLabels(vocabularies);
+  const current = currentIdOf(vocabularies);
   const tallies = new Map<string, Tally>(
     [...names.keys()].map((key) => [
       key,
@@ -304,7 +310,7 @@ export function schemaSummaryOf(
         tally.filled += 1;
         tally.papers.add(result.paperId);
         for (const value of present) {
-          const shown = display(value, labels, vocabulariesFailed);
+          const shown = display(value, labels, current, vocabulariesFailed);
           tally.counts.set(shown, (tally.counts.get(shown) ?? 0) + 1);
           const number = numberOf(value);
           if (number !== undefined) tally.numbers.push(number);
@@ -349,8 +355,13 @@ const termLabels = (vocabularies: Vocabulary[]): Map<string, string> =>
     )
   );
 
-/** A value as a reviewer reads it: a term by its entry's label, or by its id when the vocabularies could not be read. */
-function display(value: Value, labels: Map<string, string>, vocabulariesFailed: boolean): string {
+/** A value as a reviewer reads it: a term by its entry's label, a retired id by its replacement's, or by its id when the vocabularies could not be read. */
+function display(
+  value: Value,
+  labels: Map<string, string>,
+  current: (vocabulary: string, id: string) => string,
+  vocabulariesFailed: boolean
+): string {
   switch (value.kind) {
     case Value_Kind.Number:
       return value.number;
@@ -360,7 +371,7 @@ function display(value: Value, labels: Map<string, string>, vocabulariesFailed: 
       const term = value.term;
       if (!term) return "";
       if (vocabulariesFailed) return term.id || term.printed;
-      return labels.get(cellKey(term.vocabulary, term.id)) || term.printed || term.id;
+      return labels.get(cellKey(term.vocabulary, current(term.vocabulary, term.id))) || term.printed || term.id;
     }
     case Value_Kind.Quantity:
       return value.quantity?.asPrinted ?? "";
