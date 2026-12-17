@@ -13,7 +13,7 @@ const securityKey = {
 };
 
 /** Signs up and enrols a security key as the second key, ending on the dashboard. */
-async function createAccount(page, origin, cdp) {
+async function createAccount(page, origin, cdp, internal) {
   const email = `topic-${randomUUID()}@example.test`;
   await page.goto(new URL("/sign-up", origin).href);
   await page.getByLabel("Name").fill("Browser Tester");
@@ -34,22 +34,30 @@ async function createAccount(page, origin, cdp) {
   ]);
   await page.waitForURL("**/second-key");
   const { authenticatorId: second } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
+  // A security key that lacks the credential this device's prompt asks for refuses the whole prompt, so it holds a copy.
+  const [signUpKey] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal })).credentials;
+  await cdp.send("WebAuthn.addCredential", { authenticatorId: second, credential: signUpKey });
   await page.getByRole("button", { name: "Add a key on another device", exact: true }).click();
   await page.waitForURL("**/dashboard");
   const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: second });
-  assert.equal(credentials.length, 1, "the step must create one credential on the security key");
+  const enrolled = credentials.filter(({ credentialId }) => credentialId !== signUpKey.credentialId);
+  assert.equal(enrolled.length, 1, "the step must create one credential on the security key");
   const self = await selfResponse.json();
   assert.equal(self.content.email, email);
   assert.ok(self.id, "the signed-up user must have an ID");
-  return { email, userId: self.id };
+  // The signed writes sign with this device's key, and count its assertions.
+  await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId: second });
+  return { email, userId: self.id, credential: enrolled[0] };
 }
 
-/** Logs out, removes the internal authenticator, which holds the sign-up key, and logs in with the security key alone. */
-async function logInWithSecondKey(page, origin, cdp, internal, email) {
+/** Logs out, removes the internal authenticator, which holds the sign-up key, and logs in with a security key holding the enrolled credential alone. */
+async function logInWithSecondKey(page, origin, cdp, internal, { email, credential }) {
   await page.getByRole("button", { name: "Browser Tester" }).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await page.waitForURL("**/log-in");
   await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId: internal });
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
+  await cdp.send("WebAuthn.addCredential", { authenticatorId, credential });
   // Reload so the login starts from a page that holds no session state from the first sign-up.
   await page.reload();
   const selfURL = new URL(`${apiPrefix}/self`, origin);
@@ -117,7 +125,8 @@ export async function checkWrites(browser, origin, api) {
       isUserVerified: true,
     },
   });
-  const { email, userId } = await createAccount(page, origin, cdp);
+  const account = await createAccount(page, origin, cdp, internal);
+  const { userId } = account;
   await checkReload(page, origin, userId);
   await page.getByRole("link", { name: "Topics", exact: true }).first().click();
   await page.getByRole("button", { name: "Create topic", exact: true }).click();
@@ -259,5 +268,5 @@ export async function checkWrites(browser, origin, api) {
       citations: [{ start, end }],
     },
   });
-  await logInWithSecondKey(page, origin, cdp, internal, email);
+  await logInWithSecondKey(page, origin, cdp, internal, account);
 }

@@ -23,6 +23,7 @@ export const routes = {
 
   // Pages the router gates on.
   app: {
+    dashboard: "/dashboard",
     secondKey: "/second-key",
   },
 

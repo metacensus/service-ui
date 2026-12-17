@@ -16,6 +16,7 @@ import { DocumentHead } from "@/components/DocumentHead";
 import { topicsQuery } from "@/hooks/useTopics";
 import { pageHead } from "@/lib/head";
 import { routes } from "@/lib/routes";
+import { gateKeys } from "@/lib/secondKey";
 import { getPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
@@ -27,7 +28,7 @@ import NotFoundPage from "@/app/(marketing)/not-found/page";
 
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
-import SecondKey, { gateKeys } from "@/app/(authenticated)/second-key/page";
+import SecondKey from "@/app/(authenticated)/second-key/page";
 import Contributors from "@/app/(authenticated)/contributors/page";
 import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";

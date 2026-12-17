@@ -21,7 +21,7 @@ export const passkeyReasons = {
   unsupported:
     "This browser can't use a passkey. Update it, or use another browser.",
   unset: "This device holds no key to sign with.",
-  notAccount: "That passkey isn't the one your account signed up with. Choose that one.",
+  notAccount: "That passkey isn't one your account holds.",
 } as const;
 
 export class PasskeyError extends Error {

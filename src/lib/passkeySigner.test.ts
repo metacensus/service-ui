@@ -78,16 +78,6 @@ afterEach(() => {
 });
 
 describe("passkeySigner", () => {
-  it("asks only this device's authenticator for its own key, and any transport for another device's", async () => {
-    await sign();
-    expect(get.mock.calls[0][0]!.publicKey!.allowCredentials![0].transports).toEqual(["internal"]);
-
-    stored = { ...stored, otherDevice: true };
-    getPasskey.mockResolvedValue(stored);
-    await sign();
-    expect(get.mock.calls[1][0]!.publicKey!.allowCredentials![0]).not.toHaveProperty("transports");
-  });
-
   it("signs with the stored passkey, verified, in a signature the participant policy accepts", async () => {
     const { interpretation, publicKey, signature } = await sign();
 

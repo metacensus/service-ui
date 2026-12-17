@@ -2,14 +2,18 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import { axe, expect, registerPasskey, test } from "./app";
 
 let cdp: Awaited<ReturnType<typeof registerPasskey>>["cdp"];
+let internal: string;
 
 test.beforeEach(async ({ context, page }) => {
-  ({ cdp } = await registerPasskey(context, page));
+  ({ cdp, authenticatorId: internal } = await registerPasskey(context, page));
 });
 
-/** A security key: it answers a cross-platform prompt, which this device's internal authenticator does not. */
-const addSecurityKey = (isUserVerified: boolean) =>
-  cdp.send("WebAuthn.addVirtualAuthenticator", {
+/**
+ * A security key: it answers a cross-platform prompt, which this device's internal authenticator does not.
+ * It holds a copy of this device's credential, since a key that lacks the credential a prompt asks for refuses the whole prompt.
+ */
+async function addSecurityKey(isUserVerified: boolean) {
+  const key = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
       protocol: "ctap2",
       transport: "usb",
@@ -19,6 +23,10 @@ const addSecurityKey = (isUserVerified: boolean) =>
       automaticPresenceSimulation: true,
     },
   });
+  const [signUpKey] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal })).credentials;
+  await cdp.send("WebAuthn.addCredential", { authenticatorId: key.authenticatorId, credential: signUpKey });
+  return key;
+}
 
 async function fill(page: import("@playwright/test").Page) {
   await page.goto("/sign-up");
