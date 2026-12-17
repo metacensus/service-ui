@@ -63,6 +63,8 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
   await respond("/topic/*/member", 200, { items: [] });
   await respond("/user", 200, users);
   await respond("/logout", 200, loggedOut);
+  // The log-in page holds a challenge from its first render.
+  await respond("/login-challenge", 200, { challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" });
   await page.route(`${origin}${api}/signup`, (route) => {
     signedUp = { userSignature: route.request().postDataJSON().userSignature };
     return route.fulfill({ status: 200, ...json(session) });

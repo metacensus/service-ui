@@ -1,5 +1,5 @@
 import { getPasskey, passkeyKeyId } from "@/lib/passkey";
-import { accountKeyId } from "@/lib/passkeyRecovery";
+import { accountKeyId } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
 import { ApiError } from "@metacensus/library-api";
 import { queryOptions, useQuery } from "@tanstack/react-query";

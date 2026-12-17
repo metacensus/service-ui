@@ -9,8 +9,9 @@ type Call = { called: boolean; outcome?: "resolved" | "rejected" };
 // The init script records what `navigator.credentials[method]` did. A ceremony passes when
 // it resolved and the page reached the dashboard; when it rejected or was never called and
 // the page shows one of the app's passkey reasons, not a field error or an API error; or
-// when it is still open, as a browser's own prompt for a phone or security key stays until
-// the person answers it, while the page says it is busy.
+// when it started and is still open, as a browser's own prompt for a phone or security key
+// stays until the person answers it, while the page says it is busy and has not sent the
+// request the ceremony precedes.
 async function recording(page: Page, method: "create" | "get") {
   await page.addInitScript((method) => {
     const call: Call = { called: false };
@@ -35,8 +36,18 @@ async function recording(page: Page, method: "create" | "get") {
 
 const reasons: string[] = [passkeyReasons.cancelled, passkeyReasons.failed, passkeyReasons.unsupported];
 
-/** Polls until the ceremony's outcome passes as above; `said` reads what the page says, `busy` what it says while waiting. */
-async function expectOutcome(page: Page, said: () => Promise<string>, busy: string, otherAlerts: () => Promise<number>) {
+/**
+ * Polls until the ceremony's outcome passes as above; `said` reads what the page says, `busy`
+ * what it says while waiting, and `after` is the API path the ceremony precedes.
+ */
+async function expectOutcome(
+  page: Page,
+  { said, busy, after, otherAlerts }: { said: () => Promise<string>; busy: string; after: string; otherAlerts: () => Promise<number> }
+) {
+  let sent = false;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === `${api}${after}`) sent = true;
+  });
   const start = Date.now();
   await expect
     .poll(
@@ -44,10 +55,10 @@ async function expectOutcome(page: Page, said: () => Promise<string>, busy: stri
         const call = await page.evaluate(() => (window as unknown as { __passkey: Call }).__passkey);
         const text = (await said().catch(() => "")).trim();
         const others = await otherAlerts();
-        const seen = `${JSON.stringify(call)}, url ${page.url()}, says "${text}", ${others} other alerts`;
+        const seen = `${JSON.stringify(call)}, url ${page.url()}, says "${text}", ${others} other alerts, ${after} ${sent ? "" : "not "}sent`;
         if (call.outcome === "resolved" && /\/dashboard$/.test(page.url())) return "ok";
         if (call.outcome !== "resolved" && reasons.includes(text) && !others) return "ok";
-        const open = call.called && call.outcome === undefined && text === busy && !others;
+        const open = call.called && call.outcome === undefined && !sent && text === busy && !others;
         return open && Date.now() - start > 5_000 ? "ok" : seen;
       },
       { message: "the passkey ceremony neither finished nor stated why not, nor stayed open", timeout: 15_000 }
@@ -63,31 +74,24 @@ test("signing up reaches the dashboard, states a passkey reason, or waits on the
   await page.getByLabel("Country").selectOption("GB");
   await page.getByRole("button", { name: "Register" }).click();
 
-  await expectOutcome(
-    page,
-    () => page.locator("form .mc-status-line").innerText(),
-    "Registering…",
-    () => page.locator("form [role=alert]:not(.mc-status-line *)").count()
-  );
+  await expectOutcome(page, {
+    said: () => page.locator("form .mc-status-line").innerText(),
+    busy: "Registering…",
+    after: "/signup",
+    otherAlerts: () => page.locator("form [role=alert]:not(.mc-status-line *)").count(),
+  });
 });
 
 test("logging in reaches the dashboard, states a passkey reason, or waits on the browser's prompt", async ({ page }) => {
   await recording(page, "get");
-  await page.route(`**${api}/login-challenge`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ challenge: Buffer.alloc(32, 7).toString("base64url") }),
-    })
-  );
   await page.goto("/log-in");
   const button = page.getByRole("button", { name: /Sign in with a passkey|Signing in…/ });
   await button.click();
 
-  await expectOutcome(
-    page,
-    async () => ((await page.getByRole("alert").count()) ? page.getByRole("alert").innerText() : button.innerText()),
-    "Signing in…",
-    async () => 0
-  );
+  await expectOutcome(page, {
+    said: async () => ((await page.getByRole("alert").count()) ? page.getByRole("alert").innerText() : button.innerText()),
+    busy: "Signing in…",
+    after: "/login",
+    otherAlerts: async () => 0,
+  });
 });

@@ -97,6 +97,31 @@ describe("a refresh refused for rate", () => {
     expect(calls).toEqual([`${apiPrefix}/refresh`, `${apiPrefix}/logout`]);
   });
 
+  it("ends the session in this page when the server refuses the logout", async () => {
+    const client = await freshClient();
+    const calls = stubApi([json(200, { token: "fresh", expiresIn: 300 })]);
+    await client.resume();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(`${String(input)} ${new Headers(init?.headers).get("Authorization") ?? ""}`.trim());
+      return String(input).endsWith("/logout") ? json(500, {}) : json(401, { error: "", code: "unauthenticated" });
+    });
+
+    await expect(client.logout()).rejects.toMatchObject({ status: 500 });
+    await expect(client.resume()).resolves.toBe(false);
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { assign } });
+    await expect(client.getSelf({})).rejects.toMatchObject({ status: 401 });
+    expect(assign).toHaveBeenCalledWith("/log-in");
+    await expect(client.logout()).rejects.toMatchObject({ status: 500 });
+
+    expect(client.ended).toBe(true);
+    expect(calls.slice(1)).toEqual([
+      `${apiPrefix}/logout Bearer fresh`,
+      `${apiPrefix}/self`,
+      `${apiPrefix}/logout Bearer fresh`,
+    ]);
+  });
+
   it("names when to try again", () => {
     const refused = new ApiError("POST", "/login", 429, "", new Headers({ "Retry-After": "0" }));
     expect(rateLimitMessage(refused, "sign in")).toBe("Too many attempts to sign in: the rate limit is reached. Try again in 1 second.");

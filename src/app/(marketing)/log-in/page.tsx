@@ -1,12 +1,13 @@
 import { ApiError } from "@metacensus/library-api";
 import { Button, Notice } from "@metacensus/library-ui";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 
 import { canSignQuery } from "@/hooks/useCanSign";
 import { rateLimitMessage } from "@/lib/apiClient";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
-import { logInWithPasskey } from "@/lib/passkeyRecovery";
+import { fresh, logInWithPasskey, loginChallengeQuery } from "@/lib/passkeyLogin";
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
 import { useRouter } from "@/lib/next-navigation-compat";
@@ -24,17 +25,28 @@ export function logInError(error: unknown): string {
 
 export default function LogIn() {
   const router = useRouter();
+  const { data: challenge } = useQuery(loginChallengeQuery, queryClient);
   const [busy, setBusy] = useState(false);
+  const pressed = useRef(false);
+  const button = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState<string | null>(null);
 
   const logIn = async () => {
+    if (pressed.current) return;
+    pressed.current = true;
     setSaid(null);
     setBusy(true);
     try {
-      await logInWithPasskey();
+      // A held challenge lets the prompt open within the press; one fetched now may not, on WebKit.
+      const held = fresh(challenge) ? challenge : await queryClient.fetchQuery({ ...loginChallengeQuery, staleTime: 0 });
+      await logInWithPasskey(held.bytes);
     } catch (error) {
       setSaid(logInError(error));
       setBusy(false);
+      pressed.current = false;
+      button.current?.focus();
+      // A challenge the login carried is spent, whatever its answer.
+      void queryClient.invalidateQueries({ queryKey: loginChallengeQuery.queryKey });
       return;
     }
     queryClient.clear();
@@ -49,7 +61,7 @@ export default function LogIn() {
         A phone holding your passkey can sign you in here too: choose it in your browser&apos;s prompt and scan the
         code. This device then keeps no key, and each signature asks your phone.
       </p>
-      <Button className="mt-6" onClick={logIn} disabled={busy}>
+      <Button ref={button} className="mt-6" onClick={logIn} aria-busy={busy}>
         {busy ? "Signing in…" : "Sign in with a passkey"}
       </Button>
       {said && (

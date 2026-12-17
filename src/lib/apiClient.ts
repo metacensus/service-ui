@@ -75,6 +75,11 @@ const send: typeof globalThis.fetch = (input, init) =>
  * session; any other failed refresh, a 429 among them, fails the request.
  */
 const apiTransport: typeof globalThis.fetch = async (input, init) => {
+  if (apiClient.ended && !String(input).endsWith("/logout")) {
+    const headers = new Headers(init?.headers);
+    headers.delete("Authorization");
+    init = { ...init, headers };
+  }
   const response = await send(input, init);
   if (response.status !== 401 || exempt.has(String(input))) return response;
   const retried = await apiClient.refresh().then(
@@ -106,6 +111,21 @@ let enrolling: Passkey | undefined;
 class SessionClient extends Client {
   #expiresAt = 0;
   #refreshing?: Promise<Session>;
+  #ended = false;
+
+  /**
+   * From a logout until the next login or sign-up, whether or not the server
+   * heard the logout: no request carries the token and no refresh resumes the
+   * session, but a retried logout still goes out with it.
+   */
+  get ended(): boolean {
+    return this.#ended;
+  }
+
+  #begin = (session: Session): Session => {
+    this.#ended = false;
+    return this.#record(session);
+  };
 
   #record = (session: Session): Session => {
     this.#expiresAt = Date.now() + session.expiresIn * 1000;
@@ -113,14 +133,14 @@ class SessionClient extends Client {
   };
 
   login(req: LoginRequest): Promise<Session> {
-    return super.login(req).then(this.#record);
+    return super.login(req).then(this.#begin);
   }
 
   /** Signs with `passkey`, not the stored one: sign-up stores it only once this resolves. */
   async signUp(req: Parameters<Client["signUp"]>[0], passkey?: Passkey): Promise<Session> {
     enrolling = passkey;
     try {
-      return this.#record(await super.signUp(req));
+      return this.#begin(await super.signUp(req));
     } finally {
       enrolling = undefined;
     }
@@ -128,6 +148,7 @@ class SessionClient extends Client {
 
   /** `mc_refresh` rotates on use, so concurrent callers share one call. */
   refresh(req: RefreshRequest = { refreshToken: "" }): Promise<Session> {
+    if (this.#ended) return Promise.reject(new ApiError("POST", `${apiPrefix}/refresh`, 401, "logged out"));
     this.#refreshing ??= this.#refreshWaiting(req)
       .then(this.#record)
       .finally(() => {
@@ -166,9 +187,12 @@ class SessionClient extends Client {
   ): Promise<LogoutResponse> {
     this.#stopWaiting?.();
     await this.#refreshing?.catch(() => {});
-    const response = await super.logout(req);
-    this.#expiresAt = 0;
-    return response;
+    try {
+      return await super.logout(req);
+    } finally {
+      this.#expiresAt = 0;
+      this.#ended = true;
+    }
   }
 
   async resume(): Promise<boolean> {

@@ -17,11 +17,14 @@ vi.mock("@/lib/indexdb", () => ({
   }),
 }));
 
+import { QueryClient } from "@tanstack/react-query";
+
 import { getPasskey, PasskeyError, passkeyKeyId } from "./passkey";
-import { logInWithPasskey } from "./passkeyRecovery";
+import { fresh, logInWithPasskey, loginChallengeQuery } from "./passkeyLogin";
 
 const ORIGIN = "http://localhost:5173";
 const CHALLENGE = Buffer.alloc(32, 9).toString("base64url");
+const challenge = new Uint8Array(Buffer.from(CHALLENGE, "base64url"));
 const rawId = new Uint8Array([7, 8, 9]).buffer;
 
 const get = vi.fn<CredentialsContainer["get"]>();
@@ -49,20 +52,26 @@ const holding =
     } as unknown as PublicKeyCredential;
   };
 
-/** The API: a challenge, then `login` answered as given, and `/self` naming `kid` as the sign-up key. */
-const serving = (kid: string, login = () => new Response(JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }))) =>
+const session = () => new Response(JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }));
+
+/** The API: a challenge, then `login` and `self` answered as given, `self` naming `kid` as the sign-up key by default. */
+const serving = (
+  kid: string,
+  login = session,
+  self = () => new Response(JSON.stringify({ id: "u", userSignature: { keyId: kid } }))
+) =>
   fetchMock.mockImplementation(async (input) => {
     const path = String(input);
     if (path.endsWith("/login-challenge")) return new Response(JSON.stringify({ challenge: CHALLENGE }));
     if (path.endsWith("/login")) return login();
-    if (path.endsWith("/self")) return new Response(JSON.stringify({ id: "u", userSignature: { keyId: kid } }));
+    if (path.endsWith("/self")) return self();
     return new Response("{}");
   });
 
 const called = (path: string) => fetchMock.mock.calls.filter(([input]) => String(input).endsWith(path));
 
 const rejection = () =>
-  logInWithPasskey().then(
+  logInWithPasskey(challenge).then(
     () => undefined,
     (error: unknown) => error
   );
@@ -80,12 +89,14 @@ afterEach(() => {
 });
 
 describe("logInWithPasskey", () => {
-  it("asks for any passkey, verified, over the API's challenge, and logs in with its assertion", async () => {
+  it("asks for any passkey, verified, over the held challenge before anything awaits, and logs in with its assertion", async () => {
     const keys = await generateKeyPair();
     get.mockImplementation(holding(keys));
     serving(await keyId(keys.publicKey));
 
-    await logInWithPasskey();
+    const loggedIn = logInWithPasskey(challenge);
+    expect(get).toHaveBeenCalledOnce();
+    await loggedIn;
 
     const options = get.mock.calls[0][0]?.publicKey;
     expect(options).not.toHaveProperty("allowCredentials");
@@ -109,7 +120,7 @@ describe("logInWithPasskey", () => {
       get.mockImplementation(holding(keys));
       serving(kid);
 
-      await logInWithPasskey();
+      await logInWithPasskey(challenge);
 
       const stored = await getPasskey();
       expect(stored).toStrictEqual({ credentialId: rawId, publicKey: expect.any(String) });
@@ -122,7 +133,7 @@ describe("logInWithPasskey", () => {
     get.mockImplementation(holding(keys, "cross-platform"));
     serving(await keyId(keys.publicKey));
 
-    await logInWithPasskey();
+    await logInWithPasskey(challenge);
 
     expect(await getPasskey()).toMatchObject({ otherDevice: true });
   });
@@ -136,6 +147,16 @@ describe("logInWithPasskey", () => {
 
     expect(error).toBeInstanceOf(PasskeyError);
     expect(error).toMatchObject({ reason: "notAccount" });
+    expect(called("/logout")).toHaveLength(1);
+    expect(store.size).toBe(0);
+  });
+
+  it("logs out a login whose account read fails, and stores nothing", async () => {
+    const keys = await generateKeyPair();
+    get.mockImplementation(holding(keys));
+    serving(await keyId(keys.publicKey), session, () => new Response("boom", { status: 500 }));
+
+    await expect(rejection()).resolves.toMatchObject({ status: 500 });
     expect(called("/logout")).toHaveLength(1);
     expect(store.size).toBe(0);
   });
@@ -157,5 +178,44 @@ describe("logInWithPasskey", () => {
 
     await expect(rejection()).resolves.toMatchObject({ status: 401 });
     expect(store.size).toBe(0);
+  });
+});
+
+describe("loginChallengeQuery", () => {
+  it("holds the API's challenge as bytes, until its expiry", async () => {
+    const expires = new Date(Date.now() + 5 * 60_000).toISOString();
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ challenge: CHALLENGE, expires })));
+
+    const held = await new QueryClient().fetchQuery(loginChallengeQuery);
+
+    expect(held.bytes).toEqual(challenge);
+    expect(held.expires).toBe(Date.parse(expires));
+    expect(fresh(held)).toBe(true);
+  });
+
+  it.each([
+    ["in five minutes", 5 * 60_000, true],
+    ["in twenty seconds", 20_000, false],
+    ["already", -1, false],
+  ])("counts a challenge that expires %s as fresh: %s", (_, inMs, isFresh) => {
+    expect(fresh({ bytes: challenge, expires: Date.now() + inMs })).toBe(isFresh);
+    expect(fresh(undefined)).toBe(false);
+  });
+
+  it("fetches again as the challenge nears its expiry, and on focus once stale", async () => {
+    const client = new QueryClient();
+    fetchMock.mockImplementation(
+      async () => new Response(JSON.stringify({ challenge: CHALLENGE, expires: new Date(Date.now() + 60_000).toISOString() }))
+    );
+    await client.fetchQuery(loginChallengeQuery);
+    const query = client.getQueryCache().find({ queryKey: loginChallengeQuery.queryKey })!;
+    const { staleTime, refetchInterval } = loginChallengeQuery;
+
+    expect(loginChallengeQuery.refetchOnWindowFocus).toBe(true);
+    for (const option of [staleTime, refetchInterval] as const) {
+      const ms = (option as unknown as (q: typeof query) => number)(query);
+      expect(ms).toBeGreaterThan(25_000);
+      expect(ms).toBeLessThanOrEqual(30_000);
+    }
   });
 });

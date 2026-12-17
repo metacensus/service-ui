@@ -63,12 +63,32 @@ async function authenticator(page: Page, transport: "internal" | "cable", ...pkc
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
-/** The API: a login challenge, a login answered `login`, and `/self` naming `kid` as the sign-up key. */
-async function serve(page: Page, kid: string, login: Parameters<Route["fulfill"]>[0] = json({ token: "t", expiresIn: 900, refreshToken: "" })) {
-  await page.route(`**${api}/login-challenge`, (route) =>
-    route.fulfill(json({ challenge: Buffer.alloc(32, 7).toString("base64url") }))
-  );
-  await page.route(`**${api}/login`, (route) => route.fulfill(login));
+type Answer = Parameters<Route["fulfill"]>[0];
+
+/**
+ * The API: login challenges expiring `expiresIn` ms after each is served, a
+ * login answered by `login`, and `/self` naming `kid` as the sign-up key.
+ * Returns how many challenges it has served.
+ */
+async function serve(
+  page: Page,
+  kid: string,
+  {
+    login = async () => json({ token: "t", expiresIn: 900, refreshToken: "" }),
+    expiresIn = 5 * 60_000,
+  }: { login?: () => Promise<Answer>; expiresIn?: number } = {}
+) {
+  const challenges = { served: 0 };
+  await page.route(`**${api}/login-challenge`, (route) => {
+    challenges.served++;
+    return route.fulfill(
+      json({
+        challenge: Buffer.alloc(32, challenges.served).toString("base64url"),
+        expires: new Date(Date.now() + expiresIn).toISOString(),
+      })
+    );
+  });
+  await page.route(`**${api}/login`, async (route) => route.fulfill(await login()));
   await page.route(`**${api}/self`, (route) =>
     route.fulfill(
       json({
@@ -81,6 +101,7 @@ async function serve(page: Page, kid: string, login: Parameters<Route["fulfill"]
   );
   // Once signed in, a document load resumes the session.
   await page.route(`**${api}/refresh`, (route) => route.fulfill(json({ token: "t", expiresIn: 900, refreshToken: "" })));
+  return challenges;
 }
 
 const signIn = (page: Page) => page.getByRole("button", { name: "Sign in with a passkey" }).click();
@@ -104,8 +125,10 @@ const storedPasskey = (page: Page) =>
 test("this device's passkey signs in by keyboard alone, and the session signs with it", async ({ page }) => {
   const mine = await passkey();
   await authenticator(page, "internal", mine.pkcs8);
-  await serve(page, mine.kid);
+  const challenges = await serve(page, mine.kid);
   await page.goto("/log-in");
+  // The challenge is held before the press, so the press opens the prompt at once.
+  await expect.poll(() => challenges.served).toBe(1);
 
   const button = page.getByRole("button", { name: "Sign in with a passkey" });
   for (let tabs = 0; tabs < 20 && !(await button.evaluate((el) => el === document.activeElement)); tabs++)
@@ -116,44 +139,90 @@ test("this device's passkey signs in by keyboard alone, and the session signs wi
   await expect(page).toHaveURL(/\/dashboard$/);
   expect(await storedPasskey(page)).toEqual({ credentialId: expect.anything(), publicKey: expect.any(String) });
   await expect(page.getByRole("button", { name: "Key set up" })).toBeVisible();
+  expect(challenges.served).toBe(1);
 });
 
-test("a phone signs in, this device keeps only which key signs, and the key control says another device signs", async ({
-  page,
-}) => {
-  const phone = await passkey();
-  await authenticator(page, "cable", phone.pkcs8);
-  await serve(page, phone.kid);
+test("a held challenge is fetched again as it nears its expiry", async ({ page }) => {
+  // The page holds a challenge until 30 s before it expires.
+  const challenges = await serve(page, (await passkey()).kid, { expiresIn: 31_000 });
   await page.goto("/log-in");
 
-  await signIn(page);
+  await expect.poll(() => challenges.served, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
+});
 
-  await expect(page).toHaveURL(/\/dashboard$/);
-  expect(await storedPasskey(page)).toEqual({
-    credentialId: expect.anything(),
-    publicKey: expect.any(String),
-    otherDevice: true,
+test.describe("over hybrid", () => {
+  test.use({ tolerated: [`${api}/topic`] });
+
+  test("a phone signs in, this device keeps only which key signs, the key control says another device signs, and a write signs with it", async ({
+    page,
+  }) => {
+    const phone = await passkey();
+    await authenticator(page, "cable", phone.pkcs8);
+    await serve(page, phone.kid);
+    await page.goto("/log-in");
+
+    await signIn(page);
+
+    await expect(page).toHaveURL(/\/dashboard$/);
+    expect(await storedPasskey(page)).toEqual({
+      credentialId: expect.anything(),
+      publicKey: expect.any(String),
+      otherDevice: true,
+    });
+    const key = page.getByRole("button", { name: "Signing with another device" });
+    await key.click();
+    await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText("asks it");
+    await settled(page);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+    await page.keyboard.press("Escape");
+
+    // A write signs with the key the login stored, under its keyId. The API refuses it, so the page stays put.
+    const signed: string[] = [];
+    await page.route(new RegExp(`${api}/topic$`), (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      signed.push(route.request().postDataJSON().userSignature.keyId);
+      return route.fulfill({ status: 500, contentType: "text/plain", body: "refused" });
+    });
+    await page.goto("/topics");
+    await page.getByRole("button", { name: "Create topic" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill("Sleep");
+    await dialog.getByLabel("Description").fill("How sleep shapes memory.");
+    await dialog.getByLabel("Question").fill("Does sleep help memory?");
+    await dialog.getByRole("button", { name: "Create topic" }).click();
+
+    await expect.poll(() => signed).toEqual([phone.kid]);
   });
-  const key = page.getByRole("button", { name: "Signing with another device" });
-  await key.click();
-  await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText("asks it");
-  await settled(page);
-  expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
 test.describe("refused", () => {
   test.use({ tolerated: [`${api}/login`] });
 
-  test("a passkey no account holds says so and stays on log-in", async ({ page }) => {
+  test("a passkey no account holds says so, keeps focus on the button and spends the challenge", async ({ page }) => {
     const theirs = await passkey();
     await authenticator(page, "internal", theirs.pkcs8);
-    await serve(page, theirs.kid, { status: 401, contentType: "text/plain", body: "unauthenticated" });
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    const challenges = await serve(page, theirs.kid, {
+      login: async () => {
+        await answered;
+        return { status: 401, contentType: "text/plain", body: "unauthenticated" };
+      },
+    });
     await page.goto("/log-in");
+    await expect.poll(() => challenges.served).toBe(1);
 
-    await signIn(page);
+    const button = page.getByRole("button", { name: /Sign in with a passkey|Signing in…/ });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(button).toBeFocused();
+    answer();
 
     await expect(page.getByRole("alert")).toHaveText(/No MetaCensus account holds that passkey/);
-    await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeEnabled();
+    await expect(button).toHaveAttribute("aria-busy", "false");
+    await expect(button).toBeFocused();
+    await expect.poll(() => challenges.served).toBe(2);
     expect(await storedPasskey(page)).toBeNull();
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
@@ -161,7 +230,9 @@ test.describe("refused", () => {
   test("a refused log-in names the limit and when to try again", async ({ page }) => {
     const mine = await passkey();
     await authenticator(page, "internal", mine.pkcs8);
-    await serve(page, mine.kid, { status: 429, headers: { "Retry-After": "45" }, contentType: "text/plain", body: "rate_limited" });
+    await serve(page, mine.kid, {
+      login: async () => ({ status: 429, headers: { "Retry-After": "45" }, contentType: "text/plain", body: "rate_limited" }),
+    });
     await page.goto("/log-in");
 
     await signIn(page);
