@@ -25,9 +25,13 @@ async function storedKey() {
   return { passkey, kid: await keyId(publicKey) };
 }
 
-/** `GET /self`, signed at sign-up by the key `kid` names. */
-const signedUpWith = (kid: string) =>
-  fetchMock.mockResolvedValue(new Response(JSON.stringify({ id: "u", userSignature: { keyId: kid } })));
+/** `GET /self`, signed at sign-up by the key `kid` names, and `GET /self/key`, listing `enrolled`. */
+const signedUpWith = (kid: string, enrolled: string[] = []) =>
+  fetchMock.mockImplementation(async (input) =>
+    String(input).endsWith("/self/key")
+      ? new Response(JSON.stringify({ items: enrolled.map((publicKey) => ({ id: "key:1", content: { publicKey } })) }))
+      : new Response(JSON.stringify({ id: "u", userSignature: { keyId: kid } }))
+  );
 
 const canSign = () => new QueryClient().fetchQuery(canSignQuery);
 
@@ -64,13 +68,30 @@ describe("canSignQuery", () => {
     signedUpWith(mine.kid);
 
     await expect(canSign()).resolves.toBe(true);
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/self$/);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringMatching(/\/self$/));
+  });
+
+  it("is true when the stored passkey is one the account enrolled", async () => {
+    const enrolled = await storedKey();
+    getPasskey.mockResolvedValue(enrolled.passkey);
+    signedUpWith("account-key", [enrolled.passkey.publicKey]);
+
+    await expect(canSign()).resolves.toBe(true);
+  });
+
+  it("is false when the account enrolled other keys than the stored passkey", async () => {
+    const mine = await storedKey();
+    const other = await storedKey();
+    getPasskey.mockResolvedValue(mine.passkey);
+    signedUpWith("account-key", [other.passkey.publicKey]);
+
+    await expect(canSign()).resolves.toBe(false);
   });
 });
 
 describe("useCanSign", () => {
   it("stays true when /self fails, as it does signed out", async () => {
-    getPasskey.mockResolvedValue(undefined);
+    getPasskey.mockResolvedValue((await storedKey()).passkey);
     fetchMock.mockImplementation(async () => new Response("", { status: 401 }));
     // A 401 the refresh can't mend sends the page to log in.
     vi.stubGlobal("window", { location: { assign: vi.fn() } });

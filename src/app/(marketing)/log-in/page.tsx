@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { DEVICE_PATH } from "@/features/device-link";
 import { canSignQuery } from "@/hooks/useCanSign";
 import { rateLimitMessage } from "@/lib/apiClient";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
@@ -74,6 +75,12 @@ export default function LogIn() {
         New to MetaCensus?{" "}
         <Link to="/sign-up" className={authLink}>
           Get started
+        </Link>
+      </p>
+      <p className="mt-2 text-sm">
+        A new device for your account?{" "}
+        <Link to={DEVICE_PATH} className={authLink}>
+          Add this device
         </Link>
       </p>
       <p className="mt-2 text-sm">
