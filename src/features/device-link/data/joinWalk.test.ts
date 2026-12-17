@@ -113,11 +113,11 @@ describe("the join, from the new device's link to the approver's CreateKey", () 
     expect(joinStep(approved, undefined, true)).toBe("signIn");
   });
 
-  it("reads a link that is gone as an expired code before the possession and as a finished join after it", async () => {
+  it("reads a link that is gone as expired, proved or not", async () => {
     const opened = await openDeviceLink({}, "Chrome on macOS");
     const gone = new ApiError("GET", "/device-link/link:1", 404, "");
 
     expect(joinStep(opened, gone, false)).toBe("expired");
-    expect(joinStep(opened, gone, true)).toBe("signIn");
+    expect(joinStep(opened, gone, true)).toBe("expired");
   });
 });

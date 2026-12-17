@@ -1,7 +1,8 @@
-import { ApiError, DeviceLink_State } from "@metacensus/library-api";
+import { DeviceLink_State } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/apiClient";
+import { isGone } from "../model/step";
 
 /** How often both devices read a link's state. */
 export const POLL_MS = 1000;
@@ -14,7 +15,7 @@ export const deviceLinkQuery = (id: string) =>
     retry: false,
     staleTime: 0,
     refetchInterval: ({ state }) =>
-      state.data?.state === DeviceLink_State.Approved || (state.error instanceof ApiError && state.error.status === 404)
+      state.data?.state === DeviceLink_State.Approved || isGone(state.error)
         ? false
         : POLL_MS,
   });
@@ -28,4 +29,5 @@ export const lookupQuery = (code: string) =>
     staleTime: 0,
     // A miss counts against the account's lookups, so only a press asks again.
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });

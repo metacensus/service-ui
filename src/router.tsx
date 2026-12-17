@@ -31,7 +31,7 @@ import NotFoundPage from "@/app/(marketing)/not-found/page";
 import Dashboard from "@/app/(authenticated)/dashboard/page";
 import SecondKey from "@/app/(authenticated)/second-key/page";
 import Contributors from "@/app/(authenticated)/contributors/page";
-import { APPROVE_PATH, ApproveDevice, DEVICE_PATH } from "@/features/device-link";
+import { ApproveDevice } from "@/features/device-link";
 import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
@@ -181,7 +181,7 @@ const signUpRoute = createRoute({
 // A device with no key asks here; no session is needed.
 const addDeviceRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: DEVICE_PATH,
+  path: routes.app.device,
   head: () => pageHead({ title: "Add this device" }),
   component: AddDevicePage,
 });
@@ -203,7 +203,7 @@ const secondKeyRoute = createRoute({
 
 const approveDeviceRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
-  path: APPROVE_PATH,
+  path: routes.app.approveDevice,
   head: () => pageHead({ title: "Approve a device" }),
   component: ApproveDevice,
 });

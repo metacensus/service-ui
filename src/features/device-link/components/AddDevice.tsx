@@ -39,6 +39,7 @@ export default function AddDevice() {
   const [proved, setProved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
+  const [refused, setRefused] = useState(false);
   const signing = useRef(false);
 
   const read = useQuery({ ...deviceLinkQuery(created?.id ?? ""), enabled: !!created }, queryClient);
@@ -73,14 +74,17 @@ export default function AddDevice() {
       setProved(true);
     });
 
-  const signIn = () =>
+  /** `automatic` is the sign-in no press started: a prompt the browser refuses is then a wait for the press, not a failure. */
+  const signIn = (automatic = false) =>
     run(async () => {
+      setRefused(false);
       const held = fresh(challenge) ? challenge : await queryClient.fetchQuery({ ...loginChallengeQuery, staleTime: 0 });
       try {
         await signInWithNewKey(held.bytes);
       } catch (error) {
         // A challenge a login carried is spent, whatever its answer.
         void queryClient.resetQueries({ queryKey: loginChallengeQuery.queryKey });
+        if (automatic && error instanceof PasskeyError) return setRefused(true);
         throw error;
       }
       router.push("/dashboard");
@@ -90,7 +94,7 @@ export default function AddDevice() {
   useEffect(() => {
     if (step !== "signIn" || signing.current) return;
     signing.current = true;
-    void signIn();
+    void signIn(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
@@ -100,22 +104,23 @@ export default function AddDevice() {
     signing.current = false;
     setCreated(undefined);
     setFailed(undefined);
+    setRefused(false);
   };
 
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const name = link?.claim?.userName;
-  const fix =
-    step === "signIn" ? (
-      <>
-        <Button onClick={signIn} disabled={busy}>
+  const ready = fresh(challenge);
+  // The press signs in over the held challenge, so it waits for one.
+  const actions =
+    step === "expired" || (step === "signIn" && (failed || refused)) ? (
+      <div className="mt-4 flex gap-3">
+        <Button onClick={() => void signIn()} disabled={busy || !ready}>
           Sign in
-        </Button>{" "}
+        </Button>
         <Button onClick={startAgain} disabled={busy}>
           Start again
         </Button>
-      </>
-    ) : step === "expired" ? (
-      <Button onClick={startAgain}>Start again</Button>
+      </div>
     ) : undefined;
 
   return (
@@ -159,11 +164,11 @@ export default function AddDevice() {
       )}
       <StatusLine
         className="mt-6"
-        state={failed ? "failed" : step === "expired" ? "failed" : busy || step === "wait" || step === "signIn" ? "busy" : "idle"}
-        fix={fix}
+        state={failed || step === "expired" ? "failed" : refused ? "idle" : busy || step === "wait" || step === "signIn" ? "busy" : "idle"}
       >
-        {failed ?? said(step, name)}
+        {failed ?? (refused ? "Approved. Sign in to finish." : said(step, name))}
       </StatusLine>
+      {actions}
     </>
   );
 }

@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
+import { routes } from "@/lib/routes";
 import { router } from "@/router";
 import { lookupQuery } from "../data/deviceLink";
-import { APPROVE_PATH, DEVICE_PATH } from "../model/code";
 
 const pending: DeviceLink = {
   id: "link:1",
@@ -30,23 +30,23 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe(DEVICE_PATH, () => {
+describe(routes.app.device, () => {
   it("asks for a passkey before it opens a link, and needs no session", async () => {
-    const html = await markup(DEVICE_PATH);
+    const html = await markup(routes.app.device);
 
     expect(html).toContain("Add this device.");
     expect(html).toContain("Create a passkey for this device");
   });
 });
 
-describe(APPROVE_PATH, () => {
+describe(routes.app.approveDevice, () => {
   beforeEach(() => {
     vi.spyOn(apiClient, "resume").mockResolvedValue(true);
     vi.spyOn(apiClient, "listKeys").mockResolvedValue([{ id: "key:1" }] as never);
   });
 
   it("asks for a code when the link carries none", async () => {
-    const html = await markup(APPROVE_PATH);
+    const html = await markup(routes.app.approveDevice);
 
     expect(html).toContain("Approve a device.");
     expect(html).toContain("Look up");
@@ -56,7 +56,7 @@ describe(APPROVE_PATH, () => {
   it("shows the device a link's code names, with the warning, before anything is claimed", async () => {
     queryClient.setQueryData(lookupQuery("BCDFGHJK").queryKey, pending);
 
-    const html = await markup(`${APPROVE_PATH}#BCDF-GHJK`);
+    const html = await markup(`${routes.app.approveDevice}#BCDF-GHJK`);
 
     expect(html).toContain("Chrome on macOS");
     expect(html).toContain("BCDF-GHJK");

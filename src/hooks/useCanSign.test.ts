@@ -70,6 +70,7 @@ describe("canSignQuery", () => {
 
     await expect(canSign()).resolves.toBe(true);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringMatching(/\/self$/));
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).some((url) => url.endsWith("/self/key"))).toBe(false);
   });
 
   it("is true when the stored passkey is one the account enrolled", async () => {

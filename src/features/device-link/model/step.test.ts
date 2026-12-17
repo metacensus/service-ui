@@ -26,7 +26,7 @@ describe("joinStep", () => {
     ["an Approved link", at(Approved), undefined, true, "signIn"],
     ["a link gone before it was proved", at(Pending), gone, false, "expired"],
     ["a Claimed link gone before it was proved", at(Claimed), gone, false, "expired"],
-    ["a link gone after it was proved", at(Proven), gone, true, "signIn"],
+    ["a link gone after it was proved", at(Proven), gone, true, "expired"],
     ["a 429 while Pending", at(Pending), limited, false, "show"],
     ["a 429 while Claimed", at(Claimed), limited, false, "ask"],
     ["a 503 while Claimed and proved", at(Claimed), broken, true, "wait"],

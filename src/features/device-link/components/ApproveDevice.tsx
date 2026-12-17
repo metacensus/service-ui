@@ -53,6 +53,7 @@ export default function ApproveDevice() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState<string>();
+  const [codeRefused, setCodeRefused] = useState(false);
   const form = useForm<z.infer<typeof CodeSchema>>({
     resolver: zodResolver(CodeSchema),
     defaultValues: { code: formatCode(code) },
@@ -83,7 +84,13 @@ export default function ApproveDevice() {
   const claim = () =>
     run(async () => {
       if (!found) return;
-      await apiClient.unsigned.createDeviceLinkClaim({ deviceLinkId: found.id });
+      try {
+        await apiClient.unsigned.createDeviceLinkClaim({ deviceLinkId: found.id });
+      } catch (error) {
+        // A link that is gone or already claimed is not this code's to try again.
+        if (error instanceof ApiError && (error.status === 404 || error.status === 409)) setCodeRefused(true);
+        throw error;
+      }
       setClaimed(true);
     });
 
@@ -100,6 +107,7 @@ export default function ApproveDevice() {
     queryClient.removeQueries({ queryKey: deviceLinkQuery(found?.id ?? "").queryKey });
     setCode("");
     setClaimed(false);
+    setCodeRefused(false);
     setFailed(undefined);
     form.reset({ code: "" });
   };
@@ -158,7 +166,7 @@ export default function ApproveDevice() {
       <StatusLine
         className="mt-6"
         state={state}
-        fix={step === "expired" ? <Button onClick={lookUpAnother}>Look up another code</Button> : undefined}
+        fix={step === "expired" || codeRefused ? <Button onClick={lookUpAnother}>Look up another code</Button> : undefined}
       >
         {done ? `Added. ${link?.deviceLabel} can now sign in to your account.` : (failed ?? unread ?? said(step, link?.deviceLabel))}
       </StatusLine>

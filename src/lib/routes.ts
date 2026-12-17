@@ -25,6 +25,8 @@ export const routes = {
   app: {
     dashboard: "/dashboard",
     secondKey: "/second-key",
+    device: "/device",
+    approveDevice: "/device/approve",
   },
 
   // The demo's own authored data, served beside the API but outside its contract.

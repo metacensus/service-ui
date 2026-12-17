@@ -5,7 +5,7 @@ import { getPasskey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
 import { KeyControl } from "@metacensus/library-ui";
 import type { MouseEvent } from "react";
-import { APPROVE_PATH } from "@/features/device-link";
+import { routes } from "@/lib/routes";
 
 /** The notice beside a signed write's passkey prompt; `signing` names the record it signs, as "the topic". */
 export const SignPrompt = ({ signing }: { signing?: string }) => (
@@ -37,7 +37,7 @@ const sessionKeyQuery = queryOptions({
 });
 
 /** A key to sign with can approve another device, so the control's explanation ends in the way to it. */
-const approve = { href: APPROVE_PATH, linkLabel: "Approve a device" };
+const approve = { href: routes.app.approveDevice, linkLabel: "Approve a device" };
 
 /** Where this session's signing stands, mounted once in the authenticated layout. */
 export function KeyStatus() {

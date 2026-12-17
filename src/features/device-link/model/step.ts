@@ -8,13 +8,13 @@ export type JoinStep = "start" | "show" | "ask" | "wait" | "signIn" | "expired";
 
 /**
  * `link` is the last read of the link, `error` the latest read's failure if
- * it failed, and `proved` whether this device posted its possession. After
- * the join completed a 404 is the link's expiry, so the device tries to sign
- * in; before it, the code expired.
+ * it failed, and `proved` whether this device posted its possession. A 404
+ * is the link's expiry, since polling stops at Approved; the page still
+ * offers to sign in, for an approval that came in the last second.
  */
 export function joinStep(link: DeviceLink | undefined, error: unknown, proved: boolean): JoinStep {
   if (!link) return "start";
-  if (isGone(error)) return proved ? "signIn" : "expired";
+  if (isGone(error)) return "expired";
   switch (link.state) {
     case DeviceLink_State.Claimed:
       return proved ? "wait" : "ask";
