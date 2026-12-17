@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
 import { Button, Drawer, Popover, Prose } from "@metacensus/library-ui";
-import { closePopover } from "../shell/popover";
 import { changeOf, Section, type SectionChat, type SectionProps } from "../shell/section";
 import { askToChange, callOf, codeOf, quoteOf } from "./steps";
 
@@ -13,39 +12,34 @@ export const NO_PLAN = "The agent sets these steps.";
  *  the page live. */
 const Step = ({ step, position, chat }: { step: AnalysisStep; position: number; chat: SectionChat }) => {
   const [code, setCode] = useState(false);
-  const element = useRef<HTMLDivElement>(null);
-  // View code closed the popover, so the drawer's opener is gone: focus returns to the step.
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (wasOpen.current && !code) element.current?.querySelector("button")?.focus();
-    wasOpen.current = code;
-  }, [code]);
   return (
-    <div ref={element} className="contents">
+    <div className="contents">
       <Popover trigger={<code className="text-left">{callOf(step)}</code>} variant="text" className="max-w-sm">
-        <div className="flex flex-col gap-3 p-3">
-          <Prose size="compact">
-            <p>{step.why || "The agent has not said why."}</p>
-          </Prose>
-          <div className="flex flex-wrap gap-2">
-            <Button size="compact" variant="secondary" onClick={() => chat.fill(askToChange(step, position))}>
-              Ask to change
-            </Button>
-            <Button
-              size="compact"
-              variant="secondary"
-              onClick={() => {
-                closePopover(element.current);
-                setCode(true);
-              }}
-            >
-              View code
-            </Button>
-            <Button size="compact" variant="secondary" onClick={() => chat.explain(quoteOf(step, position))}>
-              Explain this
-            </Button>
+        {(close) => (
+          <div className="flex flex-col gap-3 p-3">
+            <Prose size="compact">
+              <p>{step.why || "The agent has not said why."}</p>
+            </Prose>
+            <div className="flex flex-wrap gap-2">
+              <Button size="compact" variant="secondary" onClick={() => chat.fill(askToChange(step, position))}>
+                Ask to change
+              </Button>
+              <Button
+                size="compact"
+                variant="secondary"
+                onClick={() => {
+                  close();
+                  setCode(true);
+                }}
+              >
+                View code
+              </Button>
+              <Button size="compact" variant="secondary" onClick={() => chat.explain(quoteOf(step, position))}>
+                Explain this
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </Popover>
       <Drawer open={code} onClose={() => setCode(false)} title={`Step ${position}`}>
         <pre className="text-sm whitespace-pre-wrap">
