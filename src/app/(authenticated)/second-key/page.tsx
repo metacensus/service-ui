@@ -1,0 +1,129 @@
+import { ApiError, encodeBase64 } from "@metacensus/library-api";
+import { Button, StatusLine } from "@metacensus/library-ui";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+
+import { useSelf } from "@/hooks/useGetUserId";
+import { apiClient } from "@/lib/apiClient";
+import { getPasskey, type Passkey, PasskeyError, passkeyReasons, registerPasskey } from "@/lib/passkey";
+import { signWith } from "@/lib/passkeySigner";
+import queryClient from "@/lib/queryClient";
+import { useRouter } from "@/lib/next-navigation-compat";
+import { routes } from "@/lib/routes";
+import { keysQuery } from "@/lib/secondKey";
+
+/** The prompt in flight, and so the device it asks. */
+export type Stage = "create" | "possession" | "confirm";
+
+/** `held` is whether the key this session signs with is on another device, which the last prompt then asks. */
+const device = (stage: Stage, held: boolean): string =>
+  stage === "confirm" ? (held ? "the device holding your account's key" : "this device") : "your phone or security key";
+
+const asking = (stage: Stage, held: boolean): string =>
+  ({
+    create: "Create the passkey on your phone or security key: choose it in your browser's prompt.",
+    possession: "Approve on your phone or security key: it proves it holds the new passkey.",
+    confirm: held
+      ? "Approve on the device that holds your account's key, not the one that holds the new key: that key adds the new one to your account."
+      : "Approve on this device: its passkey adds the new key to your account.",
+  })[stage];
+
+/**
+ * Creates a passkey on another device, has it sign possession of itself, and
+ * has this session's key sign CreateKey over the same content. The new passkey
+ * is held in `pending` for a retry and never stored. A CreateKey whose answer
+ * was lost, or refused for a key already enrolled, passes when `ListKeys` then
+ * lists a key.
+ */
+export async function enrolSecondKey(
+  pending: { current?: Passkey },
+  self: { id: string; name: string; email: string },
+  at: (stage: Stage) => void
+): Promise<void> {
+  at("create");
+  pending.current ??= await registerPasskey({ name: self.name, email: self.email }, "cross-platform");
+  const { publicKey, credentialId } = pending.current;
+  const content = { publicKey, credentialId: encodeBase64(new Uint8Array(credentialId), true), userId: self.id };
+  at("possession");
+  const { signature: possession } = await signWith(pending.current)(content, "metacensus.v1.Key");
+  at("confirm");
+  try {
+    await apiClient.createKey({ content, possession });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    await queryClient.invalidateQueries({ queryKey: keysQuery.queryKey, refetchType: "all" });
+    if (!(await queryClient.ensureQueryData(keysQuery)).length) throw error;
+    return;
+  }
+  await queryClient.invalidateQueries({ queryKey: keysQuery.queryKey, refetchType: "all" });
+}
+
+/** What a failed prompt or write says, naming the device it was asking. */
+export function secondKeyNotice(error: unknown, stage: Stage, held = false): string {
+  if (error instanceof PasskeyError) return `${passkeyReasons[error.reason]} Asked: ${device(stage, held)}.`;
+  if (error instanceof ApiError) return "Your account couldn't add that key. Try again.";
+  return "We couldn't add that key. Try again.";
+}
+
+export default function SecondKey() {
+  const router = useRouter();
+  const { data: self } = useSelf();
+  const keys = useQuery(keysQuery, queryClient);
+  const { data: stored } = useQuery({ queryKey: ["second-key", "stored"], queryFn: getPasskey }, queryClient);
+  const held = stored?.otherDevice === true;
+  const pending = useRef<Passkey>(undefined);
+  const [stage, setStage] = useState<Stage>();
+  const [failed, setFailed] = useState<string>();
+
+  // A list that comes back holding a key, from a retry, sends the account on.
+  useEffect(() => {
+    if (keys.data?.length) router.push(routes.app.dashboard);
+  }, [keys.data, router]);
+
+  const add = async () => {
+    if (!self || stage) return;
+    setFailed(undefined);
+    let at: Stage = "create";
+    try {
+      await enrolSecondKey(pending, self, (next) => setStage((at = next)));
+    } catch (error) {
+      setFailed(secondKeyNotice(error, at, held));
+      return;
+    } finally {
+      setStage(undefined);
+    }
+    router.push(routes.app.dashboard);
+  };
+
+  const unread = keys.isError;
+  return (
+    <main className="mx-auto w-full max-w-lg">
+      <h1 className="text-4xl font-medium sm:text-5xl">Add a second key.</h1>
+      <p className="mt-8">
+        {held
+          ? "Your account's key is on another device. If that device is lost, so is the account."
+          : "Your account holds one key, on this device. If this device is lost, so is the account."}{" "}
+        Add a second key on {held ? "a different device" : "another device"}: your browser will offer a phone, by a code
+        to scan, or a security key.
+      </p>
+      <p className="mt-4">
+        Three prompts follow. Two ask your phone or security key, to create the passkey and to approve it. The last
+        asks {held ? "the device holding your account's key" : "this device"}.
+      </p>
+      {unread ? (
+        <Button className="mt-6" onClick={() => void keys.refetch()}>
+          Check again
+        </Button>
+      ) : (
+        <Button className="mt-6" onClick={add} disabled={!self || !!stage} aria-busy={!!stage}>
+          {stage ? "Adding…" : failed ? "Try again" : "Add a key on another device"}
+        </Button>
+      )}
+      <StatusLine state={stage ? "busy" : failed || unread ? "failed" : "idle"}>
+        {stage
+          ? asking(stage, held)
+          : (failed ?? (unread ? "We couldn't check which keys your account holds." : undefined))}
+      </StatusLine>
+    </main>
+  );
+}

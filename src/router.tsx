@@ -15,6 +15,8 @@ import Providers from "@/app/providers";
 import { DocumentHead } from "@/components/DocumentHead";
 import { topicsQuery } from "@/hooks/useTopics";
 import { pageHead } from "@/lib/head";
+import { routes } from "@/lib/routes";
+import { gateKeys } from "@/lib/secondKey";
 import { getPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
@@ -26,6 +28,7 @@ import NotFoundPage from "@/app/(marketing)/not-found/page";
 
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
+import SecondKey from "@/app/(authenticated)/second-key/page";
 import Contributors from "@/app/(authenticated)/contributors/page";
 import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
@@ -76,10 +79,12 @@ const rootRoute = createRootRoute({
 const authenticatedLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "authenticated",
-  beforeLoad: async () => {
-    if (await apiClient.resume()) return;
-    queryClient.clear();
-    throw redirect({ to: LOGIN_PATH });
+  beforeLoad: async ({ location }) => {
+    if (!(await apiClient.resume())) {
+      queryClient.clear();
+      throw redirect({ to: LOGIN_PATH });
+    }
+    await gateKeys(location.pathname);
   },
   component: () => (
     <>
@@ -177,6 +182,13 @@ const dashboardRoute = createRoute({
   path: "/dashboard",
   head: () => pageHead({ title: "Dashboard" }),
   component: Dashboard,
+});
+
+const secondKeyRoute = createRoute({
+  getParentRoute: () => authenticatedLayoutRoute,
+  path: routes.app.secondKey,
+  head: () => pageHead({ title: "Add a second key" }),
+  component: SecondKey,
 });
 
 const contributorsRoute = createRoute({
@@ -454,6 +466,7 @@ const routeTree = rootRoute.addChildren([
   signUpRoute,
   authenticatedLayoutRoute.addChildren([
     dashboardRoute,
+    secondKeyRoute,
     contributorsRoute,
     topicsRoute,
     topicLayoutRoute.addChildren([

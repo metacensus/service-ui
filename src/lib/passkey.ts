@@ -21,7 +21,7 @@ export const passkeyReasons = {
   unsupported:
     "This browser can't use a passkey. Update it, or use another browser.",
   unset: "This device holds no key to sign with.",
-  notAccount: "That passkey isn't the one your account signed up with. Choose that one.",
+  notAccount: "That passkey isn't one your account holds.",
 } as const;
 
 export class PasskeyError extends Error {
@@ -61,10 +61,10 @@ export async function passkeyCeremony(
 const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 
 /** A new passkey, on this device, a phone or a security key, held unstored: storing it replaces the session's key, so that waits for an account to accept it. */
-export async function registerPasskey(user: {
-  name: string;
-  email: string;
-}): Promise<Passkey> {
+export async function registerPasskey(
+  user: { name: string; email: string },
+  authenticatorAttachment?: AuthenticatorAttachment
+): Promise<Passkey> {
   const credential = await passkeyCeremony(() =>
     navigator.credentials.create({
       publicKey: {
@@ -81,6 +81,7 @@ export async function registerPasskey(user: {
         authenticatorSelection: {
           residentKey: "required",
           userVerification: "required",
+          ...(authenticatorAttachment && { authenticatorAttachment }),
         },
       },
     })

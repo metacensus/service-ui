@@ -57,9 +57,9 @@ export const loginChallengeQuery = queryOptions({
  * Logs in over `challenge` with whichever passkey the browser offers, this
  * device's or a phone's over its QR code, and stores the key that signed the
  * login as the session's: of the keys the assertion's signature recovers, the
- * one `/self` says the account signed up with. The prompt opens before
- * anything awaits. A login that stores no key, by another key the account
- * holds or because a read after it failed, is logged out at once.
+ * one `/self` says the account signed up with, or one `ListKeys` lists. The prompt opens before
+ * anything awaits. A login that stores no key, by a key the account does not hold
+ * or because a read after it failed, is logged out at once.
  */
 export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>): Promise<void> {
   const credential = await passkeyCeremony(() =>
@@ -71,10 +71,16 @@ export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>): Prom
 
   try {
     const account = await accountKeyId();
+    const encoded = await Promise.all(candidates.map(encodePublicKey));
     const ids = await Promise.all(candidates.map(keyId));
-    const key = candidates.find((_, i) => ids[i] === account);
-    if (!key) throw new PasskeyError("notAccount");
-    await storePasskey({ credentialId: credential.rawId, publicKey: await encodePublicKey(key), ...held(credential) });
+    let at = ids.indexOf(account as string);
+    if (at < 0) {
+      // `ListKeys` leaves out the sign-up key, so it is read only for a login by another.
+      const listed = (await apiClient.listKeys({})).map((key) => key.publicKey);
+      at = encoded.findIndex((publicKey) => listed.includes(publicKey));
+    }
+    if (at < 0) throw new PasskeyError("notAccount");
+    await storePasskey({ credentialId: credential.rawId, publicKey: encoded[at]!, ...held(credential) });
   } catch (error) {
     // A logout the server refuses still ends the session here: apiClient sends no token after it.
     await apiClient.logout().catch(() => {});

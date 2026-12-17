@@ -1,6 +1,7 @@
 import { apiClient, rateLimitMessage } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
+import { routes } from "@/lib/routes";
 import { LOGIN_PATH } from "@/lib/session";
 import { ApiError } from "@metacensus/library-api";
 import {
@@ -100,7 +101,7 @@ export default function SignUp() {
       return;
     }
     queryClient.clear();
-    router.push("/dashboard");
+    router.push(routes.app.secondKey);
   };
 
   return (

@@ -21,6 +21,12 @@ export const routes = {
     exploreQuery: apiPrefix + "/explore/query",
   },
 
+  // Pages the router gates on.
+  app: {
+    dashboard: "/dashboard",
+    secondKey: "/second-key",
+  },
+
   // The demo's own authored data, served beside the API but outside its contract.
   demo: {
     labels: (runId: string) => `/metacensus/demo/labels/${runId}.json`,
