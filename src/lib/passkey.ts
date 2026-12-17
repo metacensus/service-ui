@@ -3,10 +3,16 @@ import { get, set } from "@/lib/indexdb";
 
 const STORE_KEY = "passkey";
 
+/** The key a session signs with. `otherDevice` marks one another device holds: a phone over its QR code, or a security key. */
 export interface Passkey {
   credentialId: ArrayBuffer;
   publicKey: string;
+  otherDevice?: true;
 }
+
+/** `otherDevice` for a credential another device holds, which WebAuthn reports as cross-platform. */
+export const held = (credential: PublicKeyCredential): Pick<Passkey, "otherDevice"> =>
+  credential.authenticatorAttachment === "cross-platform" ? { otherDevice: true } : {};
 
 /** What each way a passkey can fail tells the person, at sign-up, at log-in and at a signed write alike. */
 export const passkeyReasons = {
@@ -14,8 +20,8 @@ export const passkeyReasons = {
   failed: "Your device couldn't create or use a passkey.",
   unsupported:
     "This browser can't use a passkey. Update it, or use another browser.",
-  unset: "Signing isn't set up on this device.",
-  notAccount: "That passkey isn't this account's. Choose the one you signed up with.",
+  unset: "This device holds no key to sign with.",
+  notAccount: "That passkey isn't the one your account signed up with. Choose that one.",
 } as const;
 
 export class PasskeyError extends Error {
@@ -54,7 +60,7 @@ export async function passkeyCeremony(
 
 const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 
-/** A new passkey, held unstored: storing it replaces the device's, so that waits for an account to accept it. */
+/** A new passkey, on this device, a phone or a security key, held unstored: storing it replaces the session's key, so that waits for an account to accept it. */
 export async function registerPasskey(user: {
   name: string;
   email: string;
@@ -73,7 +79,6 @@ export async function registerPasskey(user: {
         challenge: randomBytes(),
         pubKeyCredParams: [{ type: "public-key", alg: -7 }],
         authenticatorSelection: {
-          authenticatorAttachment: "platform",
           residentKey: "required",
           userVerification: "required",
         },
@@ -95,6 +100,7 @@ export async function registerPasskey(user: {
   return {
     credentialId: credential.rawId,
     publicKey: await encodePublicKey(publicKey),
+    ...held(credential),
   };
 }
 

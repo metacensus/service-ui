@@ -1,0 +1,257 @@
+import {
+  assert,
+  authenticatorData,
+  FLAG_UP,
+  FLAG_UV,
+  generateKeyPair,
+  keyId,
+  TYPE_GET,
+} from "@metacensus/library-api/signing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const store = new Map<string, unknown>();
+vi.mock("@/lib/indexdb", () => ({
+  get: vi.fn(async (key: string) => store.get(key)),
+  set: vi.fn(async (key: string, val: unknown) => {
+    store.set(key, val);
+  }),
+}));
+
+import { QueryClient } from "@tanstack/react-query";
+
+import { getPasskey, PasskeyError, passkeyKeyId } from "./passkey";
+import { fresh, logInWithPasskey, loginChallengeQuery } from "./passkeyLogin";
+
+const ORIGIN = "http://localhost:5173";
+const CHALLENGE = Buffer.alloc(32, 9).toString("base64url");
+const challenge = new Uint8Array(Buffer.from(CHALLENGE, "base64url"));
+const rawId = new Uint8Array([7, 8, 9]).buffer;
+
+const get = vi.fn<CredentialsContainer["get"]>();
+const fetchMock = vi.fn<typeof fetch>();
+
+const bytes = (base64url: string) => new Uint8Array(Buffer.from(base64url, "base64url")).buffer;
+
+const holding =
+  (keys: CryptoKeyPair, attachment: AuthenticatorAttachment = "platform"): CredentialsContainer["get"] =>
+  async (options) => {
+    const assertion = await assert(
+      keys.privateKey,
+      options?.publicKey?.challenge as Uint8Array<ArrayBuffer>,
+      await authenticatorData("localhost", FLAG_UP | FLAG_UV),
+      { type: TYPE_GET, origin: ORIGIN }
+    );
+    return {
+      rawId,
+      authenticatorAttachment: attachment,
+      response: {
+        authenticatorData: bytes(assertion.authenticatorData),
+        clientDataJSON: bytes(assertion.clientDataJson),
+        signature: bytes(assertion.signature),
+      },
+    } as unknown as PublicKeyCredential;
+  };
+
+const session = () => new Response(JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }));
+
+/** The API: a challenge, then `login` and `self` answered as given, `self` naming `kid` as the sign-up key by default. */
+const serving = (
+  kid: string,
+  login = session,
+  self = () => new Response(JSON.stringify({ id: "u", userSignature: { keyId: kid } }))
+) =>
+  fetchMock.mockImplementation(async (input) => {
+    const path = String(input);
+    if (path.endsWith("/login-challenge")) return new Response(JSON.stringify({ challenge: CHALLENGE }));
+    if (path.endsWith("/login")) return login();
+    if (path.endsWith("/self")) return self();
+    return new Response("{}");
+  });
+
+const called = (path: string) => fetchMock.mock.calls.filter(([input]) => String(input).endsWith(path));
+
+const rejection = () =>
+  logInWithPasskey(challenge).then(
+    () => undefined,
+    (error: unknown) => error
+  );
+
+beforeEach(() => {
+  store.clear();
+  get.mockReset();
+  fetchMock.mockReset();
+  vi.stubGlobal("navigator", { credentials: { get } });
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("logInWithPasskey", () => {
+  it("asks for any passkey, verified, over the held challenge before anything awaits, and logs in with its assertion", async () => {
+    const keys = await generateKeyPair();
+    get.mockImplementation(holding(keys));
+    serving(await keyId(keys.publicKey));
+
+    const loggedIn = logInWithPasskey(challenge);
+    expect(get).toHaveBeenCalledOnce();
+    await loggedIn;
+
+    const options = get.mock.calls[0][0]?.publicKey;
+    expect(options).not.toHaveProperty("allowCredentials");
+    expect(options?.userVerification).toBe("required");
+    expect(Buffer.from(options?.challenge as Uint8Array).toString("base64url")).toBe(CHALLENGE);
+    const [login] = called("/login");
+    expect(JSON.parse(String(login[1]?.body))).toEqual({
+      assertion: {
+        authenticatorData: expect.any(String),
+        clientDataJson: expect.any(String),
+        signature: expect.any(String),
+      },
+    });
+  });
+
+  it.each(Array.from({ length: 8 }, (_, i) => i))(
+    "stores the account's key, recovered from the login assertion alone (key %i)",
+    async () => {
+      const keys = await generateKeyPair();
+      const kid = await keyId(keys.publicKey);
+      get.mockImplementation(holding(keys));
+      serving(kid);
+
+      await logInWithPasskey(challenge);
+
+      const stored = await getPasskey();
+      expect(stored).toStrictEqual({ credentialId: rawId, publicKey: expect.any(String) });
+      expect(await passkeyKeyId(stored!)).toBe(kid);
+    }
+  );
+
+  it("marks a key another device holds", async () => {
+    const keys = await generateKeyPair();
+    get.mockImplementation(holding(keys, "cross-platform"));
+    serving(await keyId(keys.publicKey));
+
+    await logInWithPasskey(challenge);
+
+    expect(await getPasskey()).toMatchObject({ otherDevice: true });
+  });
+
+  it("logs out a login by a key the account didn't sign up with, and stores nothing", async () => {
+    const mine = await generateKeyPair();
+    get.mockImplementation(holding(await generateKeyPair()));
+    serving(await keyId(mine.publicKey));
+
+    const error = await rejection();
+
+    expect(error).toBeInstanceOf(PasskeyError);
+    expect(error).toMatchObject({ reason: "notAccount" });
+    expect(called("/logout")).toHaveLength(1);
+    expect(store.size).toBe(0);
+  });
+
+  it("logs out a login whose account read fails, and stores nothing", async () => {
+    const keys = await generateKeyPair();
+    get.mockImplementation(holding(keys));
+    serving(await keyId(keys.publicKey), session, () => new Response("boom", { status: 500 }));
+
+    await expect(rejection()).resolves.toMatchObject({ status: 500 });
+    expect(called("/logout")).toHaveLength(1);
+    expect(store.size).toBe(0);
+  });
+
+  it("maps a cancelled sheet to cancelled, without logging in, and stores nothing", async () => {
+    const cause = new DOMException("no", "NotAllowedError");
+    get.mockRejectedValue(cause);
+    serving("any");
+
+    await expect(rejection()).resolves.toMatchObject({ reason: "cancelled", cause });
+    expect(called("/login")).toHaveLength(0);
+    expect(store.size).toBe(0);
+  });
+
+  it("stores nothing when the API refuses the login", async () => {
+    const keys = await generateKeyPair();
+    get.mockImplementation(holding(keys));
+    serving(await keyId(keys.publicKey), () => new Response("unauthenticated", { status: 401 }));
+
+    await expect(rejection()).resolves.toMatchObject({ status: 401 });
+    expect(store.size).toBe(0);
+  });
+});
+
+describe("loginChallengeQuery", () => {
+  it("holds the API's challenge as bytes, until its expiry", async () => {
+    const expires = new Date(Date.now() + 5 * 60_000).toISOString();
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ challenge: CHALLENGE, expires })));
+
+    const held = await new QueryClient().fetchQuery(loginChallengeQuery);
+
+    expect(held.bytes).toEqual(challenge);
+    expect(held.expires).toBeLessThanOrEqual(Date.parse(expires));
+    expect(held.expires).toBeGreaterThan(Date.parse(expires) - 1_000);
+    expect(fresh(held)).toBe(true);
+  });
+
+  describe("under a skewed clock", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Fetches a challenge the server says expires in five minutes, read by a client clock `skewMs` off the server's. */
+    const heldUnder = async (skewMs: number) => {
+      const server = Date.now();
+      vi.useFakeTimers({ now: server + skewMs, toFake: ["Date"] });
+      const expires = new Date(server + 5 * 60_000).toISOString();
+      fetchMock.mockResolvedValue(new Response(JSON.stringify({ challenge: CHALLENGE, expires })));
+      const client = new QueryClient();
+      const held = await client.fetchQuery(loginChallengeQuery);
+      const query = client.getQueryCache().find({ queryKey: loginChallengeQuery.queryKey })!;
+      const interval = (loginChallengeQuery.refetchInterval as unknown as (q: typeof query) => number | false)(query);
+      return { held, interval };
+    };
+
+    it("ten minutes ahead, holds the challenge stale and sets no timer, so the press fetches one", async () => {
+      const { held, interval } = await heldUnder(10 * 60_000);
+
+      expect(fresh(held)).toBe(false);
+      expect(interval).toBe(false);
+    });
+
+    it("ten minutes behind, holds it no longer than the contract's five minutes", async () => {
+      const { held, interval } = await heldUnder(-10 * 60_000);
+
+      expect(fresh(held)).toBe(true);
+      expect(held.expires - Date.now()).toBeLessThanOrEqual(5 * 60_000);
+      expect(interval).toBeGreaterThan(4 * 60_000);
+      expect(interval).toBeLessThanOrEqual(4.5 * 60_000);
+    });
+  });
+
+  it.each([
+    ["in five minutes", 5 * 60_000, true],
+    ["in twenty seconds", 20_000, false],
+    ["already", -1, false],
+  ])("counts a challenge that expires %s as fresh: %s", (_, inMs, isFresh) => {
+    expect(fresh({ bytes: challenge, expires: Date.now() + inMs })).toBe(isFresh);
+    expect(fresh(undefined)).toBe(false);
+  });
+
+  it("fetches again as the challenge nears its expiry, and on focus once stale", async () => {
+    const client = new QueryClient();
+    fetchMock.mockImplementation(
+      async () => new Response(JSON.stringify({ challenge: CHALLENGE, expires: new Date(Date.now() + 60_000).toISOString() }))
+    );
+    await client.fetchQuery(loginChallengeQuery);
+    const query = client.getQueryCache().find({ queryKey: loginChallengeQuery.queryKey })!;
+    const { staleTime, refetchInterval } = loginChallengeQuery;
+
+    expect(loginChallengeQuery.refetchOnWindowFocus).toBe(true);
+    for (const option of [staleTime, refetchInterval] as const) {
+      const ms = (option as unknown as (q: typeof query) => number)(query);
+      expect(ms).toBeGreaterThan(25_000);
+      expect(ms).toBeLessThanOrEqual(30_000);
+    }
+  });
+});

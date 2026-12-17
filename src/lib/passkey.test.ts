@@ -21,9 +21,10 @@ const rawId = new Uint8Array([1, 2, 3]).buffer;
 
 const create = vi.fn<CredentialsContainer["create"]>();
 
-function credential(spki: ArrayBuffer | null) {
+function credential(spki: ArrayBuffer | null, authenticatorAttachment = "platform") {
   return {
     rawId,
+    authenticatorAttachment,
     response: { getPublicKey: () => spki },
   } as unknown as PublicKeyCredential;
 }
@@ -52,7 +53,7 @@ afterEach(() => {
 });
 
 describe("registerPasskey", () => {
-  it("asks for an ES256 resident platform passkey, verified, with the RP ID left to the origin", async () => {
+  it("asks for an ES256 resident passkey on any authenticator, verified, with the RP ID left to the origin", async () => {
     create.mockResolvedValue(credential((await generatedKey()).spki));
 
     await registerPasskey(user);
@@ -63,11 +64,11 @@ describe("registerPasskey", () => {
       user: { name: user.email, displayName: user.name },
       pubKeyCredParams: [{ type: "public-key", alg: -7 }],
       authenticatorSelection: {
-        authenticatorAttachment: "platform",
         residentKey: "required",
         userVerification: "required",
       },
     });
+    expect(options?.authenticatorSelection).not.toHaveProperty("authenticatorAttachment");
     expect(options?.rp).not.toHaveProperty("id");
     expect(options?.attestation).toBeUndefined();
     expect(options?.user.id).toHaveLength(32);
@@ -94,6 +95,12 @@ describe("registerPasskey", () => {
       await keyId(publicKey)
     );
     expect(store.size).toBe(0);
+  });
+
+  it("marks a passkey another device holds", async () => {
+    create.mockResolvedValue(credential((await generatedKey()).spki, "cross-platform"));
+
+    expect(await registerPasskey(user)).toMatchObject({ otherDevice: true });
   });
 
   it.each([

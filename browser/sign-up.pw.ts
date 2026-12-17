@@ -10,8 +10,6 @@ async function fill(page: import("@playwright/test").Page) {
   await page.getByLabel("Name").fill("Ada Lovelace");
   await page.getByLabel("Email").fill("ada@example.com");
   await page.getByLabel("Country").selectOption("GB");
-  await page.getByLabel("Password", { exact: true }).fill("Correct-horse-9-battery");
-  await page.getByLabel("Re-enter password").fill("Correct-horse-9-battery");
 }
 
 test("signing up goes straight from Register to the passkey prompt and reaches the dashboard", async ({
@@ -20,6 +18,7 @@ test("signing up goes straight from Register to the passkey prompt and reaches t
   await fill(page);
   await expect(page.getByRole("heading", { name: "Create a passkey" })).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByLabel(/password/i)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Register" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);

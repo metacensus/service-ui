@@ -1,18 +1,56 @@
+import { ApiError } from "@metacensus/library-api";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { LOGIN_PATH } from "@/lib/session";
 import { router } from "@/router";
+import { logInError } from "./page";
 
 describe(LOGIN_PATH, () => {
-  it("links to sign-up, with no closed-beta or invitation copy", async () => {
+  const markup = async () => {
     router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [LOGIN_PATH] }) });
     await router.load();
-    const markup = renderToString(<RouterProvider router={router} />);
+    return renderToString(<RouterProvider router={router} />);
+  };
 
-    expect(markup).toContain('href="/sign-up"');
-    expect(markup).not.toContain("closed beta");
-    expect(markup).not.toMatch(/invit/i);
+  it("links to sign-up, with no closed-beta or invitation copy", async () => {
+    const html = await markup();
+
+    expect(html).toContain('href="/sign-up"');
+    expect(html).not.toContain("closed beta");
+    expect(html).not.toMatch(/invit/i);
+  });
+
+  it("asks for a passkey alone, and says a phone can sign in while this device keeps no key", async () => {
+    const html = await markup();
+
+    expect(html).toContain("Sign in with a passkey");
+    expect(html).not.toMatch(/<input/);
+    expect(html).toContain("A phone holding your passkey can sign you in here too");
+    expect(html).toContain("This device then keeps no key");
+  });
+});
+
+describe("logInError", () => {
+  it.each([
+    ["a cancelled prompt", new PasskeyError("cancelled"), passkeyReasons.cancelled],
+    ["another account's key", new PasskeyError("notAccount"), passkeyReasons.notAccount],
+  ])("says %s in the shared words", (_, error, text) => {
+    expect(logInError(error)).toBe(text);
+  });
+
+  it("says no account holds a passkey the API refuses", () => {
+    expect(logInError(new ApiError("POST", "/login", 401, "unauthenticated"))).toMatch(/No MetaCensus account holds/);
+  });
+
+  it("names the rate limit and when to try again on a 429", () => {
+    const error = new ApiError("POST", "/login", 429, "rate_limited", new Headers({ "Retry-After": "45" }));
+    expect(logInError(error)).toMatch(/rate limit.*45 seconds/);
+  });
+
+  it("does not show the server's body", () => {
+    expect(logInError(new ApiError("POST", "/login", 500, "pq: boom"))).toBe("We couldn't sign you in. Try again.");
   });
 });

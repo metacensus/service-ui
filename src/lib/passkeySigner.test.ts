@@ -133,7 +133,7 @@ describe("passkeySigner", () => {
 
     await expect(sign()).rejects.toMatchObject({
       reason: "unset",
-      message: "Signing isn't set up on this device.",
+      message: "This device holds no key to sign with.",
     });
     expect(get).not.toHaveBeenCalled();
   });

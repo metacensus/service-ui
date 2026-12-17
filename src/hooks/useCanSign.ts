@@ -1,11 +1,11 @@
 import { getPasskey, passkeyKeyId } from "@/lib/passkey";
-import { accountKeyId } from "@/lib/passkeyRecovery";
+import { accountKeyId } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
 import { ApiError } from "@metacensus/library-api";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 /**
- * Whether this device holds the passkey the signed-in account signed up with.
+ * Whether this session holds the key the signed-in account signed up with.
  * Sign-up and log-in clear the cache, a write the API rejects reads it again,
  * and so does a return to the window, which sees another tab's sign-up.
  */
@@ -30,9 +30,9 @@ queryClient.getMutationCache().subscribe((event) => {
 });
 
 /**
- * False only once the reads say this device can't sign for the account. While
- * they load, or when they fail, it is true: the signer still refuses a device
- * with no passkey, and the API a signature by another account's. It reads the
+ * False only once the reads say this session can't sign for the account. While
+ * they load, or when they fail, it is true: the signer still refuses a session
+ * with no key, and the API a signature by another account's. It reads the
  * app's one client, so a write control needs no provider above it.
  */
 export const useCanSign = (): boolean => useQuery(canSignQuery, queryClient).data ?? true;

@@ -14,7 +14,6 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useLoaderData } from "@tanstack/react-router";
 import { useRouter } from "@/lib/next-navigation-compat";
-import owasp from "owasp-password-strength-test";
 import { useRef, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -26,34 +25,14 @@ const required = (message: string) => ({
   error: (issue: { input: unknown }) => (issue.input === undefined ? message : undefined),
 });
 
-export const SignUpFormSchema = z
-  .object({
-    name: z.string(required("Name is required")).min(2, { error: "Name is too short" }),
-    email: z.string(required("Email is required")).email({ error: "Invalid email" }),
-    // The ISO 3166-1 alpha-2 code, not the name — see `@/lib/countries`.
-    country: z
-      .string(required("Country is required"))
-      .refine(isCountryCode, { error: "Country is required" }),
-    password: z
-      .string(required("Password is required"))
-      .min(10, { error: "Password is too short" })
-      .max(72, { error: "Password is too long" }),
-    passwordConfirmation: z.string(required("Password confirmation is required")),
-  })
-  .refine((data) => data.passwordConfirmation === data.password, {
-    error: "Passwords do not match",
-    path: ["passwordConfirmation"],
-  })
-  .superRefine(({ password }, ctx) => {
-    const passwordStrengthResult = owasp.test(password);
-    if (passwordStrengthResult.errors.length > 0) {
-      ctx.addIssue({
-        code: "custom",
-        message: passwordStrengthResult.errors.join("||"),
-        path: ["password"],
-      });
-    }
-  });
+export const SignUpFormSchema = z.object({
+  name: z.string(required("Name is required")).min(2, { error: "Name is too short" }),
+  email: z.string(required("Email is required")).email({ error: "Invalid email" }),
+  // The ISO 3166-1 alpha-2 code, not the name — see `@/lib/countries`.
+  country: z
+    .string(required("Country is required"))
+    .refine(isCountryCode, { error: "Country is required" }),
+});
 
 type SignUpFormInputs = z.infer<typeof SignUpFormSchema>;
 
@@ -67,10 +46,11 @@ const countryList = countryOptions();
  */
 export async function submitSignUp(
   pending: { current?: Passkey },
-  { name, email, country, password }: SignUpFormInputs
+  { name, email, country }: SignUpFormInputs
 ): Promise<void> {
   pending.current ??= await registerPasskey({ name, email });
-  await apiClient.signUp({ content: { name, email, country }, password }, pending.current);
+  // The server ignores `password`, which the contract still requires.
+  await apiClient.signUp({ content: { name, email, country }, password: "" }, pending.current);
   await storePasskey(pending.current);
 }
 
@@ -104,8 +84,6 @@ export default function SignUp() {
       name: "",
       email: "",
       country: "",
-      password: "",
-      passwordConfirmation: "",
     },
   });
 
@@ -171,32 +149,6 @@ export default function SignUp() {
               </option>
             ))}
           </Select>
-        </Field>
-
-        <Field
-          error={errors.password?.message?.split("||").map((message) => (
-            <span className="block" role="alert" key={message}>
-              {message}
-            </span>
-          ))}
-        >
-          <Label>Password</Label>
-          <Input
-            type="password"
-            autoComplete="new-password"
-            placeholder="Your password"
-            {...form.register("password", { required: true })}
-          />
-        </Field>
-
-        <Field error={fieldError(errors.passwordConfirmation)}>
-          <Label>Re-enter password</Label>
-          <Input
-            type="password"
-            autoComplete="new-password"
-            placeholder="Re-enter your password"
-            {...form.register("passwordConfirmation", { required: true })}
-          />
         </Field>
 
         <p className="text-sm">
