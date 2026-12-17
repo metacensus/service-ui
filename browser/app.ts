@@ -25,7 +25,7 @@ const topics: TopicList = { items: [] };
 const users: UserList = { items: [] };
 const loggedOut: LogoutResponse = {};
 
-async function stubApi(page: Page, origin: string, signedIn: boolean) {
+async function stubApi(page: Page, origin: string, signedIn: boolean, enrolled: boolean) {
   // Routes registered later run first, so this is the fallback for what the
   // doubles below leave alone.
   await page.route("**/*", (route) => {
@@ -61,6 +61,13 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
   await respond("/topic/*/run", 200, { items: [] });
   await respond("/topic/*/run/*/judgment", 200, { items: [] });
   await respond("/topic/*/member", 200, { items: [] });
+  // `ListKeys` leaves out the sign-up key: an account holding a second key lists one.
+  const key = { id: "key:1", content: { publicKey: "k", credentialId: "c", userId: self.id } };
+  let keys = enrolled ? [key] : [];
+  await page.route(`${origin}${api}/self/key`, (route) => {
+    if (route.request().method() === "POST") keys = [key];
+    return route.fulfill({ status: 200, ...json(route.request().method() === "POST" ? key : { items: keys }) });
+  });
   await respond("/user", 200, users);
   await respond("/logout", 200, loggedOut);
   // The log-in page holds a challenge from its first render.
@@ -71,12 +78,14 @@ async function stubApi(page: Page, origin: string, signedIn: boolean) {
   });
 }
 
-export const test = base.extend<{ app: void; signedIn: boolean; tolerated: string[] }>({
+export const test = base.extend<{ app: void; signedIn: boolean; enrolled: boolean; tolerated: string[] }>({
   signedIn: [false, { option: true }],
+  // Whether the account holds a second key; a spec turns it off to meet the second-key step.
+  enrolled: [true, { option: true }],
   // Paths whose failed requests a spec provokes on purpose, such as the 409 the browser logs.
   tolerated: [[], { option: true }],
   app: [
-    async ({ page, baseURL, signedIn, tolerated }, use) => {
+    async ({ page, baseURL, signedIn, enrolled, tolerated }, use) => {
       const errors: string[] = [];
       page.on("console", (message) => {
         // A signed-out refresh answers 401 by design.
@@ -90,7 +99,7 @@ export const test = base.extend<{ app: void; signedIn: boolean; tolerated: strin
           errors.push(message.text());
       });
       page.on("pageerror", (error) => errors.push(error.message));
-      await stubApi(page, new URL(baseURL!).origin, signedIn);
+      await stubApi(page, new URL(baseURL!).origin, signedIn, enrolled);
       await use();
       expect(errors).toEqual([]);
     },

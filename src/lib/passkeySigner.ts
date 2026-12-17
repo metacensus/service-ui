@@ -39,7 +39,10 @@ export const signWith = (passkey: Passkey): Signer => async (content, contentTyp
     navigator.credentials.get({
       publicKey: {
         challenge,
-        allowCredentials: [{ type: "public-key", id: passkey.credentialId }],
+        // Asked only of this device's authenticator, so another device's, a security key plugged in, cannot answer for it with a refusal.
+        allowCredentials: [
+          { type: "public-key", id: passkey.credentialId, ...(!passkey.otherDevice && { transports: ["internal"] }) },
+        ],
         userVerification: "required",
       },
     })

@@ -3,6 +3,7 @@ import {
   authenticatorData,
   FLAG_UP,
   FLAG_UV,
+  encodePublicKey,
   generateKeyPair,
   keyId,
   TYPE_GET,
@@ -54,17 +55,22 @@ const holding =
 
 const session = () => new Response(JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }));
 
-/** The API: a challenge, then `login` and `self` answered as given, `self` naming `kid` as the sign-up key by default. */
+/** The API: a challenge, then `login` and `self` answered as given, `self` naming `kid` as the sign-up key by default, and `listed` the public keys `ListKeys` holds. */
 const serving = (
   kid: string,
   login = session,
-  self = () => new Response(JSON.stringify({ id: "u", userSignature: { keyId: kid } }))
+  self = () => new Response(JSON.stringify({ id: "u", userSignature: { keyId: kid } })),
+  listed: string[] = []
 ) =>
   fetchMock.mockImplementation(async (input) => {
     const path = String(input);
     if (path.endsWith("/login-challenge")) return new Response(JSON.stringify({ challenge: CHALLENGE }));
     if (path.endsWith("/login")) return login();
     if (path.endsWith("/self")) return self();
+    if (path.endsWith("/self/key"))
+      return new Response(
+        JSON.stringify({ items: listed.map((publicKey, i) => ({ id: `key:${i}`, content: { publicKey, credentialId: "c", userId: "u" } })) })
+      );
     return new Response("{}");
   });
 
@@ -149,6 +155,19 @@ describe("logInWithPasskey", () => {
     expect(error).toMatchObject({ reason: "notAccount" });
     expect(called("/logout")).toHaveLength(1);
     expect(store.size).toBe(0);
+  });
+
+  it("stores a second key the account lists, though it is not the sign-up key", async () => {
+    const signUp = await generateKeyPair();
+    const second = await generateKeyPair();
+    get.mockImplementation(holding(second, "cross-platform"));
+    serving(await keyId(signUp.publicKey), session, undefined, [await encodePublicKey(second.publicKey)]);
+
+    await logInWithPasskey(challenge);
+
+    const stored = await getPasskey();
+    expect(stored).toMatchObject({ otherDevice: true, publicKey: await encodePublicKey(second.publicKey) });
+    expect(called("/logout")).toHaveLength(0);
   });
 
   it("logs out a login whose account read fails, and stores nothing", async () => {

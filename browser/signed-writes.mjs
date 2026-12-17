@@ -2,7 +2,18 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { apiPrefix } from "@metacensus/library-api";
 
-async function createAccountAndLogIn(page, origin) {
+/** A security key, which answers the cross-platform prompt that this device's internal authenticator does not. */
+const securityKey = {
+  protocol: "ctap2",
+  transport: "usb",
+  hasResidentKey: true,
+  hasUserVerification: true,
+  isUserVerified: true,
+  automaticPresenceSimulation: true,
+};
+
+/** Signs up and enrols a security key as the second key, ending on the dashboard. */
+async function createAccount(page, origin, cdp) {
   const email = `topic-${randomUUID()}@example.test`;
   await page.goto(new URL("/sign-up", origin).href);
   await page.getByLabel("Name").fill("Browser Tester");
@@ -10,14 +21,35 @@ async function createAccountAndLogIn(page, origin) {
   await page.getByLabel("Country").selectOption("US");
   await page.getByRole("button", { name: "Register", exact: true }).click();
   try {
-    await page.waitForURL("**/dashboard");
+    await page.waitForURL("**/second-key");
   } catch (error) {
     const notices = await page.locator('[role="alert"], [role="status"]').allTextContents();
     throw new Error("Sign-up failed. " + notices.join(" "), { cause: error });
   }
+  // The authenticated layout holds a one-key account on the step, whatever page it asks for.
+  const selfURL = new URL(`${apiPrefix}/self`, origin);
+  const [selfResponse] = await Promise.all([
+    page.waitForResponse(response => response.url() === selfURL.href && response.status() === 200),
+    page.goto(new URL("/dashboard", origin).href),
+  ]);
+  await page.waitForURL("**/second-key");
+  const { authenticatorId: second } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
+  await page.getByRole("button", { name: "Add a key on another device", exact: true }).click();
+  await page.waitForURL("**/dashboard");
+  const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: second });
+  assert.equal(credentials.length, 1, "the step must create one credential on the security key");
+  const self = await selfResponse.json();
+  assert.equal(self.content.email, email);
+  assert.ok(self.id, "the signed-up user must have an ID");
+  return { email, userId: self.id };
+}
+
+/** Logs out, removes the internal authenticator, which holds the sign-up key, and logs in with the security key alone. */
+async function logInWithSecondKey(page, origin, cdp, internal, email) {
   await page.getByRole("button", { name: "Browser Tester" }).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await page.waitForURL("**/log-in");
+  await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId: internal });
   // Reload so the login starts from a page that holds no session state from the first sign-up.
   await page.reload();
   const selfURL = new URL(`${apiPrefix}/self`, origin);
@@ -26,10 +58,8 @@ async function createAccountAndLogIn(page, origin) {
     page.getByRole("button", { name: "Sign in with a passkey", exact: true }).click(),
   ]);
   await page.waitForURL("**/dashboard");
-  const self = await selfResponse.json();
-  assert.equal(self.content.email, email);
-  assert.ok(self.id, "the logged-in user must have an ID");
-  return self.id;
+  assert.equal((await selfResponse.json()).content.email, email);
+  console.log("Logged in with the second key.");
 }
 
 function parseRefreshPayload(text) {
@@ -78,7 +108,7 @@ export async function checkWrites(browser, origin, api) {
   page.setDefaultTimeout(30_000);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
-  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+  const { authenticatorId: internal } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
       protocol: "ctap2",
       transport: "internal",
@@ -87,7 +117,7 @@ export async function checkWrites(browser, origin, api) {
       isUserVerified: true,
     },
   });
-  const userId = await createAccountAndLogIn(page, origin);
+  const { email, userId } = await createAccount(page, origin, cdp);
   await checkReload(page, origin, userId);
   await page.getByRole("link", { name: "Topics", exact: true }).first().click();
   await page.getByRole("button", { name: "Create topic", exact: true }).click();
@@ -100,7 +130,7 @@ export async function checkWrites(browser, origin, api) {
   await dialog.getByLabel("Question", { exact: true }).fill(question);
 
   async function credential() {
-    const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });
+    const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal });
     assert.equal(credentials.length, 1, "sign-up must register one credential");
     return credentials[0];
   }
@@ -229,4 +259,5 @@ export async function checkWrites(browser, origin, api) {
       citations: [{ start, end }],
     },
   });
+  await logInWithSecondKey(page, origin, cdp, internal, email);
 }
