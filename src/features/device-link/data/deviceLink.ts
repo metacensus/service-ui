@@ -26,4 +26,6 @@ export const lookupQuery = (code: string) =>
     queryFn: () => apiClient.unsigned.lookupDeviceLink({ code }),
     retry: false,
     staleTime: 0,
+    // A miss counts against the account's lookups, so only a press asks again.
+    refetchOnWindowFocus: false,
   });

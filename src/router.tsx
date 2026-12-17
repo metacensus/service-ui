@@ -24,13 +24,14 @@ import { LOGIN_PATH } from "@/lib/session";
 // Auth pages. The public pages are a separate site.
 import LogIn from "@/app/(marketing)/log-in/page";
 import SignUp from "@/app/(marketing)/sign-up/page";
+import AddDevicePage from "@/app/(marketing)/device/page";
 import NotFoundPage from "@/app/(marketing)/not-found/page";
 
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
 import SecondKey from "@/app/(authenticated)/second-key/page";
 import Contributors from "@/app/(authenticated)/contributors/page";
-import { AddDevice, APPROVE_PATH, ApproveDevice, DEVICE_PATH } from "@/features/device-link";
+import { APPROVE_PATH, ApproveDevice, DEVICE_PATH } from "@/features/device-link";
 import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
@@ -182,7 +183,7 @@ const addDeviceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: DEVICE_PATH,
   head: () => pageHead({ title: "Add this device" }),
-  component: AddDevice,
+  component: AddDevicePage,
 });
 
 // --- Authenticated routes --------------------------------------------------

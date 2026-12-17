@@ -1,7 +1,7 @@
-import { apiClient } from "@/lib/apiClient";
 import { getPasskey, passkeyKeyId } from "@/lib/passkey";
 import { accountKeyId } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
+import { keysQuery } from "@/lib/secondKey";
 import { ApiError } from "@metacensus/library-api";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
@@ -16,8 +16,9 @@ export const canSignQuery = queryOptions({
   queryFn: async (): Promise<boolean> => {
     const passkey = await getPasskey();
     if (!passkey) return false;
-    const [signedUp, listed] = await Promise.all([accountKeyId(), apiClient.listKeys({})]);
-    return (await passkeyKeyId(passkey)) === signedUp || listed.some((key) => key.publicKey === passkey.publicKey);
+    if ((await passkeyKeyId(passkey)) === (await accountKeyId())) return true;
+    const listed = await queryClient.ensureQueryData(keysQuery);
+    return listed.some((key) => key.publicKey === passkey.publicKey);
   },
   staleTime: Infinity,
   refetchOnWindowFocus: "always",

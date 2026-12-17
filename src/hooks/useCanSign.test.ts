@@ -36,6 +36,7 @@ const signedUpWith = (kid: string, enrolled: string[] = []) =>
 const canSign = () => new QueryClient().fetchQuery(canSignQuery);
 
 beforeEach(() => {
+  queryClient.clear();
   getPasskey.mockReset();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);

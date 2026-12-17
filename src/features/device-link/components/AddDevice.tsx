@@ -1,17 +1,17 @@
-import { ApiError, type DeviceLink } from "@metacensus/library-api";
-import { Button, Notice, StatusLine } from "@metacensus/library-ui";
+import type { DeviceLink } from "@metacensus/library-api";
+import { Button, StatusLine } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { AuthShell } from "@/app/(marketing)/AuthShell";
 import { rateLimitMessage } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, passkeyReasons } from "@/lib/passkey";
+import { fresh, loginChallengeQuery } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
 import { useRouter } from "@/lib/next-navigation-compat";
 import { deviceLinkQuery } from "../data/deviceLink";
+import { openDeviceLink, proveDevice, signInWithNewKey } from "../data/flow";
 import { approveLink, deviceLabel, formatCode } from "../model/code";
-import { openDeviceLink, proveDevice, signInWithNewKey } from "../model/flow";
-import { joinStep } from "../model/step";
+import { type JoinStep, joinStep } from "../model/step";
 import { QrCode } from "./QrCode";
 
 /** What a failed step says: a passkey's own reason, the rate limit, or that the account could not take the device. */
@@ -20,7 +20,18 @@ export function addDeviceError(error: unknown): string {
   return rateLimitMessage(error, "add a device") ?? "We couldn't add this device. Try again.";
 }
 
-/** "Add this device": a device with no key of the account asks a device with one to approve it. */
+/** The sentence the page's one status line says for each step. */
+const said = (step: JoinStep, name?: string): string | undefined =>
+  ({
+    start: undefined,
+    show: "Waiting for a device to enter this code.",
+    ask: `${name} claimed this device. Confirm to continue.`,
+    wait: `Waiting for ${name} to approve this device. Keep this page open.`,
+    signIn: "Approved. Signing in with the new key.",
+    expired: "The code expired before it was approved.",
+  })[step];
+
+/** "Add this device": a device with no key of the account asks a device with one to approve it. The page's shell is the route's. */
 export default function AddDevice() {
   const router = useRouter();
   const pending = useRef<Passkey>(undefined);
@@ -31,8 +42,10 @@ export default function AddDevice() {
   const signing = useRef(false);
 
   const read = useQuery({ ...deviceLinkQuery(created?.id ?? ""), enabled: !!created }, queryClient);
+  // Held from the link on, so signing in over it opens the prompt within the press.
+  const { data: challenge } = useQuery({ ...loginChallengeQuery, enabled: !!created }, queryClient);
   const link = read.data ?? created;
-  const step = joinStep(read.error instanceof ApiError ? read.error : link, proved);
+  const step = joinStep(link, read.error, proved);
 
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
@@ -53,19 +66,27 @@ export default function AddDevice() {
       setProved(false);
     });
 
-  const join = () => run(async () => {
-    if (!pending.current || !link) return;
-    await proveDevice(pending.current, link);
-    setProved(true);
-  });
+  const join = () =>
+    run(async () => {
+      if (!pending.current || !link) return;
+      await proveDevice(pending.current, link);
+      setProved(true);
+    });
 
   const signIn = () =>
     run(async () => {
-      await signInWithNewKey();
+      const held = fresh(challenge) ? challenge : await queryClient.fetchQuery({ ...loginChallengeQuery, staleTime: 0 });
+      try {
+        await signInWithNewKey(held.bytes);
+      } catch (error) {
+        // A challenge a login carried is spent, whatever its answer.
+        void queryClient.resetQueries({ queryKey: loginChallengeQuery.queryKey });
+        throw error;
+      }
       router.push("/dashboard");
     });
 
-  // Once approved, the new key signs in without a press; a prompt the browser refuses leaves the button.
+  // Once approved, the new key signs in without a press; a prompt the browser refuses leaves the buttons.
   useEffect(() => {
     if (step !== "signIn" || signing.current) return;
     signing.current = true;
@@ -73,11 +94,32 @@ export default function AddDevice() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
+  const startAgain = () => {
+    // A key that joined an account is not offered again.
+    if (proved) pending.current = undefined;
+    signing.current = false;
+    setCreated(undefined);
+    setFailed(undefined);
+  };
+
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const name = link?.claim?.userName;
+  const fix =
+    step === "signIn" ? (
+      <>
+        <Button onClick={signIn} disabled={busy}>
+          Sign in
+        </Button>{" "}
+        <Button onClick={startAgain} disabled={busy}>
+          Start again
+        </Button>
+      </>
+    ) : step === "expired" ? (
+      <Button onClick={startAgain}>Start again</Button>
+    ) : undefined;
 
   return (
-    <AuthShell title="Add this device.">
+    <>
       {step === "start" && (
         <>
           <p>
@@ -93,15 +135,15 @@ export default function AddDevice() {
         <>
           <p>
             On a device signed in to your account, open <strong>Approve a device</strong> and enter this code, or scan
-            this code with its camera.
+            this code with its camera. The code works for 10 minutes.
           </p>
-          <p className="mt-6 font-mono text-4xl tracking-widest" aria-label="Your code">
-            {formatCode(link.code)}
-          </p>
-          <div className="mt-6">
+          <dl className="mt-6">
+            <dt className="text-sm">Your code</dt>
+            <dd className="font-mono text-4xl tracking-widest">{formatCode(link.code)}</dd>
+          </dl>
+          <div className="mt-6 h-48 w-48">
             <QrCode value={approveLink(origin, link.code)} label="QR code to approve this device" />
           </div>
-          <p className="mt-6 text-sm">The code works for 10 minutes.</p>
         </>
       )}
       {step === "ask" && (
@@ -115,27 +157,13 @@ export default function AddDevice() {
           </Button>
         </>
       )}
-      {step === "wait" && <p>Waiting for the approving device. Keep this page open.</p>}
-      {step === "signIn" && <p>Approved. Signing you in with the new key.</p>}
-      {step === "expired" && (
-        <>
-          <p>The code expired before it was approved.</p>
-          <Button className="mt-6" onClick={() => { setCreated(undefined); setFailed(undefined); }}>
-            Start again
-          </Button>
-        </>
-      )}
-      {step === "signIn" && failed && (
-        <Button className="mt-6" onClick={signIn} disabled={busy}>
-          Sign in
-        </Button>
-      )}
-      <StatusLine state={busy ? "busy" : failed ? "failed" : "idle"}>{failed}</StatusLine>
-      {read.isError && step === "wait" && (
-        <Notice role="alert" className="mt-6">
-          We couldn&apos;t check the link. Trying again.
-        </Notice>
-      )}
-    </AuthShell>
+      <StatusLine
+        className="mt-6"
+        state={failed ? "failed" : step === "expired" ? "failed" : busy || step === "wait" || step === "signIn" ? "busy" : "idle"}
+        fix={fix}
+      >
+        {failed ?? said(step, name)}
+      </StatusLine>
+    </>
   );
 }

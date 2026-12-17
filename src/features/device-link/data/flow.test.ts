@@ -42,12 +42,13 @@ beforeEach(() => {
 });
 
 describe("openDeviceLink", () => {
-  it("creates a passkey on any authenticator and opens a link for its key", async () => {
+  it("creates a passkey on any authenticator, named for what it is for, and opens a link for its key", async () => {
     vi.spyOn(apiClient.unsigned, "createDeviceLink").mockResolvedValue(link());
 
     await openDeviceLink({}, "Chrome on macOS");
 
     expect(vi.mocked(registerPasskey).mock.calls[0]?.[1]).toBeUndefined();
+    expect(vi.mocked(registerPasskey).mock.calls[0]?.[0].name).toBe("MetaCensus (Chrome on macOS)");
     expect(apiClient.unsigned.createDeviceLink).toHaveBeenCalledWith({
       publicKey: "new-public-key",
       credentialId: "AQID",
@@ -81,6 +82,10 @@ describe("proveDevice", () => {
       assertion,
       time: "2026-01-01T00:00:00Z",
     });
+  });
+
+  it("refuses a link no account has claimed", async () => {
+    await expect(proveDevice(created, link())).rejects.toThrow(/claimed/);
   });
 
   it("passes a link that is already proven and fails any other refusal", async () => {
@@ -122,9 +127,7 @@ describe("approveDevice", () => {
 
 describe("signInWithNewKey", () => {
   it("logs in over a fresh challenge and leaves the session able to sign", async () => {
-    vi.spyOn(apiClient, "createLoginChallenge").mockResolvedValue({ challenge: "AQID", expires: undefined } as never);
-
-    await signInWithNewKey();
+    await signInWithNewKey(new Uint8Array([1, 2, 3]));
 
     expect(logInWithPasskey).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
     expect(queryClient.getQueryData(["can-sign"])).toBe(true);

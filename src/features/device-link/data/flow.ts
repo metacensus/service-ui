@@ -4,14 +4,15 @@ import { decodePublicKey, keyId } from "@metacensus/library-api/signing";
 import { canSignQuery } from "@/hooks/useCanSign";
 import { apiClient } from "@/lib/apiClient";
 import { type Passkey, registerPasskey } from "@/lib/passkey";
-import { logInWithPasskey, loginChallengeQuery } from "@/lib/passkeyLogin";
+import { logInWithPasskey } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
 import { keysQuery } from "@/lib/secondKey";
 
 /** The new device: a passkey from any authenticator, held unstored, and a link that asks the account to take its key. */
 export async function openDeviceLink(pending: { current?: Passkey }, label: string): Promise<DeviceLink> {
-  pending.current ??= await registerPasskey({ name: "MetaCensus", email: label });
+  const name = `MetaCensus (${label})`;
+  pending.current ??= await registerPasskey({ name, email: name });
   const { publicKey, credentialId } = pending.current;
   return apiClient.unsigned.createDeviceLink({
     publicKey,
@@ -22,7 +23,8 @@ export async function openDeviceLink(pending: { current?: Passkey }, label: stri
 
 /** The new device's possession of its key over the key record the claimed account would hold, posted for the approver to copy. A link already Proven passes. */
 export async function proveDevice(passkey: Passkey, link: DeviceLink): Promise<void> {
-  const content = { publicKey: link.publicKey, credentialId: link.credentialId, userId: link.claim?.userId ?? "" };
+  if (!link.claim) throw new Error("No account has claimed the device.");
+  const content = { publicKey: link.publicKey, credentialId: link.credentialId, userId: link.claim.userId };
   const { signature } = await signWith(passkey)(content, "metacensus.v1.Key");
   try {
     await apiClient.unsigned.createDeviceLinkPossession({ deviceLinkId: link.id, assertion: signature.assertion, time: signature.time });
@@ -47,10 +49,9 @@ export async function approveDevice(link: DeviceLink): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: canSignQuery.queryKey });
 }
 
-/** The new device, once approved: logs in with its new key, which stores it, and leaves the session's reads fresh. */
-export async function signInWithNewKey(): Promise<void> {
-  const { bytes } = await queryClient.fetchQuery({ ...loginChallengeQuery, staleTime: 0 });
-  await logInWithPasskey(bytes);
+/** The new device, once approved: logs in with its new key over a challenge held before the press, which stores the key, and leaves the session's reads fresh. */
+export async function signInWithNewKey(challenge: Uint8Array<ArrayBuffer>): Promise<void> {
+  await logInWithPasskey(challenge);
   queryClient.clear();
   queryClient.setQueryData(canSignQuery.queryKey, true);
 }
