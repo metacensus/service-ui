@@ -16,6 +16,7 @@ services:
     environment:
       DATABASE_URL: postgres://postgres:${E2E_PASSWORD:?}@db:5432/postgres?sslmode=disable
       ALLOWED_ORIGINS: ${SPA_ORIGIN:?}
+      TRUSTED_PROXY_HOPS: "1"
     ports:
       - "127.0.0.1::3001"
     healthcheck:
