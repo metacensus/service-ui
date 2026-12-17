@@ -11,6 +11,7 @@ import {
   type VoteSigned,
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
+import { passkeyReasons } from "../src/lib/passkey";
 import { axe, expect, registerPasskey, settled, signUp, test } from "./app";
 
 test.use({ tolerated: [`${api}/publication-version/v1/file`, `${api}/topic/t1/prop`] });
@@ -117,6 +118,23 @@ test.describe("signed in", () => {
     await screen.scrollIntoViewIfNeeded();
     await expect(screen).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  });
+
+  test("inside the Screen drawer a keyless Propose gives its reason, and the key strip is hidden", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    const paper: PaperSigned = {
+      id: "p1",
+      recorded: "2026-01-02T00:00:00Z",
+      content: { topicId: "t1", publicationId: "pub1" },
+      publication,
+    };
+    await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
+    await page.goto("/topics/t1/topic-papers");
+    await expect(page.locator("[data-key-strip]")).toBeVisible();
+    await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
+    const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+    await expect(drawer.getByRole("button", { name: "Propose", exact: true })).toHaveAccessibleDescription(passkeyReasons.unset);
+    await expect(page.locator("[data-key-strip]")).toBeHidden();
   });
 
   test("two dropped PDFs are refused before anything is signed", async ({ page }) => {

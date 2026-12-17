@@ -15,14 +15,15 @@ export const SignPrompt = ({ signing }: { signing?: string }) => (
 
 /**
  * Spread on a `signs` Button. Without the key it stays focusable, so the key
- * control lights for a keyboard user, and `signsLabel` says why it does nothing.
+ * control lights for a keyboard user, and `signsLabel` says why it does nothing,
+ * which holds where an open Drawer hides the key control.
  * Pass the press handler here, so a keyless press never runs it.
  */
 export function signsProps(canSign: boolean, onClick?: () => void) {
   if (canSign) return { onClick };
   return {
     "aria-disabled": true as const,
-    signsLabel: `${passkeyReasons.unset} The key control explains.`,
+    signsLabel: passkeyReasons.unset,
     onClick: (event: MouseEvent) => event.preventDefault(),
   };
 }
