@@ -147,8 +147,6 @@ export async function signUp(page: Page) {
   await page.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
   await page.getByLabel("Email").fill("ada@example.com");
   await page.getByLabel("Country").selectOption("GB");
-  await page.getByLabel("Password", { exact: true }).fill("Correct-horse-9-battery");
-  await page.getByLabel("Re-enter password").fill("Correct-horse-9-battery");
   await page.getByRole("button", { name: "Register" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.route(`**${api}/refresh`, (route) =>

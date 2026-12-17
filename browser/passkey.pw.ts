@@ -1,77 +1,93 @@
 import { apiPrefix as api } from "@metacensus/library-api";
+import type { Page } from "@playwright/test";
 import { passkeyReasons } from "../src/lib/passkey";
 import { expect, test } from "./app";
 
-type Create = { called: boolean; outcome?: "resolved" | "rejected" };
+type Call = { called: boolean; outcome?: "resolved" | "rejected" };
 
 // Chromium (light), Firefox and WebKit run this spec without a virtual authenticator.
-// The init script records what `navigator.credentials.create` did, so sign-up passes only
-// when create resolved and the page reached the dashboard, or when create rejected or was
-// never called and the sign-up status line, not a field error or an API error, shows one of
-// the app's passkey reasons.
-test("signing up reaches the dashboard or states a passkey reason", async ({ page }) => {
-  await page.addInitScript(() => {
-    const create: Create = { called: false };
-    (window as unknown as { __passkeyCreate: Create }).__passkeyCreate = create;
-    const container = window.CredentialsContainer?.prototype;
-    const original = container?.create;
+// The init script records what `navigator.credentials[method]` did. A ceremony passes when
+// it resolved and the page reached the dashboard; when it rejected or was never called and
+// the page shows one of the app's passkey reasons, not a field error or an API error; or
+// when it is still open, as a browser's own prompt for a phone or security key stays until
+// the person answers it, while the page says it is busy.
+async function recording(page: Page, method: "create" | "get") {
+  await page.addInitScript((method) => {
+    const call: Call = { called: false };
+    (window as unknown as { __passkey: Call }).__passkey = call;
+    type Ceremony = (this: CredentialsContainer, options?: object) => Promise<Credential | null>;
+    const container = window.CredentialsContainer?.prototype as unknown as Record<string, Ceremony> | undefined;
+    const original = container?.[method];
     if (!container || !original) return;
-    container.create = async function (this: CredentialsContainer, options) {
-      create.called = true;
+    container[method] = async function (options) {
+      call.called = true;
       try {
         const credential = await original.call(this, options);
-        create.outcome = "resolved";
+        call.outcome = "resolved";
         return credential;
       } catch (error) {
-        create.outcome = "rejected";
+        call.outcome = "rejected";
         throw error;
       }
     };
-  });
-  await page.goto("/sign-up");
-  await page.getByLabel("Name").fill("Ada Lovelace");
-  await page.getByLabel("Email").fill("ada@example.com");
-  await page.getByLabel("Country").selectOption("GB");
-  await page.getByLabel("Password", { exact: true }).fill("Correct-horse-9-battery");
-  await page.getByLabel("Re-enter password").fill("Correct-horse-9-battery");
-  await page.getByRole("button", { name: "Register" }).click();
+  }, method);
+}
 
-  const line = page.locator("form .mc-status-line");
-  const fieldAlerts = page.locator("form [role=alert]:not(.mc-status-line *)");
+const reasons: string[] = [passkeyReasons.cancelled, passkeyReasons.failed, passkeyReasons.unsupported];
+
+/** Polls until the ceremony's outcome passes as above; `said` reads what the page says, `busy` what it says while waiting. */
+async function expectOutcome(page: Page, said: () => Promise<string>, busy: string, otherAlerts: () => Promise<number>) {
+  const start = Date.now();
   await expect
     .poll(
       async () => {
-        const create = await page.evaluate(() => (window as unknown as { __passkeyCreate: Create }).__passkeyCreate);
-        const said = (await line.innerText().catch(() => "")).trim();
-        const seen = `create ${JSON.stringify(create)}, url ${page.url()}, status line "${said}", ${await fieldAlerts.count()} field alerts`;
-        if (create.outcome === "resolved" && /\/dashboard$/.test(page.url())) return "ok";
-        const stated = [
-          passkeyReasons.cancelled,
-          passkeyReasons.failed,
-          passkeyReasons.unsupported,
-        ].includes(said as never);
-        const field = (await fieldAlerts.count()) > 0;
-        return create.outcome !== "resolved" && stated && !field ? "ok" : seen;
+        const call = await page.evaluate(() => (window as unknown as { __passkey: Call }).__passkey);
+        const text = (await said().catch(() => "")).trim();
+        const others = await otherAlerts();
+        const seen = `${JSON.stringify(call)}, url ${page.url()}, says "${text}", ${others} other alerts`;
+        if (call.outcome === "resolved" && /\/dashboard$/.test(page.url())) return "ok";
+        if (call.outcome !== "resolved" && reasons.includes(text) && !others) return "ok";
+        const open = call.called && call.outcome === undefined && text === busy && !others;
+        return open && Date.now() - start > 5_000 ? "ok" : seen;
       },
-      { message: "sign-up neither created a passkey and reached the dashboard nor stated why not", timeout: 15_000 }
+      { message: "the passkey ceremony neither finished nor stated why not, nor stayed open", timeout: 15_000 }
     )
     .toBe("ok");
+}
+
+test("signing up reaches the dashboard, states a passkey reason, or waits on the browser's prompt", async ({ page }) => {
+  await recording(page, "create");
+  await page.goto("/sign-up");
+  await page.getByLabel("Name").fill("Ada Lovelace");
+  await page.getByLabel("Email").fill("ada@example.invalid");
+  await page.getByLabel("Country").selectOption("GB");
+  await page.getByRole("button", { name: "Register" }).click();
+
+  await expectOutcome(
+    page,
+    () => page.locator("form .mc-status-line").innerText(),
+    "Registering…",
+    () => page.locator("form [role=alert]:not(.mc-status-line *)").count()
+  );
 });
 
-// With no passkey stored here, log-in asks first, and Continue read-only goes on.
-test("logging in with a password reaches the dashboard read-only", async ({ page }) => {
-  await page.route(`**${api}/login`, (route) =>
+test("logging in reaches the dashboard, states a passkey reason, or waits on the browser's prompt", async ({ page }) => {
+  await recording(page, "get");
+  await page.route(`**${api}/login-challenge`, (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }),
+      body: JSON.stringify({ challenge: Buffer.alloc(32, 7).toString("base64url") }),
     })
   );
   await page.goto("/log-in");
-  await page.getByLabel("Email").fill("test@example.com");
-  await page.getByLabel("Password").fill("Correct-horse-9-battery");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.getByRole("button", { name: "Continue read-only" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("button", { name: "Test User" })).toBeVisible();
+  const button = page.getByRole("button", { name: /Sign in with a passkey|Signing in…/ });
+  await button.click();
+
+  await expectOutcome(
+    page,
+    async () => ((await page.getByRole("alert").count()) ? page.getByRole("alert").innerText() : button.innerText()),
+    "Signing in…",
+    async () => 0
+  );
 });

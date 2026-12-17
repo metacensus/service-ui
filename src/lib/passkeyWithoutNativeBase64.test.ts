@@ -23,7 +23,7 @@ vi.mock("@/lib/indexdb", () => ({
 }));
 
 import { getPasskey, passkeyKeyId, registerPasskey } from "./passkey";
-import { recoverPasskey } from "./passkeyRecovery";
+import { logInWithPasskey } from "./passkeyRecovery";
 import { signWith } from "./passkeySigner";
 
 const codec = {
@@ -96,13 +96,15 @@ describe("without Uint8Array's base64 codec", () => {
     expect(await passkeyKeyId(passkey)).toBe(await keyId(keys.publicKey));
   });
 
-  it("recovers and stores the account's passkey", async () => {
+  it("logs in and stores the account's key", async () => {
     vi.stubGlobal("navigator", { credentials: { get: holding(keys) } });
+    const challenge = Buffer.alloc(32, 9).toString("base64url");
+    const kid = await keyId(keys.publicKey);
     fetchMock.mockImplementation(
-      async () => new Response(JSON.stringify({ id: "u", userSignature: { keyId: await keyId(keys.publicKey) } }))
+      async () => new Response(JSON.stringify({ challenge, token: "t", expiresIn: 900, userSignature: { keyId: kid } }))
     );
 
-    await recoverPasskey();
+    await logInWithPasskey();
 
     expect(await passkeyKeyId((await getPasskey())!)).toBe(await keyId(keys.publicKey));
   });

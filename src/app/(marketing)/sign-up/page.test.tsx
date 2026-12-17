@@ -24,8 +24,6 @@ const input = {
   name: "Ada",
   email: "ada@example.com",
   country: "GB",
-  password: "a long password",
-  passwordConfirmation: "a long password",
 };
 const cancelled = new PasskeyError("cancelled");
 const registered: Passkey = { credentialId: new ArrayBuffer(1), publicKey: "registered" };
@@ -39,17 +37,16 @@ beforeEach(() => {
 });
 
 describe("SignUpFormSchema", () => {
-  it("reports a short name and mismatched passwords together", () => {
-    const result = SignUpFormSchema.safeParse({ ...input, name: "", passwordConfirmation: "another password" });
+  it("reports a short name and a missing country together, and asks for no password", () => {
+    const result = SignUpFormSchema.safeParse({ ...input, name: "", country: "" });
 
-    expect(result.error?.issues.map(({ message }) => message)).toEqual(
-      expect.arrayContaining(["Name is too short", "Passwords do not match"])
-    );
+    expect(result.error?.issues.map(({ message }) => message)).toEqual(["Name is too short", "Country is required"]);
+    expect(SignUpFormSchema.keyof().options).toEqual(["name", "email", "country"]);
   });
 });
 
 describe("submitSignUp", () => {
-  it("registers a passkey, then signs up with the password outside content, into a session the guard passes", async () => {
+  it("registers a passkey, then signs up with no password, into a session the guard passes", async () => {
     await submitSignUp({}, input);
 
     expect(registerPasskey).toHaveBeenCalledWith({ name: "Ada", email: "ada@example.com" });
@@ -60,7 +57,7 @@ describe("submitSignUp", () => {
     expect(url).toBe("/metacensus/api/v1/signup");
     const body = JSON.parse(String(init?.body));
     expect(body.content).toEqual({ name: "Ada", email: "ada@example.com", country: "GB" });
-    expect(body.password).toBe("a long password");
+    expect(body.password).toBe("");
     await expect(apiClient.resume()).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledOnce();
   });

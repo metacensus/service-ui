@@ -62,7 +62,23 @@ describe("KeyStatus", () => {
   });
 
   it("says the key is set up when the device can sign", () => {
-    expect(renderOn(true, <KeyStatus />)).toContain('data-state="ready"');
+    const html = renderOn(true, <KeyStatus />);
+    expect(html).toContain('data-state="ready"');
+    expect(html).not.toContain("Signing with your phone");
+  });
+
+  it("says a phone signs when the session's key is a phone's", () => {
+    queryClient.clear();
+    queryClient.setQueryData(canSignQuery.queryKey, true);
+    queryClient.setQueryData(["session-key"], { credentialId: new ArrayBuffer(1), publicKey: "k", phone: true });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <KeyStatus />
+      </QueryClientProvider>
+    );
+
+    expect(html).toContain('data-state="ready"');
+    expect(html).toContain("Signing with your phone");
   });
 
   it("claims nothing while the device's signing is still being read", () => {

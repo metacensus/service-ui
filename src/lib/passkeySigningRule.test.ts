@@ -87,6 +87,7 @@ const signed = {
       { credentialId: new Uint8Array([2]).buffer, publicKey: await encodePublicKey(keys.publicKey) }
     ),
   createTopic: () => apiClient.createTopic({ content: { name: "Sleep", description: "" } }),
+  createKey: () => apiClient.createKey({ content: { publicKey: "k", credentialId: "c", userId: "u" } }),
   createProp: () =>
     apiClient.createProp({ topicId: "t", content: { topicId: "t", type: Prop_Type.Statement, description: "" } }),
   setVote: () =>
@@ -106,7 +107,8 @@ const signed = {
 
 const unsigned = {
   token: () => apiClient.token,
-  login: () => apiClient.login({ email: "ada@example.com", password: "pw" }),
+  createLoginChallenge: () => apiClient.createLoginChallenge({}),
+  login: () => apiClient.login({}),
   refresh: () => apiClient.refresh(),
   logout: () => apiClient.logout(),
 };
@@ -146,6 +148,8 @@ const reads = {
   listUsersSigned: () => apiClient.listUsersSigned({}),
   getUser: () => apiClient.getUser({ userId: "u" }),
   getUserSigned: () => apiClient.getUserSigned({ userId: "u" }),
+  listKeys: () => apiClient.listKeys({}),
+  listKeysSigned: () => apiClient.listKeysSigned({}),
   getSelf: () => apiClient.getSelf({}),
   getSelfSigned: () => apiClient.getSelfSigned({}),
 };

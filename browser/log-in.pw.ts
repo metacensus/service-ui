@@ -1,13 +1,15 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import { keyId } from "@metacensus/library-api/signing";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { passkeyReasons } from "../src/lib/passkey";
-import { axe, expect, registerPasskey, settled, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test("log-in renders and passes axe", async ({ page }, testInfo) => {
   await page.goto("/log-in");
   await expect(page.getByRole("heading", { name: "Log in." })).toBeVisible();
-  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByText("This device then keeps no key")).toBeVisible();
   const dark = await page.evaluate(
     () => matchMedia("(prefers-color-scheme: dark)").matches
   );
@@ -21,22 +23,6 @@ test("signed out, an authenticated route leads to log-in", async ({ page }) => {
   await expect(page).toHaveURL(/\/log-in$/);
 });
 
-test.describe("rate limited", () => {
-  test.use({ tolerated: [`${api}/login`] });
-
-  test("a refused log-in names the limit and when to try again", async ({ page }) => {
-    await page.route(`**${api}/login`, (route) =>
-      route.fulfill({ status: 429, headers: { "Retry-After": "45" }, contentType: "text/plain", body: "rate_limited" })
-    );
-    await page.goto("/log-in");
-    await page.getByLabel("Email").fill("test@example.com");
-    await page.getByLabel("Password").fill("Correct-horse-9-battery");
-    await page.getByRole("button", { name: "Log in" }).click();
-
-    await expect(page.getByRole("alert")).toHaveText(/rate limit.*Try again in 45 seconds/);
-  });
-});
-
 async function passkey() {
   const { privateKey, publicKey } = await crypto.subtle.generateKey(
     { name: "ECDSA", namedCurve: "P-256" },
@@ -47,8 +33,20 @@ async function passkey() {
   return { pkcs8, kid: await keyId(publicKey) };
 }
 
-async function authenticator(page: Page, ...pkcs8s: string[]) {
-  const { cdp, authenticatorId } = await registerPasskey(page.context(), page);
+/** A virtual authenticator holding `pkcs8s`: this device's, or with `cable` a phone's over its QR code. */
+async function authenticator(page: Page, transport: "internal" | "cable", ...pkcs8s: string[]) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport,
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
   for (const [i, privateKey] of pkcs8s.entries())
     await cdp.send("WebAuthn.addCredential", {
       authenticatorId,
@@ -63,32 +61,29 @@ async function authenticator(page: Page, ...pkcs8s: string[]) {
     });
 }
 
-async function logInAs(page: Page, kid: string) {
-  await page.route(`**${api}/login`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }),
-    })
+const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+
+/** The API: a login challenge, a login answered `login`, and `/self` naming `kid` as the sign-up key. */
+async function serve(page: Page, kid: string, login: Parameters<Route["fulfill"]>[0] = json({ token: "t", expiresIn: 900, refreshToken: "" })) {
+  await page.route(`**${api}/login-challenge`, (route) =>
+    route.fulfill(json({ challenge: Buffer.alloc(32, 7).toString("base64url") }))
   );
+  await page.route(`**${api}/login`, (route) => route.fulfill(login));
   await page.route(`**${api}/self`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
+    route.fulfill(
+      json({
         id: "u1",
         recorded: "2026-01-01T00:00:00Z",
-        content: { name: "Test User", email: "test@example.com", country: "US" },
+        content: { name: "Test User", email: "test@example.invalid", country: "US" },
         userSignature: { keyId: kid },
-      }),
-    })
+      })
+    )
   );
-  await page.goto("/log-in");
-  await page.getByLabel("Email").fill("test@example.com");
-  await page.getByLabel("Password").fill("Correct-horse-9-battery");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: "No passkey in this browser." })).toBeVisible();
+  // Once signed in, a document load resumes the session.
+  await page.route(`**${api}/refresh`, (route) => route.fulfill(json({ token: "t", expiresIn: 900, refreshToken: "" })));
 }
+
+const signIn = (page: Page) => page.getByRole("button", { name: "Sign in with a passkey" }).click();
 
 const storedPasskey = (page: Page) =>
   page.evaluate(
@@ -106,79 +101,101 @@ const storedPasskey = (page: Page) =>
       })
   );
 
-test.describe("a browser without the account's passkey", () => {
-  test("asks before sign-in completes, and passes axe", async ({ page }) => {
-    await logInAs(page, (await passkey()).kid);
+test("this device's passkey signs in by keyboard alone, and the session signs with it", async ({ page }) => {
+  const mine = await passkey();
+  await authenticator(page, "internal", mine.pkcs8);
+  await serve(page, mine.kid);
+  await page.goto("/log-in");
 
-    await expect(page.getByText("signing in here is read-only")).toBeVisible();
+  const button = page.getByRole("button", { name: "Sign in with a passkey" });
+  for (let tabs = 0; tabs < 20 && !(await button.evaluate((el) => el === document.activeElement)); tabs++)
+    await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect(await storedPasskey(page)).toEqual({ credentialId: expect.anything(), publicKey: expect.any(String) });
+  await expect(page.getByRole("button", { name: "Key set up" })).toBeVisible();
+});
+
+test("a phone signs in, this device keeps only which key signs, and the key control says the phone signs", async ({
+  page,
+}) => {
+  const phone = await passkey();
+  await authenticator(page, "cable", phone.pkcs8);
+  await serve(page, phone.kid);
+  await page.goto("/log-in");
+
+  await signIn(page);
+
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect(await storedPasskey(page)).toEqual({
+    credentialId: expect.anything(),
+    publicKey: expect.any(String),
+    phone: true,
+  });
+  const key = page.getByRole("button", { name: "Signing with your phone" });
+  await key.click();
+  await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText("asks your phone");
+  await settled(page);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test.describe("refused", () => {
+  test.use({ tolerated: [`${api}/login`] });
+
+  test("a passkey no account holds says so and stays on log-in", async ({ page }) => {
+    const theirs = await passkey();
+    await authenticator(page, "internal", theirs.pkcs8);
+    await serve(page, theirs.kid, { status: 401, contentType: "text/plain", body: "unauthenticated" });
+    await page.goto("/log-in");
+
+    await signIn(page);
+
+    await expect(page.getByRole("alert")).toHaveText(/No MetaCensus account holds that passkey/);
+    await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeEnabled();
+    expect(await storedPasskey(page)).toBeNull();
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
 
-  test("Use a passkey recovers the account's, stores it and reaches the dashboard", async ({ page }) => {
+  test("a refused log-in names the limit and when to try again", async ({ page }) => {
     const mine = await passkey();
-    await authenticator(page, mine.pkcs8);
-    await logInAs(page, mine.kid);
+    await authenticator(page, "internal", mine.pkcs8);
+    await serve(page, mine.kid, { status: 429, headers: { "Retry-After": "45" }, contentType: "text/plain", body: "rate_limited" });
+    await page.goto("/log-in");
 
-    await page.getByRole("button", { name: "Use a passkey" }).click();
+    await signIn(page);
 
-    await expect(page).toHaveURL(/\/dashboard$/);
-    expect(await storedPasskey(page)).toMatchObject({ publicKey: expect.any(String) });
+    await expect(page.getByRole("alert")).toHaveText(/rate limit.*Try again in 45 seconds/);
   });
+});
 
-  test("Use a passkey refuses another account's and stays on the step", async ({ page }) => {
-    await authenticator(page, (await passkey()).pkcs8);
-    await logInAs(page, (await passkey()).kid);
+test("a key the account didn't sign up with ends the session it opened, and stays on log-in", async ({ page }) => {
+  const other = await passkey();
+  await authenticator(page, "internal", other.pkcs8);
+  await serve(page, (await passkey()).kid);
+  await page.goto("/log-in");
 
-    await page.getByRole("button", { name: "Use a passkey" }).click();
+  const loggedOut = page.waitForRequest(`**${api}/logout`);
+  await signIn(page);
+  await loggedOut;
 
-    await expect(page.getByRole("alert")).toHaveText(passkeyReasons.notAccount);
-    await expect(page.getByRole("heading", { name: "No passkey in this browser." })).toBeVisible();
-    expect(await storedPasskey(page)).toBeNull();
-    expect((await axe(page).analyze()).violations).toEqual([]);
-  });
+  await expect(page.getByRole("alert")).toHaveText(passkeyReasons.notAccount);
+  await expect(page).toHaveURL(/\/log-in$/);
+  expect(await storedPasskey(page)).toBeNull();
+});
 
-  test("with no passkey at all, Continue read-only reaches the dashboard, whose key control names the way out", async ({
-    page,
-  }) => {
-    await authenticator(page);
-    await logInAs(page, (await passkey()).kid);
+test("with no passkey to offer, log-in says why and stays", async ({ page }) => {
+  await authenticator(page, "internal");
+  await serve(page, (await passkey()).kid);
+  await page.goto("/log-in");
 
-    await page.getByRole("button", { name: "Continue read-only" }).click();
+  await signIn(page);
 
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("button", { name: "Test User" })).toBeVisible();
-    const key = page.getByRole("button", { name: "No key on this device" });
-    await key.click();
-    await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText(passkeyReasons.unset);
-    await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText("choose Use a passkey");
-    await settled(page);
-    expect((await axe(page).analyze()).violations).toEqual([]);
-  });
-
-  test("Log out ends the session and returns to the form", async ({ page }) => {
-    await logInAs(page, (await passkey()).kid);
-
-    const loggedOut = page.waitForRequest(`**${api}/logout`);
-    await page.getByRole("button", { name: "Log out" }).click();
-    await loggedOut;
-
-    await expect(page.getByRole("heading", { name: "Log in." })).toBeVisible();
-    await expect(page.getByLabel("Email")).toHaveValue("");
-    await expect(page.getByLabel("Password")).toHaveValue("");
-  });
-
-  test("Use a passkey with none to offer keeps the step up and says why", async ({ page }) => {
-    await authenticator(page);
-    await logInAs(page, (await passkey()).kid);
-
-    await page.getByRole("button", { name: "Use a passkey" }).click();
-
-    const alert = page.getByRole("alert");
-    await expect(alert).toBeVisible();
-    expect([passkeyReasons.cancelled, passkeyReasons.failed]).toContain(await alert.innerText());
-    await expect(page.getByRole("heading", { name: "No passkey in this browser." })).toBeVisible();
-    expect(await storedPasskey(page)).toBeNull();
-  });
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible();
+  expect([passkeyReasons.cancelled, passkeyReasons.failed]).toContain(await alert.innerText());
+  expect(await storedPasskey(page)).toBeNull();
 });
 
 test("at 375 px log-in's header keeps the full lockup", async ({ page }) => {
