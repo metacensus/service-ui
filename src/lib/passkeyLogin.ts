@@ -14,7 +14,7 @@ import { assertionOf } from "@/lib/passkeySigner";
 export const accountKeyId = async (): Promise<string | undefined> =>
   (await apiClient.getSelfSigned({})).userSignature?.keyId;
 
-/** A login challenge's bytes, and when the API stops accepting it. */
+/** A login challenge's bytes, and when, by this client's clock, the API stops accepting it. */
 export interface HeldChallenge {
   bytes: Uint8Array<ArrayBuffer>;
   expires: number;
@@ -22,7 +22,7 @@ export interface HeldChallenge {
 
 /** A challenge this close to its expiry is fetched again, so a press never sends one about to lapse. */
 const MARGIN_MS = 30_000;
-/** The contract's lifetime, for a challenge that names none. */
+/** The contract's lifetime, the most a challenge is held. */
 const LIFETIME_MS = 5 * 60_000;
 
 const untilStale = (challenge: HeldChallenge): number => Math.max(0, challenge.expires - MARGIN_MS - Date.now());
@@ -42,10 +42,14 @@ export const loginChallengeQuery = queryOptions({
   queryKey: ["login-challenge"],
   queryFn: async (): Promise<HeldChallenge> => {
     const { challenge, expires } = await apiClient.createLoginChallenge({});
-    return { bytes: decodeBase64(challenge, true), expires: expires ? Date.parse(expires) : Date.now() + LIFETIME_MS };
+    // Its lifetime runs from its arrival, at most the contract's, so a skewed clock shortens it and never lengthens it.
+    const arrival = Date.now();
+    const lifetime = expires ? Math.min(Date.parse(expires) - arrival, LIFETIME_MS) : LIFETIME_MS;
+    return { bytes: decodeBase64(challenge, true), expires: arrival + Math.max(0, lifetime) };
   },
   staleTime: ({ state }) => (state.data ? untilStale(state.data) : 0),
-  refetchInterval: ({ state }) => (state.data ? Math.max(1_000, untilStale(state.data)) : false),
+  // One stale on arrival, under a clock far ahead of the server's, waits for the press rather than looping.
+  refetchInterval: ({ state }) => (state.data && untilStale(state.data)) || false,
   refetchOnWindowFocus: true,
 });
 

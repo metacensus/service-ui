@@ -189,8 +189,44 @@ describe("loginChallengeQuery", () => {
     const held = await new QueryClient().fetchQuery(loginChallengeQuery);
 
     expect(held.bytes).toEqual(challenge);
-    expect(held.expires).toBe(Date.parse(expires));
+    expect(held.expires).toBeLessThanOrEqual(Date.parse(expires));
+    expect(held.expires).toBeGreaterThan(Date.parse(expires) - 1_000);
     expect(fresh(held)).toBe(true);
+  });
+
+  describe("under a skewed clock", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Fetches a challenge the server says expires in five minutes, read by a client clock `skewMs` off the server's. */
+    const heldUnder = async (skewMs: number) => {
+      const server = Date.now();
+      vi.useFakeTimers({ now: server + skewMs, toFake: ["Date"] });
+      const expires = new Date(server + 5 * 60_000).toISOString();
+      fetchMock.mockResolvedValue(new Response(JSON.stringify({ challenge: CHALLENGE, expires })));
+      const client = new QueryClient();
+      const held = await client.fetchQuery(loginChallengeQuery);
+      const query = client.getQueryCache().find({ queryKey: loginChallengeQuery.queryKey })!;
+      const interval = (loginChallengeQuery.refetchInterval as unknown as (q: typeof query) => number | false)(query);
+      return { held, interval };
+    };
+
+    it("ten minutes ahead, holds the challenge stale and sets no timer, so the press fetches one", async () => {
+      const { held, interval } = await heldUnder(10 * 60_000);
+
+      expect(fresh(held)).toBe(false);
+      expect(interval).toBe(false);
+    });
+
+    it("ten minutes behind, holds it no longer than the contract's five minutes", async () => {
+      const { held, interval } = await heldUnder(-10 * 60_000);
+
+      expect(fresh(held)).toBe(true);
+      expect(held.expires - Date.now()).toBeLessThanOrEqual(5 * 60_000);
+      expect(interval).toBeGreaterThan(4 * 60_000);
+      expect(interval).toBeLessThanOrEqual(4.5 * 60_000);
+    });
   });
 
   it.each([

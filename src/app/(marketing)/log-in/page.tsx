@@ -45,8 +45,8 @@ export default function LogIn() {
       setBusy(false);
       pressed.current = false;
       button.current?.focus();
-      // A challenge the login carried is spent, whatever its answer.
-      void queryClient.invalidateQueries({ queryKey: loginChallengeQuery.queryKey });
+      // A challenge the login carried is spent, whatever its answer, so a second press must not find it.
+      void queryClient.resetQueries({ queryKey: loginChallengeQuery.queryKey });
       return;
     }
     queryClient.clear();

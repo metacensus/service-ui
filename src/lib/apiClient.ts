@@ -187,11 +187,12 @@ class SessionClient extends Client {
   ): Promise<LogoutResponse> {
     this.#stopWaiting?.();
     await this.#refreshing?.catch(() => {});
+    // Ended before the request, which apiTransport still sends with its token.
+    this.#ended = true;
     try {
       return await super.logout(req);
     } finally {
       this.#expiresAt = 0;
-      this.#ended = true;
     }
   }
 
