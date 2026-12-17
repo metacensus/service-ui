@@ -13,7 +13,7 @@ import type { Passkey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { LOGIN_PATH } from "@/lib/session";
 
-/** A 401 from these is the caller's: a wrong password, or no session left. */
+/** A 401 from these is the caller's: a passkey no account holds, or no session left. */
 const exempt = new Set(
   ["/login", "/signup", "/refresh"].map((path) => apiPrefix + path)
 );

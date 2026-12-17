@@ -3,16 +3,16 @@ import { get, set } from "@/lib/indexdb";
 
 const STORE_KEY = "passkey";
 
-/** The key a session signs with. `phone` marks one held by another device, a phone over its QR. */
+/** The key a session signs with. `otherDevice` marks one another device holds: a phone over its QR code, or a security key. */
 export interface Passkey {
   credentialId: ArrayBuffer;
   publicKey: string;
-  phone?: true;
+  otherDevice?: true;
 }
 
-/** `phone` for a credential another device holds, which WebAuthn reports as cross-platform. */
-export const held = (credential: PublicKeyCredential): Pick<Passkey, "phone"> =>
-  credential.authenticatorAttachment === "cross-platform" ? { phone: true } : {};
+/** `otherDevice` for a credential another device holds, which WebAuthn reports as cross-platform. */
+export const held = (credential: PublicKeyCredential): Pick<Passkey, "otherDevice"> =>
+  credential.authenticatorAttachment === "cross-platform" ? { otherDevice: true } : {};
 
 /** What each way a passkey can fail tells the person, at sign-up, at log-in and at a signed write alike. */
 export const passkeyReasons = {

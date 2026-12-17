@@ -27,7 +27,7 @@ export function signsProps(canSign: boolean, onClick?: () => void) {
   };
 }
 
-/** The key the session signs with, read for whether a phone holds it; log-in and sign-up store it, then clear the cache. */
+/** The key the session signs with, read for whether another device holds it; log-in and sign-up store it, then clear the cache. */
 const sessionKeyQuery = queryOptions({
   queryKey: ["session-key"],
   queryFn: async () => (await getPasskey()) ?? null,
@@ -53,11 +53,11 @@ export function KeyStatus() {
             phone.
           </p>
         </KeyControl>
-      ) : key?.phone ? (
-        <KeyControl state="ready" readyLabel="Signing with your phone">
+      ) : key?.otherDevice ? (
+        <KeyControl state="ready" readyLabel="Signing with another device">
           <p>
-            Your phone holds the key this session signs with, so each button
-            marked with a key asks your phone.
+            Another device, your phone or a security key, holds the key this
+            session signs with, so each button marked with a key asks it.
           </p>
         </KeyControl>
       ) : (

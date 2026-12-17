@@ -97,10 +97,10 @@ describe("registerPasskey", () => {
     expect(store.size).toBe(0);
   });
 
-  it("marks a passkey a phone holds", async () => {
+  it("marks a passkey another device holds", async () => {
     create.mockResolvedValue(credential((await generatedKey()).spki, "cross-platform"));
 
-    expect(await registerPasskey(user)).toMatchObject({ phone: true });
+    expect(await registerPasskey(user)).toMatchObject({ otherDevice: true });
   });
 
   it.each([

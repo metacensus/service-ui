@@ -117,14 +117,14 @@ describe("logInWithPasskey", () => {
     }
   );
 
-  it("marks a key a phone holds", async () => {
+  it("marks a key another device holds", async () => {
     const keys = await generateKeyPair();
     get.mockImplementation(holding(keys, "cross-platform"));
     serving(await keyId(keys.publicKey));
 
     await logInWithPasskey();
 
-    expect(await getPasskey()).toMatchObject({ phone: true });
+    expect(await getPasskey()).toMatchObject({ otherDevice: true });
   });
 
   it("logs out a login by a key the account didn't sign up with, and stores nothing", async () => {

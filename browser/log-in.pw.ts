@@ -118,7 +118,7 @@ test("this device's passkey signs in by keyboard alone, and the session signs wi
   await expect(page.getByRole("button", { name: "Key set up" })).toBeVisible();
 });
 
-test("a phone signs in, this device keeps only which key signs, and the key control says the phone signs", async ({
+test("a phone signs in, this device keeps only which key signs, and the key control says another device signs", async ({
   page,
 }) => {
   const phone = await passkey();
@@ -132,11 +132,11 @@ test("a phone signs in, this device keeps only which key signs, and the key cont
   expect(await storedPasskey(page)).toEqual({
     credentialId: expect.anything(),
     publicKey: expect.any(String),
-    phone: true,
+    otherDevice: true,
   });
-  const key = page.getByRole("button", { name: "Signing with your phone" });
+  const key = page.getByRole("button", { name: "Signing with another device" });
   await key.click();
-  await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText("asks your phone");
+  await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText("asks it");
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

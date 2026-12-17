@@ -4,13 +4,10 @@ import { apiPrefix } from "@metacensus/library-api";
 
 async function createAccountAndLogIn(page, origin) {
   const email = `topic-${randomUUID()}@example.test`;
-  const password = "Correct-horse-9-battery";
   await page.goto(new URL("/sign-up", origin).href);
   await page.getByLabel("Name").fill("Browser Tester");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Country").selectOption("US");
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByLabel("Re-enter password").fill(password);
   await page.getByRole("button", { name: "Register", exact: true }).click();
   try {
     await page.waitForURL("**/dashboard");
@@ -23,12 +20,10 @@ async function createAccountAndLogIn(page, origin) {
   await page.waitForURL("**/log-in");
   // Reload so the login starts from a page that holds no session state from the first sign-up.
   await page.reload();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
   const selfURL = new URL(`${apiPrefix}/self`, origin);
   const [selfResponse] = await Promise.all([
     page.waitForResponse(response => response.url() === selfURL.href && response.status() === 200),
-    page.getByRole("button", { name: "Log in", exact: true }).click(),
+    page.getByRole("button", { name: "Sign in with a passkey", exact: true }).click(),
   ]);
   await page.waitForURL("**/dashboard");
   const self = await selfResponse.json();
