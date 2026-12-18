@@ -1,11 +1,15 @@
 import { ApiError } from "@metacensus/library-api";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, registerPasskey } from "@/lib/passkey";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
+import { routes } from "@/lib/routes";
 import { gateKeys, keysQuery } from "@/lib/secondKey";
+import { router } from "@/router";
 import { enrolSecondKey, secondKeyNotice } from "./page";
 
 vi.mock("@/lib/passkey", async (importOriginal) => ({
@@ -99,5 +103,21 @@ describe("secondKeyNotice", () => {
 
   it("says the account could not take the key when the API refuses it", () => {
     expect(secondKeyNotice(new Error("nope"), "confirm")).toContain("couldn't add");
+  });
+});
+
+describe(routes.app.secondKey, () => {
+  it("offers a phone through device link beside the passkey on another device", async () => {
+    vi.spyOn(apiClient, "resume").mockResolvedValue(true);
+    vi.spyOn(apiClient, "listKeys").mockResolvedValue([] as never);
+    router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [routes.app.secondKey] }) });
+    await router.load();
+
+    const html = renderToString(<RouterProvider router={router} />);
+
+    expect(html).toContain("Add a second key.");
+    expect(html).toContain("Use your phone");
+    expect(html).toContain("Add a key on another device");
+    expect(html).toMatch(/aria-expanded="false"[^>]*aria-controls="use-your-phone"|aria-controls="use-your-phone"[^>]*aria-expanded="false"/);
   });
 });
