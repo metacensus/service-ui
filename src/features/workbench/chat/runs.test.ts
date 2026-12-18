@@ -12,7 +12,6 @@ const run = (id: string, started: number | undefined, more: Partial<Analysis> = 
   ...more,
 });
 const ended = (id: string, started: number, end: number, status = Analysis_Status.Complete) => run(id, started, { status, recorded: at(end) });
-/** Messages recorded at these minutes. */
 const thread = (...minutes: number[]) => minutes.map((m) => ({ recorded: at(m) }));
 const shape = (slots: ReturnType<typeof placed>) => slots.map((slot) => slot.map((e) => `${e.from}:${e.analysis.id}`));
 

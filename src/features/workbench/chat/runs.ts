@@ -1,7 +1,7 @@
 import { Analysis_Status, type Analysis } from "@metacensus/library-api";
 
 /** A run's block where it started, or the reference where it ended. */
-export type RunEntry = { from: "run"; analysis: Analysis } | { from: "ended"; analysis: Analysis };
+export type RunEntry = { from: "run" | "ended"; analysis: Analysis };
 
 /** A server's observation in ms; an unset one is later than any. */
 const ms = (time: string | undefined) => (time === undefined ? Infinity : Date.parse(time));

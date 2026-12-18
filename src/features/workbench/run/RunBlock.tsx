@@ -27,8 +27,7 @@ export type RunBlockViewProps = {
   onOpen: () => void;
 };
 
-/** The id of a run's block, which its completion reference scrolls to. */
-export const runBlockId = (analysis: Analysis) => `run-${analysis.id}`;
+const runBlockId = (analysis: Analysis) => `run-${analysis.id}`;
 
 /** A run in the chat: open with its progress while it runs, folded to one line once it ends, and reopened from that line. */
 export function RunBlockView({ analysis, folded, onFoldedChange, onOpen }: RunBlockViewProps) {
@@ -54,9 +53,12 @@ export function RunBlockView({ analysis, folded, onFoldedChange, onOpen }: RunBl
     <ChatBlock edge="agent" label="Run" id={runBlockId(analysis)}>
       <p className="font-semibold">{runLine(analysis)}</p>
       {running ? (
-        <div role="progressbar" aria-label="Run progress" className="mt-2 h-1 overflow-hidden rounded bg-(--mc-hairline)">
-          <div className="h-full w-1/3 animate-pulse rounded" style={{ background: "var(--wb-agent)" }} />
-        </div>
+        <>
+          <div role="progressbar" aria-label="Run progress" className="mt-2 h-1 overflow-hidden rounded bg-(--mc-hairline)">
+            <div className="h-full w-1/3 animate-pulse rounded" style={{ background: "var(--wb-agent)" }} />
+          </div>
+          {open}
+        </>
       ) : (
         <>
           <ul className="mt-1 flex flex-col gap-0.5">
@@ -86,7 +88,6 @@ export function RunBlock({ analysis, onOpen }: { analysis: Analysis; onOpen: () 
   return <RunBlockView analysis={analysis} folded={folded} onFoldedChange={setFolded} onOpen={onOpen} />;
 }
 
-/** Where a run ended, later in the thread than it started: its line, and a way back to its block. */
 export function RunEnded({ analysis }: { analysis: Analysis }) {
   // Focusing the block scrolls the thread to it.
   const goTo = () => document.getElementById(runBlockId(analysis))?.focus();

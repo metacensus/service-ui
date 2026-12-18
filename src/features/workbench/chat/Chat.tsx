@@ -11,13 +11,10 @@ export const AGENT_NAME = "Stats agent";
 /** Draws the proposal at `index` of the thread. */
 export type ProposalView = (reply: Extract<AgentReply, { kind: "proposal" }>, index: number) => ReactNode;
 
-/** Brings an analysis's result onto the canvas. */
-export type OpenResult = (analysisId: string) => void;
-
-const EntryView = ({ entry, index, proposal, open }: { entry: Entry; index: number; proposal: ProposalView; open: OpenResult }) => {
+const EntryView = ({ entry, index, proposal, open }: { entry: Entry; index: number; proposal: ProposalView; open: (analysisId: string) => void }) => {
   if (entry.from === "member") return <ChatMessage from="member">{entry.text}</ChatMessage>;
-  if (entry.from === "run") return <RunBlock analysis={entry.analysis} onOpen={() => open(entry.analysis.id)} />;
-  if (entry.from === "ended") return <RunEnded analysis={entry.analysis} />;
+  if (entry.from !== "agent")
+    return entry.from === "run" ? <RunBlock analysis={entry.analysis} onOpen={() => open(entry.analysis.id)} /> : <RunEnded analysis={entry.analysis} />;
   const { reply } = entry;
   switch (reply.kind) {
     case "text":
@@ -53,7 +50,7 @@ export function Chat({
   folded: boolean;
   onFoldedChange: (folded: boolean) => void;
   proposal: ProposalView;
-  open: OpenResult;
+  open: (analysisId: string) => void;
 }) {
   const { thread, composer } = useSyncExternalStore(chat.subscribe, chat.getState);
   useEffect(() => {
@@ -80,7 +77,7 @@ export function Chat({
       composer={{ label: "Message the agent", value: composer, onChange: chat.fill, onSend: () => void chat.send(composer) }}
     >
       {thread.map((entry, i) => (
-        <EntryView key={entry.from === "run" || entry.from === "ended" ? `${entry.from}-${entry.analysis.id}` : i} entry={entry} index={i} proposal={proposal} open={open} />
+        <EntryView key={"analysis" in entry ? entry.from + entry.analysis.id : i} entry={entry} index={i} proposal={proposal} open={open} />
       ))}
     </ChatPane>
   );

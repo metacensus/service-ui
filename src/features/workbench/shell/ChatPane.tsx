@@ -99,8 +99,7 @@ export const ChatMessage = ({ from, children }: { from: "member" | "agent"; chil
   </li>
 );
 
-/** A full-width block, a proposal or a run, with a coloured leading edge; one
- *  with an `id` is a target the thread scrolls to and focuses. */
+/** A full-width block, a proposal or a run, with a coloured leading edge. */
 export const ChatBlock = ({ edge, label, id, children }: { edge: "agent" | "confirmed"; label: string; id?: string; children: ReactNode }) => (
   <li
     aria-label={label}

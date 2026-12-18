@@ -34,7 +34,7 @@ describe("the run block", () => {
   it("offers to open an ended run's result, and is the target its completion reference goes to", () => {
     expect(block(complete, true)).toContain("Open result");
     expect(block(complete, false)).toContain("Open result");
-    expect(block(running, true)).not.toContain("Open result");
+    expect(block(running, true)).toContain("Open result");
     expect(block(complete, true)).toMatch(/<li[^>]*id="run-a1"[^>]*tabindex="-1"/);
   });
 

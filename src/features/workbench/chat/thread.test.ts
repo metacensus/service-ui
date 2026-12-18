@@ -21,7 +21,6 @@ const server = (held: AnalysisMessage[] = []) => {
 };
 
 const [running] = new FixtureBuilder().spec("as1").analysis("a1", "as1", "Running").build().analyses;
-/** Analysis a1, started `at` minutes after the first message's minute 0. */
 const startedAt = (at: number, more: Partial<Analysis> = {}): Analysis => ({ ...running!, started: minute(at), recorded: minute(at), ...more });
 
 describe("the chat thread", () => {
@@ -127,12 +126,14 @@ describe("the chat thread", () => {
     const failing = new ChatThread({ list: async () => [], send: () => Promise.reject(codedFailure("POST", URL, 500)) });
     await failing.send("Hello");
     failing.started(analysis);
+    failing.known([analysis]);
     expect(failing.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_SENT), run]);
 
     let settle: (message: AnalysisMessage) => void = () => undefined;
     const slow = new ChatThread({ list: async () => [], send: () => new Promise((resolve) => (settle = resolve)) });
     const sending = slow.send("Pool?");
     slow.started(analysis);
+    slow.known([analysis]);
     expect(slow.getState().thread).toEqual([{ from: "member", text: "Pool?" }, run, said(PENDING)]);
     settle(mine(1, "Pool?"));
     await sending;

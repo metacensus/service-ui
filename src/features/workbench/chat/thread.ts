@@ -131,10 +131,10 @@ export class ChatThread {
       const sent = await this.#messages.send(message);
       this.#listed.set(sent.seq, sent);
       this.#failure = undefined;
-      this.#followers(sending);
+      this.#settled(sending);
     } catch (error) {
       this.#unsent.push({ from: "member", text: message.text }, said(notSent(error)));
-      for (const { tab } of this.#followers(sending)) tab!.unsent = this.#unsent.length;
+      for (const tab of this.#settled(sending)) tab.unsent = this.#unsent.length;
     } finally {
       this.#sending.splice(this.#sending.indexOf(sending), 1);
       this.#set({});
@@ -163,9 +163,9 @@ export class ChatThread {
     return [...this.#listed.values()].sort((a, b) => a.seq - b.seq);
   }
 
-  /** The runs that started after `sending`, which is no longer in flight. */
-  #followers(sending: Sending) {
-    return [...this.#runs.values()].filter((run) => run.tab?.sends.delete(sending));
+  /** Lets go of `sending`, no longer in flight, returning the tabs of the runs that followed it. */
+  #settled(sending: Sending) {
+    return [...this.#runs.values()].flatMap(({ tab }) => (tab?.sends.delete(sending) ? [tab] : []));
   }
 
   /** The thread's entries in the order the member saw them: the listed
