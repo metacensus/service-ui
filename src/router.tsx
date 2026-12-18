@@ -19,6 +19,7 @@ import { routes } from "@/lib/routes";
 import { gateKeys } from "@/lib/secondKey";
 import { getPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
+import { RETURN_PARAM, toLogIn } from "@/lib/returnPath";
 import { LOGIN_PATH } from "@/lib/session";
 
 // Auth pages. The public pages are a separate site.
@@ -84,7 +85,7 @@ const authenticatedLayoutRoute = createRoute({
   beforeLoad: async ({ location }) => {
     if (!(await apiClient.resume())) {
       queryClient.clear();
-      throw redirect({ to: LOGIN_PATH });
+      throw toLogIn(location.href);
     }
     await gateKeys(location.pathname);
   },
@@ -156,6 +157,8 @@ const indexRoute = createRoute({
 const logInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: LOGIN_PATH,
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
+    typeof search[RETURN_PARAM] === "string" ? { [RETURN_PARAM]: search[RETURN_PARAM] } : {},
   head: () =>
     pageHead({
       title: "Log in",

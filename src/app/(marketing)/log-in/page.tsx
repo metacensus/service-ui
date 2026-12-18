@@ -1,6 +1,6 @@
 import { ApiError } from "@metacensus/library-api";
 import { Button, Notice } from "@metacensus/library-ui";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter as useTanstackRouter, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
@@ -11,7 +11,7 @@ import { fresh, logInWithPasskey, loginChallengeQuery } from "@/lib/passkeyLogin
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
-import { useRouter } from "@/lib/next-navigation-compat";
+import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
 import { AuthShell, authLink } from "../AuthShell";
 
 /** What a failed log-in says: a passkey's own reason, the rate limit, or that no account holds the passkey. */
@@ -25,7 +25,8 @@ export function logInError(error: unknown): string {
 }
 
 export default function LogIn() {
-  const router = useRouter();
+  const router = useTanstackRouter();
+  const returnTo = returnPath(useSearch({ from: "/log-in" })[RETURN_PARAM]);
   const { data: challenge } = useQuery(loginChallengeQuery, queryClient);
   const [busy, setBusy] = useState(false);
   const pressed = useRef(false);
@@ -53,7 +54,8 @@ export default function LogIn() {
     queryClient.clear();
     // The login stored the key the account signed up with, and the dashboard's first render reads this.
     queryClient.setQueryData(canSignQuery.queryKey, true);
-    router.push("/dashboard");
+    // The path, search and hash as one string, which history parses.
+    router.history.push(returnTo);
   };
 
   return (

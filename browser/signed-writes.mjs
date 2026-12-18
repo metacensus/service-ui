@@ -50,7 +50,10 @@ async function createAccount(page, origin, cdp, internal) {
   return { email, userId: self.id, credential: enrolled[0] };
 }
 
-/** Logs out, removes the internal authenticator, which holds the sign-up key, and logs in with a security key holding the enrolled credential alone. */
+/**
+ * Logs out, removes the internal authenticator, which holds the sign-up key, and logs in with a security key holding the enrolled credential alone.
+ * The login starts from a signed-out visit to the approval page, and returns to it with the code from its hash filled in.
+ */
 async function logInWithSecondKey(page, origin, cdp, internal, { email, credential }) {
   await page.getByRole("button", { name: "Browser Tester" }).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
@@ -58,16 +61,19 @@ async function logInWithSecondKey(page, origin, cdp, internal, { email, credenti
   await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId: internal });
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
   await cdp.send("WebAuthn.addCredential", { authenticatorId, credential });
-  // Reload so the login starts from a page that holds no session state from the first sign-up.
-  await page.reload();
+  // A fresh load, so the login starts from a page that holds no session state from the first sign-up.
+  await page.goto("about:blank");
+  await page.goto(new URL("/device/approve#BCDFGHJK", origin).href);
+  await page.waitForURL("**/log-in?redirect=%2Fdevice%2Fapprove%23BCDFGHJK");
   const selfURL = new URL(`${apiPrefix}/self`, origin);
   const [selfResponse] = await Promise.all([
     page.waitForResponse(response => response.url() === selfURL.href && response.status() === 200),
     page.getByRole("button", { name: "Sign in with a passkey", exact: true }).click(),
   ]);
-  await page.waitForURL("**/dashboard");
+  await page.waitForURL("**/device/approve#BCDFGHJK");
   assert.equal((await selfResponse.json()).content.email, email);
-  console.log("Logged in with the second key.");
+  assert.equal(await page.getByLabel("Code").inputValue(), "BCDF-GHJK");
+  console.log("Logged in with the second key and returned to the approval page with its code.");
 }
 
 function parseRefreshPayload(text) {
