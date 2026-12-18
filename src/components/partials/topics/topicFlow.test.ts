@@ -29,6 +29,7 @@ describe("topic flow", () => {
   it("treats every review sub-page as the Extraction stage", () => {
     for (const path of [
       "/topics/t1/topic-review",
+      "/topics/t1/topic-review/schema",
       "/topics/t1/topic-review/data",
       "/topics/t1/topic-review/units/u1",
     ]) {

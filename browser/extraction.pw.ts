@@ -259,6 +259,7 @@ test("the flow nav's Extraction link lands on Schema, not Results", async ({ pag
   await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
     route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 0 }] })),
   );
+  // The Schema page, where the Extraction link lands, reads each result in full to tally the forms it reports.
   await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) =>
     route.fulfill(json({ id: "res1", paperId: "p1", evidence: [], rows: [] })),
   );
