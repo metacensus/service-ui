@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AnalysisMessage_Role, type AnalysisMessage } from "@metacensus/library-api";
 import { codedFailure } from "@/test/codedFailure";
-import { proposalOver, sampleFixture } from "../fake/fixtures";
+import { FixtureBuilder, proposalOver, sampleFixture } from "../fake/fixtures";
 import { NOT_CONNECTED, replyOf, specMessages, type Messages } from "./seam";
 import { POLL_MS } from "../run/query";
 import { ChatThread, NO_SANDBOX, NOT_READ, NOT_SAVED, NOT_SENT, PENDING } from "./thread";
@@ -130,6 +130,29 @@ describe("the chat thread", () => {
     chat.fill("Hello");
     await chat.send(chat.getState().composer);
     expect(chat.getState()).toEqual({ thread: [said(NOT_SAVED), { from: "member", text: "Hello" }, said(NOT_SAVED)], composer: "" });
+  });
+
+  it("places a started run after the messages listed when it started, and before those that come later", async () => {
+    const { held, messages } = server([mine(1, "Pool?"), agents(2, "Yes.")]);
+    const chat = new ChatThread(messages);
+    chat.open();
+    await vi.runOnlyPendingTimersAsync();
+    const [analysis] = new FixtureBuilder().spec("as1").analysis("a1", "as1", "Running").build().analyses;
+    chat.started(analysis!);
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "Pool?" }, said("Yes."), { from: "run", analysis }]);
+
+    const sent = chat.send("And now?");
+    await sent;
+    held.push(agents(4, "Same."));
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(chat.getState().thread).toEqual([
+      { from: "member", text: "Pool?" },
+      said("Yes."),
+      { from: "run", analysis },
+      { from: "member", text: "And now?" },
+      said("Same."),
+    ]);
+    chat.close();
   });
 
   it("sends nothing empty", async () => {

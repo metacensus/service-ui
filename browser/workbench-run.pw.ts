@@ -42,14 +42,22 @@ async function run(page: Page) {
   await expect(shelf.getByRole("tab", { name: /Result 1/ })).toContainText("Running");
   await expect(shelf.getByRole("progressbar", { name: "Result 1 progress" })).toBeVisible();
   expect(await studiesAt()).toBe(before);
-  return { fake, canvas, shelf };
+  const chat = page.getByRole("complementary", { name: "Stats agent" });
+  return { fake, canvas, shelf, chat };
 }
 
 test("Run starts the confirmed revision, its tab runs on the shelf, and the result arrives finished", async ({ page }) => {
-  const { fake, canvas, shelf } = await run(page);
+  const { fake, canvas, shelf, chat } = await run(page);
   expect(fake.state().analyses.map((a) => [a.analysisSpecId, a.specRevision, a.sandbox])).toEqual([[SPEC, 1, "StatsPython"]]);
+  // The run shows in the chat while it runs, open with its progress, and the composer stays live.
+  const block = chat.getByRole("listitem", { name: "Run" });
+  await expect(block).toContainText("Running · rev 1 · Python");
+  await expect(block.getByRole("progressbar", { name: "Run progress" })).toBeVisible();
+  await expect(chat.getByRole("textbox", { name: "Message the agent" })).toBeEnabled();
 
   fake.finish("Complete");
+  await expect(block).toContainText("Run complete · rev 1 · Python");
+  await expect(block.getByRole("button", { name: "Show run" })).toBeVisible();
   await expect(shelf.getByRole("tab", { name: /Result 1/ })).toContainText("OR 1.80 (1.30–2.40)");
   await expect(shelf.getByRole("progressbar")).toHaveCount(0);
   const result = canvas.getByRole("region", { name: "Result", exact: true });
@@ -78,9 +86,10 @@ test("Run stays unavailable, and says why, while the plan has no steps", async (
 });
 
 test("a failed run says its error on the canvas, and its tab says it failed", async ({ page }) => {
-  const { fake, canvas, shelf } = await run(page);
+  const { fake, canvas, shelf, chat } = await run(page);
 
   fake.finish("Failed");
+  await expect(chat.getByRole("listitem", { name: "Run" })).toContainText("Run failed · rev 1 · Python: The fit did not converge.");
   await expect(shelf.getByRole("tab", { name: /Result 1/ })).toContainText("Failed");
   await expect(canvas.getByRole("region", { name: "Result", exact: true }).getByText("Result 1 failed: The fit did not converge.")).toBeVisible();
   await expect(canvas.getByRole("heading", { name: "Your data" })).toBeVisible();

@@ -1,10 +1,14 @@
-import { ApiError, type AnalysisMessage } from "@metacensus/library-api";
+import { ApiError, type Analysis, type AnalysisMessage } from "@metacensus/library-api";
 import { POLL_MS } from "../run/query";
 import { isUnserved } from "@/lib/apiClient";
 import { isAgent, NOT_CONNECTED, replyOf, type AgentReply, type MemberMessage, type Messages, type Quote } from "./seam";
 
 /** One entry of the thread. */
-export type Entry = { from: "member"; text: string } | { from: "agent"; reply: AgentReply };
+export type Entry =
+  | { from: "member"; text: string }
+  | { from: "agent"; reply: AgentReply }
+  /** A run the member started, drawn where it started and followed to its end. */
+  | { from: "run"; analysis: Analysis };
 
 /** What an empty thread offers to send, at most three. */
 export const SUGGESTIONS = [
@@ -44,6 +48,7 @@ export class ChatThread {
   #after = 0;
   #sending: string[] = [];
   #unsent: Entry[] = [];
+  #runs: { after: number; analysis: Analysis }[] = [];
   #failure: string | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #open = false;
@@ -77,6 +82,12 @@ export class ChatThread {
     this.#open = false;
     clearTimeout(this.#timer);
     this.#timer = undefined;
+  };
+
+  /** Puts a run the member just started in the thread, after the messages listed so far. */
+  started = (analysis: Analysis) => {
+    this.#runs.push({ after: this.#ordered().at(-1)?.seq ?? 0, analysis });
+    this.#set({});
   };
 
   /** Puts text in the composer, for the member to edit and send. */
@@ -132,6 +143,20 @@ export class ChatThread {
     return [...this.#listed.values()].sort((a, b) => a.seq - b.seq);
   }
 
+  /** The listed messages as entries, each run before the first message that came after it started. */
+  #listedEntries(): Entry[] {
+    const entries: Entry[] = [];
+    let placed = 0;
+    const runEntries = (before: number): Entry[] => {
+      const out: Entry[] = [];
+      for (; placed < this.#runs.length && this.#runs[placed]!.after < before; placed++)
+        out.push({ from: "run", analysis: this.#runs[placed]!.analysis });
+      return out;
+    };
+    for (const message of this.#ordered()) entries.push(...runEntries(message.seq), entryOf(message));
+    return [...entries, ...runEntries(Infinity)];
+  }
+
   #pending() {
     const last = this.#ordered().at(-1);
     return this.#failure === undefined && last !== undefined && !isAgent(last);
@@ -146,7 +171,7 @@ export class ChatThread {
   }
 
   #set(next: Partial<ChatState>) {
-    const listed = this.#ordered().map(entryOf);
+    const listed = this.#listedEntries();
     const sending = this.#sending.map((text): Entry => ({ from: "member", text }));
     const status = this.#failure ?? (this.#sending.length > 0 || this.#pending() ? PENDING : undefined);
     const thread = [...listed, ...this.#unsent, ...sending, ...(status ? [said(status)] : [])];

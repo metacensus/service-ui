@@ -34,9 +34,9 @@ export type ShelfState = {
 export const inView = (analyses: readonly Analysis[], chosen: string | undefined) =>
   analyses.find((a) => a.id === chosen) ?? analyses.filter((a) => !isRunning(a)).at(-1) ?? analyses.at(-1);
 
-/** The shelf's state: `ListAnalyses` filtered to the spec, each running one
+/** The shelf's state, `onAdded` told of each analysis put on it: `ListAnalyses` filtered to the spec, each running one
  *  polled through `GetAnalysis` until it ends, and at most `most` ticked. */
-export function useShelf(topicId: string, analysisSpecId: string | undefined, most: number): ShelfState {
+export function useShelf(topicId: string, analysisSpecId: string | undefined, most: number, onAdded?: (analysis: Analysis) => void): ShelfState {
   const queryClient = useQueryClient();
   const list = useQuery(analysesQuery(topicId));
   const listed = (list.data ?? []).filter((a) => analysisSpecId !== undefined && a.analysisSpecId === analysisSpecId);
@@ -86,6 +86,7 @@ export function useShelf(topicId: string, analysisSpecId: string | undefined, mo
     comparing: comparing && compared.length >= 2 ? compared : undefined,
     compare: setComparing,
     add: (analysis) => {
+      onAdded?.(analysis);
       queryClient.setQueryData(analysesQuery(topicId).queryKey, (old) => [...(old ?? []), analysis]);
       setPending(analysis.id);
       // The one in view stays until the new one ends; the draft just run is no longer one.
