@@ -128,7 +128,9 @@ export default function ApproveDevice({ embedded = false }: { embedded?: boolean
       {!embedded && <h1 className="text-4xl font-medium sm:text-5xl">Approve a device.</h1>}
       {!done && step === "lookup" && (
         <form className="mt-8 flex flex-col gap-5" onSubmit={form.handleSubmit(onLookup)}>
-          <p>Enter the code shown on the device under &ldquo;Add this device&rdquo;, or scan its QR code.</p>
+          <p>
+            Enter the code shown on the device under &ldquo;Add this device&rdquo;{embedded ? "." : ", or scan its QR code."}
+          </p>
           <Field error={form.formState.errors.code && <span role="alert">{form.formState.errors.code.message}</span>}>
             <Label>Code</Label>
             <Input autoComplete="off" autoCapitalize="characters" spellCheck={false} {...form.register("code")} />

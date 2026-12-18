@@ -106,11 +106,14 @@ export default function SecondKey() {
         {held
           ? "Your account's key is on another device. If that device is lost, so is the account."
           : "Your account holds one key, on this device. If this device is lost, so is the account."}{" "}
-        Add a second key on {held ? "a different device" : "another device"}: your browser will offer a phone, by a code
-        to scan, or a security key.
+        Add a second key on {held ? "a different device" : "another device"}, in one of two ways.
       </p>
       <p className="mt-4">
-        Three prompts follow. Two ask your phone or security key, to create the passkey and to approve it. The last
+        <strong>Use your phone</strong>: open a link on it and enter the code it shows.
+      </p>
+      <p className="mt-4">
+        <strong>Add a key on another device</strong>: your browser will offer a phone, by a code to scan, or a security
+        key. Three prompts follow. Two ask your phone or security key, to create the passkey and to approve it. The last
         asks {held ? "the device holding your account's key" : "this device"}.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
@@ -121,7 +124,7 @@ export default function SecondKey() {
             {stage ? "Adding…" : failed ? "Try again" : "Add a key on another device"}
           </Button>
         )}
-        <Button onClick={() => setPhone(true)} disabled={phone} aria-expanded={phone}>
+        <Button onClick={() => setPhone((open) => !open)} aria-expanded={phone} aria-controls="use-your-phone">
           Use your phone
         </Button>
       </div>
@@ -131,7 +134,7 @@ export default function SecondKey() {
           : (failed ?? (unread ? "We couldn't check which keys your account holds." : undefined))}
       </StatusLine>
       {phone && (
-        <section className="mt-8" aria-label="Use your phone">
+        <section id="use-your-phone" className="mt-8" aria-label="Use your phone">
           <p>
             On your phone, open <strong>{address}</strong> or scan this code, then create a passkey there. The phone shows a
             code: enter it below.

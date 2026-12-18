@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { apiPrefix as api, DeviceLink_State, type DeviceLink } from "@metacensus/library-api";
 import { axe, expect, registerPasskey, test } from "./app";
 
@@ -97,7 +97,11 @@ test.describe("with one key", () => {
     await page.getByRole("button", { name: "Look up" }).click();
     await expect(page.getByText("Safari on iOS", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "This is my device" }).click();
+    const created = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith(`${api}/self/key`));
     await page.getByRole("button", { name: "Add this device to my account" }).click();
+    const body = (await created).postDataJSON();
+    expect(body.content.publicKey).toBe(link.publicKey);
+    expect(body.possession.keyId).toBe(createHash("sha256").update(spki).digest("base64url"));
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 

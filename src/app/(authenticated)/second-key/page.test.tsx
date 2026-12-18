@@ -118,6 +118,6 @@ describe(routes.app.secondKey, () => {
     expect(html).toContain("Add a second key.");
     expect(html).toContain("Use your phone");
     expect(html).toContain("Add a key on another device");
-    expect(html).not.toContain("Approve a device");
+    expect(html).toMatch(/aria-expanded="false"[^>]*aria-controls="use-your-phone"|aria-controls="use-your-phone"[^>]*aria-expanded="false"/);
   });
 });
