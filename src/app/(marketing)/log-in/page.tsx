@@ -10,6 +10,7 @@ import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { fresh, logInWithPasskey, loginChallengeQuery } from "@/lib/passkeyLogin";
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
+import { routes } from "@/lib/routes";
 import { useRouter } from "@/lib/next-navigation-compat";
 import { AuthShell, authLink } from "../AuthShell";
 
@@ -74,6 +75,12 @@ export default function LogIn() {
         New to MetaCensus?{" "}
         <Link to="/sign-up" className={authLink}>
           Get started
+        </Link>
+      </p>
+      <p className="mt-2 text-sm">
+        A new device for your account?{" "}
+        <Link to={routes.app.device} className={authLink}>
+          Add this device
         </Link>
       </p>
       <p className="mt-2 text-sm">

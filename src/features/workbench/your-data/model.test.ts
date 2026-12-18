@@ -1,4 +1,4 @@
-import { AnalysisFilter_Operator, AnalysisMeasure_Kind, Client, UnsignedClient, type AnalysisFilter } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, UnsignedClient, type AnalysisFilter } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
 import { draftFor, type SpecPatch } from "../spec/model";
@@ -34,7 +34,6 @@ const readWith = async (names = CLAUSE_FIELDS, spy?: (resultId: string) => void)
   const fixture = yourDataFixture(names);
   const fetch = fakeFetch(createFake({ fixture }));
   const unsigned = new UnsignedClient({ baseUrl: "", fetch });
-  const client = new Client({ baseUrl: "", fetch });
   const { vocabularies, results } = await readRunResults(
     {
       listVocabularies: (req) => unsigned.listVocabularies(req),
@@ -42,7 +41,7 @@ const readWith = async (names = CLAUSE_FIELDS, spy?: (resultId: string) => void)
         spy?.(req.resultId);
         return unsigned.getResult(req);
       },
-      listResults: (req) => client.listResults(req),
+      listResults: (req) => unsigned.listResults(req),
     },
     TOPIC,
     RUN,

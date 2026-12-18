@@ -24,12 +24,14 @@ import { LOGIN_PATH } from "@/lib/session";
 // Auth pages. The public pages are a separate site.
 import LogIn from "@/app/(marketing)/log-in/page";
 import SignUp from "@/app/(marketing)/sign-up/page";
+import AddDevicePage from "@/app/(marketing)/device/page";
 import NotFoundPage from "@/app/(marketing)/not-found/page";
 
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
 import SecondKey from "@/app/(authenticated)/second-key/page";
 import Contributors from "@/app/(authenticated)/contributors/page";
+import { ApproveDevice } from "@/features/device-link";
 import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
@@ -176,6 +178,14 @@ const signUpRoute = createRoute({
   component: SignUp,
 });
 
+// A device with no key asks here; no session is needed.
+const addDeviceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.app.device,
+  head: () => pageHead({ title: "Add this device" }),
+  component: AddDevicePage,
+});
+
 // --- Authenticated routes --------------------------------------------------
 const dashboardRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
@@ -189,6 +199,13 @@ const secondKeyRoute = createRoute({
   path: routes.app.secondKey,
   head: () => pageHead({ title: "Add a second key" }),
   component: SecondKey,
+});
+
+const approveDeviceRoute = createRoute({
+  getParentRoute: () => authenticatedLayoutRoute,
+  path: routes.app.approveDevice,
+  head: () => pageHead({ title: "Approve a device" }),
+  component: ApproveDevice,
 });
 
 const contributorsRoute = createRoute({
@@ -464,9 +481,11 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   logInRoute,
   signUpRoute,
+  addDeviceRoute,
   authenticatedLayoutRoute.addChildren([
     dashboardRoute,
     secondKeyRoute,
+    approveDeviceRoute,
     contributorsRoute,
     topicsRoute,
     topicLayoutRoute.addChildren([
