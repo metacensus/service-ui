@@ -43,8 +43,8 @@ const said = (step: ApproveStep, label?: string): string | undefined =>
     expired: "The code expired before the device was added.",
   })[step];
 
-/** "Approve a device": a device holding a key claims a new device's link, then signs its key into the account. */
-export default function ApproveDevice() {
+/** "Approve a device": a device holding a key claims a new device's link, then signs its key into the account. `embedded` leaves the page's shell and heading to the host. */
+export default function ApproveDevice({ embedded = false }: { embedded?: boolean }) {
   const hash = useRouterState({ select: (state) => state.location.hash });
   const canSign = useCanSign();
   const { data: self } = useSelf();
@@ -122,12 +122,15 @@ export default function ApproveDevice() {
   const unread = lookup.error ? approveError(lookup.error) : undefined;
   const state = failed || unread || step === "expired" ? "failed" : done ? "done" : busy || step === "wait" ? "busy" : "idle";
 
+  const Shell = embedded ? "div" : "main";
   return (
-    <main className="mx-auto w-full max-w-lg">
-      <h1 className="text-4xl font-medium sm:text-5xl">Approve a device.</h1>
+    <Shell className={embedded ? undefined : "mx-auto w-full max-w-lg"}>
+      {!embedded && <h1 className="text-4xl font-medium sm:text-5xl">Approve a device.</h1>}
       {!done && step === "lookup" && (
         <form className="mt-8 flex flex-col gap-5" onSubmit={form.handleSubmit(onLookup)}>
-          <p>Enter the code shown on the device under &ldquo;Add this device&rdquo;, or scan its QR code.</p>
+          <p>
+            Enter the code shown on the device under &ldquo;Add this device&rdquo;{embedded ? "." : ", or scan its QR code."}
+          </p>
           <Field error={form.formState.errors.code && <span role="alert">{form.formState.errors.code.message}</span>}>
             <Label>Code</Label>
             <Input autoComplete="off" autoCapitalize="characters" spellCheck={false} {...form.register("code")} />
@@ -170,6 +173,6 @@ export default function ApproveDevice() {
       >
         {done ? `Added. ${link?.deviceLabel} can now sign in to your account.` : (failed ?? unread ?? said(step, link?.deviceLabel))}
       </StatusLine>
-    </main>
+    </Shell>
   );
 }

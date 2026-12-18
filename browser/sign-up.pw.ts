@@ -1,4 +1,5 @@
-import { apiPrefix as api } from "@metacensus/library-api";
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { apiPrefix as api, DeviceLink_State, type DeviceLink } from "@metacensus/library-api";
 import { axe, expect, registerPasskey, test } from "./app";
 
 let cdp: Awaited<ReturnType<typeof registerPasskey>>["cdp"];
@@ -53,6 +54,55 @@ test.describe("with one key", () => {
     );
     await page.goto("/topics");
     await expect(page).toHaveURL(/\/second-key\?redirect=%2Ftopics$/);
+  });
+
+  test("a phone joins through device link: the step shows its address, takes the phone's code, approves, and lands on the dashboard", async ({
+    page,
+  }) => {
+    await fill(page);
+    await page.getByRole("button", { name: "Register" }).click();
+    await expect(page).toHaveURL(/\/second-key$/);
+
+    // The phone's link: a real key, since the approval derives its id; claimed and proven as soon as this device claims it.
+    const spki = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({ type: "spki", format: "der" });
+    let link: DeviceLink = {
+      id: "link:1",
+      recorded: "2026-01-01T12:00:00Z",
+      publicKey: spki.toString("base64url"),
+      credentialId: "AQID",
+      deviceLabel: "Safari on iOS",
+      code: "BCDFGHJK",
+      state: DeviceLink_State.Pending,
+    };
+    await page.route(`**${api}/device-link**`, (route) => {
+      const request = route.request();
+      if (request.method() === "POST")
+        link = {
+          ...link,
+          state: DeviceLink_State.Proven,
+          claim: { userId: "u1", userName: "Test User" },
+          possession: { assertion: { authenticatorData: "AQID", clientDataJson: "AQID", signature: "AQID" }, time: "2026-01-01T12:00:05Z" },
+        };
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify(link) });
+    });
+
+    expect(await page.getByRole("heading", { level: 1 }).count()).toBe(1);
+    await page.getByRole("button", { name: "Use your phone" }).click();
+    await expect(page.getByText(`${new URL(page.url()).origin}/device`, { exact: true })).toBeVisible();
+    await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+
+    await page.getByRole("textbox", { name: "Code" }).fill("BCDF-GHJK");
+    await page.getByRole("button", { name: "Look up" }).click();
+    await expect(page.getByText("Safari on iOS", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "This is my device" }).click();
+    const created = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith(`${api}/self/key`));
+    await page.getByRole("button", { name: "Add this device to my account" }).click();
+    const body = (await created).postDataJSON();
+    expect(body.content.publicKey).toBe(link.publicKey);
+    expect(body.possession.keyId).toBe(createHash("sha256").update(spki).digest("base64url"));
+    await expect(page).toHaveURL(/\/dashboard$/);
   });
 
   test("a security key that cannot verify the person leaves the person on the step with the reason and a retry, then a security key enrols", async ({
