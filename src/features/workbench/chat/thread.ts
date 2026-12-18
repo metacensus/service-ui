@@ -131,7 +131,9 @@ export class ChatThread {
       const sent = await this.#messages.send(message);
       this.#listed.set(sent.seq, sent);
       this.#failure = undefined;
-      for (const run of this.#followers(sending)) run.after = Math.max(run.after ?? 0, sent.seq);
+      const followers = this.#followers(sending);
+      for (const run of this.#runs) if (run.after === undefined && !followers.includes(run)) run.after = sent.seq - 1;
+      for (const run of followers) run.after = Math.max(run.after ?? 0, sent.seq);
     } catch (error) {
       this.#unsent.push({ from: "member", text: message.text }, said(notSent(error)));
       for (const run of this.#followers(sending)) run.unsent = this.#unsent.length;
@@ -174,12 +176,13 @@ export class ChatThread {
   /** The thread's entries in the order the member saw them: the listed
    *  messages, each run before the first message that came after it started,
    *  then the unsent entries, then those in flight, each run after what it
-   *  followed. A run whose first read has not returned comes last of its part. */
+   *  followed. A run whose place among the listed messages is not yet known
+   *  comes last of them. */
   #entries(): Entry[] {
     const listed = this.#runs.filter((run) => run.unsent === 0 && run.sends.size === 0);
     const placed = new Set<Run>();
     const before = (seq: number): Entry[] =>
-      listed.filter((run) => !placed.has(run) && (run.after ?? Infinity) < seq).map((run) => (placed.add(run), runEntry(run)));
+      listed.filter((run) => !placed.has(run) && (run.after === undefined ? seq === Infinity : run.after < seq)).map((run) => (placed.add(run), runEntry(run)));
     const entries = this.#ordered().flatMap((message) => [...before(message.seq), entryOf(message)]);
     entries.push(...before(Infinity));
     const inFlight = (run: Run) => run.sends.size > 0;
