@@ -99,12 +99,15 @@ export const ChatMessage = ({ from, children }: { from: "member" | "agent"; chil
   </li>
 );
 
-/** A full-width block, a proposal or a run, with a coloured leading edge. */
-export const ChatBlock = ({ edge, label, children }: { edge: "agent" | "confirmed"; label: string; children: ReactNode }) => (
+/** A full-width block, a proposal or a run, with a coloured leading edge; one
+ *  with an `id` is a target the thread scrolls to and focuses. */
+export const ChatBlock = ({ edge, label, id, children }: { edge: "agent" | "confirmed"; label: string; id?: string; children: ReactNode }) => (
   <li
     aria-label={label}
+    id={id}
+    tabIndex={id === undefined ? undefined : -1}
     className={cn(
-      "self-stretch rounded-r-md border-l-4 bg-(--mc-card) px-3 py-2 text-sm",
+      "self-stretch rounded-r-md border-l-4 bg-(--mc-card) px-3 py-2 text-sm outline-offset-2 focus:outline-2 focus:outline-(--wb-agent)",
       edge === "agent" ? "border-(--wb-agent)" : "border-(--wb-confirmed)",
     )}
   >

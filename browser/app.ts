@@ -25,7 +25,8 @@ const topics: TopicList = { items: [] };
 const users: UserList = { items: [] };
 const loggedOut: LogoutResponse = {};
 
-async function stubApi(page: Page, origin: string, signedIn: boolean, enrolled: boolean) {
+/** The API's doubles for `page`, every test's by default; a spec calls it for a page of a context of its own. */
+export async function stubApi(page: Page, origin: string, signedIn: boolean, enrolled: boolean) {
   // Routes registered later run first, so this is the fallback for what the
   // doubles below leave alone.
   await page.route("**/*", (route) => {

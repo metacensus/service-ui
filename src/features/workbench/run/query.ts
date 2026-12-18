@@ -8,8 +8,7 @@ export const POLL_MS = 1500;
 
 export const isRunning = (analysis: Analysis | undefined) => analysis?.status === Analysis_Status.Running;
 
-/** One analysis, read again every `POLL_MS` until it is no longer `Running`.
- *  The shelf's tab and the chat's run block share it, so one poll serves both. */
+/** One analysis, read again every `POLL_MS` until it is no longer `Running`. */
 export const analysisQuery = (topicId: string, analysisId: string) =>
   queryOptions({
     queryKey: ["analysis", topicId, analysisId],

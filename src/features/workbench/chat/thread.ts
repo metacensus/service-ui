@@ -1,14 +1,14 @@
 import { ApiError, type Analysis, type AnalysisMessage } from "@metacensus/library-api";
 import { POLL_MS } from "../run/query";
 import { isUnserved } from "@/lib/apiClient";
+import { placed, type RunEntry } from "./runs";
 import { isAgent, NOT_CONNECTED, replyOf, type AgentReply, type MemberMessage, type Messages, type Quote } from "./seam";
 
 /** One entry of the thread. */
 export type Entry =
   | { from: "member"; text: string }
   | { from: "agent"; reply: AgentReply }
-  /** A run the member started, drawn where it started and followed to its end. */
-  | { from: "run"; analysis: Analysis };
+  | RunEntry;
 
 /** What an empty thread offers to send, at most three. */
 export const SUGGESTIONS = [
@@ -39,10 +39,10 @@ const entryOf = (message: AnalysisMessage): Entry =>
 /** A message in flight; a run that started meanwhile follows it. */
 type Sending = { text: string };
 
-/** A run and where it started in the thread: after the listed messages up to
- *  `after` (unknown until the first read returns), after the first `unsent`
- *  unsent entries, and after the sends in flight then. */
-type Run = { analysis: Analysis; after: number | undefined; unsent: number; sends: Set<Sending> };
+/** A run of the spec. One started in this tab follows the first `unsent`
+ *  unsent entries and the sends in flight then, which have no time to place it
+ *  by; the rest place by time among the listed messages. */
+type Run = { analysis: Analysis; tab?: { unsent: number; sends: Set<Sending> } };
 
 const runEntry = ({ analysis }: Run): Entry => ({ from: "run", analysis });
 
@@ -56,11 +56,9 @@ export class ChatThread {
   #messages: Messages | undefined;
   #listed = new Map<number, AnalysisMessage>();
   #after = 0;
-  /** Whether a read has returned, so `#listed` holds what the spec's thread held then. */
-  #hasRead = false;
   #sending: Sending[] = [];
   #unsent: Entry[] = [];
-  #runs: Run[] = [];
+  #runs = new Map<string, Run>();
   #failure: string | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #open = false;
@@ -96,14 +94,16 @@ export class ChatThread {
     this.#timer = undefined;
   };
 
-  /** Puts a run the member just started in the thread, after every message it shows now. */
+  /** Puts a run the member just started in this tab in the thread. */
   started = (analysis: Analysis) => {
-    this.#runs.push({
-      analysis,
-      after: this.#hasRead ? (this.#ordered().at(-1)?.seq ?? 0) : undefined,
-      unsent: this.#unsent.length,
-      sends: new Set(this.#sending),
-    });
+    const run = this.#runs.get(analysis.id);
+    this.#runs.set(analysis.id, { analysis, tab: run?.tab ?? { unsent: this.#unsent.length, sends: new Set(this.#sending) } });
+    this.#set({});
+  };
+
+  /** Holds the spec's analyses as they now stand, adding those not yet held. */
+  known = (analyses: readonly Analysis[]) => {
+    for (const analysis of analyses) this.#runs.set(analysis.id, { ...this.#runs.get(analysis.id), analysis });
     this.#set({});
   };
 
@@ -131,12 +131,10 @@ export class ChatThread {
       const sent = await this.#messages.send(message);
       this.#listed.set(sent.seq, sent);
       this.#failure = undefined;
-      const followers = this.#followers(sending);
-      for (const run of this.#runs) if (run.after === undefined && !followers.includes(run)) run.after = sent.seq - 1;
-      for (const run of followers) run.after = Math.max(run.after ?? 0, sent.seq);
+      this.#followers(sending);
     } catch (error) {
       this.#unsent.push({ from: "member", text: message.text }, said(notSent(error)));
-      for (const run of this.#followers(sending)) run.unsent = this.#unsent.length;
+      for (const { tab } of this.#followers(sending)) tab!.unsent = this.#unsent.length;
     } finally {
       this.#sending.splice(this.#sending.indexOf(sending), 1);
       this.#set({});
@@ -154,9 +152,6 @@ export class ChatThread {
         this.#listed.set(message.seq, message);
         this.#after = Math.max(this.#after, message.seq);
       }
-      this.#hasRead = true;
-      const last = this.#ordered().at(-1)?.seq ?? 0;
-      for (const run of this.#runs) run.after ??= last;
     } catch (error) {
       if (!first || !isUnserved(error)) this.#failure = isUnserved(error) ? NOT_CONNECTED : NOT_READ;
     }
@@ -170,28 +165,28 @@ export class ChatThread {
 
   /** The runs that started after `sending`, which is no longer in flight. */
   #followers(sending: Sending) {
-    return this.#runs.filter((run) => run.sends.delete(sending));
+    return [...this.#runs.values()].filter((run) => run.tab?.sends.delete(sending));
   }
 
   /** The thread's entries in the order the member saw them: the listed
-   *  messages, each run before the first message that came after it started,
-   *  then the unsent entries, then those in flight, each run after what it
-   *  followed. A run whose place among the listed messages is not yet known
-   *  comes last of them. */
+   *  messages with the runs placed among them by time, a run without a start
+   *  time shown only if started in this tab, after them; then the unsent
+   *  entries, then those in flight, each tab's run after what it followed. */
   #entries(): Entry[] {
-    const listed = this.#runs.filter((run) => run.unsent === 0 && run.sends.size === 0);
-    const placed = new Set<Run>();
-    const before = (seq: number): Entry[] =>
-      listed.filter((run) => !placed.has(run) && (run.after === undefined ? seq === Infinity : run.after < seq)).map((run) => (placed.add(run), runEntry(run)));
-    const entries = this.#ordered().flatMap((message) => [...before(message.seq), entryOf(message)]);
-    entries.push(...before(Infinity));
-    const inFlight = (run: Run) => run.sends.size > 0;
+    const runs = [...this.#runs.values()];
+    const inFlight = (run: Run) => (run.tab?.sends.size ?? 0) > 0;
+    const afterUnsent = (run: Run) => !inFlight(run) && (run.tab?.unsent ?? 0) > 0;
+    const timed = runs.filter((run) => !inFlight(run) && !afterUnsent(run) && (run.tab || run.analysis.started !== undefined));
+    const listed = this.#ordered();
+    const slots = placed(listed, timed.map((run) => run.analysis));
+    const entries: Entry[] = listed.flatMap((message, i) => [...slots[i]!, entryOf(message)]);
+    entries.push(...slots[listed.length]!);
     this.#unsent.forEach((entry, i) => {
       entries.push(entry);
-      entries.push(...this.#runs.filter((run) => !inFlight(run) && run.unsent === i + 1).map(runEntry));
+      entries.push(...runs.filter((run) => afterUnsent(run) && run.tab!.unsent === i + 1).map(runEntry));
     });
     entries.push(...this.#sending.map((send): Entry => ({ from: "member", text: send.text })));
-    entries.push(...this.#runs.filter(inFlight).map(runEntry));
+    entries.push(...runs.filter(inFlight).map(runEntry));
     return entries;
   }
 

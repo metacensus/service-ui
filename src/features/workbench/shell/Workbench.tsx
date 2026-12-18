@@ -68,6 +68,9 @@ const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
   // Two results are compared at once, or three while the chat is folded.
   const shelf = useShelf(topicId, spec.latest?.id, folded ? 3 : 2, chat.started);
   const proposals = useProposals(chat, spec, { sandbox, onStarted: shelf.add });
+  // The shelf lists the spec's runs and polls each running one, so the thread holds each as it stands.
+  const runs = shelf.analyses.map((a) => `${a.id}:${a.status}`).join(" ");
+  useEffect(() => chat.known(shelf.analyses), [chat, runs]);
   // One write at a time, so a choice and a send, or two sends, name it once.
   const naming = useRef<Promise<unknown>>(undefined);
   const writeSandboxIfUnnamed = (chosen: Sandbox | undefined) => {
@@ -108,6 +111,7 @@ const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
         folded={folded}
         onFoldedChange={setFolded}
         proposal={proposals.block}
+        open={shelf.select}
       />
       <Canvas topicId={topicId} spec={spec} chat={sectionChat} shelf={shelf} marks={proposals.marks} />
     </div>
