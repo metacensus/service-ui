@@ -1,10 +1,8 @@
 import { ApiError } from "@metacensus/library-api";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import queryClient from "@/lib/queryClient";
-import { returnPath } from "@/lib/returnPath";
 
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { LOGIN_PATH } from "@/lib/session";
@@ -37,11 +35,6 @@ describe(LOGIN_PATH, () => {
 });
 
 describe("log-in opened with a destination", () => {
-  beforeEach(() => {
-    queryClient.clear();
-    vi.restoreAllMocks();
-  });
-
   it("keeps the destination", async () => {
     router.update({
       ...router.options,

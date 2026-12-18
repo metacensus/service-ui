@@ -1,6 +1,7 @@
 import { ApiError, encodeBase64 } from "@metacensus/library-api";
 import { Button, StatusLine } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { useSelf } from "@/hooks/useGetUserId";
@@ -8,7 +9,7 @@ import { apiClient } from "@/lib/apiClient";
 import { getPasskey, type Passkey, PasskeyError, passkeyReasons, registerPasskey } from "@/lib/passkey";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
-import { useRouter } from "@/lib/next-navigation-compat";
+import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
 import { routes } from "@/lib/routes";
 import { keysQuery } from "@/lib/secondKey";
 
@@ -67,6 +68,7 @@ export function secondKeyNotice(error: unknown, stage: Stage, held = false): str
 
 export default function SecondKey() {
   const router = useRouter();
+  const returnTo = returnPath(useSearch({ strict: false })[RETURN_PARAM]);
   const { data: self } = useSelf();
   const keys = useQuery(keysQuery, queryClient);
   const { data: stored } = useQuery({ queryKey: ["second-key", "stored"], queryFn: getPasskey }, queryClient);
@@ -77,7 +79,7 @@ export default function SecondKey() {
 
   // A list that comes back holding a key, from a retry, sends the account on.
   useEffect(() => {
-    if (keys.data?.length) router.push(routes.app.dashboard);
+    if (keys.data?.length) router.history.push(returnTo);
   }, [keys.data, router]);
 
   const add = async () => {
@@ -92,7 +94,7 @@ export default function SecondKey() {
     } finally {
       setStage(undefined);
     }
-    router.push(routes.app.dashboard);
+    router.history.push(returnTo);
   };
 
   const unread = keys.isError;

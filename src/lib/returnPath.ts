@@ -14,10 +14,13 @@ export const RETURN_PARAM = "redirect";
  */
 export function returnPath(raw: unknown): string {
   if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) return routes.app.dashboard;
-  // eslint-disable-next-line no-control-regex
   if (/[\\\u0000- \u007f]/.test(raw)) return routes.app.dashboard;
   return raw;
 }
+
+/** A route's search holding where to go after the step it opens, when the search names a string. */
+export const returnSearch = (search: Record<string, unknown>): Partial<Record<typeof RETURN_PARAM, string>> =>
+  typeof search[RETURN_PARAM] === "string" ? { [RETURN_PARAM]: search[RETURN_PARAM] } : {};
 
 /** The redirect to log-in from `href`, a path with its search and hash, which log-in returns to. */
 export const toLogIn = (href: string) => redirect({ to: LOGIN_PATH, search: { [RETURN_PARAM]: href } });

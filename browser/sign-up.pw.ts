@@ -52,7 +52,7 @@ test.describe("with one key", () => {
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }) })
     );
     await page.goto("/topics");
-    await expect(page).toHaveURL(/\/second-key$/);
+    await expect(page).toHaveURL(/\/second-key\?redirect=%2Ftopics$/);
   });
 
   test("a security key that cannot verify the person leaves the person on the step with the reason and a retry, then a security key enrols", async ({

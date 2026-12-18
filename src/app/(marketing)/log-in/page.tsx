@@ -1,6 +1,6 @@
 import { ApiError } from "@metacensus/library-api";
 import { Button, Notice } from "@metacensus/library-ui";
-import { Link, useRouter as useTanstackRouter, useSearch } from "@tanstack/react-router";
+import { Link, useRouter, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
@@ -25,7 +25,7 @@ export function logInError(error: unknown): string {
 }
 
 export default function LogIn() {
-  const router = useTanstackRouter();
+  const router = useRouter();
   const returnTo = returnPath(useSearch({ from: "/log-in" })[RETURN_PARAM]);
   const { data: challenge } = useQuery(loginChallengeQuery, queryClient);
   const [busy, setBusy] = useState(false);
