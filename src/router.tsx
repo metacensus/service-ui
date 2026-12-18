@@ -19,6 +19,7 @@ import { routes } from "@/lib/routes";
 import { gateKeys } from "@/lib/secondKey";
 import { getPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
+import { returnSearch, toLogIn } from "@/lib/returnPath";
 import { LOGIN_PATH } from "@/lib/session";
 
 // Auth pages. The public pages are a separate site.
@@ -84,9 +85,9 @@ const authenticatedLayoutRoute = createRoute({
   beforeLoad: async ({ location }) => {
     if (!(await apiClient.resume())) {
       queryClient.clear();
-      throw redirect({ to: LOGIN_PATH });
+      throw toLogIn(location.href);
     }
-    await gateKeys(location.pathname);
+    await gateKeys(location.pathname, location.href);
   },
   component: () => (
     <>
@@ -156,6 +157,7 @@ const indexRoute = createRoute({
 const logInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: LOGIN_PATH,
+  validateSearch: returnSearch,
   head: () =>
     pageHead({
       title: "Log in",
@@ -197,6 +199,7 @@ const dashboardRoute = createRoute({
 const secondKeyRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: routes.app.secondKey,
+  validateSearch: returnSearch,
   head: () => pageHead({ title: "Add a second key" }),
   component: SecondKey,
 });

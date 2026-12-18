@@ -53,7 +53,7 @@ test.describe("with one key", () => {
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }) })
     );
     await page.goto("/topics");
-    await expect(page).toHaveURL(/\/second-key$/);
+    await expect(page).toHaveURL(/\/second-key\?redirect=%2Ftopics$/);
   });
 
   test("a phone joins through device link: the step shows its address, takes the phone's code, approves, and lands on the dashboard", async ({

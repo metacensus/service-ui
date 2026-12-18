@@ -20,7 +20,7 @@ test("log-in renders and passes axe", async ({ page }, testInfo) => {
 
 test("signed out, an authenticated route leads to log-in", async ({ page }) => {
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/log-in$/);
+  await expect(page).toHaveURL(/\/log-in\?redirect=%2Fdashboard$/);
 });
 
 async function passkey() {
@@ -66,7 +66,7 @@ const json = (body: unknown) => ({ status: 200, contentType: "application/json",
 type Answer = Parameters<Route["fulfill"]>[0];
 
 /**
- * The API: login challenges expiring `expiresIn` ms after each is served, a
+ * The API: a session only after a login succeeds, login challenges expiring `expiresIn` ms after each is served, a
  * login answered by `login`, and `/self` naming `kid` as the sign-up key.
  * Returns how many challenges it has served.
  */
@@ -79,6 +79,7 @@ async function serve(
   }: { login?: () => Promise<Answer>; expiresIn?: number } = {}
 ) {
   const challenges = { served: 0 };
+  let loggedIn = false;
   await page.route(`**${api}/login-challenge`, (route) => {
     challenges.served++;
     return route.fulfill(
@@ -88,7 +89,11 @@ async function serve(
       })
     );
   });
-  await page.route(`**${api}/login`, async (route) => route.fulfill(await login()));
+  await page.route(`**${api}/login`, async (route) => {
+    const answer = await login();
+    loggedIn = (answer?.status ?? 200) < 400;
+    return route.fulfill(answer);
+  });
   await page.route(`**${api}/self`, (route) =>
     route.fulfill(
       json({
@@ -100,7 +105,9 @@ async function serve(
     )
   );
   // Once signed in, a document load resumes the session.
-  await page.route(`**${api}/refresh`, (route) => route.fulfill(json({ token: "t", expiresIn: 900, refreshToken: "" })));
+  await page.route(`**${api}/refresh`, (route) =>
+    route.fulfill(loggedIn ? json({ token: "t", expiresIn: 900, refreshToken: "" }) : { ...json({}), status: 401 })
+  );
   return challenges;
 }
 
@@ -140,6 +147,42 @@ test("this device's passkey signs in by keyboard alone, and the session signs wi
   expect(await storedPasskey(page)).toEqual({ credentialId: expect.anything(), publicKey: expect.any(String) });
   await expect(page.getByRole("button", { name: "Key set up" })).toBeVisible();
   expect(challenges.served).toBe(1);
+});
+
+test("a signed-out visit to the approval page logs in and returns to it with the code filled in", async ({ page }) => {
+  const mine = await passkey();
+  await authenticator(page, "internal", mine.pkcs8);
+  const challenges = await serve(page, mine.kid);
+  const looked: string[] = [];
+  await page.route(`**${api}/device-link?*`, (route) => {
+    looked.push(new URL(route.request().url()).searchParams.get("code") ?? "");
+    return route.fulfill(
+      json({ id: "link:1", recorded: "2026-01-01T12:00:00Z", publicKey: "k", credentialId: "AQID", deviceLabel: "Chrome on macOS", code: "BCDFGHJK", state: "Pending" })
+    );
+  });
+
+  await page.goto("/device/approve#BCDFGHJK");
+  await expect(page).toHaveURL(/\/log-in\?redirect=%2Fdevice%2Fapprove%23BCDFGHJK$/);
+  await expect.poll(() => challenges.served).toBe(1);
+  await signIn(page);
+
+  await expect(page).toHaveURL(/\/device\/approve#BCDFGHJK$/);
+  await expect(page.getByRole("heading", { name: "Approve a device." })).toBeVisible();
+  // The code in the hash was read: the page looked it up and shows the device it names.
+  await expect(page.getByText("Chrome on macOS")).toBeVisible();
+  expect(looked).toContain("BCDFGHJK");
+});
+
+test("a log-in that was sent somewhere outside the app lands on the dashboard", async ({ page }) => {
+  const mine = await passkey();
+  await authenticator(page, "internal", mine.pkcs8);
+  const challenges = await serve(page, mine.kid);
+
+  await page.goto("/log-in?redirect=%2F%2Fevil.example%2Fapprove");
+  await expect.poll(() => challenges.served).toBe(1);
+  await signIn(page);
+
+  await expect(page).toHaveURL(/localhost[^/]*\/dashboard$/);
 });
 
 test("a held challenge is fetched again as it nears its expiry", async ({ page }) => {

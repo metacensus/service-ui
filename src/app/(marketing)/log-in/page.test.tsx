@@ -3,6 +3,7 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { LOGIN_PATH } from "@/lib/session";
 import { router } from "@/router";
@@ -30,6 +31,18 @@ describe(LOGIN_PATH, () => {
     expect(html).not.toMatch(/<input/);
     expect(html).toContain("A phone holding your passkey can sign you in here too");
     expect(html).toContain("This device then keeps no key");
+  });
+});
+
+describe("log-in opened with a destination", () => {
+  it("keeps the destination", async () => {
+    router.update({
+      ...router.options,
+      history: createMemoryHistory({ initialEntries: [`${LOGIN_PATH}?redirect=${encodeURIComponent("/device/approve#BCDFGHJK")}`] }),
+    });
+    await router.load();
+
+    expect(router.state.matches.at(-1)?.search).toEqual({ redirect: "/device/approve#BCDFGHJK" });
   });
 });
 

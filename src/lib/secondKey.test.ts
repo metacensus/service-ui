@@ -44,3 +44,12 @@ describe("gateKeys", () => {
   });
 });
 
+
+describe("gateKeys carries the destination", () => {
+  it("sends an account with no listed key to the step with the page it asked for", async () => {
+    listing(0);
+    await expect(gateKeys("/device/approve", "/device/approve#BCDFGHJK")).rejects.toMatchObject({
+      options: { to: "/second-key", search: { redirect: "/device/approve#BCDFGHJK" } },
+    });
+  });
+});
