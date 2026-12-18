@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { ChatMessage, ChatPane } from "../shell/ChatPane";
+import { RunBlock } from "../run/RunBlock";
 import { askedOf, pulse } from "./focused";
 import "./pulse.css";
 import type { AgentReply } from "./seam";
@@ -12,6 +13,7 @@ export type ProposalView = (reply: Extract<AgentReply, { kind: "proposal" }>, in
 
 const EntryView = ({ entry, index, proposal }: { entry: Entry; index: number; proposal: ProposalView }) => {
   if (entry.from === "member") return <ChatMessage from="member">{entry.text}</ChatMessage>;
+  if (entry.from === "run") return <RunBlock analysis={entry.analysis} />;
   const { reply } = entry;
   switch (reply.kind) {
     case "text":
@@ -72,7 +74,7 @@ export function Chat({
       composer={{ label: "Message the agent", value: composer, onChange: chat.fill, onSend: () => void chat.send(composer) }}
     >
       {thread.map((entry, i) => (
-        <EntryView key={i} entry={entry} index={i} proposal={proposal} />
+        <EntryView key={entry.from === "run" ? entry.analysis.id : i} entry={entry} index={i} proposal={proposal} />
       ))}
     </ChatPane>
   );

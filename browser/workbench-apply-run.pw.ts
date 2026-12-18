@@ -59,6 +59,9 @@ test("a proposal to the model over a confirmed revision applies, confirms and ru
 
   // As a manual Run's: the new tab runs with its progress, and the result in view stays until it ends.
   await expect(shelf.getByRole("tab", { name: /Result 2/ })).toContainText("Running");
+  // Its run block follows the proposal in the chat, running at rev 2.
+  const chat = page.getByRole("complementary", { name: "Stats agent" });
+  await expect(chat.getByRole("listitem", { name: "Run" }).last()).toContainText("Running · rev 2 · Python");
   // One click starts one analysis, so the shelf holds two results and one progress line.
   await expect(shelf.getByRole("tab")).toHaveCount(2);
   await expect(shelf.getByRole("progressbar")).toHaveCount(1);

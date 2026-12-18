@@ -66,7 +66,7 @@ const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
   const analyses = useQuery(analysesQuery(topicId));
   const sandbox = sandboxInView(spec.latest?.sandbox, analyses.data ?? [], specId, address);
   // Two results are compared at once, or three while the chat is folded.
-  const shelf = useShelf(topicId, spec.latest?.id, folded ? 3 : 2);
+  const shelf = useShelf(topicId, spec.latest?.id, folded ? 3 : 2, chat.started);
   const proposals = useProposals(chat, spec, { sandbox, onStarted: shelf.add });
   // One write at a time, so a choice and a send, or two sends, name it once.
   const naming = useRef<Promise<unknown>>(undefined);
