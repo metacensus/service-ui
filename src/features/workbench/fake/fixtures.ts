@@ -5,6 +5,7 @@ import {
   AnalysisMeasure_Kind,
   AnalysisNotPoolable_Reason,
   AnalysisSandbox_Kind,
+  AnalysisMessage_Role,
   AnalysisTable_Column_Role,
   Analysis_Status,
   RunPaper_Outcome,
@@ -12,6 +13,7 @@ import {
   Value_Kind,
   type Analysis,
   type AnalysisFinding,
+  type AnalysisMessage,
   type AnalysisMessage_Proposal,
   type AnalysisSpec,
   type Result,
@@ -425,6 +427,22 @@ export const sampleFixture = (): Fixture =>
     .analysis("an3", "as2", "Running", { recorded: "2026-03-04T12:00:00Z" })
     .analysis("an4", "as3", "NotPoolable", { recorded: "2026-04-02T12:00:00Z" })
     .build();
+
+export const minute = (n: number) => new Date(Date.parse(RECORDED) + n * 60_000).toISOString();
+
+const message = (seq: number, role: AnalysisMessage_Role, text: string, more: Partial<AnalysisMessage> = {}): AnalysisMessage => ({
+  recorded: minute(seq),
+  topicId: TOPIC,
+  analysisSpecId: "as1",
+  seq,
+  role,
+  userId: role === AnalysisMessage_Role.Member ? "u1" : "",
+  text,
+  ...more,
+});
+
+export const memberMessage = (seq: number, text: string) => message(seq, AnalysisMessage_Role.Member, text);
+export const agentMessage = (seq: number, text: string, more?: Partial<AnalysisMessage>) => message(seq, AnalysisMessage_Role.Agent, text, more);
 
 /** The agent's proposal of `patch` over `spec`: the whole update it makes, at that revision. */
 export const proposalOver = (spec: AnalysisSpec, patch: SpecPatch): AnalysisMessage_Proposal => ({

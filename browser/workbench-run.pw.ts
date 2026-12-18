@@ -1,9 +1,9 @@
 import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { createFake } from "../src/features/workbench/fake/fake";
+import { createFake, type Fake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { SPEC, TITLES, studiesFixture } from "../src/features/workbench/studies/fixtures";
-import { axe, expect, test } from "./app";
+import { axe, expect, stubApi, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
@@ -14,14 +14,22 @@ const paper = (id: string, title: string): PaperSigned => ({
   publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
 });
 
-/** Opens the fixture's exploration in Python and confirms its studies. */
-async function confirmed(page: Page, fixture = studiesFixture()) {
-  const fake = createFake({ fixture });
+/** Opens the fake's exploration in Python. */
+async function open(page: Page, fake: Fake) {
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(TITLES).map(([id, title]) => paper(id, title)) }) }),
   );
   await serveFake(page, fake);
   await page.goto(`/topics/t1/topic-workbench/${SPEC}?sandbox=python`);
+}
+
+/** The thread's entries, each block or message one item. */
+const entries = (page: Page) => page.getByRole("complementary", { name: "Stats agent" }).getByRole("list", { name: "Thread" }).locator(":scope > li");
+
+/** Opens the fixture's exploration in Python and confirms its studies. */
+async function confirmed(page: Page, fixture = studiesFixture()) {
+  const fake = createFake({ fixture });
+  await open(page, fake);
   const canvas = page.getByRole("region", { name: "Canvas" });
   await canvas.getByRole("button", { name: "Confirm 3 studies as inputs" }).click();
   return { fake, canvas };
@@ -106,4 +114,51 @@ test("studies that do not pool are a result: why, and what would unblock them, w
   await expect(result.getByRole("group", { name: "Forest plot" })).toHaveCount(0);
   await expect(result.getByRole("tab")).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a run's block keeps its place above a later message after a reload, and shows to another member", async ({ page, browser, baseURL }) => {
+  const { fake, chat } = await run(page);
+  await chat.getByRole("textbox", { name: "Message the agent" }).fill("Which model ran?");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(entries(page).nth(1)).toHaveText("Which model ran?");
+  await expect(entries(page).nth(0)).toHaveAccessibleName("Run");
+
+  await page.reload();
+  await expect(entries(page).nth(0)).toHaveAccessibleName("Run");
+  await expect(entries(page).nth(0)).toContainText("Running · rev 1 · Python");
+  await expect(entries(page).nth(1)).toHaveText("Which model ran?");
+
+  const other = await browser.newContext({ baseURL });
+  try {
+    const member = await other.newPage();
+    await stubApi(member, new URL(baseURL!).origin, true, true);
+    await open(member, fake);
+    await expect(entries(member).nth(0)).toHaveAccessibleName("Run");
+    await expect(entries(member).nth(1)).toHaveText("Which model ran?");
+  } finally {
+    await other.close();
+  }
+});
+
+test("a run that ends after a later message marks its end there, which goes back to its block", async ({ page }) => {
+  const { fake, shelf, chat } = await run(page);
+  await chat.getByRole("textbox", { name: "Message the agent" }).fill("Which model ran?");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(entries(page).nth(1)).toHaveText("Which model ran?");
+
+  fake.finish("Complete");
+  const ended = chat.getByRole("listitem", { name: "Run ended" });
+  await expect(ended).toContainText("Run complete · rev 1 · Python");
+  await expect(entries(page).nth(2)).toHaveAccessibleName("Run ended");
+  await ended.getByRole("button", { name: "Go to run" }).click();
+  const block = chat.getByRole("listitem", { name: "Run", exact: true });
+  await expect(block).toBeFocused();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.getByRole("region", { name: "Canvas" }).getByRole("button", { name: "Run", exact: true }).click();
+  await expect(shelf.getByRole("tab", { name: /Result 2/ })).toContainText("Running");
+  fake.finish("Failed");
+  await expect(shelf.getByRole("tab", { name: /Result 2/ })).toHaveAttribute("aria-selected", "true");
+  await block.first().getByRole("button", { name: "Open result" }).click();
+  await expect(shelf.getByRole("tab", { name: /Result 1/ })).toHaveAttribute("aria-selected", "true");
 });

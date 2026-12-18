@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { FixtureBuilder } from "../fake/fixtures";
 import { inView } from "../shelf/useShelf";
 import { shelfTabs, ShelfView } from "../shelf/Shelf";
-import { RunBlockView } from "./RunBlock";
+import { RunBlockView, RunEnded } from "./RunBlock";
 import { runFailure, RunButtonView } from "./RunButton";
 
 const [complete, failed, running] = new FixtureBuilder()
@@ -15,7 +15,7 @@ const [complete, failed, running] = new FixtureBuilder()
   .build().analyses;
 
 const block = (analysis: typeof complete, folded: boolean) =>
-  renderToStaticMarkup(<RunBlockView analysis={analysis!} folded={folded} onFoldedChange={vi.fn()} />);
+  renderToStaticMarkup(<RunBlockView analysis={analysis!} folded={folded} onFoldedChange={vi.fn()} onOpen={vi.fn()} />);
 
 describe("the run block", () => {
   it("shows a running run open, with its progress, however it is folded", () => {
@@ -29,6 +29,20 @@ describe("the run block", () => {
     expect(block(complete, true)).toContain("Show run");
     expect(block(failed, true)).toContain("Run failed · rev 2 · Python: The fit did not converge.");
     expect(block(complete, false)).toContain("Fitted revision 2");
+  });
+
+  it("offers to open an ended run's result, and is the target its completion reference goes to", () => {
+    expect(block(complete, true)).toContain("Open result");
+    expect(block(complete, false)).toContain("Open result");
+    expect(block(running, true)).toContain("Open result");
+    expect(block(complete, true)).toMatch(/<li[^>]*id="run-a1"[^>]*tabindex="-1"/);
+  });
+
+  it("marks where a run ended with its line and a way back to its block", () => {
+    const html = renderToStaticMarkup(<RunEnded analysis={failed!} />);
+    expect(html).toContain('aria-label="Run ended"');
+    expect(html).toContain("Run failed · rev 2 · Python: The fit did not converge.");
+    expect(html).toContain("Go to run");
   });
 });
 

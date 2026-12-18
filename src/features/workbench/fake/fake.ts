@@ -188,9 +188,11 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       const spec = revisions(req.analysisSpecId).find((s) => s.revision === req.specRevision);
       if (!spec) return fail(404, "not_found");
       if (!spec.confirmation) return fail(409, "unconfirmed", "No member has confirmed this revision.");
+      const now = new Date().toISOString();
       const created: Analysis = {
         id: `an-new-${++minted}`,
-        recorded: new Date().toISOString(),
+        recorded: now,
+        started: now,
         topicId: TOPIC,
         analysisSpecId: spec.id,
         specRevision: spec.revision,
