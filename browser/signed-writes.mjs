@@ -32,7 +32,7 @@ async function createAccount(page, origin, cdp, internal) {
     page.waitForResponse(response => response.url() === selfURL.href && response.status() === 200),
     page.goto(new URL("/dashboard", origin).href),
   ]);
-  await page.waitForURL("**/second-key");
+  await page.waitForURL("**/second-key?redirect=%2Fdashboard");
   const { authenticatorId: second } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
   // A security key that lacks the credential this device's prompt asks for refuses the whole prompt, so it holds a copy.
   const [signUpKey] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal })).credentials;
