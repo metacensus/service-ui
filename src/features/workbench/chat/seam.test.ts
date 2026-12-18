@@ -155,6 +155,35 @@ describe("the chat thread", () => {
     chat.close();
   });
 
+  it("places a run after a message that failed to send, and after one still in flight", async () => {
+    const [analysis] = new FixtureBuilder().spec("as1").analysis("a1", "as1", "Running").build().analyses;
+    const run = { from: "run", analysis };
+    const failing = new ChatThread({ list: async () => [], send: () => Promise.reject(codedFailure("POST", URL, 500)) });
+    await failing.send("Hello");
+    failing.started(analysis!);
+    expect(failing.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_SENT), run]);
+
+    let settle: (message: AnalysisMessage) => void = () => undefined;
+    const slow = new ChatThread({ list: async () => [], send: () => new Promise((resolve) => (settle = resolve)) });
+    const sending = slow.send("Pool?");
+    slow.started(analysis!);
+    expect(slow.getState().thread).toEqual([{ from: "member", text: "Pool?" }, run, said(PENDING)]);
+    settle(mine(1, "Pool?"));
+    await sending;
+    expect(slow.getState().thread).toEqual([{ from: "member", text: "Pool?" }, run, said(PENDING)]);
+  });
+
+  it("places a run started before the first read returns after the messages that read lists", async () => {
+    const { messages } = server([mine(1, "Pool?"), agents(2, "Yes.")]);
+    const chat = new ChatThread(messages);
+    const [analysis] = new FixtureBuilder().spec("as1").analysis("a1", "as1", "Running").build().analyses;
+    chat.started(analysis!);
+    chat.open();
+    await vi.runOnlyPendingTimersAsync();
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "Pool?" }, said("Yes."), { from: "run", analysis }]);
+    chat.close();
+  });
+
   it("sends nothing empty", async () => {
     const { messages } = server();
     const chat = new ChatThread(messages);
