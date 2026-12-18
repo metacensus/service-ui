@@ -36,6 +36,16 @@ const said = (text: string): Entry => ({ from: "agent", reply: { kind: "text", t
 const entryOf = (message: AnalysisMessage): Entry =>
   isAgent(message) ? { from: "agent", reply: replyOf(message) } : { from: "member", text: message.text };
 
+/** A message in flight; a run that started meanwhile follows it. */
+type Sending = { text: string };
+
+/** A run and where it started in the thread: after the listed messages up to
+ *  `after` (unknown until the first read returns), after the first `unsent`
+ *  unsent entries, and after the sends in flight then. */
+type Run = { analysis: Analysis; after: number | undefined; unsent: number; sends: Set<Sending> };
+
+const runEntry = ({ analysis }: Run): Entry => ({ from: "run", analysis });
+
 export type ChatState = { thread: readonly Entry[]; composer: string };
 
 /** The chat's thread and composer, and the one way messages reach the agent:
@@ -46,9 +56,11 @@ export class ChatThread {
   #messages: Messages | undefined;
   #listed = new Map<number, AnalysisMessage>();
   #after = 0;
-  #sending: string[] = [];
+  /** Whether a read has returned, so `#listed` holds what the spec's thread held then. */
+  #hasRead = false;
+  #sending: Sending[] = [];
   #unsent: Entry[] = [];
-  #runs: { after: number; analysis: Analysis }[] = [];
+  #runs: Run[] = [];
   #failure: string | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #open = false;
@@ -84,9 +96,14 @@ export class ChatThread {
     this.#timer = undefined;
   };
 
-  /** Puts a run the member just started in the thread, after the messages listed so far. */
+  /** Puts a run the member just started in the thread, after every message it shows now. */
   started = (analysis: Analysis) => {
-    this.#runs.push({ after: this.#ordered().at(-1)?.seq ?? 0, analysis });
+    this.#runs.push({
+      analysis,
+      after: this.#hasRead ? (this.#ordered().at(-1)?.seq ?? 0) : undefined,
+      unsent: this.#unsent.length,
+      sends: new Set(this.#sending),
+    });
     this.#set({});
   };
 
@@ -107,16 +124,21 @@ export class ChatThread {
       this.#unsent.push({ from: "member", text: message.text }, said(NOT_SAVED));
       return this.#set({ composer: "" });
     }
-    this.#sending.push(message.text);
+    const sending: Sending = { text: message.text };
+    this.#sending.push(sending);
     this.#set({ composer: "" });
     try {
       const sent = await this.#messages.send(message);
       this.#listed.set(sent.seq, sent);
       this.#failure = undefined;
+      const followers = this.#followers(sending);
+      for (const run of this.#runs) if (run.after === undefined && !followers.includes(run)) run.after = sent.seq - 1;
+      for (const run of followers) run.after = Math.max(run.after ?? 0, sent.seq);
     } catch (error) {
       this.#unsent.push({ from: "member", text: message.text }, said(notSent(error)));
+      for (const run of this.#followers(sending)) run.unsent = this.#unsent.length;
     } finally {
-      this.#sending.splice(this.#sending.indexOf(message.text), 1);
+      this.#sending.splice(this.#sending.indexOf(sending), 1);
       this.#set({});
     }
     this.#poll();
@@ -132,6 +154,9 @@ export class ChatThread {
         this.#listed.set(message.seq, message);
         this.#after = Math.max(this.#after, message.seq);
       }
+      this.#hasRead = true;
+      const last = this.#ordered().at(-1)?.seq ?? 0;
+      for (const run of this.#runs) run.after ??= last;
     } catch (error) {
       if (!first || !isUnserved(error)) this.#failure = isUnserved(error) ? NOT_CONNECTED : NOT_READ;
     }
@@ -143,18 +168,31 @@ export class ChatThread {
     return [...this.#listed.values()].sort((a, b) => a.seq - b.seq);
   }
 
-  /** The listed messages as entries, each run before the first message that came after it started. */
-  #listedEntries(): Entry[] {
-    const entries: Entry[] = [];
-    let placed = 0;
-    const runEntries = (before: number): Entry[] => {
-      const out: Entry[] = [];
-      for (; placed < this.#runs.length && this.#runs[placed]!.after < before; placed++)
-        out.push({ from: "run", analysis: this.#runs[placed]!.analysis });
-      return out;
-    };
-    for (const message of this.#ordered()) entries.push(...runEntries(message.seq), entryOf(message));
-    return [...entries, ...runEntries(Infinity)];
+  /** The runs that started after `sending`, which is no longer in flight. */
+  #followers(sending: Sending) {
+    return this.#runs.filter((run) => run.sends.delete(sending));
+  }
+
+  /** The thread's entries in the order the member saw them: the listed
+   *  messages, each run before the first message that came after it started,
+   *  then the unsent entries, then those in flight, each run after what it
+   *  followed. A run whose place among the listed messages is not yet known
+   *  comes last of them. */
+  #entries(): Entry[] {
+    const listed = this.#runs.filter((run) => run.unsent === 0 && run.sends.size === 0);
+    const placed = new Set<Run>();
+    const before = (seq: number): Entry[] =>
+      listed.filter((run) => !placed.has(run) && (run.after === undefined ? seq === Infinity : run.after < seq)).map((run) => (placed.add(run), runEntry(run)));
+    const entries = this.#ordered().flatMap((message) => [...before(message.seq), entryOf(message)]);
+    entries.push(...before(Infinity));
+    const inFlight = (run: Run) => run.sends.size > 0;
+    this.#unsent.forEach((entry, i) => {
+      entries.push(entry);
+      entries.push(...this.#runs.filter((run) => !inFlight(run) && run.unsent === i + 1).map(runEntry));
+    });
+    entries.push(...this.#sending.map((send): Entry => ({ from: "member", text: send.text })));
+    entries.push(...this.#runs.filter(inFlight).map(runEntry));
+    return entries;
   }
 
   #pending() {
@@ -171,10 +209,8 @@ export class ChatThread {
   }
 
   #set(next: Partial<ChatState>) {
-    const listed = this.#listedEntries();
-    const sending = this.#sending.map((text): Entry => ({ from: "member", text }));
     const status = this.#failure ?? (this.#sending.length > 0 || this.#pending() ? PENDING : undefined);
-    const thread = [...listed, ...this.#unsent, ...sending, ...(status ? [said(status)] : [])];
+    const thread = [...this.#entries(), ...(status ? [said(status)] : [])];
     this.#state = { ...this.#state, thread, ...next };
     for (const listener of this.#listeners) listener();
   }
