@@ -28,7 +28,7 @@ export const runsQuery = (topicId: string) =>
 export const resultsQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["run-results", topicId, runId],
-    queryFn: () => apiClient.listResults({ topicId, runId }),
+    queryFn: () => apiClient.unsigned.listResults({ topicId, runId }),
     ...cached,
   });
 

@@ -113,6 +113,16 @@ const unsigned = {
   logout: () => apiClient.logout(),
 };
 
+/** The UnsignedClient's reads, and the device-link calls: none signs, since the link's proofs are the possession and CreateKey's own. */
+const unsignedCalls = {
+  listResults: () => apiClient.unsigned.listResults({ topicId: "t", runId: "r" }),
+  createDeviceLink: () => apiClient.unsigned.createDeviceLink({ publicKey: "k", credentialId: "c", deviceLabel: "l" }),
+  getDeviceLink: () => apiClient.unsigned.getDeviceLink({ deviceLinkId: "link:1" }),
+  lookupDeviceLink: () => apiClient.unsigned.lookupDeviceLink({ code: "BCDFGHJK" }),
+  createDeviceLinkClaim: () => apiClient.unsigned.createDeviceLinkClaim({ deviceLinkId: "link:1" }),
+  createDeviceLinkPossession: () => apiClient.unsigned.createDeviceLinkPossession({ deviceLinkId: "link:1" }),
+};
+
 /** The UnsignedClient's records a member writes. */
 const unsignedRecords = {
   createProtocol: () => apiClient.unsigned.createProtocol({ topicId: "t", sections: newProtocol("t").sections }),
@@ -127,7 +137,6 @@ const reads = {
   getPaper: () => apiClient.getPaper({ topicId: "t", paperId: "p" }),
   getPaperSigned: () => apiClient.getPaperSigned({ topicId: "t", paperId: "p" }),
   listProps: () => apiClient.listProps({ topicId: "t" }),
-  listResults: () => apiClient.listResults({ topicId: "t", runId: "r" }),
   listPropsSigned: () => apiClient.listPropsSigned({ topicId: "t" }),
   getProp: () => apiClient.getProp({ topicId: "t", propId: "p" }),
   getPropSigned: () => apiClient.getPropSigned({ topicId: "t", propId: "p" }),
@@ -173,7 +182,7 @@ describe("the signing rule: one assertion per verified write, nothing batched", 
     expect(verifies).toBe(true);
   });
 
-  it.each(Object.entries({ ...unsigned, ...unsignedRecords, ...reads }))("%s asks for none", async (_, call) => {
+  it.each(Object.entries({ ...unsigned, ...unsignedRecords, ...unsignedCalls, ...reads }))("%s asks for none", async (_, call) => {
     await call();
 
     expect(get).not.toHaveBeenCalled();

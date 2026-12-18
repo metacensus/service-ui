@@ -158,9 +158,9 @@ describe("the Run routes", () => {
 
   it("lists a run's results with their rows, one paper's on request, and reads one whole", async () => {
     const api = new Client({ baseUrl: "", fetch: fakeFetch(createFake()) });
-    const summaries = await api.listResults({ topicId: TOPIC, runId: "run-1" });
+    const summaries = await api.unsigned.listResults({ topicId: TOPIC, runId: "run-1" });
     expect(summaries.map((s) => [s.paperId, s.rows])).toEqual([["paper-1", 2], ["paper-2", 2], ["paper-3", 3], ["paper-4", 2]]);
-    expect(await api.listResults({ topicId: TOPIC, runId: "run-1", paperId: "paper-3" })).toHaveLength(1);
+    expect(await api.unsigned.listResults({ topicId: TOPIC, runId: "run-1", paperId: "paper-3" })).toHaveLength(1);
     const result = await api.unsigned.getResult({ topicId: TOPIC, runId: "run-1", resultId: summaries[2]!.id });
     expect([result.rows.length, result.rows[0]!.cells.map((c) => c.field)]).toEqual([3, ["outcome", "exposure", "comparator"]]);
   });
