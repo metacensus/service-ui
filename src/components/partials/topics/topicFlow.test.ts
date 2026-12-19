@@ -29,6 +29,7 @@ describe("topic flow", () => {
   it("treats every review sub-page as the Extraction stage", () => {
     for (const path of [
       "/topics/t1/topic-review",
+      "/topics/t1/topic-review/schema",
       "/topics/t1/topic-review/data",
       "/topics/t1/topic-review/units/u1",
     ]) {
@@ -36,8 +37,8 @@ describe("topic flow", () => {
     }
   });
 
-  it("opens the Extraction stage on the results index and keeps it active there", () => {
-    expect(stages[1].href).toBe("/topics/t1/topic-extraction");
+  it("opens the Extraction stage on Schema, not Results, and keeps it active on Results", () => {
+    expect(stages[1].href).toBe("/topics/t1/topic-review/schema");
     expect(activeStageIndex(stages, "/topics/t1/topic-extraction")).toBe(1);
     expect(activeStageIndex(stages, "/topics/t1/topic-extraction/p1")).toBe(1);
   });
