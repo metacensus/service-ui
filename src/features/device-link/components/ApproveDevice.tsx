@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { signsProps } from "@/components/shared/SignedWrite";
+import { isChoice, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient, rateLimitMessage } from "@/lib/apiClient";
@@ -53,6 +53,8 @@ export default function ApproveDevice({ embedded = false }: { embedded?: boolean
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState<string>();
+  /** A passkey prompt the member dismissed, which is their choice and not a failure. */
+  const [choice, setChoice] = useState<unknown>();
   const [codeRefused, setCodeRefused] = useState(false);
   const form = useForm<z.infer<typeof CodeSchema>>({
     resolver: zodResolver(CodeSchema),
@@ -71,11 +73,13 @@ export default function ApproveDevice({ embedded = false }: { embedded?: boolean
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
     setFailed(undefined);
+    setChoice(undefined);
     setBusy(true);
     try {
       await action();
     } catch (error) {
-      setFailed(approveError(error));
+      if (isChoice(error)) setChoice(error);
+      else setFailed(approveError(error));
     } finally {
       setBusy(false);
     }
@@ -160,9 +164,19 @@ export default function ApproveDevice({ embedded = false }: { embedded?: boolean
           )}
           {step === "claim" && keyless && <p className="mt-2 text-sm">{passkeyReasons.unset}</p>}
           {step === "approve" && (
-            <Button signs className="mt-6" disabled={busy} aria-busy={busy} {...signsProps(canSign, () => void approve())}>
-              {busy ? "Approving…" : "Add this device to my account"}
-            </Button>
+            <div className={`mt-6 ${signRow}`}>
+              <div>
+                <Button signs {...signsProps(canSign, () => void approve(), { busy })}>
+                  Add this device to my account
+                </Button>
+              </div>
+              <SignPrompt
+                signing="the device's key"
+                pending={busy}
+                error={choice}
+                choice="Not signed. The device was not added, and its code is kept."
+              />
+            </div>
           )}
         </section>
       )}

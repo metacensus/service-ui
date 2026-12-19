@@ -233,6 +233,8 @@ test.describe("over hybrid", () => {
     await dialog.getByLabel("Description").fill("How sleep shapes memory.");
     await dialog.getByLabel("Question").fill("Does sleep help memory?");
     await dialog.getByRole("button", { name: "Create topic" }).click();
+    // The member's first press that signs a record explains itself before the device asks.
+    await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
 
     await expect.poll(() => signed).toEqual([phone.kid]);
   });

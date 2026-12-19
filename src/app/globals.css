@@ -90,6 +90,11 @@
 }
 
 @layer components {
+  /* The class signsProps gives a signing button: at least a touch target tall, which also leaves its key room. */
+  .signing-button {
+    min-block-size: 44px;
+  }
+
   .reveal {
     opacity: 0;
     transform: translateY(26px);

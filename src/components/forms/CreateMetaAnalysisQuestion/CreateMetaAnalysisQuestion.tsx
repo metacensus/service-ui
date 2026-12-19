@@ -1,4 +1,4 @@
-import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
 import { propsQuery } from "@/hooks/useProps";
@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
 import { Prop_Type } from "@metacensus/library-api";
 import { Button, Field, Label, Textarea } from "@metacensus/library-ui";
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 
 type CreateMetaAnalysisQuestionProps = {
@@ -45,11 +45,13 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
   } = useForm<FormValues>();
   const { toast } = useToast();
   const submitting = useRef(false);
+  const [failure, setFailure] = useState<unknown>();
   const canSign = useCanSign();
 
   const onSubmit: SubmitHandler<FormValues> = async ({ statement }) => {
     if (submitting.current) return;
     submitting.current = true;
+    setFailure(undefined);
     try {
       await createQuestion(topicId, statement);
       toast({
@@ -60,11 +62,14 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
       reset();
     } catch (error) {
       recheckSigning(error);
-      toast({
-        title: "Meta Analysis Question",
-        description: signedWriteError(error),
-        variant: "destructive",
-      });
+      setFailure(error);
+      if (!isChoice(error)) {
+        toast({
+          title: "Meta Analysis Question",
+          description: saveFailure(error, "the question", { kept: "your text" }),
+          variant: "destructive",
+        });
+      }
     } finally {
       submitting.current = false;
     }
@@ -79,10 +84,19 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
           {...register("statement", { required: "This field is required" })}
         />
       </Field>
-      <Button signs type="submit" variant="primary" disabled={isSubmitting} {...signsProps(canSign)}>
-        {isSubmitting ? "Submitting..." : "Submit"}
-      </Button>
-      <SignPrompt signing={isSubmitting ? "the question" : undefined} />
+      <div className={signRow}>
+        <div>
+          <Button
+            signs
+            type="submit"
+            variant="primary"
+            {...signsProps(canSign, undefined, { busy: isSubmitting, signing: "the question" })}
+          >
+            Propose question
+          </Button>
+        </div>
+        <SignPrompt signing="the question" pending={isSubmitting} error={failure} />
+      </div>
     </form>
   );
 };

@@ -1,5 +1,6 @@
 import { ApiError, Prop_Type } from "@metacensus/library-api";
 import { MutationObserver, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +22,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
+import { markSigned, setSigningPhase, useSigningPhase } from "@/lib/signingActivity";
 import { createTopicMutation, type NewTopic } from "../data/createTopic";
 import { CreateTopicDialog } from "./CreateTopicDialog";
 
@@ -71,6 +73,24 @@ describe("creating a topic", () => {
     expect(onCreated.mock.calls[0]?.[0]).toBe("topic:1");
   });
 
+  it("goes back to waiting between the topic's prompt and its question's", async () => {
+    const phases: string[] = [];
+    const phase = () =>
+      renderToStaticMarkup(createElement(() => createElement("i", null, useSigningPhase()))).replace(/<\/?i>/g, "");
+    createTopic.mockImplementation(async () => {
+      setSigningPhase("signed");
+      return { id: "topic:1" };
+    });
+    createProp.mockImplementation(async () => {
+      phases.push(phase());
+      return { id: "prop:1" };
+    });
+
+    await submitter().submit(topic);
+
+    expect(phases).toEqual(["idle"]);
+  });
+
   it("keeps the dialog open on a failed create", async () => {
     createTopic.mockRejectedValue(new ApiError("POST", "/topic", 400, "bad"));
     const { observer, onCreated, submit } = submitter();
@@ -110,15 +130,18 @@ describe("creating a topic", () => {
     expect(html).toMatch(/<label[^>]*>Question<\/label>/);
   });
 
-  it("says before the first submit that the device asks for the passkey twice", () => {
-    expect(render()).toContain("Your device asks for your passkey twice: once for the topic, once for its question.");
+  it("says before the first submit that the device asks twice, and what for", () => {
+    expect(render()).toContain(
+      "Your device will ask for your fingerprint, face or PIN twice: once for the topic, once for its question."
+    );
   });
 
   it("says why a create failed, in an alert", () => {
     failure.error = new ApiError("POST", "/topic", 400, "bad");
+    markSigned();
     try {
       expect(render()).toMatch(
-        /<div[^>]*role="alert"[^>]*>.*We couldn(&#x27;|')t save this\. Check your details and try again\./
+        /<div[^>]*role="alert"[^>]*>Your signature was made, but the topic was not saved\. Your text is kept\. Check your details and try again\./
       );
     } finally {
       failure.error = undefined;

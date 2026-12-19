@@ -1,9 +1,23 @@
+import { ApiError } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PasskeyError } from "@/lib/passkey";
+import { markSigned } from "@/lib/signingActivity";
 import type { Standing } from "./hooks";
 
-const state = vi.hoisted(() => ({ standing: undefined as Standing | undefined }));
+const state = vi.hoisted(() => ({ standing: undefined as Standing | undefined, error: undefined as Error | undefined }));
+// A server render runs no press, so a failed one is set on the mutation's result.
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-query")>();
+  return {
+    ...actual,
+    useMutation: ((options) => {
+      const result = actual.useMutation(options);
+      return state.error ? { ...result, isError: true, error: state.error } : result;
+    }) as typeof actual.useMutation,
+  };
+});
 const api = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
 vi.mock("@/hooks/useCanSign", () => ({ useCanSign: () => true }));
@@ -12,10 +26,10 @@ vi.mock("./hooks", () => ({ useAdmissions: () => ({ standing: state.standing }) 
 
 import { AskToJoin } from "./AskToJoin";
 
-const render = () =>
+const render = (inRow = false) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <AskToJoin topicId="t1" />
+      <AskToJoin topicId="t1" inRow={inRow} />
     </QueryClientProvider>
   );
 
@@ -35,5 +49,34 @@ describe("AskToJoin", () => {
   it("shows a member nothing", () => {
     state.standing = "member";
     expect(render()).toBe("");
+  });
+
+  describe("after a press", () => {
+    afterEach(() => {
+      state.error = undefined;
+    });
+
+    it("reads a dismissed prompt as the member's choice, with no alert", () => {
+      state.standing = "outside";
+      state.error = new PasskeyError("cancelled");
+      const markup = render(true);
+      expect(markup).toContain("Not signed. Nothing was saved.");
+      expect(markup).not.toContain('role="alert"');
+    });
+
+    it("says what was not saved when the signature was made, and keeps nothing it has nothing to keep", () => {
+      state.standing = "outside";
+      markSigned();
+      state.error = new ApiError("POST", "/topic/t1/prop", 500, "x");
+      const markup = render(true);
+      expect(markup).toMatch(/role="alert"[^>]*>Your signature was made, but your request was not saved\. Check your details and try again\./);
+      expect(markup).not.toContain("is kept");
+    });
+  });
+
+  it("says what the device will ask before the press on the topic's page, and says nothing in a table row", () => {
+    state.standing = "outside";
+    expect(render()).toContain("Your device will ask for your fingerprint, face or PIN.");
+    expect(render(true)).not.toContain("fingerprint");
   });
 });

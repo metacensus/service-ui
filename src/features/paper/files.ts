@@ -1,4 +1,3 @@
-import { signedWriteError } from "@/components/shared/SignedWrite";
 import { apiClient, is4xx, isUnserved, sessionHeaders } from "@/lib/apiClient";
 import {
   ApiError,
@@ -80,7 +79,8 @@ export async function uploadFile(publicationId: string, version: VersionChoice, 
   });
 }
 
-export function uploadError(error: unknown): string {
+/** What a refused upload says of itself, or nothing when the refusal has no words of its own. */
+export function uploadReason(error: unknown): string | undefined {
   if (error instanceof ApiError) {
     switch (error.status) {
       case 400:
@@ -95,5 +95,6 @@ export function uploadError(error: unknown): string {
     }
     if (isUnserved(error)) return "Uploading files is not available yet.";
   }
-  return `The file was not uploaded: ${signedWriteError(error)}`;
+  return undefined;
 }
+

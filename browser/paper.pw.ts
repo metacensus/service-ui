@@ -7,9 +7,9 @@ import {
   type PublicationFileSigned,
   type PublicationVersion,
 } from "@metacensus/library-api";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page, Route } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { axe, expect, registerPasskey, signUp, test } from "./app";
+import { axe, expect, holdDevice, registerPasskey, signUp, test } from "./app";
 import { pdfSaying } from "./pdf";
 
 test.use({
@@ -20,6 +20,7 @@ test.use({
     `${api}/topic/t1/paper/missing`,
     `${api}/topic/t1/paper/broken`,
     `${api}/publication/pub3/file`,
+    `${api}/publication/pub1/version`,
   ],
 });
 
@@ -300,5 +301,61 @@ test.describe("uploading", () => {
     expect(posted[0].content).toEqual({ publicationVersionId: "v3", sha256, name: "sleep.pdf" });
     expect(Buffer.from(posted[0].bytes, "base64").equals(pdf)).toBe(true);
     expect(posted[0].userSignature).toBeTruthy();
+  });
+
+  /** The paper's page with a file chosen for a version the upload names first, whose naming `version` answers. */
+  async function chooseNewVersion(
+    context: BrowserContext,
+    page: Page,
+    version: (route: Route) => Promise<void>
+  ) {
+    await registerPasskey(context, page, { firstPress: true });
+    await answerPaper(page);
+    await answerFiles(page, "pub1", { versions: [record], files: [] });
+    await page.route(`**${api}/publication/pub1/version`, (route) =>
+      route.request().method() === "POST" ? version(route) : route.fallback()
+    );
+    await signUp(page);
+    const device = await holdDevice(page);
+    await page.goto("/topics/t1/topic-papers/p1");
+    const form = page.getByRole("form", { name: "Upload a file" });
+    await form.getByLabel("PDF").setInputFiles({ name: "sleep.pdf", mimeType: "application/pdf", buffer: pdf });
+    await form.getByLabel("Version").selectOption("Another version");
+    await form.getByRole("radio", { name: "Accepted manuscript" }).check();
+    await form.getByLabel("Published").fill("2021 Jan");
+    return { form, device };
+  }
+
+  test("an upload whose version call is slow still opens the explanation first, and says it is preparing", async ({
+    context,
+    page,
+  }) => {
+    const { form, device } = await chooseNewVersion(context, page, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      await route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ id: "v3", publicationId: "pub1", stage: Stage.AcceptedManuscript, identifiers: [], published: "2021 Jan" }),
+      });
+    });
+
+    await form.getByRole("button", { name: "Upload" }).click();
+
+    await expect(form.getByText("Preparing the file…")).toBeVisible();
+    await expect(form.getByText(/^Signed\./)).toHaveCount(0);
+    await expect(page.getByRole("alertdialog", { name: "Your signature" })).toBeVisible({ timeout: 10_000 });
+    expect(await device.gets()).toBe(0);
+  });
+
+  test("an upload whose version cannot be named says no signature was made", async ({ context, page }) => {
+    const { form, device } = await chooseNewVersion(context, page, (route) =>
+      route.fulfill({ status: 404, contentType: "text/plain", body: "gone" })
+    );
+
+    await form.getByRole("button", { name: "Upload" }).click();
+
+    await expect(form.getByRole("alert")).toHaveText(
+      "The file was not saved. The file is kept. This publication is no longer there."
+    );
+    expect(await device.gets()).toBe(0);
   });
 });

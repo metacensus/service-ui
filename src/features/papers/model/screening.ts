@@ -1,4 +1,3 @@
-import { signedWriteError } from "@/components/shared/SignedWrite";
 import { ApiError, type PropRecord, Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
 
 /** The screening props, in the order a paper passes them. */
@@ -60,7 +59,6 @@ export const tallyLine = (votes: readonly VoteRecord[], propId: string): string 
 };
 
 /** Why a screening was not proposed: a 422 means its subject is not one of the topic's papers. */
-export const proposeError = (error: unknown): string =>
-  error instanceof ApiError && error.status === 422
-    ? "This paper isn't part of this topic."
-    : `The screening was not proposed: ${signedWriteError(error)}`;
+export const screeningRefusal = (error: unknown): string | undefined =>
+  error instanceof ApiError && error.status === 422 ? "This paper isn't part of this topic." : undefined;
+
