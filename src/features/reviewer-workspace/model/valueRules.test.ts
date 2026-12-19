@@ -49,6 +49,12 @@ describe("sameSource", () => {
     expect(sameSource(passage("a"), passage("b"))).toBe(false);
     expect(sameSource(null, passage("a"))).toBe(false);
   });
+
+  it("compares by evidence key where both have one, so two with the same place and words stay two", () => {
+    expect(sameSource({ ...passage("a"), key: "e1" }, { ...passage("a"), key: "e2" })).toBe(false);
+    expect(sameSource({ ...passage("a"), key: "e1" }, { ...passage("b"), key: "e1" })).toBe(true);
+    expect(sameSource({ ...passage("a"), key: "e1" }, passage("a"))).toBe(true);
+  });
 });
 
 describe("ruleGroupsFor", () => {
@@ -66,6 +72,11 @@ describe("ruleGroupsFor", () => {
       [[1], ["b"]],
     ]);
     expect(withoutRules).toEqual([3, 4]);
+  });
+
+  it("tells findings apart by a passage's evidence key as well as its words", () => {
+    const keyed = (key: string): ValueRule => ({ rule: "a", version: "1", passages: [{ ...passage("x"), key }] });
+    expect(ruleGroupsFor([row(0, [keyed("e1")]), row(1, [keyed("e2")])], "f").groups).toHaveLength(2);
   });
 
   it("tells findings apart by a rule's passage and by the order of rules", () => {

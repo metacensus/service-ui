@@ -1,4 +1,4 @@
-import type { Result, ResultRow, ReviewItem, ReviewSet, Run, Value } from "@metacensus/library-api";
+import { Value_Kind, type Result, type ResultCell, type ResultRow, type ReviewItem, type ReviewSet, type Run, type Value } from "@metacensus/library-api";
 import { cellText } from "@/features/extraction";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { isStated, ruleGroupsOf, rulesOf, type ValueRule, type ValueRuleSet } from "../model/valueRules";
@@ -62,7 +62,8 @@ function paperTasks(paperId: string, sets: readonly ReviewSet[], result: Result)
   const citing = new Map<string, Member[]>();
   for (const row of result.rows)
     for (const cell of row.cells)
-      for (const key of cellEvidenceKeys(cell))
+      // A rule's passages are shown with a value, and never spread a decision to it.
+      for (const key of cell.evidenceKeys)
         citing.set(key, [
           ...(citing.get(key) ?? []),
           ...leaves.under(row.key).map((i): Member => [i, cell.field]),
@@ -140,9 +141,19 @@ export function reviewIndexFromSets(
 }
 
 /** A value's rules over the findings it covers; absent where none names a rule. */
-function ruleSetOf(found: { row_index: number; rules: ValueRule[] }[], stated: boolean | undefined): ValueRuleSet | undefined {
+function ruleSetOf(
+  found: { row_index: number; rules: ValueRule[] }[],
+  { stated, cell }: { stated: boolean | undefined; cell: ResultCell | undefined }
+): ValueRuleSet | undefined {
   const { groups, withoutRules } = ruleGroupsOf(found);
-  return groups.length === 0 ? undefined : { groups, withoutRules, stated };
+  if (groups.length === 0) return undefined;
+  return {
+    groups,
+    withoutRules,
+    stated,
+    missing: cell?.values.some((v) => v.kind === Value_Kind.Missing),
+    several: (cell?.values.length ?? 0) > 1,
+  };
 }
 
 /** One paper's tasks, with the values and evidence each question shows. */
@@ -154,6 +165,8 @@ export function reviewTasksFromSets(
 ): ReviewTasksDocument {
   const sourceIndex = new Map(result.evidence.map((e, i) => [e.key, i]));
   const sources: ReviewSource[] = result.evidence.map((e) => ({
+    key: e.key,
+    kind: e.kind,
     quote: e.text,
     location: [e.ref, e.at].filter(Boolean).join(", "),
     page: 0,
@@ -189,7 +202,10 @@ export function reviewTasksFromSets(
           sources: [...new Set(v.sources)],
           rows: v.rows,
           cell: v.cell,
-          rules: ruleSetOf(v.found, isStated(run, result.schemaVersion, leaves.entity(v.rows[0], field) ?? "", field)),
+          rules: ruleSetOf(v.found, {
+            stated: isStated(run, result.schemaVersion, leaves.entity(v.rows[0], field) ?? "", field),
+            cell: leaves.cell(v.rows[0], field),
+          }),
         })),
       };
     });

@@ -6,11 +6,14 @@ import type { Run } from "@metacensus/library-api";
 import type { RuleCell } from "@/lib/cellEvidence";
 import type { ProvenanceEntry, ProvSource } from "../types";
 
+/** A passage as the result holds it: the evidence's key, so two with the same words and place stay two, and its kind, so a table or figure is not searched for as a quote. */
+export type Passage = ProvSource & { key?: string; kind?: string };
+
 /** One rule's part in a value: its id as the extraction gave it, its version (empty when none is given) and the passages it used. */
 export interface ValueRule {
   rule: string;
   version: string;
-  passages: ProvSource[];
+  passages: Passage[];
 }
 
 /** A cell's provenance with the rules behind it. `rules` is empty both where the extraction names none and where the result predates the field. */
@@ -24,7 +27,7 @@ export type Provenance = ProvenanceEntry & {
 /** The cell's rules in order, each with the passages its evidence keys name; a key the result does not hold is left out. */
 export function rulesOf(
   cell: RuleCell,
-  passageOf: (key: string) => ProvSource | undefined,
+  passageOf: (key: string) => Passage | undefined,
 ): ValueRule[] {
   return (cell.derivations ?? []).map(({ rule, version, evidenceKeys }) => ({
     rule,
@@ -47,12 +50,12 @@ export function isStated(
   return found ? found.mode === "stated" : undefined;
 }
 
-/** Whether two passages are one: the same place, page and words. */
-export const sameSource = (a: ProvSource | null, b: ProvSource) =>
+/** Whether two passages are one: the same evidence, or, where either has no key, the same place, page and words. */
+export const sameSource = (a: Passage | null, b: Passage) =>
   Boolean(a) &&
-  a!.location === b.location &&
-  a!.page === b.page &&
-  a!.quote === b.quote;
+  (a!.key !== undefined && b.key !== undefined
+    ? a!.key === b.key
+    : a!.location === b.location && a!.page === b.page && a!.quote === b.quote);
 
 /** A rule step's identity, so findings with the same steps group. */
 const signature = (rules: readonly ValueRule[]) =>
@@ -60,7 +63,7 @@ const signature = (rules: readonly ValueRule[]) =>
     rules.map((r) => [
       r.rule,
       r.version,
-      r.passages.map((p) => [p.location, p.page, p.quote]),
+      r.passages.map((p) => p.key ?? [p.location, p.page, p.quote]),
     ]),
   );
 
@@ -71,6 +74,10 @@ export interface ValueRuleSet {
   withoutRules: number[];
   /** As `Provenance.stated`. */
   stated?: boolean;
+  /** The value is missing, so no paper prints it. */
+  missing?: boolean;
+  /** The cell holds several values. */
+  several?: boolean;
 }
 
 export interface RuleGroup {

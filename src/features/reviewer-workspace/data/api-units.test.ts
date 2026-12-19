@@ -171,7 +171,7 @@ describe("reviewTasksFromSets", () => {
 
   it("keeps each row's paper and each piece of evidence as a source", () => {
     expect(doc.rows).toEqual({ "0": { document_id: "P1" }, "1": { document_id: "P1" } });
-    expect(doc.evidence.sources[1]).toEqual({ quote: "q2", location: "Table 2, row 1", page: 0 });
+    expect(doc.evidence.sources[1]).toEqual({ key: "e2", kind: "Table", quote: "q2", location: "Table 2, row 1", page: 0 });
   });
 });
 
@@ -221,8 +221,8 @@ describe("a cell's rules", () => {
     expect(reviewTasksFromSets("P5", [set("P5", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], bare).tasks[0].questions[0].values[0].rules).toBeUndefined();
   });
 
-  it("takes an uncovering item's members from the cells whose rules used its evidence", () => {
+  it("takes an uncovering item's members only from the cells that cite its evidence, not from cells whose rules used it", () => {
     const [, atom] = reviewIndexFromSets("R", sets, new Map([["P4", P4]])).papers[0].task_list;
-    expect(atom.members).toEqual([[0, 0]]);
+    expect(atom).toBeUndefined();
   });
 });

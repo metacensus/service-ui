@@ -23,8 +23,10 @@ import {
 import type { PaperMeta, ProvSource, Row, RunLabels } from "@/features/reviewer-workspace/types";
 import { ruleGroupsFor, sameSource, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
 import { PassageLink, SourceCard } from "./Passage";
+import { useReducedMotion } from "@/lib/motion";
+import type { Located } from "@/features/reviewer-workspace/model/pdfEvidence";
 import { RulesList } from "./ValueRules";
-import { firstSourceFor, type Selection } from "./selection";
+import { firstSourceFor, selectionKey, type Selection } from "./selection";
 import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { prettyValue } from "@/features/reviewer-workspace/model/drilldown/displayLabel";
 
@@ -82,6 +84,49 @@ function spread(values: (string | undefined)[]): string | null {
   return [...counts.entries()].map(([value, count]) => `${count} ${value}`).join(", ");
 }
 
+const MOST_WORDS = 90;
+
+/** The words of a passage, shortened where long. */
+const words = (source: ProvSource) => {
+  const text = source.quote.trim().replace(/\s+/g, " ");
+  return `“${text.length > MOST_WORDS ? `${text.slice(0, MOST_WORDS).trimEnd()}…` : text}”`;
+};
+
+/** What looking for a passage in the paper came to, in one sentence. */
+function outcome(source: ProvSource, located: Located | undefined) {
+  switch (located?.how) {
+    case undefined:
+      return "Searching the paper…";
+    case "marked":
+      return "Marked in the paper.";
+    case "several":
+      return "These words appear in more than one place in the paper, so none is marked.";
+    case "unsearched":
+      return `This is a table or figure (${source.location || "no place given"}); it isn't marked in the PDF.`;
+    case "page":
+      return "Only its page is cited.";
+    case "none":
+      return "These words aren't in the paper's text.";
+  }
+}
+
+const rulePassages = (row: Row, field: string) =>
+  ((row.provenance[field] as Provenance | undefined)?.rules ?? []).flatMap((rule) => rule.passages);
+
+/** How many findings cite a passage, and how many more reach it through a rule. */
+function citedBy(entry: { rowIndexes: number[]; source: ProvSource }, rows: Row[], field: string) {
+  const through = rows.filter(
+    (row) => !entry.rowIndexes.includes(row.row_index) && rulePassages(row, field).some((p) => sameSource(entry.source, p))
+  ).length;
+  return `cited by ${entry.rowIndexes.length} of ${rows.length} findings${through > 0 ? `, and used by the rules of ${through} more` : ""}`;
+}
+
+/** The findings that cite no source of their own, and how many of them have rules. */
+function noOwnSource(without: number[], rows: Row[], field: string) {
+  const ruled = rows.filter((row) => without.includes(row.row_index) && rulePassages(row, field).length > 0).length;
+  return `${without.length} of ${rows.length} findings cite no source of their own for this value${ruled > 0 ? `; ${ruled} of them name rules, below` : ""}.`;
+}
+
 export default function CleanEvidence({
   paper,
   selection,
@@ -107,21 +152,26 @@ export default function CleanEvidence({
   const provenance = (anchor?.provenance[field] ?? null) as Provenance | null;
   const shown = activeSource ?? firstSourceFor(selection, rowsByIndex);
   const pdf = usePaperPdf(paper);
-  // Pressing a passage opens it in the paper below the panel. The paper comes into view as far as it needs, and its strip keeps the value, and the rule when the passage was a rule's, in view with it.
+  // Pressing a passage opens it in the paper below the panel. The paper comes into view as far as it needs, and its strip keeps the value, and the rule when the passage was a rule's, in view with it. A press belongs to the value it was made on.
+  const reduced = useReducedMotion();
+  const behavior = reduced ? "auto" : "smooth";
   const paperRef = useRef<HTMLDivElement>(null);
   const pressedRef = useRef<HTMLElement | null>(null);
-  const [pressed, setPressed] = useState<{ rule?: string } | null>(null);
+  const here = selectionKey(selection);
+  const [pressedAt, setPressed] = useState<{ on: string; rule?: string; button: boolean } | null>(null);
+  const pressed = pressedAt?.on === here ? pressedAt : null;
+  const [found, setFound] = useState<{ source: ProvSource | null; located: Located } | null>(null);
   const press = (source: ProvSource, button: HTMLElement | null, rule?: string) => {
     select(source);
     pressedRef.current = button;
-    setPressed({ rule });
-    paperRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    setPressed({ on: here, rule, button: button !== null });
+    paperRef.current?.scrollIntoView({ block: "nearest", behavior });
   };
   const onSourceSelect = (source: ProvSource) => press(source, null);
   const backToRules = () => {
     const button = pressedRef.current;
     if (!button?.isConnected) return;
-    button.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    button.scrollIntoView({ block: "nearest", behavior });
     button.focus({ preventScroll: true });
   };
 
@@ -164,13 +214,14 @@ export default function CleanEvidence({
   const noun = Array.isArray(cellValues) && cellValues.length > 1 ? "values" : "value";
   const rulesSection =
     ruled.groups.length === 0 ? null : (
-      <Section strong label="How the extraction reached this value">
+      <Section strong label={`How the extraction reached ${noun === "values" ? "these values" : "this value"}`}>
         <RulesList
           groups={ruled.groups}
           withoutRules={ruled.withoutRules.length}
           total={scopeRows.length}
           shared={Boolean(shared)}
           stated={provenance?.stated}
+          missing={Boolean(provenance?.missing_reason)}
           noun={noun}
           shown={listed}
           passage={(passage, where, rule) =>
@@ -237,7 +288,7 @@ export default function CleanEvidence({
                     index={index}
                     total={shared.sources.length}
                     active={index === activeIndex}
-                    note={`cited by ${entry.rowIndexes.length} of ${scopeRows.length} findings`}
+                    note={citedBy(entry, scopeRows, field)}
                     onSelect={(button) => press(entry.source, button)}
                   />
                 ))
@@ -260,7 +311,7 @@ export default function CleanEvidence({
             )}
             {shared && shared.rowsWithoutSource.length > 0 && shared.sources.length > 0 && (
               <p className="text-xs text-amber-800">
-                {shared.rowsWithoutSource.length} of {scopeRows.length} findings cite no source for this value.
+                {noOwnSource(shared.rowsWithoutSource, scopeRows, field)}
               </p>
             )}
           </div>
@@ -301,20 +352,29 @@ export default function CleanEvidence({
 
       <div ref={paperRef} className="flex min-h-[620px] scroll-mb-4 flex-col gap-2 xl:h-[calc(100vh-8rem)]">
         {pressed && (
-          <div role="group" aria-label="Value and rule shown in the paper" className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border bg-white px-3 py-2 text-sm shadow-sm">
-            <p className="min-w-0 [overflow-wrap:anywhere]">
-              <span className="font-semibold text-foreground">
-                {fieldLabel(labels, field)} {value}
-              </span>
-              {pressed.rule && <span className="text-muted-foreground"> · {pressed.rule}</span>}
-            </p>
-            <button
-              type="button"
-              onClick={backToRules}
-              className="text-xs font-semibold text-mc-ink-accent underline-offset-2 hover:underline"
-            >
-              {pressed.rule ? "Back to the rules" : "Back to the sources"}
-            </button>
+          <div role="group" aria-label="Value and rule shown in the paper" className="flex shrink-0 flex-col gap-0.5 rounded-lg border bg-white px-3 py-2 text-sm shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <p className="min-w-0 [overflow-wrap:anywhere]">
+                <span className="font-semibold text-foreground">
+                  {fieldLabel(labels, field)} {value}
+                </span>
+                {pressed.rule && <span className="text-muted-foreground"> · {pressed.rule}</span>}
+              </p>
+              {pressed.button && (
+                <button
+                  type="button"
+                  onClick={backToRules}
+                  className="text-xs font-semibold text-mc-ink-accent underline-offset-2 hover:underline"
+                >
+                  {pressed.rule ? "Back to the rules" : "Back to the sources"}
+                </button>
+              )}
+            </div>
+            {shown && (
+              <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                {words(shown)} {outcome(shown, found?.source === shown ? found.located : undefined)}
+              </p>
+            )}
           </div>
         )}
         <div className="min-h-0 flex-1">
@@ -322,6 +382,7 @@ export default function CleanEvidence({
             key={pdf === undefined ? "finding" : "found"}
             pdfUrl={pdf}
             source={shown}
+            onLocated={(source, located) => setFound({ source, located })}
           />
         </div>
       </div>

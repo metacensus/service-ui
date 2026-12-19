@@ -3,7 +3,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
 import { rowsOf } from "@/features/reviewer-workspace/data/api";
@@ -96,10 +96,10 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const [selectedNode, setSelectedNode] = useState<string | null>(() =>
     selection?.kind === "row" ? findingKey(selection.rowIndex) : null
   );
-  const select = (next: Selection | null, node: string | null = null) => {
+  const select = useCallback((next: Selection | null, node: string | null = null) => {
     setSelection(next);
     setSelectedNode(node);
-  };
+  }, []);
   const [activeSource, setActiveSource] = useState<ProvSource | null>(null);
 
   const resultsListQuery = useQuery({ ...resultsQuery(topicId, runId ?? ""), enabled: Boolean(runId) });

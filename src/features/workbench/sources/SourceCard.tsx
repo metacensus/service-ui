@@ -57,6 +57,16 @@ export function SourceCard({ source, name, onOpenPassage, onExplain }: SourceCar
             <dd>No paper prints it: the runner computed it from the studies.</dd>
           )}
         </div>
+        {source.rests.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <dt className="font-medium">What the value rests on</dt>
+            {source.rests.map((printed) => (
+              <dd key={printed.evidence.key}>
+                <PrintedAt printed={printed} name={name} />
+              </dd>
+            ))}
+          </div>
+        )}
       </dl>
       <div className="flex flex-wrap gap-2">
         {first && onOpenPassage && (

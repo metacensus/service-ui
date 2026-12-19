@@ -1,6 +1,6 @@
 import type { Value } from "@metacensus/library-api";
 import type { Identity, ProvSource } from "../types";
-import type { ValueRuleSet } from "../model/valueRules";
+import type { Passage, ValueRuleSet } from "../model/valueRules";
 
 /** The engine's word for what a task judges, which names its section. */
 export type ReviewTaskKind = string;
@@ -110,7 +110,7 @@ export type ReviewTaskDetail = {
   citations: ReviewTaskCitation[];
 };
 
-export type ReviewSource = ProvSource & { pdf?: string };
+export type ReviewSource = Passage & { pdf?: string };
 
 export type ReviewTasksDocument = {
   paper_id: string;

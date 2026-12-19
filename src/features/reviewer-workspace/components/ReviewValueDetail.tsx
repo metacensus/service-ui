@@ -55,7 +55,7 @@ const ReviewValueDetail = ({
         {rules && (
           <section className="mt-4 border-t pt-4">
             <h3 className="mb-2 text-base font-bold text-foreground">
-              How the extraction reached this value
+              How the extraction reached {rules.several ? "these values" : "this value"}
             </h3>
             <RulesList
               groups={rules.groups}
@@ -63,7 +63,8 @@ const ReviewValueDetail = ({
               total={rules.groups.reduce((n, g) => n + g.rowIndexes.length, rules.withoutRules.length)}
               shared={false}
               stated={rules.stated}
-              noun="value"
+              missing={Boolean(rules.missing)}
+              noun={rules.several ? "values" : "value"}
               shown={[]}
               passage={(passage, where) => {
                 const index = sources.indexOf(passage as ReviewSource);

@@ -1,7 +1,7 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
 import { axe, expect, settled, test } from "./app";
-import { alias, arm1, arm2, cases, fromArms, mg, own, number, printed, serve, total, unprinted, type Cell, type Rule } from "./valueRulesCases";
+import { alias, arm1, arm2, cases, citrate, enrolled1, enrolled2, followUp, eventsFromArms, matchCitrate, mg, number, printed, serve, sizesCheck, total, totalFromArms, unprinted, type Cell, type Rule } from "./valueRulesCases";
 
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
 
@@ -32,9 +32,9 @@ test("a value made by one rule shows it on opening: its id, version and the pass
   await expect(panel.getByText("The extraction applied this rule to reach this value.")).toBeVisible();
   const step = steps(panel).first();
   // The exact id is the title, the version beside it as the run gives it; the id is named once.
-  await expect(step.getByRole("heading")).toHaveText(/^total_from_arms\s*v1$/);
+  await expect(step.getByRole("heading")).toHaveText(/^events_from_arm_counts\s*v1$/);
   await expect(panel.getByText(/total from arms|Version v?1/i)).toHaveCount(0);
-  await expect(step.getByRole("list", { name: "Passages total_from_arms used" }).getByRole("button")).toHaveCount(2);
+  await expect(step.getByRole("list", { name: "Passages events_from_arm_counts used" }).getByRole("button")).toHaveCount(2);
   await expect(card(panel, arm1)).toContainText("Showing in paper");
   await expect(card(panel, arm2)).toContainText("Show in paper");
   await expect(panel.getByText("No source quote recorded")).toHaveCount(0);
@@ -50,8 +50,8 @@ test("several rules read as an ordered list in the order given, with the passage
   await expect(steps(panel).nth(1).getByRole("heading")).toHaveText(/^vocabulary_match\s*v1$/);
   // A passage under Sources is not shown again: each step holds one short line that names it.
   await expect(panel.getByText(`“${mg}”`, { exact: true })).toHaveCount(1);
-  await expect(steps(panel).nth(1).getByRole("button")).toHaveText(/^Used the passage above/);
-  await expect(steps(panel).nth(1).getByRole("button", { name: new RegExp(`Used the passage above.*${mg}`) })).toBeVisible();
+  await expect(steps(panel).nth(1).getByRole("button")).toHaveText(/^Used the source above/);
+  await expect(steps(panel).nth(1).getByRole("button", { name: new RegExp(`Used the source above.*${mg}`) })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -96,9 +96,9 @@ test("with several sources a short line names its source, and a passage no sourc
   await expect(panel.getByText("Source 2 of 3")).toBeVisible();
   const step = steps(panel).first();
   await expect(step.getByRole("heading")).toHaveText(/^arm-total_from_reported_subgroup_counts\s*v1$/);
-  await expect(step.getByText(`“${own}”`, { exact: true })).toHaveCount(1);
-  await expect(step.getByRole("button", { name: new RegExp(`Used source 2.*${arm2}`) })).toBeVisible();
-  await expect(panel.getByText(`“${arm2}”`, { exact: true })).toHaveCount(1);
+  await expect(step.getByText(`“${arm1}”`, { exact: true })).toHaveCount(1);
+  await expect(step.getByRole("button", { name: new RegExp(`Used source 2.*${enrolled2}`) })).toBeVisible();
+  await expect(panel.getByText(`“${enrolled2}”`, { exact: true })).toHaveCount(1);
   await expect(panel.getByText("Showing in paper")).toHaveCount(1);
 });
 
@@ -114,8 +114,8 @@ test("a long rule id wraps on a narrow screen without overflow", async ({ page }
 });
 
 test("a rule's passage other than the value's source takes the selection, and its text shows in the paper's Source text", async ({ page }) => {
-  const panel = await openCase(page, "stated", { ...cases.stated.cell, derivations: [printed, { rule: "total_from_arms", version: "v1", evidenceKeys: ["e1"] }] });
-  const other = card(panel, arm1);
+  const panel = await openCase(page, "stated", { ...cases.stated.cell, derivations: [printed, sizesCheck] });
+  const other = card(panel, enrolled1);
   await expect(other).toHaveAttribute("aria-pressed", "false");
   await expect(other).toContainText("Show in paper");
   await other.click();
@@ -123,7 +123,7 @@ test("a rule's passage other than the value's source takes the selection, and it
   await expect(other).toContainText("Showing in paper");
   await expect(card(panel, total).first()).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Source text" }).click();
-  await expect(page.getByText(arm1).last()).toBeVisible();
+  await expect(page.getByText(enrolled1).last()).toBeVisible();
 });
 
 // A result served before the field existed holds no `derivations`; one served with it holds an empty list. The app cannot tell them from a run that names no rule.
@@ -165,8 +165,8 @@ test.describe("a value several findings share", () => {
   test("shows each set of rules with the findings that name it, and the findings that name none", async ({ page }) => {
     const panel = await open(page, [
       { ...n78, evidenceKeys: [], derivations: [printed] },
-      { ...n78, evidenceKeys: [], derivations: [fromArms] },
-      { ...n78, evidenceKeys: [], derivations: [fromArms] },
+      { ...n78, evidenceKeys: [], derivations: [totalFromArms] },
+      { ...n78, evidenceKeys: [], derivations: [totalFromArms] },
       { ...n78, evidenceKeys: ["e3"] },
     ]);
     await expect(panel.getByText("Same on 4 findings")).toBeVisible();
@@ -176,8 +176,18 @@ test.describe("a value several findings share", () => {
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
 
+  test("counts a passage's findings with the ones that reach it through a rule", async ({ page }) => {
+    const panel = await open(page, [
+      { ...n78, evidenceKeys: ["e3"] },
+      { ...n78, evidenceKeys: [], derivations: [printed] },
+      { ...n78, evidenceKeys: [] },
+    ]);
+    await expect(panel.getByText("cited by 1 of 3 findings, and used by the rules of 1 more")).toBeVisible();
+    await expect(panel.getByText("2 of 3 findings cite no source of their own for this value; 1 of them name rules, below.")).toBeVisible();
+  });
+
   test("says the same on all findings once, when they agree", async ({ page }) => {
-    const panel = await open(page, [{ ...n78, evidenceKeys: [], derivations: [fromArms] }, { ...n78, evidenceKeys: [], derivations: [fromArms] }]);
+    const panel = await open(page, [{ ...n78, evidenceKeys: [], derivations: [totalFromArms] }, { ...n78, evidenceKeys: [], derivations: [totalFromArms] }]);
     await expect(panel.getByText("Same on all 2 findings.")).toBeVisible();
     await expect(panel.getByRole("heading", { name: /^Findings? \d/ })).toHaveCount(0);
   });
@@ -199,19 +209,19 @@ test("the passages are reached and opened by keyboard, and the panel fits a narr
 for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const)
   test(`pressing a passage shows its line in the paper with the value and rule beside it at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    const panel = await openCase(page, "two-rules", { ...cases["two-rules"].cell, derivations: [alias, { rule: "total_from_arms", version: "v1", evidenceKeys: ["e1"] }] });
-    const own = card(panel, arm1);
+    const panel = await openCase(page, "two-rules", { ...cases["two-rules"].cell, derivations: [alias, matchCitrate] });
+    const own = card(panel, citrate);
     await own.scrollIntoViewIfNeeded();
     await own.click();
     await expect(own).toContainText("Showing in paper");
     // The paper finds the passage by its quote and marks it; the mark is the line itself.
-    const line = page.getByRole("img", { name: `Cited passage: ${arm1}` });
+    const line = page.getByRole("img", { name: `Cited passage: ${citrate}` });
     await expect(line).toBeVisible();
     await expect(line).toBeInViewport({ ratio: 0.99 });
     await expect(page.getByText("Not found")).toHaveCount(0);
     // The value and the rule stay with the paper, and Back returns to the pressed line.
     const strip = page.getByRole("group", { name: "Value and rule shown in the paper" });
-    await expect(strip).toContainText("Intervention Magnesium · total_from_arms");
+    await expect(strip).toContainText("Intervention Magnesium · vocabulary_match");
     await expect(strip).toBeInViewport({ ratio: 0.99 });
     if (process.env.SHOTS) {
       // Settled: the scroll has stopped.
@@ -252,4 +262,83 @@ test("a source the paper does not print is marked not found, and its card says o
     await expect.poll(async () => { const now = JSON.stringify(await strip.boundingBox()); const same = now === last; last = now; return same; }).toBe(true);
     await page.screenshot({ path: `${process.env.SHOTS}/open-not-found-1440x900.png` });
   }
+});
+
+const strip = (page: Page) => page.getByRole("group", { name: "Value and rule shown in the paper" });
+
+test("the strip holds the pressed words and says what the paper search found", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = await openCase(page, "source-only");
+  await card(panel, mg).first().click();
+  await expect(strip(page)).toContainText(`“${mg}”`);
+  await expect(strip(page)).toContainText("Marked in the paper.");
+  await expect(strip(page).getByText(/Searching the paper/)).toHaveCount(0);
+});
+
+test("a source whose words are not in the paper says so in the strip", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = await openCase(page, "source-only", { ...cases["source-only"].cell, evidenceKeys: ["e5"] });
+  await card(panel, unprinted).click();
+  await expect(strip(page)).toContainText("These words aren't in the paper's text.");
+});
+
+test("words that lie in more than one place are marked in none, and the strip says so", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = await openCase(page, "several");
+  await card(panel, followUp).click();
+  await expect(strip(page)).toContainText("These words appear in more than one place in the paper, so none is marked.");
+  await expect(page.getByRole("img", { name: /Cited passage/ })).toHaveCount(0);
+  await expect(page.getByText("Not found")).toHaveCount(0);
+  if (process.env.SHOTS) {
+    await settled(page);
+    await page.screenshot({ path: `${process.env.SHOTS}/open-several-1440x900.png` });
+  }
+});
+
+test("a table is not searched for as words: the strip says where it is and that it is not marked", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = await openCase(page, "table");
+  await panel.getByRole("button", { name: /Table 2/ }).first().click();
+  await expect(strip(page)).toContainText("a table or figure");
+  await expect(strip(page)).toContainText("isn't marked in the PDF");
+  await expect(page.getByText("Not found")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /Cited passage/ })).toHaveCount(0);
+  if (process.env.SHOTS) {
+    await settled(page);
+    await page.screenshot({ path: `${process.env.SHOTS}/open-table-1440x900.png` });
+  }
+});
+
+test("choosing another value leaves the last value's press behind", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page, "computed", [
+    { values: [number("21")], evidenceKeys: [], derivations: [eventsFromArms] },
+    { values: [number("22")], evidenceKeys: [], derivations: [totalFromArms] },
+  ], "n_events");
+  await page.goto("/topics/t1/topic-review/data?mode=table");
+  await page.getByText("A synthetic paper").first().click();
+  await page.getByRole("treeitem").first().click();
+  await page.getByRole("button", { name: "21", exact: true }).click();
+  await card(page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last(), arm1).click();
+  await expect(strip(page)).toContainText("21");
+  await page.getByRole("treeitem").nth(1).click();
+  await page.getByRole("button", { name: "22", exact: true }).click();
+  await expect(strip(page)).toHaveCount(0);
+});
+
+test("the paper scrolls without motion when the reader asks for reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = await openCase(page, "two-rules");
+  await page.evaluate(() => {
+    (window as unknown as { behaviors: unknown[] }).behaviors = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (arg?: boolean | ScrollIntoViewOptions) {
+      (window as unknown as { behaviors: unknown[] }).behaviors.push(typeof arg === "object" ? arg.behavior : undefined);
+      return original.call(this, arg as ScrollIntoViewOptions);
+    };
+  });
+  await card(panel, mg).first().click();
+  await strip(page).getByRole("button", { name: /Back to/ }).click();
+  expect(await page.evaluate(() => (window as unknown as { behaviors: unknown[] }).behaviors)).toEqual(["auto", "auto"]);
 });

@@ -19,6 +19,7 @@ describe("a sourced value", () => {
       value: "1.80 (95% CI 1.30 to 2.40)",
       how: "Pooled by step s1 from 3 studies",
       printed: [],
+      rests: [],
       sought: [],
     });
   });
@@ -33,13 +34,14 @@ describe("a sourced value", () => {
   });
 
   it("any other value of the receipt says the step that recorded it", () => {
-    expect(sourceOf("s1/i_squared", context)).toEqual({ label: "i squared", value: "12.50", how: "Recorded by step s1", printed: [], sought: [] });
+    expect(sourceOf("s1/i_squared", context)).toEqual({ label: "i squared", value: "12.50", how: "Recorded by step s1", printed: [], rests: [], sought: [] });
   });
 
   it("a row's cell reads as printed, says how its field is obtained, and where it rests", () => {
     const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, context)!;
     expect(source).toMatchObject({ paperId: "p1", value: "1.8", how: "Printed in the paper" });
     expect(source.printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+    expect(source.rests).toEqual([]);
     expect(soughtOf(source, source.printed[0]!)).toEqual([PASSAGE, "1.8"]);
   });
 
@@ -83,7 +85,7 @@ describe("what a result's values are read against", () => {
 });
 
 describe("a row's cell whose rules used the passages", () => {
-  it("rests on them as on the cell's own evidence", () => {
+  it("rests on them, and prints none of its own", () => {
     const ruled = new Map(
       [...context.results].map(([id, result]) => [
         id,
@@ -97,6 +99,7 @@ describe("a row's cell whose rules used the passages", () => {
       ]),
     );
     const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, { ...context, results: ruled })!;
-    expect(source.printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+    expect(source.printed).toEqual([]);
+    expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
   });
 });

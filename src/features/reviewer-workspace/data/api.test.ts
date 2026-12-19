@@ -92,13 +92,13 @@ describe("rowsOf", () => {
 
   it("cites each cell's evidence, and marks a cell without any as derived", () => {
     const [first] = rowsOf(result);
-    expect(first.provenance.colour_id).toEqual({
+    expect(first.provenance.colour_id).toMatchObject({
       type: "paper",
-      sources: [{ quote: "A quoted passage.", location: "Methods", page: 0 }],
+      sources: [{ key: "e1", kind: "Quote", quote: "A quoted passage.", location: "Methods", page: 0 }],
       rules: [],
     });
-    expect(first.provenance.size.sources).toEqual([{ quote: "12", location: "Table 2, row 3, column 1", page: 0 }]);
-    expect(first.provenance.ratio).toEqual({ type: "derived", sources: [], rules: [], missing_reason: "not reported" });
+    expect(first.provenance.size.sources).toMatchObject([{ quote: "12", location: "Table 2, row 3, column 1", page: 0 }]);
+    expect(first.provenance.ratio).toMatchObject({ type: "derived", sources: [], rules: [], missing_reason: "not reported" });
   });
 });
 

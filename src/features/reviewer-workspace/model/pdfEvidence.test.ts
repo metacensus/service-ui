@@ -12,6 +12,7 @@ vi.mock("@metacensus/library-ui/pdf", async (importOriginal) => ({
 }));
 
 import {
+  locateQuote,
   CITED_MARK,
   citedAnchor,
   citedPage,
@@ -48,7 +49,7 @@ describe("citedAnchor, for a source with no region", () => {
       yield { page: 3, matches: [anchor] };
     });
     expect(await citedAnchor(bare, file)).toBe(anchor);
-    expect(finding).toHaveBeenCalledWith(file, "12 of 40 patients");
+    expect(finding).toHaveBeenCalledWith(file, "12 of 40 patients", { signal: undefined });
   });
 
   it("has no anchor where the file does not hold the quote, or the source has none", async () => {
@@ -204,5 +205,45 @@ describe("citedPage", () => {
     ).toBe(3);
     expect(citedPage(source({ highlight: [{ page: 4, rects: [] }] }))).toBe(4);
     expect(citedPage(null)).toBeUndefined();
+  });
+});
+
+describe("locateQuote", () => {
+  const one = { "@context": "http://www.w3.org/ns/anno.jsonld", type: "Annotation", target: { source: { sha256: "abc" }, selector: [] } } as PdfAnchor;
+  const two = { ...one } as PdfAnchor;
+  const matches = (...pages: PdfAnchor[][]) =>
+    finding.mockImplementation(async function* () {
+      for (const [i, found] of pages.entries()) yield { page: i + 1, matches: found };
+    });
+
+  it("marks a quote found in exactly one place", async () => {
+    matches([one]);
+    expect(await locateQuote(source({ highlight: undefined }), file)).toEqual({ how: "marked", anchor: one });
+  });
+
+  it("marks none when the words lie in several places, on a page or across pages", async () => {
+    matches([one, two]);
+    expect(await locateQuote(source({}), file)).toEqual({ how: "several" });
+    matches([one], [two]);
+    expect(await locateQuote(source({}), file)).toEqual({ how: "several" });
+  });
+
+  it("says none when the words are not in the file", async () => {
+    matches();
+    expect(await locateQuote(source({}), file)).toEqual({ how: "none" });
+  });
+
+  it("does not search a table or a figure for words", async () => {
+    finding.mockClear();
+    expect(await locateQuote({ ...source({}), kind: "Table" }, file)).toEqual({ how: "unsearched" });
+    expect(await locateQuote({ ...source({}), kind: "Figure" }, file)).toEqual({ how: "unsearched" });
+    expect(finding).not.toHaveBeenCalled();
+  });
+
+  it("hands the search its abort signal", async () => {
+    matches([one]);
+    const { signal } = new AbortController();
+    await locateQuote(source({}), file, signal);
+    expect(finding).toHaveBeenLastCalledWith(file, "12 of 40 patients", { signal });
   });
 });

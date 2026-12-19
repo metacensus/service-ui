@@ -1,7 +1,7 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
-import { arm1, cases, mg, serve, type Cell } from "./valueRulesCases";
+import { arm1, cases, eventsFromArms, mg, number, serve, type Cell } from "./valueRulesCases";
 
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
 
@@ -30,7 +30,7 @@ test("a value the rules made lists them as numbered steps with their passages, i
   await expect(detail.getByText("The extraction applied this rule to reach this value.")).toBeVisible();
   const step = detail.getByRole("list", { name: "Rules in the order applied" }).locator("> li");
   await expect(step).toHaveCount(1);
-  await expect(step.getByRole("heading")).toHaveText(/^total_from_arms\s*v1$/);
+  await expect(step.getByRole("heading")).toHaveText(/^events_from_arm_counts\s*v1$/);
   await expect(step.getByRole("button", { name: "Show in paper" })).toHaveCount(2);
   await expect(page.getByText("Reasoning")).toHaveCount(0);
   await expect(page.getByText("none recorded")).toHaveCount(0);
@@ -80,6 +80,26 @@ for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const)
     const mark = page.locator("[data-mark]").first();
     await expect(mark).toBeVisible();
     await expect(mark).toBeInViewport({ ratio: 0.99 });
-    await expect(detail.getByRole("heading", { name: /total_from_arms/ })).toBeInViewport();
+    await expect(detail.getByRole("heading", { name: /events_from_arm_counts/ })).toBeInViewport();
     await expect(detail.getByText("Value", { exact: true })).toBeInViewport();
   });
+
+test("opening a rule's passage keeps the question the reviewer is on", async ({ page }) => {
+  await serve(page, "computed", [{ values: [number("21")], evidenceKeys: [], derivations: [eventsFromArms] }], "n_events");
+  const item = { key: "i1", kind: "row", selected: true, contentSha256: "", mandatory: false, tier: "", seconds: 0, summary: "Check the row.", evidenceKeys: [], covers: [{ rowKey: "g1", field: "outcome_id" }, { rowKey: "f1", field: "n_events" }] };
+  await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
+    route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),
+  );
+  await page.route(`**${api}/topic/t1/runs/r1/working-set`, (route) =>
+    route.fulfill(json({ topic_id: "t1", run_id: "r1", revision: 1, members: [{ paper_id: "p1", membership: "active", decision_origin: "default", reason: null, actor: null, changed_at: null }], history: [] })),
+  );
+  await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
+  const focus = page.getByTestId("task-focus-question");
+  await page.getByTestId("task-question").nth(1).click();
+  await expect(focus).toContainText("n_events = 21");
+  const detail = page.getByTestId("value-detail");
+  await detail.getByRole("button", { name: "Show in paper" }).first().click();
+  await expect(page.locator("[data-mark]").first()).toBeVisible();
+  await expect(focus).toContainText("n_events = 21");
+  await expect(detail.getByRole("heading", { name: /events_from_arm_counts/ })).toBeVisible();
+});
