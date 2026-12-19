@@ -11,7 +11,8 @@ import {
   reviewerWorkspaceQueryKeys,
   useRunSnapshot,
 } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
-import { useWorkingSet } from "@/features/reviewer-workspace/hooks/useWorkingSet";
+import { useApprovedRun } from "@/features/reviewer-workspace/hooks/useApprovedRun";
+import { useMemberName } from "@/features/reviewer-workspace/hooks/useMemberName";
 import type { PaperMeta } from "@/features/reviewer-workspace/types";
 import {
   type TableState,
@@ -56,7 +57,8 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     queryFn: () => fetchSchemaIndex(queryClient, topicId, runId!),
     enabled: Boolean(runId),
   });
-  const workingSet = useWorkingSet(topicId, runId);
+  const approved = useApprovedRun(topicId, runId);
+  const nameOf = useMemberName(topicId);
 
   // The table lists the papers at once; each paper's category counts follow as its result is read.
   const read = useRunResults(topicId, runId, schema.groups !== undefined && !schema.isError);
@@ -215,7 +217,8 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
           setState={setState}
           terms={terms}
           colorOf={colorOf}
-          workingSet={workingSet}
+          approved={approved}
+          nameOf={nameOf}
           renderPaper={(paperId) => {
             const paper = paperById.get(paperId);
             if (!paper) return null;

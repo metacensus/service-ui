@@ -1,13 +1,13 @@
-export type ReviewSessionFlag = "useWorkingSet" | "includeNonAmbiguous" | "showCandidates";
+export type ReviewSessionFlag = "approvedOnly" | "includeNonAmbiguous" | "showCandidates";
 
 export const REVIEW_SESSION_KEYS: Record<ReviewSessionFlag, string> = {
-  useWorkingSet: "metacensus:review-use-working-set",
+  approvedOnly: "metacensus:review-approved-only",
   includeNonAmbiguous: "metacensus:review-include-non-ambiguous",
   showCandidates: "metacensus:review-show-candidates",
 };
 
 const REVIEW_SESSION_DEFAULTS: Record<ReviewSessionFlag, boolean> = {
-  useWorkingSet: true,
+  approvedOnly: true,
   includeNonAmbiguous: false,
   showCandidates: false,
 };

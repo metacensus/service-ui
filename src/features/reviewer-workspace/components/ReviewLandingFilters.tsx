@@ -1,6 +1,7 @@
 "use client";
 
 import { Field, Label, Select, SegmentedControl } from "@metacensus/library-ui";
+import { Of } from "./Of";
 import {
   REVIEW_LANDING_ALL,
   type ReviewLandingStatusFilter,
@@ -18,9 +19,9 @@ type ReviewLandingFiltersProps = {
   visibleCount: number;
   totalCount: number;
   onChange: (filters: ReviewTaskFilters) => void;
-  /** Null when no API serves the working set: the toggle is not offered. */
-  useWorkingSet: boolean | null;
-  onUseWorkingSet: (use: boolean) => void;
+  /** Null where the toggle is not offered: the run has no approved version yet. */
+  approvedOnly: boolean | null;
+  onApprovedOnly: (only: boolean) => void;
   showCandidates: boolean;
   onShowCandidates: (show: boolean) => void;
 };
@@ -37,8 +38,8 @@ const ReviewLandingFilters = ({
   visibleCount,
   totalCount,
   onChange,
-  useWorkingSet,
-  onUseWorkingSet,
+  approvedOnly,
+  onApprovedOnly,
   showCandidates,
   onShowCandidates,
 }: ReviewLandingFiltersProps) => {
@@ -72,15 +73,15 @@ const ReviewLandingFilters = ({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-        {useWorkingSet !== null && (
+        {approvedOnly !== null && (
           <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
             <input
               type="checkbox"
               className="h-4 w-4"
-              checked={useWorkingSet}
-              onChange={(event) => onUseWorkingSet(event.target.checked)}
+              checked={approvedOnly}
+              onChange={(event) => onApprovedOnly(event.target.checked)}
             />
-            Use working set
+            Approved papers only
           </label>
         )}
         <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
@@ -93,8 +94,7 @@ const ReviewLandingFilters = ({
           Show unselected candidates
         </label>
         <span>
-          Showing {visibleCount.toLocaleString("en-US")}/
-          {totalCount.toLocaleString("en-US")}
+          Showing <Of count={visibleCount} total={totalCount} />
         </span>
       </div>
     </div>

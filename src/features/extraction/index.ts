@@ -24,3 +24,20 @@ export {
   type JudgedState,
   type JudgmentDecision,
 } from "./judgments";
+export {
+  approvedCount,
+  approvedRunQuery,
+  BLANK_REASON_MESSAGE,
+  cleanReason,
+  confirmedAct,
+  hasApprovedVersion,
+  removalDetail,
+  removalsOf,
+  saveApprovedRun,
+  saveFailedMessage,
+  withoutRemovals,
+  withRemovals,
+  type Removal,
+  type RemovalDetail,
+  type SaveOutcome,
+} from "./approvedRun";

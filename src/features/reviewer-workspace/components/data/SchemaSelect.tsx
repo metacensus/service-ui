@@ -3,23 +3,21 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Info } from "lucide-react";
 import { Button, Chip, Combobox, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
-import { MembershipEditor, type MembershipEditorOutcome } from "@/features/reviewer-workspace/components/MembershipEditor";
-import type { WorkingSetControls } from "@/features/reviewer-workspace/hooks/useWorkingSet";
+import { cleanReason, saveFailedMessage } from "@/features/extraction";
+import { ApprovedSummary } from "@/features/reviewer-workspace/components/approved/ApprovedSummary";
+import { RemovedPaper } from "@/features/reviewer-workspace/components/approved/RemovedPaper";
+import { RemovalDialog, type RemovalOutcome } from "@/features/reviewer-workspace/components/RemovalDialog";
+import type { ApprovedRunControls } from "@/features/reviewer-workspace/hooks/useApprovedRun";
 import {
-  batchSaveMessage,
   canSelectAll,
   canUnselectAll,
-  clearWorkingSetCurrentLine,
-  clearWorkingSetRequest,
-  selectionConfirmLabel,
-  selectionCurrentLine,
+  removable,
+  removeLabel,
+  selectable,
   selectionSubject,
-  tickedListed,
   viewFilter,
-  workingSetButton,
-  workingSetViewLabel,
   type TableView,
-} from "@/features/reviewer-workspace/model/workingSetControls";
+} from "@/features/reviewer-workspace/model/approvedRunControls";
 import { QUIET_LEGEND } from "./drilldown/parts";
 import {
   PAPER,
@@ -86,7 +84,7 @@ function InfoTip({ text }: { text: string }) {
 }
 
 const INFO = {
-  view: "Show every paper, or only the papers currently in your working set.",
+  view: "Show every paper, or only the papers in the approved version.",
   combine: "With two or more terms picked, Any shows papers matching at least one; All shows only papers matching every term.",
   findings: "When you expand a paper, show only the findings that match your selected terms, or all of that paper's findings.",
 };
@@ -151,7 +149,8 @@ export default function SchemaSelect({
   terms,
   colorOf,
   renderPaper,
-  workingSet,
+  approved,
+  nameOf: memberName,
 }: {
   index: SchemaIndex;
   /** Set while some paper's categories are not counted: which papers the chips cover. */
@@ -162,17 +161,18 @@ export default function SchemaSelect({
   terms: Term[];
   colorOf: (term: Term) => TermColor;
   renderPaper: (paperId: string) => ReactNode;
-  workingSet: WorkingSetControls;
+  approved: ApprovedRunControls;
+  /** A member's name, by user id. */
+  nameOf: (userId: string) => string;
 }) {
   const allPapers = index.papers;
-  // Ticks only select; the working set changes through the editor. A tick hidden by the filter is kept but ignored.
+  // Ticks only select; the approved version changes through the dialog. A tick hidden by the filter is kept but ignored.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
   const [editorOpen, setEditorOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [clearOpen, setClearOpen] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   // Filters rows only; the selection, combine and findings controls keep their meaning.
   const [view, setView] = useState<TableView>("all");
-  const effectiveView: TableView = workingSet.status === "ready" ? view : "all";
+  const effectiveView: TableView = approved.status === "ready" ? view : "all";
   const scoped = state.scope === "one" ? allPapers.filter((paper) => paper.paper_id === state.scopePaper) : allPapers;
   const group =
     state.group === PAPER || catalog.some((entry) => entry.name === state.group)
@@ -213,9 +213,9 @@ export default function SchemaSelect({
       findings: (a, b) => b.findings - a.findings || b.paper.row_count - a.paper.row_count,
       az: (a, b) => name(a).localeCompare(name(b)),
     };
-    const shown = viewFilter(scored, (entry) => entry.paper.paper_id, effectiveView, workingSet.active);
+    const shown = viewFilter(scored, (entry) => entry.paper.paper_id, effectiveView, approved.removed);
     return shown.sort(sorters[state.sort]); // stable: index order breaks ties
-  }, [effectiveView, scoped, state.combine, state.sort, terms, workingSet.active]);
+  }, [effectiveView, scoped, state.combine, state.sort, terms, approved.removed]);
 
   const isOpen = new Set(state.expanded);
   const toggleOpen = (id: string) =>
@@ -224,12 +224,16 @@ export default function SchemaSelect({
       expanded: toggled(current.expanded, id),
     }));
   const resultIds = results.map((entry) => entry.paper.paper_id);
-  const selectedIds = tickedListed(resultIds, ticked);
-  const button = workingSetButton(selectedIds, workingSet.active);
+  const selectableIds = selectable(resultIds, approved.removed);
+  const selectedIds = removable(resultIds, ticked, approved.removed);
   // aria-disabled, not disabled: focus returns here after a save that clears every tick.
-  const actionDisabled = selectedIds.length === 0 || saving;
-  const clearDisabled = workingSet.active.size === 0 || saving;
+  const actionDisabled = selectedIds.length === 0;
   const nameOf = new Map(results.map(({ paper }) => [paper.paper_id, paperName(paper)]));
+  const titleFor = (paperId: string) => {
+    const paper = allPapers.find((entry) => entry.paper_id === paperId);
+    return paper ? paperName(paper) : paperId;
+  };
+  const inCount = allPapers.length - allPapers.filter((paper) => approved.removed.has(paper.paper_id)).length;
 
   const setTicks = (ids: string[], on: boolean) =>
     setTicked((current) => {
@@ -241,25 +245,22 @@ export default function SchemaSelect({
       return next;
     });
 
-  async function saveTicked(reason: string): Promise<MembershipEditorOutcome> {
+  async function removeTicked(reason: string): Promise<RemovalOutcome> {
     const ids = selectedIds;
-    setSaving(true);
-    const result = await workingSet.saveMemberships(ids, button.membership, reason);
-    setSaving(false);
-    if (!result.ok) return { ok: false, message: batchSaveMessage(result.error, result.saved, result.attempted) };
+    const outcome = await approved.remove(ids, cleanReason(reason));
+    if (!outcome.ok) return { ok: false, message: saveFailedMessage(outcome, memberName) };
     setTicks(ids, false);
     setEditorOpen(false);
+    const left = allPapers.filter((paper) => !outcome.run.removed.some((removal) => removal.paperId === paper.paper_id)).length;
+    setSaved(`Removed ${selectionSubject(ids.map((id) => titleFor(id)))}. ${left} of ${allPapers.length} papers are approved.`);
     return { ok: true };
   }
 
-  async function clearWorkingSet(reason: string): Promise<MembershipEditorOutcome> {
-    const request = clearWorkingSetRequest(workingSet.active, reason);
-    setSaving(true);
-    const result = await workingSet.saveMemberships(request.paperIds, request.membership, request.reason);
-    setSaving(false);
-    if (!result.ok) return { ok: false, message: batchSaveMessage(result.error, result.saved, result.attempted) };
-    setClearOpen(false);
-    return { ok: true };
+  async function putBack(paperId: string) {
+    const outcome = await approved.putBack([paperId]);
+    if (!outcome.ok) return { ok: false as const, message: saveFailedMessage(outcome, memberName) };
+    setSaved(`Put back ${titleFor(paperId)}.`);
+    return { ok: true as const };
   }
 
   return (
@@ -345,6 +346,13 @@ export default function SchemaSelect({
 
       {/* legend + result controls */}
       <div className="mt-6 flex flex-col gap-3">
+        <ApprovedSummary
+          approved={approved}
+          paperIds={allPapers.map((paper) => paper.paper_id)}
+          titleFor={titleFor}
+          nameOf={memberName}
+          status={saved}
+        />
         {terms.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {terms.map((term) => (
@@ -370,20 +378,20 @@ export default function SchemaSelect({
             <h2 className="text-lg font-semibold text-foreground">
               {results.length} {results.length === 1 ? "paper" : "papers"}
             </h2>
-            {workingSet.status === "ready" && (
+            {approved.status === "ready" && (
               <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <button
                   type="button"
-                  disabled={!canSelectAll(resultIds, ticked)}
-                  onClick={() => setTicks(resultIds, true)}
+                  disabled={!canSelectAll(selectableIds, ticked)}
+                  onClick={() => setTicks(selectableIds, true)}
                   className={TEXT_BUTTON_CLASS}
                 >
                   Select all
                 </button>
                 <button
                   type="button"
-                  disabled={!canUnselectAll(resultIds, ticked)}
-                  onClick={() => setTicks(resultIds, false)}
+                  disabled={!canUnselectAll(selectableIds, ticked)}
+                  onClick={() => setTicks(selectableIds, false)}
                   className={TEXT_BUTTON_CLASS}
                 >
                   Unselect all
@@ -391,7 +399,7 @@ export default function SchemaSelect({
               </div>
             )}
           </div>
-          {workingSet.status === "ready" && (
+          {approved.status === "ready" && (
             <div className="inline-flex items-center gap-1">
               <SegmentedControl
                 className={QUIET_LEGEND}
@@ -399,7 +407,7 @@ export default function SchemaSelect({
                 value={view}
                 options={[
                   { value: "all", label: "All papers" },
-                  { value: "workingSet", label: workingSetViewLabel(workingSet.active) },
+                  { value: "approved", label: `Approved papers (${inCount})` },
                 ]}
                 onChange={setView}
               />
@@ -447,62 +455,30 @@ export default function SchemaSelect({
               <option value="matches">Sort: most matches</option>
               <option value="findings">Sort: most matching findings</option>
             </Select>
-            {workingSet.status === "ready" && (
-              <MembershipEditor
-                open={editorOpen}
-                onOpenChange={(next) => {
-                  if (!next || !actionDisabled) setEditorOpen(next);
-                }}
-                onConfirm={saveTicked}
-                idBase="table"
-                subject={selectionSubject(selectedIds.map((id) => nameOf.get(id) ?? id))}
-                currentLine={selectionCurrentLine(
-                  selectedIds,
-                  workingSet.active,
-                  selectedIds.length === 1 ? workingSet.members.get(selectedIds[0]) : undefined
-                )}
-                reasonRequired={false}
-                confirmLabel={selectionConfirmLabel(button.membership)}
-              >
+            {approved.status === "ready" && (
+              <>
+                <RemovalDialog
+                  open={editorOpen}
+                  onClose={() => setEditorOpen(false)}
+                  onConfirm={removeTicked}
+                  title="Remove from the approved version"
+                  subject={selectionSubject(selectedIds.map((id) => nameOf.get(id) ?? id))}
+                  summary={`${Math.max(inCount - selectedIds.length, 0)} of ${allPapers.length} papers stay approved. One reason covers every paper.`}
+                  nothingToRemove={selectedIds.length === 0}
+                />
                 <Button
                   type="button"
                   variant="secondary"
                   size="compact"
                   aria-disabled={actionDisabled}
                   className="aria-disabled:cursor-default aria-disabled:opacity-50"
+                  onClick={() => {
+                    if (!actionDisabled) setEditorOpen(true);
+                  }}
                 >
-                  {button.label}
+                  {removeLabel(selectedIds.length)}
                 </Button>
-              </MembershipEditor>
-            )}
-            {workingSet.status === "ready" && (
-              <MembershipEditor
-                open={clearOpen}
-                onOpenChange={(next) => {
-                  if (!next || !clearDisabled) setClearOpen(next);
-                }}
-                onConfirm={clearWorkingSet}
-                idBase="table-clear"
-                subject="whole working set"
-                currentLine={clearWorkingSetCurrentLine(workingSet.active)}
-                reasonRequired={false}
-                confirmLabel="Clear working set"
-              >
-                <Button
-                  type="button"
-                  variant="danger"
-                  size="compact"
-                  aria-disabled={clearDisabled}
-                  className="aria-disabled:cursor-default aria-disabled:opacity-50"
-                >
-                  Clear working set
-                </Button>
-              </MembershipEditor>
-            )}
-            {workingSet.status !== "loading" && !workingSet.unserved && (
-              <Chip family="grey" className="tabular-nums">
-                {workingSet.status === "ready" ? `Working set ${workingSet.active.size}` : "Working set unavailable"}
-              </Chip>
+              </>
             )}
           </div>
         </div>
@@ -512,17 +488,17 @@ export default function SchemaSelect({
       <div className="mt-3 overflow-hidden rounded-lg border bg-white shadow-sm">
         {results.length === 0 && (
           <p className="px-4 py-6 text-sm text-muted-foreground">
-            {effectiveView === "workingSet" && workingSet.active.size === 0
-              ? "The working set is empty."
+            {effectiveView === "approved" && inCount === 0
+              ? "No paper is in the approved version."
               : terms.length === 0
-                ? "No papers in the working set."
-                : `No ${effectiveView === "workingSet" ? "working-set " : ""}papers contain ${state.combine === "all" ? "all of" : "any of"} the selection.`}
+                ? "No papers to show."
+                : `No ${effectiveView === "approved" ? "approved " : ""}papers contain ${state.combine === "all" ? "all of" : "any of"} the selection.`}
           </p>
         )}
         {results.map(({ paper, hits, findings }) => (
           <div key={paper.paper_id} className="border-b last:border-b-0">
           <div className={`flex items-center gap-2 pl-2 md:pl-3 ${isOpen.has(paper.paper_id) ? "bg-secondary/50" : ""}`}>
-            {workingSet.status === "ready" ? (
+            {approved.status === "ready" && !approved.removed.has(paper.paper_id) ? (
               <label className="grid h-10 w-8 shrink-0 cursor-pointer place-items-center">
                 <input
                   type="checkbox"
@@ -535,7 +511,7 @@ export default function SchemaSelect({
             ) : (
               <span className="grid h-10 w-8 shrink-0" aria-hidden />
             )}
-            {workingSet.status === "ready" && <WorkingSetIcon inSet={workingSet.active.has(paper.paper_id)} />}
+            {approved.status === "ready" && <ApprovedIcon removed={approved.removed.has(paper.paper_id)} />}
             <button
               type="button"
               aria-expanded={isOpen.has(paper.paper_id)}
@@ -544,6 +520,11 @@ export default function SchemaSelect({
             >
               <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
                 <span className="min-w-0 break-words text-[15px] font-semibold text-foreground">{paperName(paper)}</span>
+                {approved.removed.has(paper.paper_id) && (
+                  <Chip family="grey" className="shrink-0">
+                    Removed
+                  </Chip>
+                )}
                 {hits.length > 0 && (
                   <span className="flex flex-wrap items-center gap-1" aria-label="Contains">
                     {hits.map(({ term, count }) => (
@@ -580,7 +561,16 @@ export default function SchemaSelect({
             </button>
           </div>
           {isOpen.has(paper.paper_id) && (
-            <div className="border-t bg-secondary/50">{renderPaper(paper.paper_id)}</div>
+            <div className="border-t bg-secondary/50">
+              {approved.removed.has(paper.paper_id) && (
+                <RemovedPaper
+                  removal={approved.removed.get(paper.paper_id)!}
+                  nameOf={memberName}
+                  onPutBack={() => putBack(paper.paper_id)}
+                />
+              )}
+              {renderPaper(paper.paper_id)}
+            </div>
           )}
           </div>
         ))}
@@ -589,16 +579,16 @@ export default function SchemaSelect({
   );
 }
 
-/** Shape and colour both differ: a filled disc is in, a hollow ring is out. */
-function WorkingSetIcon({ inSet }: { inSet: boolean }) {
-  const label = inSet ? "In working set" : "Not in working set";
+/** Shape and colour both differ: a filled disc is in the approved version, a hollow ring is removed. */
+function ApprovedIcon({ removed }: { removed: boolean }) {
+  const label = removed ? "Removed from the approved version" : "In the approved version";
   return (
     <span
       role="img"
       aria-label={label}
       title={label}
       className={`box-border h-3 w-3 shrink-0 rounded-full border-2 ${
-        inSet ? "border-mc-fill-solid bg-mc-fill-solid" : "border-mc-alert-border bg-white"
+        removed ? "border-mc-alert-border bg-white" : "border-mc-fill-solid bg-mc-fill-solid"
       }`}
     />
   );

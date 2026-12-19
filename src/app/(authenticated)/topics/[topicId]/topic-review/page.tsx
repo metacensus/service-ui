@@ -31,7 +31,6 @@ import {
 import {
   buildReviewLanding,
   decidedTaskHistory,
-  resolveReviewScope,
   REVIEW_LANDING_ALL,
   REVIEW_TASK_DEFAULT_FILTERS,
   type ReviewTaskRow,
@@ -39,12 +38,12 @@ import {
 import type { ReviewTaskKind } from "@/features/reviewer-workspace/data/reviewIndex";
 import { useRunParam, useSelectedRun } from "@/features/extraction";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
+import { useReviewScope } from "@/features/reviewer-workspace/hooks/useReviewScope";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import {
   useReviewSessionFlag,
   useSessionValue,
 } from "@/features/reviewer-workspace/hooks/useSessionValue";
-import { useWorkingSet } from "@/features/reviewer-workspace/hooks/useWorkingSet";
 
 interface Props {
   params: { topicId: string };
@@ -57,7 +56,6 @@ const TopicReview = ({ params }: Props) => {
   const searchParams = useSearchParams();
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
   const [filters, setFilters] = useState(REVIEW_TASK_DEFAULT_FILTERS);
-  const [workingSetChosen, setWorkingSetChosen] = useReviewSessionFlag("useWorkingSet");
   const [includeNonAmbiguous, setIncludeNonAmbiguous] =
     useReviewSessionFlag("includeNonAmbiguous");
   const [showCandidates, setShowCandidates] = useReviewSessionFlag("showCandidates");
@@ -75,21 +73,12 @@ const TopicReview = ({ params }: Props) => {
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
-  const workingSet = useWorkingSet(topicId, runId);
-  // With no API serving the working set, Review covers every paper of the run.
-  const workingSetOn = workingSetChosen && !workingSet.unserved;
+  const approved = useReviewScope(topicId, runId, index);
+  const { scope } = approved;
   const { judgments, judgmentsStatus, readOnly, nameOf, reviewerName, storageMode } =
     useReviewState(topicId, runId);
 
-  const workingSetReady = !workingSetOn || workingSet.status === "ready";
-  const scope = useMemo(
-    () =>
-      index && workingSetReady
-        ? resolveReviewScope(index, workingSetOn, workingSetOn ? workingSet.active : null)
-        : null,
-    [index, workingSetReady, workingSetOn, workingSet.active]
-  );
-  // A chosen paper that leaves the scope (the working set toggled) reads as
+  // A chosen paper that leaves the scope (approved papers only toggled) reads as
   // all papers until it is back in scope.
   const shownFilters = useMemo(
     () =>
@@ -116,11 +105,9 @@ const TopicReview = ({ params }: Props) => {
   );
 
   const loading =
-    runId !== null &&
-    (indexQuery.isPending || judgmentsStatus.isPending || (workingSetOn && workingSet.status === "loading"));
-  const workingSetFailed =
-    !indexQuery.isError && workingSetOn && workingSet.status === "error";
-  const emptyWorkingSet = landing?.scope.emptyWorkingSet ?? false;
+    runId !== null && (indexQuery.isPending || judgmentsStatus.isPending || approved.loading);
+  const approvedFailed = !indexQuery.isError && approved.failed;
+  const emptyApproved = landing?.scope.emptyApproved ?? false;
   const listedCount =
     landing?.sections.reduce((n, s) => n + s.ambiguous.length + s.confident.length, 0) ?? 0;
   const taskHref = (row: ReviewTaskRow) => unitHrefWithOrigin(base, row.task.id, origin, runParam);
@@ -136,8 +123,8 @@ const TopicReview = ({ params }: Props) => {
       visibleCount={listedCount}
       totalCount={landing?.rows.length ?? 0}
       onChange={setFilters}
-      useWorkingSet={workingSet.unserved ? null : workingSetOn}
-      onUseWorkingSet={setWorkingSetChosen}
+      approvedOnly={approved.approvedOnly}
+      onApprovedOnly={approved.setApprovedOnly}
       showCandidates={showCandidates}
       onShowCandidates={setShowCandidates}
     />
@@ -200,33 +187,34 @@ const TopicReview = ({ params }: Props) => {
         </Notice>
       )}
 
-      {workingSetFailed && (
+      {approvedFailed && (
         <div className="mt-6 flex flex-col gap-4">
           {filterBar}
           <ErrorState>
-            The working set could not be loaded, so no tasks are shown. Try
-            again later, or turn off “Use working set” to review all papers.
+            The approved version could not be loaded, so no tasks are shown. Try
+            again later, or turn off “Approved papers only” to review all papers.
           </ErrorState>
         </div>
       )}
 
-      {landing && emptyWorkingSet && (
+      {landing && emptyApproved && (
         <div className="mt-6 flex flex-col gap-4">
           {filterBar}
           <Notice tone="info">
-            The working set is empty. Add papers in{" "}
+            No paper is in the approved version. Put papers back in{" "}
             <a {...dataTable.linkProps} href={dataTable.href}>
               Data → Table
             </a>
-            .
+            , or turn off “Approved papers only”.
           </Notice>
         </div>
       )}
 
-      {landing && !emptyWorkingSet && (
+      {landing && !emptyApproved && (
         <div className="mt-6 flex flex-col gap-4">
           <ReviewProgressHeader
             panel={landing.panel}
+            whole={landing.whole}
             onIncludeNonAmbiguous={setIncludeNonAmbiguous}
           />
 

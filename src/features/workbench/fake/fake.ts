@@ -1,12 +1,12 @@
 import {
   Analysis_Status,
-  AnalysisMessage_Role,
+  AnalysisChatMessage_Role,
   AnalysisSandbox_Kind,
   apiPrefix,
   type Analysis,
   type AnalysisCreateRequest,
-  type AnalysisMessage,
-  type AnalysisMessageSendRequest,
+  type AnalysisChatMessage,
+  type AnalysisChatMessageSendRequest,
   type AnalysisSpec,
   type AnalysisSpecCreateRequest,
   type AnalysisSpecUpdateRequest,
@@ -28,7 +28,7 @@ export type Fake = {
 };
 
 /** What an agent's message holds beyond what the server sets. */
-export type AgentMessage = Pick<AnalysisMessage, "text" | "about" | "proposal">;
+export type AgentMessage = Pick<AnalysisChatMessage, "text" | "about" | "proposal">;
 
 export type FakeOptions = {
   fixture?: Fixture;
@@ -61,8 +61,8 @@ const RUN_ROUTE = new RegExp(
 export function createFake({ fixture = sampleFixture(), replies = [], unavailable = false, uncounted = false }: FakeOptions = {}): Fake {
   const specs = [...fixture.specs];
   const analyses = [...fixture.analyses];
-  const messages: AnalysisMessage[] = [];
-  const waiting: AnalysisMessage[] = [];
+  const messages: AnalysisChatMessage[] = [];
+  const waiting: AnalysisChatMessage[] = [];
   let sends = 0;
   let minted = 0;
 
@@ -124,8 +124,8 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       return ok({ items: messages.filter((m) => m.analysisSpecId === analysisSpecId && m.seq > after) });
     }
     if (latest(analysisSpecId)!.sandbox === AnalysisSandbox_Kind.Unspecified) return fail(409, "sandbox_required", "The spec names no sandbox.");
-    const { text, about } = body as AnalysisMessageSendRequest;
-    const said = (role: AnalysisMessage_Role, content: AgentMessage, userId = ""): AnalysisMessage => ({
+    const { text, about } = body as AnalysisChatMessageSendRequest;
+    const said = (role: AnalysisChatMessage_Role, content: AgentMessage, userId = ""): AnalysisChatMessage => ({
       recorded: new Date().toISOString(),
       topicId: TOPIC,
       analysisSpecId,
@@ -134,9 +134,9 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       userId,
       ...content,
     });
-    const sent = said(AnalysisMessage_Role.Member, { text, about }, "u1");
+    const sent = said(AnalysisChatMessage_Role.Member, { text, about }, "u1");
     messages.push(sent);
-    for (const reply of replies[sends++] ?? []) waiting.push(said(AnalysisMessage_Role.Agent, reply));
+    for (const reply of replies[sends++] ?? []) waiting.push(said(AnalysisChatMessage_Role.Agent, reply));
     return ok(sent);
   };
 

@@ -2,16 +2,20 @@
 
 import { Card, Checkbox, StatusChip } from "@metacensus/library-ui";
 import { fmt } from "../model/display";
+import { Of } from "./Of";
 import type { ReviewPanelStats } from "../model/reviewTasks";
 import { kindAccent, kindHeading } from "../model/unitMeta";
 
 type ReviewProgressHeaderProps = {
   panel: ReviewPanelStats;
+  /** The listed tasks of the whole run, which the tasks to check are counted against. */
+  whole: number;
   onIncludeNonAmbiguous: (include: boolean) => void;
 };
 
 const ReviewProgressHeader = ({
   panel,
+  whole,
   onIncludeNonAmbiguous,
 }: ReviewProgressHeaderProps) => {
   return (
@@ -21,7 +25,7 @@ const ReviewProgressHeader = ({
       meta={
         <>
           <strong>
-            {fmt(panel.made)}/{fmt(panel.total)}
+            <Of count={panel.made} total={panel.total} />
           </strong>{" "}
           review tasks decided
         </>
@@ -41,6 +45,9 @@ const ReviewProgressHeader = ({
       }
     >
       <div>
+        <p className="mt-4 text-sm text-foreground" data-testid="to-check">
+          To check: <strong><Of count={panel.remaining} total={whole} /></strong> tasks
+        </p>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {Object.entries(panel.byKind).map(([kind, progress]) => {
             const accent = kindAccent(kind);
@@ -54,7 +61,7 @@ const ReviewProgressHeader = ({
                     {kindHeading(kind)}
                   </span>
                   <span className="text-muted-foreground">
-                    {fmt(progress.made)}/{fmt(progress.total)}
+                    <Of count={progress.made} total={progress.total} />
                   </span>
                 </div>
                 <div className="mt-1 h-1.5 rounded-full bg-secondary">
