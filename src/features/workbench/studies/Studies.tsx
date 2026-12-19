@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AnalysisNotPoolable_Reason,
@@ -16,7 +16,7 @@ import { apiClient } from "@/lib/apiClient";
 import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
-import { filtersOf, keeps, plural } from "../your-data/model";
+import { checkCounts, computedChange, computedReason, plural, type ComputedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
 import { ExpandableTable } from "./ExpandableTable";
@@ -38,11 +38,13 @@ import {
 import { useStudyData } from "./useStudyData";
 
 /** The count of an uncounted revision: the rows its filters keep. */
-const keptText = (rows: number | undefined, unread: string | undefined) =>
+const keptText = (rows: number | undefined, unread: string | undefined, every: boolean) =>
   rows === undefined
     ? (unread ?? "Counting the rows these filters keep.")
     : rows === 0
-      ? "No row matches these filters. Change them under Your data to keep some."
+      ? every
+        ? "Every study is left out by its count."
+        : "No row matches these filters. Change them under Your data to keep some."
       : `${plural(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters. The run decides which studies it pools.`;
 
 const UNREAD = "The run's rows could not be read, so the rows are not counted.";
@@ -74,6 +76,12 @@ export type StudiesViewProps = {
   rowsKept?: number;
   /** Without `inclusion`, why the rows are not counted, once they cannot be. */
   unread?: string;
+  /** The selection's count fields a rule computes, while it keeps reported values only, which the analysis refuses a study for. */
+  computed?: ComputedCount[];
+  /** No study the analysis would read is left. */
+  every?: boolean;
+  /** Why the selection's counts could not be checked against the studies, where they are at stake. */
+  unchecked?: string;
   notPoolable: AnalysisNotPoolable_Reason[];
   confirmation: AnalysisConfirmation | undefined;
   rows: StudyRow[];
@@ -165,6 +173,7 @@ export function StudiesView(view: StudiesViewProps) {
   const { inclusion, rows, name, confirmation, folded, choices } = view;
   const poolable = view.notPoolable.length === 0;
   const used = rows.filter((row) => row.state === "used");
+  const left = rows.filter((row) => row.refused);
 
   const columns: DataTableColumn<StudyRow>[] = [
     {
@@ -234,7 +243,7 @@ export function StudiesView(view: StudiesViewProps) {
             </StatusChip>
           </>
         ) : (
-          <span>{keptText(view.rowsKept, view.unread)}</span>
+          <span>{keptText(view.rowsKept, view.unread, Boolean(view.every))}</span>
         )}
         {confirmation ? (
           <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
@@ -245,6 +254,17 @@ export function StudiesView(view: StudiesViewProps) {
         )}
       </p>
       {view.message && <Notice tone={view.message.tone}>{view.message.text}</Notice>}
+      {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
+      {view.computed && view.computed.length > 0 && (left.length > 0 || view.every) && (
+        <Notice tone="alert">
+          {view.every
+            ? left.length === 1
+              ? "The study is left out"
+              : "Every study is left out"
+            : `${plural(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
+          : {computedReason(view.computed)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {computedChange}
+        </Notice>
+      )}
       {folded ? (
         <p className="flex flex-wrap items-center gap-3 text-sm">
           <span>{used.map((row) => name(row.paperId)).join(", ")}</span>
@@ -275,7 +295,7 @@ export function StudiesView(view: StudiesViewProps) {
                 >
                   Leave out
                 </Button>
-              ) : row.state === "left out" ? (
+              ) : row.state === "left out" && !row.refused ? (
                 <Button
                   variant="secondary"
                   size="compact"
@@ -329,12 +349,23 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   const known = { comparability: latest.comparability, inclusion };
   const ids = studyRows(view.content.comparability, known, new Map(), proposed).map((row) => row.paperId);
   const data = useStudyData(latest.topicId, view.content.selection?.runId, ids, latest.selection?.schemaVersion);
-  // The run's rows are read only to count them while the server counts nothing.
+  // The run's rows are read always: the rows the filters keep are counted from them, and the spec's studies are checked against the selection's counts.
   const selection = view.content.selection;
-  const kept = useRunData(latest.topicId, inclusion ? undefined : selection);
-  const rowsKept = kept.data && keeps(kept.data, filtersOf(selection), selection?.includeDerived ?? false).rows;
+  const kept = useRunData(latest.topicId, selection);
+  const includeDerived = selection?.includeDerived ?? false;
+  const comparability = view.content.comparability;
+  const counting = useMemo(() => kept.data && checkCounts(kept.data, selection, comparability), [kept.data, selection, comparability]);
+  const rowsKept = counting?.rowsKept;
+  const atStake = selection?.counts !== undefined && !includeDerived;
+  const unchecked = !atStake
+    ? undefined
+    : kept.error
+      ? "The selection's counts could not be checked against these studies: the run's rows could not be read."
+      : kept.unreadable
+        ? "The selection's counts could not be checked against these studies: the run or schema version it names is not there."
+        : undefined;
 
-  const rows = studyRows(view.content.comparability, known, data.results, proposed);
+  const rows = studyRows(view.content.comparability, known, data.results, proposed, counting?.refused);
   const confirmation = latest.confirmation;
   const exclusions = latest.comparability?.exclusions ?? [];
   const write = (next: AnalysisComparability_Exclusion[]) => {
@@ -368,6 +399,9 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
     <StudiesView
       inclusion={inclusion}
       rowsKept={rowsKept}
+      computed={counting?.computed}
+      every={counting?.every}
+      unchecked={unchecked}
       unread={kept.error ? UNREAD : kept.unreadable ? NO_RUN : undefined}
       notPoolable={latest.preview?.notPoolable ?? []}
       confirmation={confirmation}
