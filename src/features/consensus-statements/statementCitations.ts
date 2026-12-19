@@ -37,17 +37,22 @@ export function citationsFromVotes(votes: readonly VoteRecord[]): PropCitation[]
 
 /**
  * Character offsets of the current selection within the element's text
- * content, clipped to the element: a drag often runs past its edge.
+ * content, clipped to the element: a drag often runs past its edge. A drag
+ * released outside the element is cut at the point the pointer left on,
+ * clamped to the element's box, since the browser moves the selection's end
+ * to wherever it leaves the page.
  */
 export function selectionOffsetsWithin({
   element,
+  release,
 }: {
   element: HTMLElement;
+  release?: { x: number; y: number };
 }): PropCitation | undefined {
   const selection = window.getSelection();
   if (!selection || selection.rangeCount === 0) return undefined;
 
-  const selected = selection.getRangeAt(0);
+  const selected = releasedWithin(element, selection, release) ?? selection.getRangeAt(0);
   if (!selected.intersectsNode(element)) return undefined;
 
   const within = document.createRange();
@@ -64,6 +69,40 @@ export function selectionOffsetsWithin({
   preceding.setEnd(within.startContainer, within.startOffset);
   const start = preceding.toString().length;
   return parseStatementCitation({ start, end: start + within.toString().length });
+}
+
+/** The range from where the press began to the release point, clamped into the element's box. */
+function releasedWithin(
+  element: HTMLElement,
+  selection: Selection,
+  release: { x: number; y: number } | undefined
+): Range | undefined {
+  const { anchorNode, anchorOffset } = selection;
+  if (!release || !anchorNode || !element.contains(anchorNode)) return undefined;
+
+  const box = element.getBoundingClientRect();
+  const inside =
+    release.x >= box.left && release.x <= box.right && release.y >= box.top && release.y <= box.bottom;
+  if (inside) return undefined;
+
+  const x = Math.min(Math.max(release.x, box.left + 1), box.right - 1);
+  const y = Math.min(Math.max(release.y, box.top + 1), box.bottom - 1);
+  const caret = caretAt(x, y);
+  if (!caret || !element.contains(caret.node)) return undefined;
+
+  const range = document.createRange();
+  range.setStart(anchorNode, anchorOffset);
+  range.setEnd(anchorNode, anchorOffset);
+  if (range.comparePoint(caret.node, caret.offset) < 0) range.setStart(caret.node, caret.offset);
+  else range.setEnd(caret.node, caret.offset);
+  return range;
+}
+
+function caretAt(x: number, y: number): { node: Node; offset: number } | undefined {
+  const position = document.caretPositionFromPoint?.(x, y);
+  if (position) return { node: position.offsetNode, offset: position.offset };
+  const range = document.caretRangeFromPoint?.(x, y);
+  return range ? { node: range.startContainer, offset: range.startOffset } : undefined;
 }
 
 export function excerptForCitation({

@@ -84,18 +84,44 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     },
   });
 
-  // A selection ends wherever the pointer or key is released, often past the statement's edge.
+  // A selection ends wherever the pointer is released, often past the statement's edge, or
+  // changes with no pointer at all, as touch handles and the keyboard move it.
   useEffect(() => {
-    const capture = () => {
+    let pressed = false;
+    let settle: number | undefined;
+    const capture = (release?: { x: number; y: number }) => {
       const element = statementRef.current;
-      const offsets = element && selectionOffsetsWithin({ element });
-      if (offsets) setCitation(offsets);
+      const offsets = element && selectionOffsetsWithin({ element, release });
+      if (offsets)
+        setCitation((held) =>
+          held?.start === offsets.start && held.end === offsets.end ? held : offsets
+        );
     };
-    document.addEventListener("pointerup", capture);
-    document.addEventListener("keyup", capture);
+    const press = () => (pressed = true);
+    const lift = () => (pressed = false);
+    const release = (event: PointerEvent) => {
+      pressed = false;
+      window.clearTimeout(settle);
+      capture({ x: event.clientX, y: event.clientY });
+      // The highlight now shows the citation; a native selection left under it
+      // would turn the next press into a drag of its text. Focus stays put.
+      if (statementRef.current && window.getSelection()?.containsNode(statementRef.current, true))
+        window.getSelection()?.removeAllRanges();
+    };
+    const change = () => {
+      window.clearTimeout(settle);
+      if (!pressed) settle = window.setTimeout(() => capture(), 150);
+    };
+    document.addEventListener("pointerdown", press);
+    document.addEventListener("pointerup", release);
+    document.addEventListener("pointercancel", lift);
+    document.addEventListener("selectionchange", change);
     return () => {
-      document.removeEventListener("pointerup", capture);
-      document.removeEventListener("keyup", capture);
+      window.clearTimeout(settle);
+      document.removeEventListener("pointerdown", press);
+      document.removeEventListener("pointerup", release);
+      document.removeEventListener("pointercancel", lift);
+      document.removeEventListener("selectionchange", change);
     };
   }, []);
 

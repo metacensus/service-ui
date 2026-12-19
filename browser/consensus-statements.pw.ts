@@ -79,6 +79,97 @@ test("a drag past the statement's edge highlights the words it selected, whateve
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
+/** Opens the vote dialog over the statement and returns it with the statement's paragraph. */
+const openVoteDialog = async (page: Page, origin: string) => {
+  await stubStatements(page, origin);
+  await stubMembers(page, origin, [{ id: "u1" }]);
+  await page.goto("/topics/t1/topic-consensus-statements");
+  await page.getByRole("button", { name: "Vote", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  return { dialog, quoted: dialog.getByText(statement) };
+};
+
+/** Where the character at `index` of the statement starts, in the viewport. */
+const pointAt = (element: Locator, index: number) =>
+  element.evaluate((node, index) => {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let at = 0, text = walker.nextNode(); text; text = walker.nextNode()) {
+      const length = text.textContent!.length;
+      if (index < at + length) {
+        const range = document.createRange();
+        range.setStart(text, index - at);
+        range.setEnd(text, index - at + 1);
+        const { x, y, height } = range.getBoundingClientRect();
+        return { x: x + 1, y: y + height / 2 };
+      }
+      at += length;
+    }
+    throw new Error("index past the text");
+  }, index);
+
+const dragWords = async (page: Page, element: Locator, from: number, to: { x: number; y: number }) => {
+  const start = await pointAt(element, from);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+};
+
+test.describe("a drag released outside the dialog cites the words it crossed", () => {
+  const from = statement.indexOf("short-term");
+  const cases = {
+    right: { text: "short-term memory in adults.", to: (d: Box, y: number) => ({ x: d.x + d.width + 30, y }) },
+    below: { text: "short-term memory in adults.", to: (d: Box, y: number, x: number) => ({ x, y: d.y + d.height + 30 }) },
+    left: { text: "Creatine improves ", to: (d: Box, y: number) => ({ x: d.x - 30, y }) },
+    above: { text: "Creatine improves ", to: (d: Box, y: number, x: number) => ({ x, y: d.y - 10 }) },
+  };
+  type Box = { x: number; y: number; width: number; height: number };
+
+  for (const [side, { text, to }] of Object.entries(cases)) {
+    test(side, async ({ page, baseURL }) => {
+      const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+      const box = (await dialog.boundingBox())!;
+      const start = await pointAt(quoted, from);
+      await dragWords(page, quoted, from, to(box, start.y, start.x));
+      await expect(dialog.locator("mark")).toHaveText(text);
+    });
+  }
+});
+
+test("a drag that starts inside a highlight replaces it, and leaves no native selection behind", async ({ page, baseURL }) => {
+  const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+  const box = (await quoted.boundingBox())!;
+  const end = { x: box.x + box.width + 8, y: (await pointAt(quoted, 0)).y };
+  const selected = () => page.evaluate(() => String(getSelection()));
+
+  await dragWords(page, quoted, statement.indexOf("short-term"), end);
+  await expect(dialog.locator("mark")).toHaveText("short-term memory in adults.");
+  expect(await selected()).toBe("");
+
+  const word = await pointAt(quoted, statement.indexOf("memory"));
+  await page.mouse.dblclick(word.x, word.y);
+  await expect(dialog.locator("mark")).toHaveText("memory");
+  expect(await selected()).toBe("");
+
+  await dragWords(page, quoted, statement.indexOf("improves"), end);
+  await expect(dialog.locator("mark")).toHaveText("improves short-term memory in adults.");
+  expect(await selected()).toBe("");
+});
+
+test("a selection changed without a pointer is cited once it settles", async ({ page, baseURL }) => {
+  const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+  await quoted.evaluate((node) => {
+    const text = node.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 10);
+    range.setEnd(text, 18);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
+});
+
 const propose = (page: Page) => page.getByRole("button", { name: "Propose a statement", exact: true });
 const vote = (page: Page) => page.getByRole("button", { name: "Vote", exact: true });
 
