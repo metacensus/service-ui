@@ -3,11 +3,11 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { judgmentsQuery, useCreateJudgment } from "@/features/extraction";
-import { memberName, useTopicMembers } from "@/features/members";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { createLocalReviewerPersistence } from "../data/persistence";
 import { readOnlyReason } from "../model/reviewTaskPage";
 import type { NewReviewComment, ReviewerPersistenceAdapter } from "../types";
+import { useMemberName } from "./useMemberName";
 import { useReviewerIdentity } from "./useReviewerIdentity";
 import { reviewerWorkspaceQueryKeys } from "./useRunSnapshot";
 
@@ -64,7 +64,7 @@ export function useReviewState(topicId: string, runId: string | null) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: storageModeKey }),
   });
 
-  const members = useTopicMembers(topicId).members;
+  const nameOf = useMemberName(topicId);
   const readOnly = readOnlyReason(judgments.error);
   return {
     judgments: judgments.data ?? [],
@@ -76,10 +76,7 @@ export function useReviewState(topicId: string, runId: string | null) {
     userId,
     decide: createJudgment.mutateAsync,
     /** A member's name, by user id; the id until the members are read. */
-    nameOf: (id: string) => {
-      const found = members?.find((m) => m.id === id);
-      return found ? memberName(found) : id;
-    },
+    nameOf,
     comments: commentsQuery.data ?? [],
     reviewerName: member,
     storageMode: storageModeQuery.data ?? "persistent",

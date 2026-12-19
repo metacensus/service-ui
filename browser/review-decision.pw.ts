@@ -10,8 +10,8 @@ import {
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
-// A task decides its review item through the run's judgments. No API serves the working set: it answers 404 here on purpose.
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
+// A task decides its review item through the run's judgments.
+test.use({ signedIn: true });
 
 const publication: Publication = {
   id: "pub1",
@@ -108,7 +108,6 @@ async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value")
       }),
     ),
   );
-  await page.route(`**${api}/topic/t1/runs/r1/working-set**`, (route) => route.fulfill(json({ error: "not found" }, 404)));
   await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u2" }] })));
   await page.route(`**${api}/user/u2`, (route) => route.fulfill(json(reviewer)));
   await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) => route.fulfill(json({ items: judgments })));
@@ -186,7 +185,7 @@ test("the task shows every member's judgment by name, and the member's own as th
 });
 
 test.describe("when the topic refuses the member's judgment", () => {
-  test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/topic/t1/run/r1/judgment`] });
+  test.use({ tolerated: [`${api}/topic/t1/run/r1/judgment`] });
 
   test("the refusal shows at the controls", async ({ page }) => {
     await serveTask(page);
@@ -205,7 +204,7 @@ test.describe("when the topic refuses the member's judgment", () => {
 });
 
 test.describe("when no API serves judgments", () => {
-  test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/topic/t1/run/r1/judgment`] });
+  test.use({ tolerated: [`${api}/topic/t1/run/r1/judgment`] });
 
   test("the task is read-only, with a notice in place of the controls", async ({ page }) => {
     await serveTask(page);

@@ -1,7 +1,7 @@
 import {
-  AnalysisMessage_Role,
-  type AnalysisMessage,
-  type AnalysisMessage_About,
+  AnalysisChatMessage_Role,
+  type AnalysisChatMessage,
+  type AnalysisChatMessage_About,
   type UnsignedClient,
 } from "@metacensus/library-api";
 import { whole } from "../proposals/model";
@@ -23,23 +23,23 @@ export type AgentReply =
 /** The one seam between the chat and the agent: a spec's conversation, in
  *  which the agent answers a member's message later and never speaks first. */
 export type Messages = {
-  list(after: number): Promise<readonly AnalysisMessage[]>;
-  send(message: MemberMessage): Promise<AnalysisMessage>;
+  list(after: number): Promise<readonly AnalysisChatMessage[]>;
+  send(message: MemberMessage): Promise<AnalysisChatMessage>;
 };
 
 export const NOT_CONNECTED = "The agent is not connected yet, so it can't answer here. Your plan and data stay yours to edit on the canvas.";
 
-export const isAgent = (message: AnalysisMessage) => message.role === AnalysisMessage_Role.Agent;
+export const isAgent = (message: AnalysisChatMessage) => message.role === AnalysisChatMessage_Role.Agent;
 
 /** A `Quote` names no cell or receipt ref, so it travels as display text alone. */
-const aboutOf = ({ text }: Quote): AnalysisMessage_About => ({ analysisId: "", step: "", ref: "", quote: text });
+const aboutOf = ({ text }: Quote): AnalysisChatMessage_About => ({ analysisId: "", step: "", ref: "", quote: text });
 
 /** The element an agent's `about` names; "Canvas" as `askedOf` names one outside a section. */
-const elementOf = ({ cell, ref, step }: AnalysisMessage_About) => (cell ? `${cell.field} of row ${cell.rowId}` : ref || step || "Canvas");
+const elementOf = ({ cell, ref, step }: AnalysisChatMessage_About) => (cell ? `${cell.field} of row ${cell.rowId}` : ref || step || "Canvas");
 
 /** An agent's message as the chat draws it. A proposal is the whole spec
  *  update, so its patch names every part; its text is the effect it states. */
-export const replyOf = ({ text, about, proposal }: AnalysisMessage): AgentReply => {
+export const replyOf = ({ text, about, proposal }: AnalysisChatMessage): AgentReply => {
   if (proposal) return { kind: "proposal", patch: whole(proposal), effect: text };
   if (about) return { kind: "explanation", quote: { element: elementOf(about), text: about.quote }, text };
   return { kind: "text", text };
@@ -47,10 +47,10 @@ export const replyOf = ({ text, about, proposal }: AnalysisMessage): AgentReply 
 
 /** One saved spec's conversation, through the API's analysis message routes. */
 export const specMessages = (
-  api: Pick<UnsignedClient, "listAnalysisMessages" | "sendAnalysisMessage">,
+  api: Pick<UnsignedClient, "listAnalysisChatMessages" | "sendAnalysisChatMessage">,
   topicId: string,
   analysisSpecId: string,
 ): Messages => ({
-  list: (after) => api.listAnalysisMessages({ topicId, analysisSpecId, after }),
-  send: ({ text, quote }) => api.sendAnalysisMessage({ topicId, analysisSpecId, text, about: quote && aboutOf(quote) }),
+  list: (after) => api.listAnalysisChatMessages({ topicId, analysisSpecId, after }),
+  send: ({ text, quote }) => api.sendAnalysisChatMessage({ topicId, analysisSpecId, text, about: quote && aboutOf(quote) }),
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(__dirname, "../..");
 const OWNER = join(__dirname, "/");
-const ROUTE = /apiClient(?:\.unsigned)?\.(listRuns|listResults|getResult|listReviewSets|listJudgments)\(/;
+const ROUTE = /apiClient(?:\.unsigned)?\.(listRuns|listResults|getResult|listReviewSets|listJudgments|getApprovedRun|updateApprovedRun)\(/;
 
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

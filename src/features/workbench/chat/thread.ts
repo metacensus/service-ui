@@ -1,4 +1,4 @@
-import { ApiError, type Analysis, type AnalysisMessage } from "@metacensus/library-api";
+import { ApiError, type Analysis, type AnalysisChatMessage } from "@metacensus/library-api";
 import { POLL_MS } from "../run/query";
 import { isUnserved } from "@/lib/apiClient";
 import { placed, type RunEntry } from "./runs";
@@ -33,7 +33,7 @@ const notSent = (error: unknown) =>
       : NOT_SENT;
 
 const said = (text: string): Entry => ({ from: "agent", reply: { kind: "text", text } });
-const entryOf = (message: AnalysisMessage): Entry =>
+const entryOf = (message: AnalysisChatMessage): Entry =>
   isAgent(message) ? { from: "agent", reply: replyOf(message) } : { from: "member", text: message.text };
 
 /** A message in flight; a run that started meanwhile follows it. */
@@ -54,7 +54,7 @@ export type ChatState = { thread: readonly Entry[]; composer: string };
  *  each with the line saying why; it is read again while a message is pending. */
 export class ChatThread {
   #messages: Messages | undefined;
-  #listed = new Map<number, AnalysisMessage>();
+  #listed = new Map<number, AnalysisChatMessage>();
   #after = 0;
   #sending: Sending[] = [];
   #unsent: Entry[] = [];

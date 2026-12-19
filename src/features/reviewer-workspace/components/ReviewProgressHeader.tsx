@@ -2,16 +2,23 @@
 
 import { Card, Checkbox, StatusChip } from "@metacensus/library-ui";
 import { fmt } from "../model/display";
+import { Of } from "./Of";
 import type { ReviewPanelStats } from "../model/reviewTasks";
 import { kindAccent, kindHeading } from "../model/unitMeta";
 
 type ReviewProgressHeaderProps = {
   panel: ReviewPanelStats;
+  /** Every review item of the run, which the tasks to check are counted against. */
+  whole: number;
+  /** The tasks to check: mandatory and selected ones not yet decided. */
+  toCheck: number;
   onIncludeNonAmbiguous: (include: boolean) => void;
 };
 
 const ReviewProgressHeader = ({
   panel,
+  whole,
+  toCheck,
   onIncludeNonAmbiguous,
 }: ReviewProgressHeaderProps) => {
   return (
@@ -21,7 +28,7 @@ const ReviewProgressHeader = ({
       meta={
         <>
           <strong>
-            {fmt(panel.made)}/{fmt(panel.total)}
+            <Of count={panel.made} total={panel.total} />
           </strong>{" "}
           review tasks decided
         </>
@@ -29,9 +36,7 @@ const ReviewProgressHeader = ({
       status={
         panel.allDecided ? (
           <StatusChip tone="positive">
-            {panel.includeNonAmbiguous
-              ? "All review tasks decided"
-              : "All ambiguous review tasks decided"}
+            All tasks to check are decided
           </StatusChip>
         ) : (
           <StatusChip tone="progress">
@@ -41,12 +46,19 @@ const ReviewProgressHeader = ({
       }
     >
       <div>
+        <p className="mt-4 text-sm text-foreground" data-testid="to-check">
+          To check: <strong><Of count={toCheck} total={whole} /></strong> review items in the run
+        </p>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {Object.entries(panel.byKind).map(([kind, progress]) => {
             const accent = kindAccent(kind);
-            const pct = progress.total
-              ? Math.round((progress.made / progress.total) * 100)
-              : 0;
+            // Never empty while something is decided, nor full while something is not.
+            const pct =
+              progress.total === 0 || progress.made === 0
+                ? 0
+                : progress.made >= progress.total
+                  ? 100
+                  : Math.min(99, Math.max(1, Math.round((progress.made / progress.total) * 100)));
             return (
               <div key={kind}>
                 <div className="flex items-baseline justify-between text-xs">
@@ -54,7 +66,7 @@ const ReviewProgressHeader = ({
                     {kindHeading(kind)}
                   </span>
                   <span className="text-muted-foreground">
-                    {fmt(progress.made)}/{fmt(progress.total)}
+                    <Of count={progress.made} total={progress.total} />
                   </span>
                 </div>
                 <div className="mt-1 h-1.5 rounded-full bg-secondary">

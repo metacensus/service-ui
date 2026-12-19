@@ -1,22 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { reviewTaskId } from "../data/api-units";
-import { activePaperIds, fetchWorkingSet, type WorkingSet } from "../data/workingSet";
 import { Provenance_Act, type Judgment } from "@metacensus/library-api";
 import {
   DISPLAY_ORDER,
   fixtureIndex,
   judgment,
-  RUN,
-  stubFetch,
   T1,
   T2,
   T3,
   T4,
-  TOPIC,
   U1,
   U2,
   V1,
-  workingSetOf,
+  removedOf,
+  RUN,
 } from "./__fixtures__/reviewTaskFixtures";
 import { kindsOf } from "./unitMeta";
 import {
@@ -37,7 +34,6 @@ import {
 const tasks = reviewTasksFromIndex(fixtureIndex());
 const byId = new Map(tasks.map((t) => [t.id, t]));
 const approve = (...ids: string[]): Judgment[] => ids.map((id) => judgment(byId.get(id)!.itemKey));
-const active = (workingSet: WorkingSet) => new Set(activePaperIds(workingSet));
 
 function landing(
   scope: ReturnType<typeof resolveReviewScope>,
@@ -71,13 +67,10 @@ describe("tasks from the index", () => {
   });
 });
 
-describe("scope: only active papers' tasks enter the queue, panel and sections", () => {
-  it("only active papers' tasks enter the queue, stats and sections; filters apply after scope", async () => {
-    const read = stubFetch(workingSetOf(["P1", "P3"]));
-    const workingSet = await fetchWorkingSet(TOPIC, RUN, { fetchFn: read.fetchFn, headers: {} });
-    expect(read.urls).toHaveLength(1);
-    const scope = resolveReviewScope(fixtureIndex(), true, active(workingSet));
-    expect(scope).toEqual({ paperIds: ["P1", "P3"], emptyWorkingSet: false });
+describe("scope: only approved papers' tasks enter the queue, panel and sections", () => {
+  it("only approved papers' tasks enter the queue, stats and sections; filters apply after scope", () => {
+    const scope = resolveReviewScope(fixtureIndex(), true, removedOf("P2"));
+    expect(scope).toEqual({ paperIds: ["P1", "P3"], emptyApproved: false });
 
     const view = landing(scope);
     expect(papersOf(view.rows)).toEqual(["P1", "P3"]);
@@ -98,39 +91,39 @@ describe("scope: only active papers' tasks enter the queue, panel and sections",
   });
 });
 
-describe("scope: turning the working set off and on changes no membership or decision", () => {
-  it("off gives every index paper with the filters kept; on restores the active ones; nothing is written", () => {
-    const workingSet = workingSetOf(["P2"]);
+describe("scope: turning approved papers only off and on changes no removal or decision", () => {
+  it("off gives every index paper with the filters kept; on restores the approved ones; nothing is written", () => {
+    const removed = removedOf("P1", "P3");
     const actions = approve(U1.id);
-    const before = JSON.parse(JSON.stringify({ workingSet, actions }));
+    const before = JSON.parse(JSON.stringify({ removed: [...removed], actions }));
     const filters: ReviewTaskFilters = { paperId: "all", status: "open" };
 
-    const on = landing(resolveReviewScope(fixtureIndex(), true, active(workingSet)), actions, filters);
-    const off = landing(resolveReviewScope(fixtureIndex(), false, active(workingSet)), actions, filters);
-    const onAgain = landing(resolveReviewScope(fixtureIndex(), true, active(workingSet)), actions, filters);
+    const on = landing(resolveReviewScope(fixtureIndex(), true, removed), actions, filters);
+    const off = landing(resolveReviewScope(fixtureIndex(), false, removed), actions, filters);
+    const onAgain = landing(resolveReviewScope(fixtureIndex(), true, removed), actions, filters);
 
     expect(papersOf(on.rows)).toEqual(["P2"]);
-    expect(off.scope).toEqual({ paperIds: ["P1", "P2", "P3"], emptyWorkingSet: false });
+    expect(off.scope).toEqual({ paperIds: ["P1", "P2", "P3"], emptyApproved: false });
     expect(off.rows).toHaveLength(7);
     // The status filter still applies with the toggle off: U1 is decided, so not listed.
     const listed = (v: typeof off) => v.sections.flatMap((s) => [...s.ambiguous, ...s.confident]);
     expect(ids(listed(off))).not.toContain(U1.id);
     expect(listed(off)).toHaveLength(6);
     expect(onAgain).toEqual(on);
-    // Neither toggle changed membership or decisions.
-    expect({ workingSet, actions }).toEqual(before);
+    // Neither toggle changed the scope or decisions.
+    expect({ removed: [...removed], actions }).toEqual(before);
   });
 
-  it("off needs no working set; on without a read throws instead of showing all papers", () => {
+  it("off needs no approved version; on without a read throws instead of showing all papers", () => {
     expect(resolveReviewScope(fixtureIndex(), false, null).paperIds).toEqual(["P1", "P2", "P3"]);
     expect(() => resolveReviewScope(fixtureIndex(), true, null)).toThrow("never falls back");
   });
 });
 
-describe("scope: an empty or failed working set never becomes all papers", () => {
-  it("no active paper gives an explicit empty scope: 0 in queue, stats and next", () => {
-    const scope = resolveReviewScope(fixtureIndex(), true, active(workingSetOf([])));
-    expect(scope).toEqual({ paperIds: [], emptyWorkingSet: true });
+describe("scope: an empty or unread approved version never becomes all papers", () => {
+  it("no approved paper gives an explicit empty scope: 0 in queue, stats and next", () => {
+    const scope = resolveReviewScope(fixtureIndex(), true, removedOf("P1", "P2", "P3"));
+    expect(scope).toEqual({ paperIds: [], emptyApproved: true });
     const view = landing(scope);
     expect(view.rows).toEqual([]);
     expect(view.next).toBeNull();
@@ -139,17 +132,17 @@ describe("scope: an empty or failed working set never becomes all papers", () =>
     expect(view.sections.map((s) => s.total)).toEqual([0, 0, 0]);
     // An empty scope is never "all decided", with the selector on either.
     expect(landing(scope, [], REVIEW_TASK_DEFAULT_FILTERS, true).panel.allDecided).toBe(false);
-    // "Show all papers" is the toggle off.
-    expect(landing(resolveReviewScope(fixtureIndex(), false, active(workingSetOf([])))).rows).toHaveLength(7);
+    // "Approved papers only" off shows every paper.
+    expect(landing(resolveReviewScope(fixtureIndex(), false, removedOf("P1", "P2", "P3"))).rows).toHaveLength(7);
   });
 });
 
-describe("scope: decisions stay recorded while their paper is out of the set", () => {
-  it("a decided task's paper leaves the set and returns; its task is decided again, no action removed", () => {
+describe("scope: decisions stay recorded while their paper is removed", () => {
+  it("a decided task's paper is removed and put back; its task is decided again, no action removed", () => {
     const actions = approve(U1.id);
     const count = actions.length;
-    const all = resolveReviewScope(fixtureIndex(), true, active(workingSetOf(["P1", "P2", "P3"])));
-    const without = resolveReviewScope(fixtureIndex(), true, active(workingSetOf(["P1", "P3"])));
+    const all = resolveReviewScope(fixtureIndex(), true, removedOf());
+    const without = resolveReviewScope(fixtureIndex(), true, removedOf("P2"));
 
     const decided = (v: ReturnType<typeof landing>) =>
       v.rows.find((r) => r.task.id === U1.id)?.progress.cleared;
@@ -265,14 +258,14 @@ describe("completion: every counted task decided", () => {
   });
 
   it("a non-empty scope with no counted task is all decided; an empty scope is not", () => {
-    const p3 = resolveReviewScope(fixtureIndex(), true, active(workingSetOf(["P3"])));
+    const p3 = resolveReviewScope(fixtureIndex(), true, removedOf("P1", "P2"));
     const off = landing(p3);
     expect(off.panel).toMatchObject({ made: 0, total: 0, allDecided: true });
     expect(off.next).toBeNull();
     const on = landing(p3, [], REVIEW_TASK_DEFAULT_FILTERS, true);
     expect(on.panel).toMatchObject({ made: 0, total: 1, allDecided: false });
     expect(on.next?.task.id).toBe(V1.id);
-    const empty = resolveReviewScope(fixtureIndex(), true, active(workingSetOf([])));
+    const empty = resolveReviewScope(fixtureIndex(), true, removedOf("P1", "P2", "P3"));
     expect(landing(empty).panel).toMatchObject({ made: 0, total: 0, allDecided: false });
     expect(landing(empty, [], REVIEW_TASK_DEFAULT_FILTERS, true).panel.allDecided).toBe(false);
   });
@@ -356,7 +349,7 @@ describe("decided history", () => {
       [T2.id, "approved", "u1", "2026-07-13T00:00:00Z"],
       [T3.id, "corrected", "u2", "2026-07-14T00:00:00Z"],
     ]);
-    const p2Only = resolveReviewScope(fixtureIndex(), true, active(workingSetOf(["P2"])));
+    const p2Only = resolveReviewScope(fixtureIndex(), true, removedOf("P1", "P3"));
     expect(decidedTaskHistory(landing(p2Only, flagged).rows, flagged)).toEqual([]);
   });
 });
@@ -431,5 +424,17 @@ describe("the default list", () => {
 
   it("reads an index without the flags as selected", () => {
     expect(tasks.every((t) => t.selected && !t.mandatory)).toBe(true);
+  });
+});
+
+describe("the whole the tasks to check are counted against", () => {
+  it("is every item of the run, whether or not candidates are shown", () => {
+    const many = Array.from({ length: 8000 }, (_, i): ReviewTask => ({ ...tasks[0]!, id: `p1 k${i}`, itemKey: `k${i}`, paperId: "p1", mandatory: i < 80, selected: i < 80 }));
+    const scope = { paperIds: ["p1"], emptyApproved: false };
+    const base = { tasks: many, scope, judgments: [], filters: REVIEW_TASK_DEFAULT_FILTERS, includeNonAmbiguous: false };
+    expect(buildReviewLanding(base).whole).toBe(8000);
+    expect(buildReviewLanding(base).toCheck).toBe(80);
+    expect(buildReviewLanding({ ...base, showCandidates: true }).toCheck).toBe(80);
+    expect(buildReviewLanding({ ...base, showCandidates: true }).whole).toBe(8000);
   });
 });

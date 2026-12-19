@@ -2,8 +2,7 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
-// The working set is the demo's, which this spec leaves unserved.
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
+test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const field = (name: string, vocabulary = "") => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary });
@@ -110,7 +109,7 @@ test.describe("Data", () => {
   });
 
   test.describe("when the vocabularies are not served", () => {
-    test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/topic/t1/run/r1/vocabulary`] });
+    test.use({ tolerated: [`${api}/topic/t1/run/r1/vocabulary`] });
 
     test("says no data is available", async ({ page }) => {
       await serve(page);
