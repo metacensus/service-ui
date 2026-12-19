@@ -1,0 +1,55 @@
+import { apiPrefix as api } from "@metacensus/library-api";
+import type { Page } from "@playwright/test";
+import { axe, expect, test } from "./app";
+import { arm1, cases, serve, type Cell } from "./valueRulesCases";
+
+test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
+
+const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+
+/** Serves one case's finding and a review item covering its value, then opens the unit page. */
+const openUnit = async (page: Page, name: keyof typeof cases, cell: Cell = cases[name].cell) => {
+  const { field, mode } = cases[name];
+  await serve(page, mode, [cell], field);
+  const item = { key: "i1", kind: "value", selected: true, contentSha256: "", mandatory: false, tier: "", seconds: 0, summary: "Check the value.", evidenceKeys: [], covers: [{ rowKey: "f1", field }] };
+  await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
+    route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),
+  );
+  await page.route(`**${api}/topic/t1/runs/r1/working-set`, (route) =>
+    route.fulfill(json({ topic_id: "t1", run_id: "r1", revision: 1, members: [{ paper_id: "p1", membership: "active", decision_origin: "default", reason: null, actor: null, changed_at: null }], history: [] })),
+  );
+  await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
+  const detail = page.getByTestId("value-detail");
+  await expect(detail).toBeVisible();
+  return detail;
+};
+
+test("a value the rules made lists them as numbered steps with their passages, in place of the empty derivation and reasoning lines", async ({ page }) => {
+  const detail = await openUnit(page, "one-rule");
+  await expect(detail.getByRole("heading", { name: "How the extraction reached this value" })).toBeVisible();
+  await expect(detail.getByText("The extraction applied this rule to reach this value.")).toBeVisible();
+  const step = detail.getByRole("list", { name: "Rules in the order applied" }).locator("> li");
+  await expect(step).toHaveCount(1);
+  await expect(step.getByRole("heading", { name: "total from arms" })).toBeVisible();
+  await expect(step).toContainText("Version 1");
+  await expect(step.getByRole("button", { name: "Show in paper" })).toHaveCount(2);
+  await expect(page.getByText("Reasoning")).toHaveCount(0);
+  await expect(page.getByText("none recorded")).toHaveCount(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a rule's passage opens in the unit page's paper pane", async ({ page }) => {
+  const detail = await openUnit(page, "one-rule");
+  await detail.getByRole("button", { name: "Show in paper" }).first().click();
+  await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
+  await expect(page.getByText(arm1).first()).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review-open.png` });
+});
+
+test("a value with no rule shows its value line only, and says nothing of rules", async ({ page }) => {
+  const detail = await openUnit(page, "source-only");
+  await expect(detail.getByText("Mg")).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "How the extraction reached this value" })).toHaveCount(0);
+  await expect(page.getByText(/no rule|Reasoning|Derivation/i)).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review-none.png` });
+});

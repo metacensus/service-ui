@@ -10,7 +10,7 @@
 // the page title), row_index, and "Show in evidence panel" links (the quote is
 // the button).
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Prose } from "@metacensus/library-ui";
 import EvidencePanel from "@/features/reviewer-workspace/components/EvidencePanel";
@@ -22,7 +22,7 @@ import {
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import type { PaperMeta, ProvSource, Row, RunLabels } from "@/features/reviewer-workspace/types";
 import { ruleGroupsFor, sameSource, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
-import { SourceCard } from "./Passage";
+import { PassageLink, SourceCard } from "./Passage";
 import { RulesList } from "./ValueRules";
 import { firstSourceFor, type Selection } from "./selection";
 import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
@@ -53,10 +53,18 @@ const CERTAINTY: Record<string, { label: string; tone: string }> = {
   abstained: { label: "Abstained", tone: "bg-mc-alert-fill text-mc-alert-ink" },
 };
 
-function Section({ label, children }: { label: string; children: ReactNode }) {
+function Section({ label, strong, children }: { label: string; strong?: boolean; children: ReactNode }) {
   return (
     <section className="mt-5">
-      <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</h3>
+      <h3
+        className={
+          strong
+            ? "border-t pt-4 text-base font-bold text-foreground"
+            : "text-xs font-bold uppercase tracking-wide text-muted-foreground"
+        }
+      >
+        {label}
+      </h3>
       <div className="mt-1.5 text-sm leading-6 text-foreground">{children}</div>
     </section>
   );
@@ -80,7 +88,7 @@ export default function CleanEvidence({
   rowsByIndex,
   labels,
   activeSource,
-  onSourceSelect,
+  onSourceSelect: select,
   onClose,
 }: {
   paper: PaperMeta;
@@ -99,6 +107,12 @@ export default function CleanEvidence({
   const provenance = (anchor?.provenance[field] ?? null) as Provenance | null;
   const shown = activeSource ?? firstSourceFor(selection, rowsByIndex);
   const pdf = usePaperPdf(paper);
+  // Pressing a passage opens it in the paper below the panel, so the paper is brought into view with it.
+  const paperRef = useRef<HTMLDivElement>(null);
+  const onSourceSelect = (source: ProvSource) => {
+    select(source);
+    paperRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
 
   const value = anchor
     ? dataWorkspaceValueText(dataWorkspaceFieldValue(anchor, field), provenance ?? undefined)
@@ -137,21 +151,24 @@ export default function CleanEvidence({
   const ruled = ruleGroupsFor(scopeRows, field);
   const cellValues = anchor?.fields[field];
   const noun = Array.isArray(cellValues) && cellValues.length > 1 ? "values" : "value";
-  // A value a rule made cites no source of its own; its rules hold the passages.
-  const showSources = listed.length > 0 || ruled.groups.length === 0;
   const rulesSection =
     ruled.groups.length === 0 ? null : (
-      <Section label="How the engine reached this value">
+      <Section strong label="How the extraction reached this value">
         <RulesList
           groups={ruled.groups}
           withoutRules={ruled.withoutRules.length}
           total={scopeRows.length}
           shared={Boolean(shared)}
           stated={provenance?.stated}
-          sources={listed}
           noun={noun}
-          active={shown}
-          onSelect={onSourceSelect}
+          shown={listed}
+          passage={(passage, again) =>
+            again ? (
+              <PassageLink source={passage} active={sameSource(shown, passage)} onSelect={() => onSourceSelect(passage)} />
+            ) : (
+              <SourceCard source={passage} index={0} total={1} active={sameSource(shown, passage)} onSelect={() => onSourceSelect(passage)} />
+            )
+          }
         />
       </Section>
     );
@@ -195,46 +212,48 @@ export default function CleanEvidence({
           </div>
         )}
 
-        {showSources && (
-          <Section
-            label={`Sources${
-              shared ? ` (${shared.sources.length})` : sources.length > 1 ? ` (${sources.length})` : ""
-            }`}
-          >
-            <div className="space-y-2">
-              {shared
-                ? shared.sources.map((entry, index) => (
-                    <SourceCard
-                      key={`${entry.location}:${entry.page}:${index}`}
-                      source={entry.source}
-                      index={index}
-                      total={shared.sources.length}
-                      active={index === activeIndex}
-                      note={`cited by ${entry.rowIndexes.length} of ${scopeRows.length} findings`}
-                      onSelect={() => onSourceSelect(entry.source)}
-                    />
-                  ))
-                : sources.map((entry, index) => (
-                    <SourceCard
-                      key={`${entry.location}:${entry.page}:${index}`}
-                      source={entry}
-                      index={index}
-                      total={sources.length}
-                      active={index === activeIndex}
-                      onSelect={() => onSourceSelect(entry)}
-                    />
-                  ))}
-              {((shared && shared.sources.length === 0) || (!shared && sources.length === 0)) && (
-                <p className="text-muted-foreground">No source quote recorded.</p>
-              )}
-              {shared && shared.rowsWithoutSource.length > 0 && shared.sources.length > 0 && (
-                <p className="text-xs text-amber-800">
-                  {shared.rowsWithoutSource.length} of {scopeRows.length} findings cite no source for this value.
-                </p>
-              )}
-            </div>
-          </Section>
-        )}
+        <Section
+          label={`Sources${
+            shared ? ` (${shared.sources.length})` : sources.length > 1 ? ` (${sources.length})` : ""
+          }`}
+        >
+          <div className="space-y-2">
+            {shared
+              ? shared.sources.map((entry, index) => (
+                  <SourceCard
+                    key={`${entry.location}:${entry.page}:${index}`}
+                    source={entry.source}
+                    index={index}
+                    total={shared.sources.length}
+                    active={index === activeIndex}
+                    note={`cited by ${entry.rowIndexes.length} of ${scopeRows.length} findings`}
+                    onSelect={() => onSourceSelect(entry.source)}
+                  />
+                ))
+              : sources.map((entry, index) => (
+                  <SourceCard
+                    key={`${entry.location}:${entry.page}:${index}`}
+                    source={entry}
+                    index={index}
+                    total={sources.length}
+                    active={index === activeIndex}
+                    onSelect={() => onSourceSelect(entry)}
+                  />
+                ))}
+            {((shared && shared.sources.length === 0) || (!shared && sources.length === 0)) && (
+              <p className="text-muted-foreground">
+                {ruled.groups.length > 0
+                  ? "This value cites no passage of its own. The rules behind it are below."
+                  : "No source quote recorded."}
+              </p>
+            )}
+            {shared && shared.rowsWithoutSource.length > 0 && shared.sources.length > 0 && (
+              <p className="text-xs text-amber-800">
+                {shared.rowsWithoutSource.length} of {scopeRows.length} findings cite no source for this value.
+              </p>
+            )}
+          </div>
+        </Section>
 
         {rulesSection}
         {provenance?.reasoning && (
@@ -269,7 +288,7 @@ export default function CleanEvidence({
         {provenance?.missing_reason && <Section label="Why there is no value">{provenance.missing_reason}</Section>}
       </section>
 
-      <div className="min-h-[620px] xl:h-[calc(100vh-8rem)]">
+      <div ref={paperRef} className="min-h-[620px] scroll-mb-4 xl:h-[calc(100vh-8rem)]">
         <EvidencePanel
           key={pdf === undefined ? "finding" : "found"}
           pdfUrl={pdf}

@@ -1,5 +1,6 @@
 import type { Value } from "@metacensus/library-api";
 import type { Identity, ProvSource } from "../types";
+import type { ValueRuleSet } from "../model/valueRules";
 
 /** The engine's word for what a task judges, which names its section. */
 export type ReviewTaskKind = string;
@@ -90,6 +91,8 @@ export type ReviewTaskValue = {
   /** Index into `evidence.derivation`. */
   derivation?: number;
   rows: number[];
+  /** The rules behind the value, whose passages are objects of `evidence.sources`; absent where no cell names one. */
+  rules?: ValueRuleSet;
   /** The cell's first value, whose kind a correction is given in. */
   cell?: Value;
 };

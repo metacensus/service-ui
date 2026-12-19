@@ -5,6 +5,7 @@ import {
   type Result,
   type ReviewItem,
   type ReviewSet,
+  type Run,
   type Value,
 } from "@metacensus/library-api";
 import {
@@ -203,6 +204,21 @@ describe("a cell's rules", () => {
     const [task] = reviewTasksFromSets("P4", sets, P4).tasks;
     expect(task.questions[0].values[0].sources).toEqual([0]);
     expect(task.citations.map((c) => c.quote)).toEqual(["q1"]);
+  });
+
+  it("gives a value its rules, with the passages as the document's own sources, and whether the paper prints it", () => {
+    const run = { id: "R", frames: [{ version: "s1", entities: [{ name: "arm", fields: [{ name: "dose", mode: "stated" }] }] }] } as unknown as Run;
+    const doc = reviewTasksFromSets("P4", sets, { ...P4, schemaVersion: "s1" }, run);
+    const rules = doc.tasks[0].questions[0].values[0].rules!;
+    expect(rules.groups).toEqual([{ rowIndexes: [0], rules: [{ rule: "total_from_arms", version: "1", passages: [doc.evidence.sources[0]] }] }]);
+    expect(rules.withoutRules).toEqual([]);
+    expect(rules.stated).toBe(true);
+    expect(reviewTasksFromSets("P4", sets, P4).tasks[0].questions[0].values[0].rules!.stated).toBeUndefined();
+  });
+
+  it("leaves a value no cell names a rule for without rules", () => {
+    const bare = result("P5", [{ entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: [] }] }], []);
+    expect(reviewTasksFromSets("P5", [set("P5", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], bare).tasks[0].questions[0].values[0].rules).toBeUndefined();
   });
 
   it("takes an uncovering item's members from the cells whose rules used its evidence", () => {

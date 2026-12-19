@@ -1,5 +1,6 @@
 // A passage of the paper as a button that opens it in the PDF: the source cards of a value and the passages of a rule.
 
+import { Check, FileText } from "lucide-react";
 import { type ProvSource } from "@/features/reviewer-workspace/types";
 
 /** Location quality, in words. */
@@ -82,7 +83,6 @@ export function SourceCard({
       type="button"
       onClick={onSelect}
       aria-pressed={active}
-      title="Show this source in the PDF"
       className={`block w-full rounded-md border px-3 py-2.5 text-left text-sm leading-6 text-foreground transition-colors ${
         active
           ? "border-mc-line-accent bg-secondary"
@@ -90,12 +90,25 @@ export function SourceCard({
       }`}
     >
       <Quote text={source.quote ?? ""} />
-      <span
-        className={`mt-1 block text-xs ${source.resolution === "page_only" ? "text-amber-800" : "text-muted-foreground"}`}
-      >
-        {where}
+      <span className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
+        <span
+          className={`text-xs ${source.resolution === "page_only" ? "text-amber-800" : "text-muted-foreground"}`}
+        >
+          {where}
+        </span>
+        <ShowInPaper active={active} />
       </span>
     </button>
+  );
+}
+
+/** What pressing a passage does, said on it and on its selected state: the passage opens in the paper beside this panel. */
+export function ShowInPaper({ active }: { active: boolean }) {
+  return (
+    <span className="flex items-center gap-1 text-xs font-semibold text-mc-ink-accent">
+      {active ? <Check aria-hidden className="h-3.5 w-3.5" /> : <FileText aria-hidden className="h-3.5 w-3.5" />}
+      {active ? "Shown in the paper" : "Show in paper"}
+    </span>
   );
 }
 
@@ -115,16 +128,18 @@ export function PassageLink({
       type="button"
       onClick={onSelect}
       aria-pressed={active}
-      title="Show this passage in the PDF"
-      className={`flex w-full items-baseline gap-2 rounded-md border px-3 py-1.5 text-left text-sm text-foreground transition-colors ${
+      className={`flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md border px-3 py-1.5 text-left text-sm text-foreground transition-colors ${
         active
           ? "border-mc-line-accent bg-secondary"
           : "hover:border-mc-line-accent hover:bg-secondary/50"
       }`}
     >
-      <span className="min-w-0 truncate">“{text}”</span>
-      <span className="shrink-0 text-xs text-muted-foreground">
-        {source.page ? `Page ${source.page}` : source.location} · shown above
+      <span className="min-w-0 max-w-full truncate">“{text}”</span>
+      <span className="flex items-baseline gap-3">
+        <span className="text-xs text-muted-foreground">
+          {source.page ? `Page ${source.page}` : source.location} · shown above
+        </span>
+        <ShowInPaper active={active} />
       </span>
     </button>
   );

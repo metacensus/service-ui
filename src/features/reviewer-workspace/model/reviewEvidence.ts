@@ -20,6 +20,9 @@ export const subjectQuestion = (subject: string | undefined) => {
 
 const sourcePlace = (i: number) => `src-${i}`;
 
+/** The subject that says one cited source alone, for the passages a value's rules used. */
+export const passageSubject = (i: number) => `passage-${i}`;
+
 export function placeSource(doc: ReviewTasksDocument, place: string | undefined): ReviewSource | null {
   const i = Number(place?.match(/^src-(\d+)$/)?.[1] ?? NaN);
   return (Number.isInteger(i) && doc.evidence.sources[i]) || null;
@@ -83,14 +86,20 @@ export function reviewEvidence(
   return {
     sources,
     places,
-    subjects: detail.questions.map((question, i) => ({
-      id: questionSubject(i),
-      text: displayValue(question.values[0]?.value),
-      label: question.field,
-    })),
-    links: detail.questions.flatMap((_, i) =>
-      questionSources(detail, i).map((s) => ({ subject: questionSubject(i), place: sourcePlace(s) }))
-    ),
+    subjects: [
+      ...detail.questions.map((question, i) => ({
+        id: questionSubject(i),
+        text: displayValue(question.values[0]?.value),
+        label: question.field,
+      })),
+      ...cited.map((i) => ({ id: passageSubject(i), text: doc.evidence.sources[i].quote, label: "passage" })),
+    ],
+    links: [
+      ...detail.questions.flatMap((_, i) =>
+        questionSources(detail, i).map((s) => ({ subject: questionSubject(i), place: sourcePlace(s) }))
+      ),
+      ...cited.map((i) => ({ subject: passageSubject(i), place: sourcePlace(i) })),
+    ],
   };
 }
 

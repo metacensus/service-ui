@@ -195,8 +195,8 @@ const ReviewTaskView = ({
           evidence={evidence}
           subject={questionSubject(focus)}
           value={focusValue}
-          derivation={focusDetail.derivation}
-          reasoning={focusDetail.reasoning}
+          rules={focusDetail.rules}
+          sources={doc.evidence.sources}
         />
       )}
 

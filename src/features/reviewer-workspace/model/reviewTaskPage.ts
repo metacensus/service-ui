@@ -10,6 +10,7 @@ import type {
   ReviewTasksDocument,
 } from "../data/reviewIndex";
 import type { UnitMember } from "../types";
+import type { ValueRuleSet } from "./valueRules";
 import { reviewState, type RowReviewState } from "./rowStatus";
 
 export type TaskRowHeader = ReviewTaskHeader & {
@@ -77,8 +78,7 @@ export const taskQuestionMembers = (task: ReviewTaskDetail): UnitMember[][] =>
 export type QuestionDetail = {
   value: unknown;
   sources: ReviewSource[];
-  derivation: string;
-  reasoning: string;
+  rules: ValueRuleSet | undefined;
 };
 
 export function questionDetail(
@@ -91,8 +91,7 @@ export function questionDetail(
   return {
     value: first.value,
     sources: first.sources.map((i) => doc.evidence.sources[i]),
-    derivation: first.derivation != null ? doc.evidence.derivation[first.derivation] : "",
-    reasoning: first.reasoning != null ? doc.evidence.reasoning[first.reasoning] : "",
+    rules: first.rules,
   };
 }
 

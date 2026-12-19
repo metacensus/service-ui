@@ -147,14 +147,15 @@ describe("questions under their row headers", () => {
 });
 
 describe("a question's detail", () => {
-  it("the detail is the first value's whole sources, derivation and reasoning", () => {
+  it("the detail is the first value's whole sources and rules", () => {
     const { doc, task } = sectionedDoc();
     const detail = questionDetail(doc, task, 1)!;
     expect(detail.value).toBe(2);
     expect(detail.sources).toEqual([doc.evidence.sources[3], doc.evidence.sources[4]]);
-    expect(detail.derivation).toBe("2 of 111");
-    expect(detail.reasoning).toBe("The count is read from the text.");
-    expect(questionDetail(doc, task, 0)).toMatchObject({ derivation: "", reasoning: "" });
+    expect(detail.rules).toBeUndefined();
+    const rules = { groups: [{ rowIndexes: [0], rules: [{ rule: "r", version: "", passages: [] }] }], withoutRules: [] };
+    const ruled = { ...task, questions: task.questions.map((q, i) => (i === 1 ? { ...q, values: [{ ...q.values[0], rules }, ...q.values.slice(1)] } : q)) };
+    expect(questionDetail(doc, ruled, 1)!.rules).toBe(rules);
     expect(questionDetail(doc, task, 9)).toBeNull();
   });
 });

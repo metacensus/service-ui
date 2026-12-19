@@ -1,19 +1,19 @@
 // The rules behind a value, as a result's cell names them: each rule, its version
-// and the passages it used, in the order the engine applied them. Nothing here
+// and the passages it used, in the order the extraction applied them. Nothing here
 // says what a rule does; the app holds only the rule's own name.
 
 import type { Run } from "@metacensus/library-api";
 import type { RuleCell } from "@/lib/cellEvidence";
 import type { ProvenanceEntry, ProvSource } from "../types";
 
-/** One rule's part in a value: its id as the engine gave it, its version (empty when none is given) and the passages it used. */
+/** One rule's part in a value: its id as the extraction gave it, its version (empty when none is given) and the passages it used. */
 export interface ValueRule {
   rule: string;
   version: string;
   passages: ProvSource[];
 }
 
-/** A cell's provenance with the rules behind it. `rules` is empty both where the engine names none and where the result predates the field. */
+/** A cell's provenance with the rules behind it. `rules` is empty both where the extraction names none and where the result predates the field. */
 export type Provenance = ProvenanceEntry & {
   missing_reason?: string;
   rules?: ValueRule[];
@@ -67,32 +67,35 @@ const signature = (rules: readonly ValueRule[]) =>
     ]),
   );
 
+/** The rules behind one value a review task shows, over every finding it covers. */
+export interface ValueRuleSet {
+  groups: RuleGroup[];
+  /** Findings that name no rule. */
+  withoutRules: number[];
+  /** As `Provenance.stated`. */
+  stated?: boolean;
+}
+
 export interface RuleGroup {
   rowIndexes: number[];
   rules: ValueRule[];
 }
 
-/** A shared value's findings grouped by the rules they name, the largest group first; findings that name none are counted apart. */
-export function ruleGroupsFor(
-  rows: readonly {
-    row_index: number;
-    provenance: Record<string, ProvenanceEntry>;
-  }[],
-  field: string,
+/** Findings grouped by the rules they name, the largest group first; findings that name none are counted apart. */
+export function ruleGroupsOf(
+  findings: readonly { row_index: number; rules: ValueRule[] }[],
 ) {
   const byKey = new Map<string, RuleGroup>();
   const withoutRules: number[] = [];
-  for (const row of rows) {
-    const rules =
-      (row.provenance[field] as Provenance | undefined)?.rules ?? [];
+  for (const { row_index, rules } of findings) {
     if (rules.length === 0) {
-      withoutRules.push(row.row_index);
+      withoutRules.push(row_index);
       continue;
     }
     const key = signature(rules);
     const group = byKey.get(key);
-    if (group) group.rowIndexes.push(row.row_index);
-    else byKey.set(key, { rowIndexes: [row.row_index], rules });
+    if (group) group.rowIndexes.push(row_index);
+    else byKey.set(key, { rowIndexes: [row_index], rules });
   }
   return {
     groups: [...byKey.values()].sort(
@@ -101,3 +104,15 @@ export function ruleGroupsFor(
     withoutRules,
   };
 }
+
+/** A value's rules for each finding it covers, from their cells' provenance of `field`. */
+export const ruleGroupsFor = (
+  rows: readonly { row_index: number; provenance: Record<string, ProvenanceEntry> }[],
+  field: string,
+) =>
+  ruleGroupsOf(
+    rows.map((row) => ({
+      row_index: row.row_index,
+      rules: (row.provenance[field] as Provenance | undefined)?.rules ?? [],
+    })),
+  );
