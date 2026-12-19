@@ -1,17 +1,21 @@
 import { useId, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import { AnalysisFilter_Operator, type AnalysisFilter } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, type AnalysisCounts, type AnalysisFilter } from "@metacensus/library-api";
 import { Button, Checkbox, Dialog, Meter, SearchInput } from "@metacensus/library-ui";
 import {
+  computedChange,
+  computedReason,
   filledText,
   groupsOf,
   isSparse,
   keeps,
   keepsText,
+  leftOutByCounts,
   plural,
   statsOf,
   toggled,
   type Field,
+  type Reading,
   type RunData,
 } from "./model";
 
@@ -24,6 +28,10 @@ type PickerProps = {
   /** The values the pair keeps of a field, left out of its list. */
   heldIn?: (field: string) => string[];
   includeDerived: boolean;
+  /** The selection's counts, whose computed fields leave rows out while it keeps reported values only. */
+  counts?: AnalysisCounts;
+  /** Under `counts`, the arms a row keeps one of; among `filters`. */
+  arms?: AnalysisFilter[];
   /** The confirming button's name. */
   submit: string;
   onAdd: (filter: AnalysisFilter) => void;
@@ -32,7 +40,7 @@ type PickerProps = {
 
 /** The picker's content: a search, the schema's fields in groups, the picked
  *  field's values, and the counts the filter would keep. */
-export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived, submit, onAdd, onCancel }: PickerProps) => {
+export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived, counts: selected, arms = [], submit, onAdd, onCancel }: PickerProps) => {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Field | undefined>();
   const [ticked, setTicked] = useState<string[]>([]);
@@ -57,8 +65,10 @@ export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived
       ? { field: picked.name, operator: AnalysisFilter_Operator.In, values: ticked, acts: [] }
       : undefined;
   // Under counts a row is a candidate when either arm keeps it, so the pair's arm is not counted with this one.
-  const alone = filters.filter((filter) => filter !== pairedWith);
-  const counts = keeps(data, candidate ? [...alone, candidate] : alone, includeDerived);
+  const alone = filters.filter((filter) => filter !== pairedWith && !arms.includes(filter));
+  const reading: Reading = pairedWith ? { filters: alone, arms: candidate ? [candidate] : [] } : { filters: candidate ? [...alone, candidate] : alone, arms };
+  const counts = keeps(data, reading, includeDerived, selected);
+  const computed = leftOutByCounts(data, reading, includeDerived, selected);
   const heading = useId();
 
   return (
@@ -130,6 +140,7 @@ export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived
       <div className="flex items-center justify-between gap-4 border-t border-(--mc-hairline) pt-3">
         <p role="status" className="text-sm">
           {keepsText(counts)}
+          {computed.length > 0 && ` · Left out: ${computedReason(computed)} ${computedChange}`}
         </p>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={onCancel}>

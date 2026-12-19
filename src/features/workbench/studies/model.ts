@@ -38,6 +38,8 @@ export type StudyRow = {
   /** The one line of why, from the study's or the exclusion's own. */
   why: string;
   candidates: Candidate[];
+  /** The study is in the spec, and the analysis refuses it: a rule computed its count. `reason` says which. */
+  refused?: boolean;
   /** What a previewed proposal does to it, in words. */
   proposed?: string;
   /** What the saved revision held for it, set beside `proposed`. */
@@ -102,12 +104,15 @@ const wasOf = (proposed: Proposed | undefined, saved: AnalysisComparability | un
 /** One row per study the spec in view names: its studies, exclusions and the
  *  candidates the saved revision drops, with those the saved revision names and
  *  a proposal removes kept so a proposal can mark them. `view` is the spec in
- *  view, `latest` the saved revision whose preview holds the drops. */
+ *  view, `latest` the saved revision whose preview holds the drops. A study of
+ *  the view that `refused` names, with the reason, shows as left out though the
+ *  spec holds it. */
 export function studyRows(
   view: AnalysisComparability | undefined,
   latest: { comparability?: AnalysisComparability; inclusion?: AnalysisInclusion } | undefined,
   results: ReadonlyMap<string, Result>,
   proposed?: Proposed,
+  refused: ReadonlyMap<string, string> = new Map(),
 ): StudyRow[] {
   const dropped = latest?.inclusion?.dropped ?? [];
   const papers = new Set<string>();
@@ -130,14 +135,18 @@ export function studyRows(
         .map((drop) => ({ rowId: drop.rowId, used: false, reason: drop.reason, row: rowAt(drop.rowId) })),
     ];
     const proposedText = proposedState(proposed, paperId);
+    const out = !exclusion && study ? refused.get(paperId) : undefined;
     return {
       paperId,
-      state: stateIn(view, paperId),
+      state: out ? "left out" : stateIn(view, paperId),
+      refused: out === undefined ? undefined : true,
       reason: exclusion
         ? exclusion.why || "Left out"
-        : study
-          ? ""
-          : DROP_REASONS[own[0]?.reason ?? AnalysisDrop_Reason.Unspecified],
+        : out
+          ? out
+          : study
+            ? ""
+            : DROP_REASONS[own[0]?.reason ?? AnalysisDrop_Reason.Unspecified],
       agent: byAgent(exclusion?.acts) || byAgent(study?.acts),
       why: exclusion ? exclusion.why : (study?.why ?? ""),
       candidates,
