@@ -11,7 +11,7 @@ import { changeOf, Section, type SectionProps } from "../shell/section";
 import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterDialog } from "./AddFilter";
 import { LabelledValue } from "./LabelledValue";
-import { fieldOf, filterText, filtersOf, plural, statsOf, toggled, type RunData } from "./model";
+import { fieldOf, filterText, filtersOf, plural, statsOf, toggled, VALUES, type RunData } from "./model";
 import { useRunData } from "./useRunData";
 
 const MEASURES: Record<AnalysisMeasure_Kind, string> = {
@@ -20,7 +20,6 @@ const MEASURES: Record<AnalysisMeasure_Kind, string> = {
   [AnalysisMeasure_Kind.RiskRatio]: "Risk ratio",
 };
 
-const VALUES = { reported: "Reported", derived: "Reported and derived" } as const;
 const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
 
 type Clause = "outcome" | "exposure" | "comparator";
@@ -199,6 +198,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               data={data}
               filters={filtersOf(selection)}
               includeDerived={includeDerived}
+              counts={selection?.counts}
               onAdd={(filter) => edit({ filters: [...filters, filter] })}
             />
             <FilterDialog
@@ -211,6 +211,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               pairedWith={choosing && selection?.counts ? pairOf(selection, choosing[0]) : undefined}
               heldIn={(field) => (choosing ? heldBy(selection, choosing[0], field) : [])}
               includeDerived={includeDerived}
+              counts={selection?.counts}
               onAdd={(filter) => choosing && edit({ [choosing[0]]: filter })}
             />
           </>

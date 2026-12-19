@@ -186,15 +186,41 @@ export const filtersOf = (selection: AnalysisSelection | undefined): AnalysisFil
       )
     : [];
 
+/** The values a selection reads: reported ones, or those and the ones a rule derived. */
+export const VALUES = { reported: "Reported", derived: "Reported and derived" } as const;
+
 const depth = (data: RunData, entity: string): number => (data.parents[entity] ? 1 + depth(data, data.parents[entity]!) : 0);
+
+/** How a selection's two counts read for a reader: "events" or "total". */
+export type CountRole = "events" | "total";
+
+/** A count field a rule computes, which a selection keeping reported values cannot read. */
+export type ComputedCount = { role: CountRole; field: string };
+
+/** The selection's count fields that a rule computes, when it keeps reported values only. */
+export const computedCounts = (data: RunData, counts: AnalysisCounts | undefined, includeDerived: boolean): ComputedCount[] =>
+  includeDerived || !counts
+    ? []
+    : (["events", "total"] as const).flatMap((role) => (fieldOf(data, counts[role])?.derived ? [{ role, field: counts[role] }] : []));
+
+/** What a member reads for a study, or every study, a computed count leaves out. */
+export const computedReason = (computed: ComputedCount[]): string => {
+  const named = computed.map(({ role, field }) => `the ${role} count (${field})`);
+  return `${named.join(" and ")} ${named.length === 1 ? "is" : "are"} computed by a rule, and Values is set to "${VALUES.reported}".`;
+};
+
+/** What a member can change to read the studies a computed count leaves out. */
+export const computedChange = `Under Your data, set Values to "${VALUES.derived}" or choose other Counts.`;
 
 /** The rows and studies the filters keep, of the rows of the deepest entity
  *  that holds a filtered field (of all rows when nothing is filtered). A row
  *  passes a filter on its own entity by its own cells, and a filter on an
  *  ancestor entity through the row's parent chain. A filter on an entity that
  *  is neither is not applied: the counts are the results' view, and the
- *  contract's own count before a save is a gap. */
-export function keeps(data: RunData, filters: AnalysisFilter[], includeDerived = true): Counts {
+ *  contract's own count before a save is a gap. With `counts` and reported
+ *  values only, a row whose entity, or an ancestor's, holds a count field a
+ *  rule computes is not kept either, since the analysis refuses its count. */
+function read(data: RunData, filters: AnalysisFilter[], includeDerived: boolean, counts: AnalysisCounts | undefined) {
   const placed = filters.flatMap((filter) => {
     const field = fieldOf(data, filter.field);
     return field ? [{ filter, entity: field.entity }] : [];
@@ -206,7 +232,7 @@ export function keeps(data: RunData, filters: AnalysisFilter[], includeDerived =
     for (let at: Row | undefined = row; at; at = byKey.get(at.parentKey)) if (at.entity === entity) return at;
     return undefined;
   };
-  const kept = rows.filter((row) =>
+  const passed = rows.filter((row) =>
     placed.every(({ filter, entity }) => {
       const at = ancestorIn(row, entity);
       if (!at) return true;
@@ -214,11 +240,35 @@ export function keeps(data: RunData, filters: AnalysisFilter[], includeDerived =
       return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
     }),
   );
+  const computed = computedCounts(data, counts, includeDerived);
+  const refusedBy = (row: Row) => computed.filter(({ field }) => ancestorIn(row, fieldOf(data, field)!.entity));
+  return { rows, passed, kept: passed.filter((row) => refusedBy(row).length === 0), refusedBy };
+}
+
+export function keeps(data: RunData, filters: AnalysisFilter[], includeDerived = true, counts?: AnalysisCounts): Counts {
+  const { rows, kept } = read(data, filters, includeDerived, counts);
   return {
     rows: kept.length,
     ofRows: rows.length,
     studies: new Set(kept.map((row) => row.paperId)).size,
     ofStudies: new Set(rows.map((row) => row.paperId)).size,
+  };
+}
+
+/** The studies the filters keep that a computed count leaves out, and the count fields that do it. */
+export function leftOutByCounts(
+  data: RunData,
+  filters: AnalysisFilter[],
+  includeDerived: boolean,
+  counts: AnalysisCounts | undefined,
+): { computed: ComputedCount[]; papers: string[] } {
+  const { passed, kept, refusedBy } = read(data, filters, includeDerived, counts);
+  const stays = new Set(kept.map((row) => row.paperId));
+  const out = passed.filter((row) => refusedBy(row).length > 0);
+  const fields = new Set(out.flatMap((row) => refusedBy(row).map(({ field }) => field)));
+  return {
+    computed: computedCounts(data, counts, includeDerived).filter(({ field }) => fields.has(field)),
+    papers: [...new Set(out.map((row) => row.paperId))].filter((paperId) => !stays.has(paperId)),
   };
 }
 
