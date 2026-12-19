@@ -39,7 +39,7 @@ const sameRemovals = (a: readonly Removal[], b: readonly Removal[]) =>
 
 export function proposalState(proposal: RunChatMessage_Proposal, run: Pick<ApprovedRun, "revision" | "removed">): ProposalState {
   if (proposal.baseRevision !== run.revision) {
-    return run.revision > proposal.baseRevision && sameRemovals(proposal.removed, run.removed) ? "applied" : "stale";
+    return run.revision === proposal.baseRevision + 1 && sameRemovals(proposal.removed, run.removed) ? "applied" : "stale";
   }
   const changes = proposalChanges(proposal, run.removed);
   return changes.removed.length === 0 && changes.putBack.length === 0 ? "unchanged" : "open";

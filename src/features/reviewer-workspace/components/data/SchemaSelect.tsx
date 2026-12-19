@@ -3,7 +3,9 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Info } from "lucide-react";
 import { Button, Chip, Combobox, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
-import { cleanReason, saveFailedMessage } from "@/features/extraction";
+import { cleanReason, saveFailedMessage, UNFINISHED_MESSAGE } from "@/features/extraction";
+import { fmt } from "@/features/reviewer-workspace/model/display";
+import { formatOf } from "@/features/reviewer-workspace/model/counts";
 import { ApprovedSummary } from "@/features/reviewer-workspace/components/approved/ApprovedSummary";
 import { RemovedPaper } from "@/features/reviewer-workspace/components/approved/RemovedPaper";
 import { RemovalDialog, type RemovalOutcome } from "@/features/reviewer-workspace/components/RemovalDialog";
@@ -172,6 +174,8 @@ export default function SchemaSelect({
   const [saved, setSaved] = useState<string | null>(null);
   // Filters rows only; the selection, combine and findings controls keep their meaning.
   const [view, setView] = useState<TableView>("all");
+  // A run without a seal takes no change: its controls stay out of view.
+  const editable = approved.status === "ready" && !approved.unfinished;
   const effectiveView: TableView = approved.status === "ready" ? view : "all";
   const scoped = state.scope === "one" ? allPapers.filter((paper) => paper.paper_id === state.scopePaper) : allPapers;
   const group =
@@ -252,13 +256,13 @@ export default function SchemaSelect({
     setTicks(ids, false);
     setEditorOpen(false);
     const left = allPapers.filter((paper) => !outcome.run.removed.some((removal) => removal.paperId === paper.paper_id)).length;
-    setSaved(`Removed ${selectionSubject(ids.map((id) => titleFor(id)))}. ${left} of ${allPapers.length} papers are approved.`);
+    setSaved(`Removed ${selectionSubject(ids.map((id) => titleFor(id)))}. ${formatOf(left, allPapers.length).text} papers are approved.`);
     return { ok: true };
   }
 
   async function putBack(paperId: string) {
     const outcome = await approved.putBack([paperId]);
-    if (!outcome.ok) return { ok: false as const, message: saveFailedMessage(outcome, memberName) };
+    if (!outcome.ok) return { ok: false as const, message: saveFailedMessage(outcome, memberName, "putBack") };
     setSaved(`Put back ${titleFor(paperId)}.`);
     return { ok: true as const };
   }
@@ -353,6 +357,11 @@ export default function SchemaSelect({
           nameOf={memberName}
           status={saved}
         />
+        {approved.unfinished && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {UNFINISHED_MESSAGE}
+          </p>
+        )}
         {terms.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {terms.map((term) => (
@@ -376,9 +385,9 @@ export default function SchemaSelect({
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
           <div className="flex flex-col items-start">
             <h2 className="text-lg font-semibold text-foreground">
-              {results.length} {results.length === 1 ? "paper" : "papers"}
+              {fmt(results.length)} {results.length === 1 ? "paper" : "papers"}
             </h2>
-            {approved.status === "ready" && (
+            {editable && (
               <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <button
                   type="button"
@@ -407,7 +416,7 @@ export default function SchemaSelect({
                 value={view}
                 options={[
                   { value: "all", label: "All papers" },
-                  { value: "approved", label: `Approved papers (${inCount})` },
+                  { value: "approved", label: `Approved papers (${fmt(inCount)})` },
                 ]}
                 onChange={setView}
               />
@@ -455,7 +464,7 @@ export default function SchemaSelect({
               <option value="matches">Sort: most matches</option>
               <option value="findings">Sort: most matching findings</option>
             </Select>
-            {approved.status === "ready" && (
+            {editable && (
               <>
                 <RemovalDialog
                   open={editorOpen}
@@ -463,7 +472,11 @@ export default function SchemaSelect({
                   onConfirm={removeTicked}
                   title="Remove from the approved version"
                   subject={selectionSubject(selectedIds.map((id) => nameOf.get(id) ?? id))}
-                  summary={`${Math.max(inCount - selectedIds.length, 0)} of ${allPapers.length} papers stay approved. One reason covers every paper.`}
+                  summary={
+                    selectedIds.length === 0
+                      ? "Every paper chosen is already removed in the latest version."
+                      : `${formatOf(Math.max(inCount - selectedIds.length, 0), allPapers.length).text} papers stay approved. One reason covers every paper.`
+                  }
                   nothingToRemove={selectedIds.length === 0}
                 />
                 <Button
@@ -498,7 +511,7 @@ export default function SchemaSelect({
         {results.map(({ paper, hits, findings }) => (
           <div key={paper.paper_id} className="border-b last:border-b-0">
           <div className={`flex items-center gap-2 pl-2 md:pl-3 ${isOpen.has(paper.paper_id) ? "bg-secondary/50" : ""}`}>
-            {approved.status === "ready" && !approved.removed.has(paper.paper_id) ? (
+            {editable && !approved.removed.has(paper.paper_id) ? (
               <label className="grid h-10 w-8 shrink-0 cursor-pointer place-items-center">
                 <input
                   type="checkbox"
@@ -566,7 +579,7 @@ export default function SchemaSelect({
                 <RemovedPaper
                   removal={approved.removed.get(paper.paper_id)!}
                   nameOf={memberName}
-                  onPutBack={() => putBack(paper.paper_id)}
+                  onPutBack={editable ? () => putBack(paper.paper_id) : undefined}
                 />
               )}
               {renderPaper(paper.paper_id)}

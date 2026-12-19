@@ -116,7 +116,7 @@ describe("Data's chat thread", () => {
     expect(chat.getState().composer).toBe("");
   });
 
-  it("keeps what the member typed meanwhile when a send fails", async () => {
+  it("returns the refused text ahead of what the member typed meanwhile", async () => {
     let fail: (error: unknown) => void = () => undefined;
     const chat = new RunChatThread({ list: async () => [], send: () => new Promise((_, reject) => (fail = reject)) });
     chat.fill("First");
@@ -124,7 +124,7 @@ describe("Data's chat thread", () => {
     chat.fill("Second");
     fail(refused(503, "unavailable"));
     await sending;
-    expect(chat.getState().composer).toBe("Second");
+    expect(chat.getState().composer).toBe("First\nSecond");
   });
 
   it("shows the error state when a later read fails", async () => {
@@ -136,6 +136,20 @@ describe("Data's chat thread", () => {
     await chat.send();
     await vi.advanceTimersByTimeAsync(POLL_MS);
     expect(chat.getState().note).toMatchObject({ tone: "alert", text: NOT_READ });
+    chat.close();
+  });
+
+  it("reads an unanswered thread less and less often", async () => {
+    const list = vi.fn(async () => []);
+    const chat = new RunChatThread({ list, send: async (text) => mine(1, text) });
+    chat.open();
+    await vi.advanceTimersByTimeAsync(0);
+    chat.fill("Hello");
+    await chat.send();
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    const first = list.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(list.mock.calls.length).toBe(first);
     chat.close();
   });
 });

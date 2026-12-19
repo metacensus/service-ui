@@ -123,7 +123,7 @@ const DataModeShell = ({
 
       {/* `hidden`, not unmounted: each workspace keeps its own useState. */}
       <div hidden={mode !== "chat"}>
-        <DataChat topicId={topicId} runId={runId} />
+        <DataChat topicId={topicId} runId={runId} active={mode === "chat"} />
       </div>
       {tableMounted && (
         <div hidden={mode !== "table"}>

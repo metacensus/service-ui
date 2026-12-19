@@ -8,6 +8,7 @@ import { apiClient } from "@/lib/apiClient";
 import { saveFailedMessage } from "@/features/extraction";
 import { runMessages } from "../../data/runChat";
 import { useApprovedRun } from "../../hooks/useApprovedRun";
+import { useCiteLabels } from "../../hooks/useCiteLabels";
 import { useMemberName } from "../../hooks/useMemberName";
 import { useRunSnapshot } from "../../hooks/useRunSnapshot";
 import { appliedList } from "../../model/runChat";
@@ -16,18 +17,16 @@ import { Of } from "../Of";
 import { CiteLens } from "./CiteLens";
 import { ProposalBlock } from "./ProposalBlock";
 
-const SUGGESTIONS = [
-  "Which papers include any tests for any of the variants?",
-  "Which papers should leave the approved version?",
-];
+const SUGGESTIONS = ["Which papers report the primary outcome?", "Which papers should leave the approved version?"];
 
 /** Data's chat: the member's own conversation about the run, over the run message routes. */
-export default function DataChat({ topicId, runId }: { topicId: string; runId: string }) {
+export default function DataChat({ topicId, runId, active = true }: { topicId: string; runId: string; /** Whether the chat is on screen: a hidden chat is not read. */ active?: boolean }) {
   const chat = useMemo(() => new RunChatThread(runMessages(apiClient.unsigned, topicId, runId)), [topicId, runId]);
   useEffect(() => {
+    if (!active) return;
     chat.open();
     return chat.close;
-  }, [chat]);
+  }, [chat, active]);
   const { entries, composer, note } = useSyncExternalStore(chat.subscribe, chat.getState);
 
   const approved = useApprovedRun(topicId, runId);
@@ -38,6 +37,8 @@ export default function DataChat({ topicId, runId }: { topicId: string; runId: s
     const paper = manifest?.papers.find((p) => p.paper_id === paperId);
     return paper?.title || paperId;
   };
+  const hasCites = entries.some((entry) => entry.from === "agent" && entry.message.cites.length > 0);
+  const citeLabel = useCiteLabels(topicId, runId, hasCites);
   const [cited, setCited] = useState<AnalysisCell | null>(null);
   const papers = manifest?.papers.length ?? 0;
   const inCount = papers - (manifest?.papers.filter((p) => approved.removed.has(p.paper_id)).length ?? 0);
@@ -46,7 +47,7 @@ export default function DataChat({ topicId, runId }: { topicId: string; runId: s
     <div className="mt-4 flex flex-col gap-2">
       {approved.hasVersion && papers > 0 && (
         <p className="text-sm text-foreground" data-testid="chat-summary">
-          The agent answers from the approved version: <strong><Of count={inCount} total={papers} /> papers</strong>.
+          <strong><Of count={inCount} total={papers} /> papers</strong> are in the approved version.
         </p>
       )}
       <ChatPane
@@ -76,7 +77,7 @@ export default function DataChat({ topicId, runId }: { topicId: string; runId: s
                         onClick={() => setCited(cite)}
                         className="text-xs font-bold text-mc-ink-accent underline decoration-mc-line-accent underline-offset-2 hover:decoration-mc-ink-accent focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {cite.field} · {cite.rowId}
+                        {citeLabel(cite)}
                       </button>
                     </li>
                   ))}
@@ -88,6 +89,8 @@ export default function DataChat({ topicId, runId }: { topicId: string; runId: s
                     proposal={entry.message.proposal}
                     approved={approved}
                     titleFor={titleFor}
+                    nameOf={nameOf}
+                    canApply={Boolean(userId)}
                     onApply={async () => {
                       const run = approved.version;
                       if (!userId || !run || !entry.message.proposal) return null;
@@ -95,7 +98,7 @@ export default function DataChat({ topicId, runId }: { topicId: string; runId: s
                         appliedList(entry.message.proposal, run.removed, userId, new Date()),
                         run.revision
                       );
-                      return outcome.ok ? null : saveFailedMessage(outcome, nameOf);
+                      return outcome.ok ? null : saveFailedMessage(outcome, nameOf, "apply");
                     }}
                   />
                 </div>

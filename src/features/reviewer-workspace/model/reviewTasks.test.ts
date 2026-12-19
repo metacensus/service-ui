@@ -426,3 +426,14 @@ describe("the default list", () => {
     expect(tasks.every((t) => t.selected && !t.mandatory)).toBe(true);
   });
 });
+
+describe("the whole the tasks to check are counted against", () => {
+  it("is every item of the run, whether or not candidates are shown", () => {
+    const many = Array.from({ length: 8000 }, (_, i): ReviewTask => ({ ...tasks[0]!, id: `p1 k${i}`, itemKey: `k${i}`, paperId: "p1", mandatory: i < 80, selected: i < 80 }));
+    const scope = { paperIds: ["p1"], emptyApproved: false };
+    const base = { tasks: many, scope, judgments: [], filters: REVIEW_TASK_DEFAULT_FILTERS, includeNonAmbiguous: false };
+    expect(buildReviewLanding(base).whole).toBe(8000);
+    expect(buildReviewLanding(base).panel.remaining).toBe(80);
+    expect(buildReviewLanding({ ...base, showCandidates: true }).whole).toBe(8000);
+  });
+});

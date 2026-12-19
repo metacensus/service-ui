@@ -1,7 +1,14 @@
 import { ApiError, Provenance_Act, type ApprovedRun, type Provenance } from "@metacensus/library-api";
-import { describe, expect, it } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
 import {
   approvedCount,
+  approvedRunQuery,
+  isNotServed,
+  isUnfinished,
+  saveApprovedRun,
+  saveFailedMessage,
+  UNFINISHED_MESSAGE,
   cleanReason,
   hasApprovedVersion,
   isStale,
@@ -115,5 +122,37 @@ describe("cleanReason", () => {
   it("turns control characters into one space and trims", () => {
     expect(cleanReason("  a\n\nb\tc ")).toBe("a b c");
     expect(cleanReason("  \n ")).toBe("");
+  });
+});
+
+describe("saving", () => {
+  const held: ApprovedRun = { topicId: "t", runId: "r", revision: 2, userId: "u2", removed: HELD };
+  const failure = (status: number, code: string) => new ApiError("POST", "/approved-run", status, JSON.stringify({ error: "x", code }));
+
+  it("keeps the version the query holds when the save and the re-read both fail", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(approvedRunQuery("t", "r").queryKey, held);
+    const api = { updateApprovedRun: vi.fn().mockRejectedValue(failure(500, "internal")) };
+    const reread = vi.spyOn((await import("@/lib/apiClient")).apiClient.unsigned, "getApprovedRun").mockRejectedValue(failure(500, "internal"));
+    const outcome = await saveApprovedRun(queryClient, "t", "r", 2, [], api);
+    expect(outcome).toMatchObject({ ok: false, kind: "failed" });
+    expect(queryClient.getQueryData(approvedRunQuery("t", "r").queryKey)).toBe(held);
+    reread.mockRestore();
+  });
+
+  it("names what to do next per action, and says an unfinished run cannot change", () => {
+    const latest: ApprovedRun = { ...held, revision: 3 };
+    const stale: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "stale", latest };
+    expect(saveFailedMessage(stale, (id) => id, "putBack")).toContain("put it back again");
+    expect(saveFailedMessage(stale, (id) => id, "apply")).toContain("not applied");
+    expect(saveFailedMessage(stale, (id) => id, "remove")).toContain("reason and selection are kept");
+    const unfinished: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "incomplete") };
+    expect(isUnfinished(unfinished.error)).toBe(true);
+    expect(saveFailedMessage(unfinished, (id) => id)).toBe(UNFINISHED_MESSAGE);
+  });
+
+  it("treats only a 501 as not served", () => {
+    expect(isNotServed(failure(501, "unimplemented"))).toBe(true);
+    expect(isNotServed(failure(503, "unavailable"))).toBe(false);
   });
 });

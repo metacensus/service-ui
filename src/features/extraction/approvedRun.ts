@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { ApiError, Provenance_Act, type ApprovedRun, type ApprovedRun_Removal, type Provenance, type UnsignedClient } from "@metacensus/library-api";
-import { apiClient, isUnserved } from "@/lib/apiClient";
+import { apiClient } from "@/lib/apiClient";
 import { retryUnlessRefused } from "./runQueries";
 
 /** The run's latest approved version; revision 0 where no member has saved one. */
@@ -8,8 +8,15 @@ export const approvedRunQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["approved-run", topicId, runId],
     queryFn: () => apiClient.unsigned.getApprovedRun({ topicId, runId }),
-    retry: (count, error) => !isUnserved(error) && retryUnlessRefused(count, error),
+    retry: (count, error) => !isNotServed(error) && retryUnlessRefused(count, error),
   });
+
+/** The approved version's routes are not served: a 501. A 503 is an error to retry, never a silent fall back to every paper. */
+export const isNotServed = (error: unknown): boolean => error instanceof ApiError && error.status === 501;
+
+/** A save the API refused because the run has no seal: 422 `incomplete`. */
+export const isUnfinished = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 422 && error.failure?.code === "incomplete";
 
 /** A paper taken out of the run's approved version, as the API holds it. */
 export type Removal = ApprovedRun_Removal;
@@ -92,21 +99,39 @@ export type SaveOutcome =
   | { ok: false; kind: "stale"; latest: ApprovedRun | null }
   | { ok: false; kind: "failed"; error: unknown };
 
+/** What a refused save was for, which decides what its message says to do next. */
+export type SaveAction = "remove" | "putBack" | "apply";
+
+const AFTER_STALE: Record<SaveAction, string> = {
+  remove: " Your reason and selection are kept: save again to apply them to it.",
+  putBack: " Check the paper, then put it back again if it is still removed.",
+  apply: " The agent's suggestion was made against an older version, so it is not applied.",
+};
+
 /** Who changed the version a save found moved, and to which revision. */
-export function staleMessage(latest: ApprovedRun | null, nameOf: (userId: string) => string): string {
+export function staleMessage(latest: ApprovedRun | null, nameOf: (userId: string) => string, action: SaveAction = "remove"): string {
   const who = latest?.userId ? nameOf(latest.userId) : "Another member";
-  return `${who} saved a newer approved version${latest ? ` (revision ${latest.revision})` : ""}. The list now shows it. Your reason and selection are kept: save again to apply them to it.`;
+  return `${who} saved a newer approved version${latest ? ` (revision ${latest.revision})` : ""}. The list now shows it.${AFTER_STALE[action]}`;
 }
 
-export const FAILED_SAVE_MESSAGE = "That save didn’t go through — nothing changed.";
+export const FAILED_SAVE_MESSAGE = "That save didn’t go through, or its answer was lost. The list shows what is saved; try again if it is not there.";
 
-export const saveFailedMessage = (outcome: Extract<SaveOutcome, { ok: false }>, nameOf: (userId: string) => string): string =>
-  outcome.kind === "stale" ? staleMessage(outcome.latest, nameOf) : FAILED_SAVE_MESSAGE;
+export const UNFINISHED_MESSAGE = "This run isn’t finished, so its approved version can’t be changed yet.";
+
+export const saveFailedMessage = (
+  outcome: Extract<SaveOutcome, { ok: false }>,
+  nameOf: (userId: string) => string,
+  action: SaveAction = "remove"
+): string =>
+  outcome.kind === "stale"
+    ? staleMessage(outcome.latest, nameOf, action)
+    : isUnfinished(outcome.error)
+      ? UNFINISHED_MESSAGE
+      : FAILED_SAVE_MESSAGE;
 
 /**
  * Saves `removed`, the whole list, as the revision after `expectedRevision`. A
- * save the API finds stale reads the latest version again, which the query
- * then holds.
+ * save that fails reads the latest version again, which the query then holds.
  */
 export async function saveApprovedRun(
   queryClient: QueryClient,

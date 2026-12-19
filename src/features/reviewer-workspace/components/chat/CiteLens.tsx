@@ -2,7 +2,7 @@
 
 // A cited cell opened on its passage, in the same evidence view the Data table's findings use.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Dialog, Notice } from "@metacensus/library-ui";
 import type { AnalysisCell } from "@metacensus/library-api";
 import { rowsOf } from "../../data/api";
@@ -17,6 +17,8 @@ export function CiteLens({ topicId, cell, onClose }: { topicId: string; cell: An
   const { runId, manifestQuery, runLabelsQuery } = useRunSnapshot(topicId);
   const read = useRunResults(topicId, runId, cell !== null);
   const [activeSource, setActiveSource] = useState<ProvSource | null>(null);
+  // A source picked on one cite does not carry over to the next.
+  useEffect(() => setActiveSource(null), [cell]);
   const loaded = read.results.flatMap((result) => (result ? [result] : []));
   const complete = loaded.length === read.results.length && read.results.length > 0;
 
@@ -39,7 +41,9 @@ export function CiteLens({ topicId, cell, onClose }: { topicId: string; cell: An
         onClose={onClose}
       />
     );
-  } else if (complete || read.failed) {
+  } else if (read.failed) {
+    body = <Notice tone="alert">The run&apos;s results could not be read, so this passage cannot be shown. Close this and try again.</Notice>;
+  } else if (complete) {
     body = <Notice tone="info">This value is not in the run&apos;s results, so its passage cannot be shown.</Notice>;
   } else {
     body = <p role="status" className="text-sm text-muted-foreground">Finding the passage…</p>;

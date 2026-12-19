@@ -13,7 +13,7 @@ import { useReviewSessionFlag } from "./useSessionValue";
  */
 export function useReviewScope(topicId: string, runId: string | null, index: ReviewIndex | null) {
   const approved = useApprovedRun(topicId, runId);
-  const [chosen, setChosen] = useReviewSessionFlag("approvedOnly");
+  const [chosen, setChosen] = useReviewSessionFlag("approvedOnly", runId ?? undefined);
 
   const versioned = approved.status === "ready" && approved.hasVersion;
   const readFailed = approved.status === "error" && !approved.unserved;

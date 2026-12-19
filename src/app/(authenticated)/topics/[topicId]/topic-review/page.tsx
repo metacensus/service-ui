@@ -222,9 +222,7 @@ const TopicReview = ({ params }: Props) => {
 
           {!landing.next && landing.panel.allDecided && (
             <Notice tone="success">
-              {includeNonAmbiguous
-                ? "All review tasks decided."
-                : "All ambiguous review tasks decided."}
+              All tasks to check are decided.
             </Notice>
           )}
 

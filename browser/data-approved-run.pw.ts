@@ -10,7 +10,8 @@ const TABLE = "/topics/t1/topic-review/data?mode=table";
 const CHAT = "/topics/t1/topic-review/data?mode=chat";
 
 test("the table counts the approved papers, and removing takes one reason for every paper chosen", async ({ page }) => {
-  const served = await serveApprovedRun(page, { revision: 1, removed: [removed("p2", "A letter, not a study")] });
+  const held = removed("p2", "A letter, not a study");
+  const served = await serveApprovedRun(page, { revision: 1, removed: [held] });
   await page.goto(TABLE);
   await expect(page.getByTestId("approved-summary")).toContainText("3 of 4 papers approved");
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -31,7 +32,7 @@ test("the table counts the approved papers, and removing takes one reason for ev
   const body = served.posted.approvedRun.at(-1) as { expectedRevision: number; removed: Removal[] };
   expect(body.expectedRevision).toBe(1);
   expect(body.removed.map((r) => r.paperId)).toEqual(["p2", "p1", "p3"]);
-  expect(body.removed[0]).toEqual(served.approved.removed[0] && body.removed[0]);
+  expect(body.removed[0]).toEqual(held);
   expect(body.removed[0]!.acts).toHaveLength(1);
   for (const added of body.removed.slice(1)) {
     expect(added.why).toBe("Duplicate cohort");
@@ -135,7 +136,7 @@ test.describe("the chat", () => {
         cites: [{ rowId: "s4", field: "Sample size" }],
         proposal: {
           baseRevision: 3,
-          removed: [removed("p2", "A letter, not a study"), { paperId: "p4", why: "No outcome of interest", acts: [act("agent", "Produced", "2026-12-05T09:00:00Z")] }],
+          removed: [removed("p2", "A letter, not a study"), { paperId: "p4", why: "No outcome of interest", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }],
         },
       },
     );
@@ -145,6 +146,7 @@ test.describe("the chat", () => {
     await expect(page.getByRole("region", { name: "Papers to remove" })).toContainText("No outcome of interest");
     expect((await axe(page).analyze()).violations).toEqual([]);
 
+    await expect(page.getByRole("button", { name: "Synthetic study 4: Sample size" })).toBeVisible();
     await page.getByRole("button", { name: /Sample size/ }).click();
     await expect(page.getByRole("dialog")).toContainText("We enrolled 120 adults.");
     await page.keyboard.press("Escape");
@@ -158,13 +160,24 @@ test.describe("the chat", () => {
     expect(body.removed[1]!.acts.map((a) => a.act)).toEqual(["Produced", "Confirmed"]);
   });
 
+  test("a put-back in a proposal shows who removed the paper and why", async ({ page }) => {
+    const served = await serveApprovedRun(page, { revision: 3, removed: [removed("p2", "A letter, not a study")] });
+    served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Put p2 back.", cites: [], proposal: { baseRevision: 3, removed: [] } });
+    await page.goto(CHAT);
+    const putBack = page.getByRole("region", { name: "Papers to put back" });
+    await expect(putBack).toContainText("Dana Ortiz removed it");
+    await expect(putBack).toContainText("A letter, not a study");
+  });
+
   test("a proposal made against an older version offers no Apply", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 4, removed: [] });
     served.messages.push(
-      { topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Remove p4.", cites: [], proposal: { baseRevision: 3, removed: [{ paperId: "p4", why: "Off topic", acts: [act("agent", "Produced", "2026-12-05T09:00:00Z")] }] } },
+      { topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Remove p4.", cites: [], proposal: { baseRevision: 3, removed: [{ paperId: "p4", why: "Off topic", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }] } },
     );
     await page.goto(CHAT);
     await expect(page.getByTestId("proposal-stale")).toBeVisible();
+    await expect(page.getByText("Remove Synthetic study 4")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Papers to put back" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
   });
 });

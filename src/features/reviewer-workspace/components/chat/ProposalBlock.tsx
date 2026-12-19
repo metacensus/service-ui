@@ -7,6 +7,7 @@ import { Button, ChatBlock, Notice } from "@metacensus/library-ui";
 import type { RunChatMessage_Proposal } from "@metacensus/library-api";
 import type { ApprovedRunControls } from "../../hooks/useApprovedRun";
 import { proposalChanges, proposalState } from "../../model/runChat";
+import { removedBy } from "../approved/RemovedPaper";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -14,11 +15,16 @@ export function ProposalBlock({
   proposal,
   approved,
   titleFor,
+  nameOf,
+  canApply,
   onApply,
 }: {
   proposal: RunChatMessage_Proposal;
   approved: ApprovedRunControls;
   titleFor: (paperId: string) => string;
+  nameOf: (userId: string) => string;
+  /** Whether the member can be named as the one confirming. */
+  canApply: boolean;
   /** Saves it; resolves to the message when the save did not go through. */
   onApply: () => Promise<string | null>;
 }) {
@@ -42,25 +48,29 @@ export function ProposalBlock({
 
   return (
     <ChatBlock edge="agent" title="Proposed change to the approved version">
-      {changes.removed.length > 0 && (
+      {state !== "stale" && changes.removed.length > 0 && (
         <section aria-label="Papers to remove">
           <h4 className="font-semibold">Remove {plural(changes.removed.length, "paper")}</h4>
           <ul className="mt-1 list-disc pl-5">
             {changes.removed.map((removal) => (
               <li key={removal.paperId}>
                 <span className="font-medium">{titleFor(removal.paperId)}</span>: {removal.why}
+                {removal.changed && <span className="text-muted-foreground"> (already removed; the agent gives a new reason)</span>}
               </li>
             ))}
           </ul>
         </section>
       )}
-      {changes.putBack.length > 0 && (
+      {state !== "stale" && changes.putBack.length > 0 && (
         <section aria-label="Papers to put back" className="mt-2">
           <h4 className="font-semibold">Put back {plural(changes.putBack.length, "paper")}</h4>
           <ul className="mt-1 list-disc pl-5">
             {changes.putBack.map((removal) => (
               <li key={removal.paperId}>
                 <span className="font-medium">{titleFor(removal.paperId)}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {removedBy(removal, nameOf)} Reason: {removal.why}
+                </span>
               </li>
             ))}
           </ul>
@@ -68,7 +78,7 @@ export function ProposalBlock({
       )}
       {state === "open" && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button type="button" size="compact" aria-busy={pending} aria-disabled={pending} onClick={() => void apply()}>
+          <Button type="button" size="compact" aria-busy={pending} aria-disabled={pending || !canApply} onClick={() => canApply && void apply()}>
             Apply
           </Button>
           <span className="text-xs text-muted-foreground">Nothing changes until you apply it.</span>
@@ -76,7 +86,7 @@ export function ProposalBlock({
       )}
       {state === "stale" && (
         <p className="mt-3 text-xs text-muted-foreground" data-testid="proposal-stale">
-          The approved version has changed since the agent suggested this, so it cannot be applied. Ask the agent again.
+          The approved version has changed since the agent made this suggestion, so it is not offered here. Ask the agent again if you still want it.
         </p>
       )}
       {state === "applied" && <p className="mt-3 text-xs text-muted-foreground">Applied.</p>}

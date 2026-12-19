@@ -64,6 +64,11 @@ describe("a proposal's state", () => {
     expect(proposalState(PROPOSAL, { revision: 4, removed: HELD })).toBe("stale");
   });
 
+  it("is stale, not applied, when the version moved twice, even to the proposed list", () => {
+    const saved = appliedList(PROPOSAL, HELD, "u1", NOW);
+    expect(proposalState(PROPOSAL, { revision: 5, removed: saved })).toBe("stale");
+  });
+
   it("is applied once the version holds what it proposes", () => {
     const saved = appliedList(PROPOSAL, HELD, "u1", NOW);
     expect(proposalState(PROPOSAL, { revision: 4, removed: saved })).toBe("applied");

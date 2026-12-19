@@ -12,12 +12,12 @@ test("Review covers the approved papers only, by default, and counts items again
   const only = page.getByLabel("Approved papers only");
   await expect(only).toBeChecked();
   await expect(page.getByText("Showing 3 of 3")).toBeVisible();
-  await expect(page.getByTestId("to-check")).toContainText("3 of 4");
+  await expect(page.getByTestId("to-check")).toContainText("3 of 8 review items");
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await only.uncheck();
   await expect(page.getByText("Showing 4 of 4")).toBeVisible();
-  await expect(page.getByTestId("to-check")).toContainText("4 of 4");
+  await expect(page.getByTestId("to-check")).toContainText("4 of 8 review items");
   await only.check();
   await expect(page.getByText("Showing 3 of 3")).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/working set|set aside|membership/i);
@@ -59,4 +59,15 @@ test("a task of a removed paper says the paper is out of the approved version", 
   await serveApprovedRun(page, { revision: 2, removed: [removed] });
   await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p2 k0")}`);
   await expect(page.getByTestId("task-page-message")).toContainText("approved version");
+});
+
+test("the items to check are counted against every item of the run, 80 of 8,000", async ({ page }) => {
+  await serveApprovedRun(page, { papers: 4, itemsPerPaper: 2000, selectedPerPaper: 20 });
+  await page.goto("/topics/t1/topic-review");
+  const toCheck = page.getByTestId("to-check");
+  await expect(toCheck).toContainText("80 of 8K");
+  await expect(toCheck).toContainText("80 of 8,000");
+  await expect(toCheck).toContainText("review items in the run");
+  await page.getByLabel("Show unselected candidates").check();
+  await expect(toCheck).toContainText("8,000");
 });

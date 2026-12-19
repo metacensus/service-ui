@@ -18,7 +18,8 @@ function abbreviate(total: number): string {
   const unit = UNITS.find(({ at }) => total >= at);
   if (!unit) return fmt(total);
   const scaled = Math.round((total / unit.at) * 10) / 10;
-  return `${scaled}${unit.suffix}`;
+  // 999,960 rounds to 1,000K, which reads 1M.
+  return scaled >= 1000 && unit.suffix === "K" ? "1M" : `${scaled}${unit.suffix}`;
 }
 
 /**

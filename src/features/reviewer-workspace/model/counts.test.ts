@@ -29,3 +29,9 @@ describe("formatOf", () => {
     }
   });
 });
+
+describe("a total just under a unit's next step", () => {
+  it("reads 1M, not 1000K", () => {
+    expect(formatOf(80, 999_960).text).toBe("80 of 1M");
+  });
+});

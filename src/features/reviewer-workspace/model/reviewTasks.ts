@@ -284,7 +284,7 @@ export function decidedTaskHistory(
 export type ReviewLanding = {
   scope: ReviewScope;
   rows: ReviewTaskRow[];
-  /** The listed tasks of the whole run, whatever the scope. */
+  /** Every review item of the run, whatever the scope and whether or not candidates are shown: what the tasks to check are counted against. */
   whole: number;
   sections: ReviewKindSection[];
   panel: ReviewPanelStats;
@@ -312,7 +312,7 @@ export function buildReviewLanding(input: {
   return {
     scope: input.scope,
     rows,
-    whole: listed.length,
+    whole: input.tasks.length,
     sections: reviewKindSections(
       filterReviewTaskRows(rows, input.filters),
       input.includeNonAmbiguous,
