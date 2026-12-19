@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import DataWorkspace from "@/features/reviewer-workspace/components/data/DataWorkspace";
-import ExploreWorkspace from "@/features/reviewer-workspace/components/explore/ExploreWorkspace";
+import DataChat from "@/features/reviewer-workspace/components/chat/DataChat";
 import { cn } from "@/lib/utils";
 import {
   DATA_MODE_LABEL,
@@ -123,7 +123,7 @@ const DataModeShell = ({
 
       {/* `hidden`, not unmounted: each workspace keeps its own useState. */}
       <div hidden={mode !== "chat"}>
-        <ExploreWorkspace topicId={topicId} runId={runId} />
+        <DataChat topicId={topicId} runId={runId} active={mode === "chat"} />
       </div>
       {tableMounted && (
         <div hidden={mode !== "table"}>

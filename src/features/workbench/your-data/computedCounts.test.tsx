@@ -1,0 +1,228 @@
+import { AnalysisFilter_Operator, type AnalysisFilter } from "@metacensus/library-api";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { studyRows } from "../studies/model";
+import { StudiesView, type StudiesViewProps } from "../studies/Studies";
+import { COUNT_TITLES, SPEC, computedCountsFixture } from "./computedFixtures";
+import { checkCounts, computedChange, computedReason, dataOf, keeps, leftOutByCounts, readingOf, refusedStudies, type RunData } from "./model";
+
+type Setup = Parameters<typeof computedCountsFixture>[0];
+
+const setup = (options?: Setup) => {
+  const fixture = computedCountsFixture(options);
+  const spec = fixture.specs.filter((s) => s.id === SPEC).at(-1)!;
+  const data = dataOf(fixture.runs[0]!, "s001", [], fixture.results);
+  return { fixture, spec, data, selection: spec.selection!, reading: readingOf(spec.selection), studies: spec.comparability!.studies };
+};
+
+describe("the rows a selection with counts reads", () => {
+  it("keeps a row when the outcome and either arm keep it, though the arms share a field", () => {
+    const { data, reading, selection } = setup({ mode: "stated" });
+    expect(reading.arms.map((arm) => arm.field)).toEqual(["arm", "arm"]);
+    expect(keeps(data, reading, false, selection.counts)).toEqual({ rows: 6, ofRows: 8, studies: 3, ofStudies: 4 });
+    // Every clause as a filter, as a selection without counts reads, keeps no row of a shared field.
+    expect(keeps(data, [selection.outcome!, selection.exposure!, selection.comparator!])).toMatchObject({ rows: 0 });
+  });
+
+  it("keeps the rows of one arm when only that arm is read", () => {
+    const { data, reading, selection } = setup({ mode: "stated" });
+    const only = { filters: reading.filters, arms: [reading.arms[0]!] };
+    expect(keeps(data, only, false, selection.counts)).toMatchObject({ rows: 3, ofRows: 8 });
+  });
+});
+
+describe("a count a rule computes, under reported values", () => {
+  it("leaves out every row and study of the arms' entity, and names the count", () => {
+    const { data, reading, selection } = setup();
+    expect(keeps(data, reading, false, selection.counts)).toEqual({ rows: 0, ofRows: 8, studies: 0, ofStudies: 4 });
+    const computed = leftOutByCounts(data, reading, false, selection.counts);
+    expect(computedReason(computed)).toBe('the events count (n_events) is computed by a rule, and Values is set to "Reported".');
+    expect(computedChange).toBe('Under Your data, set Values to "Reported and derived" or choose other Counts.');
+  });
+
+  it("names both counts when a rule computes both, and holds when the frame sets `computed`", () => {
+    const { fixture, reading, selection } = setup();
+    const frame = fixture.runs[0]!.frames[0]!;
+    const [arm, ...others] = frame.entities;
+    const computed = { expression: "", inputs: [] } as never;
+    const run = {
+      ...fixture.runs[0]!,
+      frames: [{ ...frame, entities: [{ ...arm!, fields: arm!.fields.map((f) => (f.name.startsWith("n_") ? { ...f, mode: "stated", computed } : f)) }, ...others] }],
+    };
+    const data = dataOf(run, "s001", [], fixture.results);
+    expect(computedReason(leftOutByCounts(data, reading, false, selection.counts))).toBe(
+      'the events count (n_events) and the total count (n_total) are computed by a rule, and Values is set to "Reported".',
+    );
+  });
+
+  it("changes nothing with derived values included, with no counts set, or with no count a rule computes", () => {
+    const { data, reading, selection } = setup();
+    const plain = { rows: 6, ofRows: 8, studies: 3, ofStudies: 4 };
+    expect(keeps(data, reading, true, selection.counts)).toEqual(plain);
+    expect(keeps(data, reading, false, undefined)).toMatchObject({ rows: 6 });
+    expect(leftOutByCounts(data, reading, true, selection.counts)).toEqual([]);
+    expect(leftOutByCounts(data, reading, false, undefined)).toEqual([]);
+    const stated = setup({ mode: "stated" });
+    expect(keeps(stated.data, stated.reading, false, stated.selection.counts)).toEqual(plain);
+  });
+
+  it("holds today's behaviour for a value read through a rule and a value with no evidence", () => {
+    // The same rows, with the count cells citing a passage or none, in every mode but a computed one.
+    for (const mode of ["read", "stated", "free", ""])
+      for (const evidence of [[], ["q1"]]) {
+        const { data, reading, selection } = setup({ mode, evidence });
+        expect(data.rows).toHaveLength(8);
+        expect(keeps(data, reading, false, selection.counts)).toEqual(keeps(data, reading, true, selection.counts));
+        expect(keeps(data, reading, false, selection.counts)).toEqual({ rows: 6, ofRows: 8, studies: 3, ofStudies: 4 });
+        expect(leftOutByCounts(data, reading, false, selection.counts)).toEqual([]);
+      }
+  });
+});
+
+describe("where the counts sit", () => {
+  const row = (entity: string, key: string, parentKey: string, paperId: string, cells: Record<string, string[]>) => ({ entity, key, parentKey, paperId, cells });
+  const field = (name: string, entity: string, derived: boolean, vocabulary = "") => ({ name, type: vocabulary ? "string" : "integer", entity, description: "", required: false, derived, vocabulary });
+  const data = (countsEntity: string): RunData => ({
+    parents: { finding: "", arm: "finding", site: "" },
+    fields: [field("outcome", "finding", false, "o"), field("n_events", countsEntity, true), field("n_total", countsEntity, false)],
+    countFields: [],
+    defaultCounts: undefined,
+    rows: [
+      row("finding", "f1", "", "p1", { outcome: ["tox"] }),
+      row("arm", "a1", "f1", "p1", {}),
+      row("arm", "a2", "f1", "p1", {}),
+      row("finding", "f2", "", "p2", { outcome: ["tox"] }),
+      row("arm", "a3", "f2", "p2", {}),
+      row("site", "s1", "", "p2", {}),
+    ],
+    vocabularies: {},
+  });
+  const counts = { events: "n_events", total: "n_total" };
+  const filters: AnalysisFilter[] = [{ field: "outcome", operator: AnalysisFilter_Operator.In, values: ["tox"], acts: [] }];
+
+  it("leaves out the rows of a parent entity whose children hold the computed count", () => {
+    expect(keeps(data("arm"), filters, false, counts)).toEqual({ rows: 0, ofRows: 2, studies: 0, ofStudies: 2 });
+    expect(keeps(data("arm"), filters, true, counts)).toEqual({ rows: 2, ofRows: 2, studies: 2, ofStudies: 2 });
+    expect(computedReason(leftOutByCounts(data("arm"), { filters, arms: [] }, false, counts))).toContain("n_events");
+  });
+
+  it("leaves out the rows of the entity that holds it, and applies none where the rows and the count are unrelated", () => {
+    expect(keeps(data("finding"), filters, false, counts).rows).toBe(0);
+    expect(keeps(data("site"), filters, false, counts).rows).toBe(2);
+  });
+});
+
+describe("the spec's studies under a computed count", () => {
+  it("refuses each study by its arm rows, whatever the filters keep of it", () => {
+    const { data, selection, studies } = setup();
+    const { papers, computed } = refusedStudies(data, studies, false, selection.counts);
+    // p5's rows hold the outcome the filters drop, and p3 is left out by the member: the worker reads both by their arm rows.
+    expect(papers).toEqual(["p1", "p2", "p3", "p5"]);
+    expect(computed.map((c) => c.field)).toEqual(["n_events"]);
+    expect(studies.every((study) => study.rowId === "" && study.exposedRowId && study.comparatorRowId)).toBe(true);
+    expect(refusedStudies(data, studies, true, selection.counts)).toEqual({ computed: [], papers: [] });
+  });
+
+  it("spares a study whose arm rows sit where no computed count is held", () => {
+    const { data, selection, studies } = setup({ cohort: true });
+    expect(studies.map((study) => study.paperId)).toContain("p6");
+    expect(refusedStudies(data, studies, false, selection.counts).papers).toEqual(["p1", "p2", "p3", "p5"]);
+  });
+
+  it("says every study is left out when the spec's standing studies are all refused, and not when one stays", () => {
+    const every = setup();
+    const all = checkCounts(every.data, every.selection, every.spec.comparability);
+    expect(all.every).toBe(true);
+    expect([...all.refused.keys()]).toEqual(["p1", "p2", "p3", "p5"]);
+    expect(all.refused.get("p1")).toBe('The events count (n_events) is computed by a rule, and Values is set to "Reported".');
+    const some = setup({ cohort: true });
+    expect(checkCounts(some.data, some.selection, some.spec.comparability)).toMatchObject({ every: false, computed: [{ field: "n_events" }] });
+    expect(checkCounts(every.data, { ...every.selection, includeDerived: true }, every.spec.comparability)).toMatchObject({ every: false, computed: [] });
+  });
+
+  it("reads the run's rows when the spec names no study", () => {
+    const { data, selection, spec } = setup();
+    const none = { ...spec.comparability!, studies: [], exclusions: [] };
+    expect(checkCounts(data, selection, none)).toMatchObject({ every: true, rowsKept: 0 });
+    expect(checkCounts(data, { ...selection, includeDerived: true }, none)).toMatchObject({ every: false, rowsKept: 6 });
+  });
+});
+
+describe("the studies list under a computed count", () => {
+  const view = (options: Setup, over: Partial<StudiesViewProps> = {}, mutate?: (checked: ReturnType<typeof checkCounts>) => void) => {
+    const { fixture, spec, data, selection } = setup(options);
+    const checked = checkCounts(data, selection, spec.comparability);
+    mutate?.(checked);
+    const results = new Map(fixture.results.map((r) => [r.paperId, r]));
+    const known = { comparability: spec.comparability, inclusion: spec.preview?.inclusion };
+    return renderToStaticMarkup(
+      <StudiesView
+        inclusion={spec.preview!.inclusion!}
+        notPoolable={[]}
+        confirmation={undefined}
+        rows={studyRows(spec.comparability, known, results, undefined, checked.refused)}
+        choices={0}
+        name={(id) => COUNT_TITLES[id] ?? id}
+        run={fixture.runs[0]}
+        results={results}
+        folded={false}
+        onReopen={vi.fn()}
+        onLeaveOut={vi.fn()}
+        onPutBack={vi.fn()}
+        onConfirm={vi.fn()}
+        busy={false}
+        computed={checked.computed}
+        every={checked.every}
+        {...over}
+      />,
+    );
+  };
+
+  it("shows a study the spec holds as left out, with the reason, and offers neither Leave out nor Put back for it", () => {
+    const html = view({});
+    for (const title of [COUNT_TITLES.p1, COUNT_TITLES.p2, COUNT_TITLES.p5]) {
+      expect(html).not.toContain(`aria-label="Leave out ${title}"`);
+      expect(html).not.toContain(`aria-label="Put back ${title}"`);
+    }
+    expect(html).toContain("The events count (n_events) is computed by a rule");
+    // The member's own exclusion keeps its reason and its Put back.
+    expect(html).toContain(`aria-label="Put back ${COUNT_TITLES.p3}"`);
+    expect(html).toContain("Reports the same patients as the second study.");
+  });
+
+  it("tells the member, before running, that the analysis refuses the studies and what to change", () => {
+    const html = view({});
+    expect(html).toContain("Every study is left out");
+    expect(html).toContain("The analysis refuses them, so it would fail.");
+    expect(html).toContain("set Values to &quot;Reported and derived&quot; or choose other Counts.");
+  });
+
+  it("counts the studies left out where others stay, and says it in the singular for one", () => {
+    expect(view({ cohort: true })).toContain("3 studies the spec holds are left out");
+    const one = view({}, { every: true }, (checked) => {
+      for (const paperId of ["p2", "p3", "p5"]) checked.refused.delete(paperId);
+    });
+    expect(one).toContain("The study is left out");
+    expect(one).toContain("The analysis refuses it, so it would fail.");
+    expect(one).not.toContain("Every study");
+  });
+
+  it("says every study is left out, and why, in place of an unexplained zero", () => {
+    const html = view({}, { inclusion: undefined, rowsKept: 0 });
+    expect(html).toContain("Every study is left out by its count.");
+    expect(html).not.toContain("No row matches these filters");
+    expect(view({}, { inclusion: undefined, rowsKept: 0, every: false })).toContain("No row matches these filters");
+  });
+
+  it("says the counts could not be checked, with a server preview and without", () => {
+    const unchecked = "The selection's counts could not be checked against these studies: the run's rows could not be read.";
+    expect(view({ includeDerived: true }, { unchecked })).toContain("could not be checked against these studies");
+    expect(view({ includeDerived: true }, { unchecked, inclusion: undefined, rowsKept: undefined, unread: "No run." })).toContain("could not be checked against these studies");
+  });
+
+  it("says nothing with derived values included", () => {
+    const html = view({ includeDerived: true });
+    expect(html).not.toContain("computed by a rule");
+    expect(html).not.toContain("so it would fail");
+  });
+});

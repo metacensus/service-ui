@@ -2,8 +2,7 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./app";
 
-// The working set is the demo's, which this spec leaves unserved.
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
+test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const entry = (id: string, label: string) => ({ id, label, status: "Active", scope: "", excludes: "", aliases: [], broader: "", components: [], attributes: [] });
@@ -52,7 +51,7 @@ test("choosing a category lists the papers whose findings hold it, and the chip 
 });
 
 test.describe("when one paper's result is not served", () => {
-  test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/topic/t1/run/r1/result/res2`] });
+  test.use({ tolerated: [`${api}/topic/t1/run/r1/result/res2`] });
 
   test("the table lists both papers, the other stays filterable, and the note counts what is covered", async ({ page }) => {
     await serve(page);

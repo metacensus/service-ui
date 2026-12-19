@@ -48,7 +48,7 @@ export function useReviewIndex(topicId: string, runId: string | null) {
   const tasks = useMemo(() => (index ? reviewTasksFromIndex(index) : null), [index]);
   const query: Status = {
     isPending: sets.isPending || summaries.isPending || results.isPending,
-    isError: sets.isError || summaries.isError || results.isError,
+    isError: (sets.isError && !sets.data) || (summaries.isError && !summaries.data) || results.isError,
   };
   return { query, index, tasks };
 }
@@ -70,6 +70,6 @@ export function useReviewTasksDocument(topicId: string, runId: string | null, pa
   return {
     data,
     isPending: sets.isPending || summaries.isPending || (summary !== undefined && result.isPending),
-    isError: sets.isError || summaries.isError || result.isError,
+    isError: (sets.isError && !sets.data) || (summaries.isError && !summaries.data) || (result.isError && !result.data),
   };
 }
