@@ -3,11 +3,7 @@ import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
 // Review's default list is the mandatory and the selected items; the unselected candidates sit behind a toggle.
-// No API serves the working set: it answers 404 here on purpose.
-test.use({
-  signedIn: true,
-  tolerated: [`${api}/topic/t1/runs/r1/working-set`],
-});
+test.use({ signedIn: true });
 
 const publication: Publication = {
   id: "pub1",
@@ -72,7 +68,6 @@ async function serveRunWithCandidates(page: Page) {
       }),
     ),
   );
-  await page.route(`**${api}/topic/t1/runs/r1/working-set**`, (route) => route.fulfill(json({ error: "not found" }, 404)));
 }
 
 test("Review lists mandatory, then selected items, and shows candidates on request", async ({ page }) => {
@@ -81,10 +76,10 @@ test("Review lists mandatory, then selected items, and shows candidates on reque
   await page.getByLabel("Include non-ambiguous extractions").check();
   const toggle = page.getByLabel("Show unselected candidates");
   await expect(toggle).not.toBeChecked();
-  await expect(page.getByText("Showing 2/2")).toBeVisible();
+  await expect(page.getByText("Showing 2 of 2")).toBeVisible();
   await toggle.check();
-  await expect(page.getByText("Showing 3/3")).toBeVisible();
+  await expect(page.getByText("Showing 3 of 3")).toBeVisible();
   await toggle.uncheck();
-  await expect(page.getByText("Showing 2/2")).toBeVisible();
+  await expect(page.getByText("Showing 2 of 2")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

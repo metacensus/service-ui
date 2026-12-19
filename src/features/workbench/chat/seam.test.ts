@@ -16,10 +16,10 @@ describe("the chat seam", () => {
   });
 
   it("sends an Explain this's quote as the message's about", async () => {
-    const sendAnalysisMessage = vi.fn(async () => mine(1, "x"));
-    const messages = specMessages({ sendAnalysisMessage, listAnalysisMessages: vi.fn() }, "t1", "as1");
+    const sendAnalysisChatMessage = vi.fn(async () => mine(1, "x"));
+    const messages = specMessages({ sendAnalysisChatMessage, listAnalysisChatMessages: vi.fn() }, "t1", "as1");
     await messages.send({ text: "Explain this: “1.8”", quote: { element: "Study 1", text: "1.8" } });
-    expect(sendAnalysisMessage).toHaveBeenCalledWith({
+    expect(sendAnalysisChatMessage).toHaveBeenCalledWith({
       topicId: "t1",
       analysisSpecId: "as1",
       text: "Explain this: “1.8”",

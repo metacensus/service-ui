@@ -10,7 +10,7 @@ import type {
 } from "../../data/reviewIndex";
 import { Provenance_Act, type Judgment } from "@metacensus/library-api";
 import { reviewTaskId } from "../../data/api-units";
-import type { WorkingSet } from "../../data/workingSet";
+import type { Removal } from "@/features/extraction";
 
 export const RUN = "run-fixture";
 export const TOPIC = "topc:fixture";
@@ -125,37 +125,9 @@ export function fixtureP1Tasks(): ReviewTasksDocument {
   };
 }
 
-export function workingSetOf(active: string[], all = ["P1", "P2", "P3"]): WorkingSet {
-  return {
-    topic_id: TOPIC,
-    run_id: RUN,
-    revision: 0,
-    members: all.map((paper_id) => ({
-      paper_id,
-      membership: active.includes(paper_id) ? "active" : "excluded",
-      decision_origin: active.includes(paper_id) ? "default" : "manual",
-      reason: active.includes(paper_id) ? null : "Out of scope",
-      actor: null,
-      changed_at: null,
-    })),
-    history: [],
-  };
-}
-
-/** A stub fetch answering every GET with `body`; records the URLs. */
-export function stubFetch(body: unknown, status = 200) {
-  const urls: string[] = [];
-  const fetchFn = (async (input: RequestInfo | URL) => {
-    urls.push(String(input));
-    return {
-      ok: status >= 200 && status < 300,
-      status,
-      statusText: status === 200 ? "OK" : "Error",
-      json: async () => body,
-    } as Response;
-  }) as typeof fetch;
-  return { urls, fetchFn };
-}
+/** The papers a version removes, by id, each with a reason. */
+export const removedOf = (...papers: string[]): ReadonlyMap<string, Removal> =>
+  new Map(papers.map((paperId) => [paperId, { paperId, why: "Out of scope", acts: [] }]));
 
 /** A member's judgment on an item, as the API lists it. */
 export function judgment(

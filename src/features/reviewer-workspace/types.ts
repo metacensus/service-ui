@@ -263,53 +263,6 @@ export type StoredComments = {
   comments: ReviewComment[];
 };
 
-/**
- * Explore (agentic evidence search) wire types, mirroring the API's
- * `POST /explore/query` response.
- */
-export type ExploreEvidence = {
-  evidence_id: string;
-  paper_id: string;
-  row_index: number;
-  field: string;
-  source_index: number;
-  title: string;
-  pdf_path: string;
-  pdf_available: boolean;
-  value: unknown;
-  quote: string | null;
-  location: string | null;
-  article_page: number | null;
-  pdf_page: number | null;
-  resolution: ResolutionKind;
-  highlight: ProvSource["highlight"] | null;
-  cell: ProvSource["cell"] | null;
-  provenance_type: string | null;
-  derivation: string | null;
-  derivation_kind: string | null;
-  extraction_certainty: string | null;
-  reasoning: string | null;
-  review_status: "unreviewed" | "approved" | "corrected" | "flagged";
-};
-
-export type ExploreStep = { tool: string; summary: string };
-
-export type ExploreResponse = {
-  answer: string;
-  model: string;
-  steps: ExploreStep[];
-  evidence: ExploreEvidence[];
-  /** True when the agent hit its turn budget before concluding. */
-  truncated?: boolean;
-  /** Working-set revision the answer was given at. Older answers have none and get no tag. */
-  set_revision?: number;
-};
-
-export type ExploreRequest = {
-  session_id: string;
-  question: string;
-};
-
 export type ReviewerPersistenceAdapter = {
   getStorageMode(): Promise<"persistent" | "memory">;
   listComments(runId: string): Promise<ReviewComment[]>;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Analysis_Status, type Analysis, type AnalysisMessage } from "@metacensus/library-api";
+import { Analysis_Status, type Analysis, type AnalysisChatMessage } from "@metacensus/library-api";
 import { codedFailure } from "@/test/codedFailure";
 import { agentMessage as agents, FixtureBuilder, memberMessage as mine, minute } from "../fake/fixtures";
 import { POLL_MS } from "../run/query";
@@ -10,7 +10,7 @@ const URL = "/api/topic/t1/analysis-spec/as1/message";
 const said = (text: string) => ({ from: "agent", reply: { kind: "text", text } });
 
 /** Messages over a server that holds `held`, answering each list from its `after`. */
-const server = (held: AnalysisMessage[] = []) => {
+const server = (held: AnalysisChatMessage[] = []) => {
   const list = vi.fn(async (after: number) => held.filter((m) => m.seq > after));
   const send = vi.fn(async ({ text }: { text: string }) => {
     const sent = mine(held.length + 1, text);
@@ -129,7 +129,7 @@ describe("the chat thread", () => {
     failing.known([analysis]);
     expect(failing.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_SENT), run]);
 
-    let settle: (message: AnalysisMessage) => void = () => undefined;
+    let settle: (message: AnalysisChatMessage) => void = () => undefined;
     const slow = new ChatThread({ list: async () => [], send: () => new Promise((resolve) => (settle = resolve)) });
     const sending = slow.send("Pool?");
     slow.started(analysis);
@@ -156,7 +156,7 @@ describe("the chat thread", () => {
   it("keeps a run started before the first read returns above a message sent before it returns, and shows it when the read fails", async () => {
     const analysis = startedAt(2.5);
     const run = { from: "run", analysis };
-    let release: (messages: AnalysisMessage[]) => void = () => undefined;
+    let release: (messages: AnalysisChatMessage[]) => void = () => undefined;
     const chat = new ChatThread({ list: () => new Promise((resolve) => (release = resolve)), send: async ({ text }) => mine(3, text) });
     chat.open();
     chat.started(analysis);
