@@ -1,4 +1,4 @@
-import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { Button, Dialog, Field, Input, Label, Notice, Textarea } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -41,7 +41,6 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
       <form
         noValidate
         className="flex flex-col gap-4"
-        aria-busy={create.isPending}
         onSubmit={handleSubmit((topic) => create.mutate({ ...topic, topicId: created }))}
       >
         <Field error={errors.name?.message}>
@@ -56,23 +55,37 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
           <Label>Question</Label>
           <Textarea rows={3} {...register("question", { required: REQUIRED })} />
         </Field>
-        {create.error && (
+        {create.error && !isChoice(create.error) && (
           <Notice tone="alert" role="alert">
             {created
-              ? `The topic was created, but its question wasn't proposed. ${signedWriteError(create.error)}`
-              : signedWriteError(create.error)}
+              ? `The topic was created. Its question was not saved, and your text is kept. Proposing it asks for your passkey once.`
+              : saveFailure(create.error, "the topic", { kept: "your text" })}
           </Notice>
         )}
-        {!created && canSign && (
-          <p className="text-xs text-muted-foreground">
-            Your device asks for your passkey twice: once for the topic, once for its question.
-          </p>
-        )}
-        <SignPrompt signing={create.isPending ? (created ? "its question" : "the topic") : undefined} />
-        <div>
-          <Button signs type="submit" disabled={create.isPending} {...signsProps(canSign)}>
-            {create.isPending ? "Creating" : created ? "Propose question" : "Create topic"}
-          </Button>
+        <div className={signRow}>
+          <div>
+            <Button
+              signs
+              type="submit"
+              {...signsProps(canSign, undefined, {
+                busy: create.isPending,
+                signing: created ? "its question" : "the topic and its question",
+              })}
+            >
+              {created ? "Propose question" : "Create topic"}
+            </Button>
+          </div>
+          <SignPrompt
+            signing={created ? "its question" : "the topic"}
+            pending={create.isPending}
+            error={create.error}
+            asks={created ? undefined : ["the topic", "its question"]}
+            choice={
+              created
+                ? "Not signed. The topic was created. Its question was not saved, and your text is kept. Proposing it asks for your passkey once."
+                : "Not signed. Nothing was saved, and your text is kept."
+            }
+          />
         </div>
       </form>
     </Dialog>

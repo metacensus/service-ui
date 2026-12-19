@@ -1,4 +1,4 @@
-import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { topicVotesKey } from "@/hooks/useProps";
@@ -208,24 +208,27 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
       </Field>
 
       <StatusLine
-        state={cast.isPending ? "busy" : cast.isError ? "failed" : "idle"}
+        state={cast.isError && !isChoice(cast.error) ? "failed" : "idle"}
       >
-        {cast.isPending
-          ? "Recording your vote…"
-          : cast.isError
-            ? `Your vote was not recorded: ${signedWriteError(cast.error)}`
-            : mine
+        {cast.isError && !isChoice(cast.error)
+          ? saveFailure(cast.error, "your vote", { kept: "your choice" })
+          : mine
               ? `You voted ${positionOf(mine.position)?.label}. A new vote replaces it.`
               : "You have not voted."}
       </StatusLine>
 
-      <div className="flex flex-col gap-2">
+      <div className={signRow}>
         <div>
-          <Button signs type="submit" disabled={!position || !userId || cast.isPending} {...signsProps(canSign)}>
+          <Button signs type="submit" disabled={!position || !userId} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
             Cast vote
           </Button>
         </div>
-        <SignPrompt signing={cast.isPending ? "the vote" : undefined} />
+        <SignPrompt
+          signing="the vote"
+          pending={cast.isPending}
+          error={cast.error}
+          choice="Not signed. Nothing was saved, and your choice is kept."
+        />
       </div>
     </form>
   );

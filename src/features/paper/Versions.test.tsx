@@ -28,7 +28,7 @@ vi.mock("@/lib/apiClient", async (importOriginal) => ({
   sessionHeaders,
 }));
 
-import { fileSource, filesQuery, uploadError, uploadFile, versionsQuery } from "./files";
+import { fileSource, filesQuery, uploadFile, uploadReason, versionsQuery } from "./files";
 import { Versions } from "./Versions";
 
 const versions: PublicationVersion[] = [
@@ -210,7 +210,7 @@ describe("uploadFile", () => {
   });
 });
 
-describe("uploadError", () => {
+describe("uploadReason", () => {
   const failed = (status: number) => new ApiError("POST", "/publication-version/v1/file", status, "");
 
   it.each([
@@ -218,21 +218,21 @@ describe("uploadError", () => {
     [404, "That version is no longer there."],
     [413, "larger than 32 MiB"],
   ])("says what a %i means", (status, text) => {
-    expect(uploadError(failed(status))).toContain(text);
+    expect(uploadReason(failed(status))).toContain(text);
   });
 
   it("says uploading is not available yet when the API answers unavailable", () => {
-    expect(uploadError(unavailable("POST", "/publication-version/v1/file"))).toContain("not available yet");
+    expect(uploadReason(unavailable("POST", "/publication-version/v1/file"))).toContain("not available yet");
   });
 
   it("tells an unknown publication from an unknown version", () => {
-    expect(uploadError(new ApiError("POST", "/api/publication/pub1/version", 404, ""))).toBe(
+    expect(uploadReason(new ApiError("POST", "/api/publication/pub1/version", 404, ""))).toBe(
       "This publication is no longer there."
     );
   });
 
-  it.each([500, 503])("falls back to the signed write's reason on a %i", (status) => {
-    expect(uploadError(failed(status))).toContain("The file was not uploaded:");
+  it.each([500, 503])("has no words of its own for a %i, which leaves the screen to the signed write's", (status) => {
+    expect(uploadReason(failed(status))).toBeUndefined();
   });
 });
 

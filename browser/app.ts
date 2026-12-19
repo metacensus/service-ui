@@ -136,8 +136,12 @@ export const axe = (page: Page) =>
     "wcag22aa",
   ]);
 
-/** A write is signed, so signing up registers a passkey on this authenticator. */
-export async function registerPasskey(context: BrowserContext, page: Page) {
+/**
+ * A write is signed, so signing up registers a passkey on this authenticator.
+ * The member has seen the explanation of a first signing press unless `firstPress` is set, so a write's spec need not step through it.
+ */
+export async function registerPasskey(context: BrowserContext, page: Page, { firstPress = false } = {}) {
+  if (!firstPress) await context.addInitScript(() => localStorage.setItem("mc.signing.explained", "1"));
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -164,4 +168,38 @@ export async function signUp(page: Page) {
   await page.route(`**${api}/refresh`, (route) =>
     route.fulfill(json({ token: "t", expiresIn: 900, refreshToken: "" }))
   );
+}
+
+/**
+ * Holds the device's answer to a signing prompt until the spec gives it: `answer` signs, `dismiss` is the member's cancel.
+ * It holds the page's later document loads too, and the page it stands on now, so a spec can go from sign-up to a write without a reload.
+ */
+export async function holdDevice(page: Page) {
+  type Ask = { answer: () => void; dismiss: () => void };
+  const install = () => {
+    const real = navigator.credentials.get.bind(navigator.credentials);
+    const device = window as unknown as { ask?: Ask; gets?: number };
+    navigator.credentials.get = (options) =>
+      new Promise((resolve, reject) => {
+        device.gets = (device.gets ?? 0) + 1;
+        device.ask = {
+          answer: () => real(options).then(resolve, reject),
+          dismiss: () => reject(new DOMException("The prompt was dismissed.", "NotAllowedError")),
+        };
+      });
+  };
+  await page.addInitScript(install);
+  if (page.url() !== "about:blank") await page.evaluate(install);
+  /** Gives the held prompt `how`, once the page has asked, and forgets it. */
+  const give = async (how: keyof Ask) => {
+    await page.waitForFunction(() => (window as unknown as { ask?: Ask }).ask);
+    await page.evaluate((how) => {
+      const device = window as unknown as { ask?: Ask };
+      device.ask![how]();
+      device.ask = undefined;
+    }, how);
+  };
+  /** How many times the page asked the device. */
+  const gets = () => page.evaluate(() => (window as unknown as { gets?: number }).gets ?? 0);
+  return { answer: () => give("answer"), dismiss: () => give("dismiss"), gets };
 }

@@ -1,4 +1,4 @@
-import { SignPrompt, signsProps } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
@@ -9,7 +9,7 @@ import {
   filesQuery,
   maxBytes,
   stageLabels,
-  uploadError,
+  uploadReason,
   uploadFile,
   versionLabel,
   versionsQuery,
@@ -152,20 +152,24 @@ export function Upload({
           </Field>
         </>
       )}
-      <StatusLine state={upload.isPending ? "busy" : upload.isError ? "failed" : "idle"}>
-        {upload.isPending
-          ? "Uploading the file…"
-          : upload.isError
-            ? uploadError(upload.error)
+      <StatusLine state={upload.isError && !isChoice(upload.error) ? "failed" : "idle"}>
+        {upload.isError && !isChoice(upload.error)
+          ? saveFailure(upload.error, "the file", { kept: "the file", detail: uploadReason(upload.error) })
             : "Your key signs the upload, so the file is recorded as yours."}
       </StatusLine>
-      <div className="flex flex-col gap-2">
+      <div className={signRow}>
         <div>
-          <Button signs type="submit" disabled={upload.isPending} {...signsProps(canSign)}>
+          <Button signs type="submit" {...signsProps(canSign, undefined, { busy: upload.isPending, signing: "the file" })}>
             Upload
           </Button>
         </div>
-        <SignPrompt signing={upload.isPending ? "the file" : undefined} />
+        <SignPrompt
+          signing="the file"
+          pending={upload.isPending}
+          error={upload.error}
+          preparing="Preparing the file…"
+          choice="Not signed. The file was not uploaded, and it is still chosen."
+        />
       </div>
     </form>
   );

@@ -1,5 +1,6 @@
-import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
+import { setSigningPhase } from "@/lib/signingActivity";
 import {
   Button,
   Card,
@@ -17,7 +18,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { authorsLine, identifiersLine } from "../../model/publication";
-import { type HitRow, hitKey, hitsQuery, hitsSummary, importHit } from "../data/hits";
+import { type HitRow, hitKey, hitsQuery, hitsSummary, type ImportProgress, importRun } from "../data/hits";
 import {
   dateClause,
   type Field as TermField,
@@ -85,7 +86,13 @@ const columns = (open: (hit: HitRow) => void) =>
     },
   ] satisfies DataTableColumn<HitRow>[];
 
-type Progress = { done: number; of: number; failed: number; error?: string };
+/** What a finished run says: what the topic took, what it held, and what it did not, with the first failure. */
+const runSummary = ({ of, added, already, error }: ImportProgress): string => {
+  const notAdded = of - added - already;
+  if (notAdded === 0) return `${of} of ${of} done.`;
+  const held = already ? `, ${already} already in the topic` : "";
+  return `${added} added${held}, ${notAdded} not added.${error ? ` ${error}` : ""}`;
+};
 
 type ImportPapersProps = {
   topicId: string;
@@ -111,13 +118,13 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const [submitted, setSubmitted] = useState("");
   const [selected, setSelected] = useState<(string | number)[]>([]);
   const [opened, setOpened] = useState<HitRow>();
-  const [progress, setProgress] = useState<Progress>();
+  const [progress, setProgress] = useState<ImportProgress>();
 
   const hits = useQuery(hitsQuery(topicId, submitted));
   const rows = hits.data?.rows ?? [];
   const searched = hits.data?.searched;
   const inTopic = new Set(rows.filter((hit) => hit.paperId).map(hitKey));
-  const importing = progress !== undefined && progress.done < progress.of;
+  const importing = progress !== undefined && progress.done < progress.of && !progress.choice;
   const tooLong = new TextEncoder().encode(term).length > MAX_TERM;
 
   const add = (clause: string | null) => {
@@ -137,31 +144,13 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   /** Each chosen hit in order; the ones that fail stay selected, to try again. */
   const addSelected = async () => {
     const chosen = rows.filter((hit) => selected.includes(hitKey(hit)));
-    const failed: string[] = [];
-    let added = 0;
-    let state: Progress = { done: 0, of: chosen.length, failed: 0 };
-    setProgress(state);
-    for (const hit of chosen) {
-      try {
-        if ((await importHit(topicId, hit)) === "added") added += 1;
-        state = { ...state, done: state.done + 1 };
-      } catch (error) {
-        recheckSigning(error);
-        failed.push(hitKey(hit));
-        state = {
-          ...state,
-          done: state.done + 1,
-          failed: failed.length,
-          error: signedWriteError(error),
-        };
-      }
-      setProgress(state);
-    }
-    setSelected(failed);
+    const { progress: run, left } = await importRun(topicId, chosen, setProgress);
+    const { added } = run;
+    setSelected(left);
     await queryClient.invalidateQueries({
       queryKey: hitsQuery(topicId, submitted).queryKey,
     });
-    if (failed.length === 0) {
+    if (left.length === 0) {
       const already = chosen.length - added;
       toast.show({
         title: added === 1 ? "1 paper added" : `${added} papers added`,
@@ -325,29 +314,33 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
           )}
 
           <div className="grid gap-2">
-            <div>
-              <Button
-                signs
-                {...signsProps(canSign, () => void addSelected())}
-                disabled={selected.length === 0 || importing}
-              >
-                {selected.length > 0
-                  ? `Add ${selected.length} selected`
-                  : "Add selected"}
-              </Button>
-            </div>
             {progress && (
               <StatusLine
                 state={importing ? "busy" : progress.failed ? "failed" : "done"}
               >
-                {importing
-                  ? `Adding ${progress.done + 1} of ${progress.of}…`
-                  : progress.failed
-                    ? `${progress.failed} of ${progress.of} not added: ${progress.error}`
-                    : `${progress.of} of ${progress.of} done.`}
+                {importing ? `Adding ${progress.done + 1} of ${progress.of}…` : runSummary(progress)}
               </StatusLine>
             )}
-            <SignPrompt signing={importing ? `paper ${progress.done + 1} of ${progress.of}` : undefined} />
+            <div className={signRow}>
+              <div>
+                <Button
+                  signs
+                  {...signsProps(canSign, () => void addSelected(), { busy: importing, signing: "each paper" })}
+                  disabled={selected.length === 0}
+                >
+                  {selected.length > 0
+                    ? `Add ${selected.length} selected`
+                    : "Add selected"}
+                </Button>
+              </div>
+              <SignPrompt
+                signing={progress ? `paper ${progress.done + 1} of ${progress.of}` : "the papers"}
+                pending={importing}
+                error={progress?.choice}
+                asks={selected.length > 1 ? { count: selected.length, each: "paper" } : undefined}
+                choice={`Not signed. ${progress?.added ?? 0} added, and the rest stay selected.`}
+              />
+            </div>
           </div>
         </>
       )}

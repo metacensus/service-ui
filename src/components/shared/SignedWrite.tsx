@@ -1,32 +1,142 @@
-import { canSignQuery } from "@/hooks/useCanSign";
+import { canSignQuery, useCanSign } from "@/hooks/useCanSign";
 import queryClient from "@/lib/queryClient";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getPasskey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
-import { KeyControl } from "@metacensus/library-ui";
-import type { MouseEvent } from "react";
+import { ConfirmDialog, KeyControl } from "@metacensus/library-ui";
+import { useRouterState } from "@tanstack/react-router";
+import { useEffect, type MouseEvent } from "react";
+import {
+  answerExplanation,
+  beginPress,
+  signatureMade,
+  inFlight,
+  startFlight,
+  useExplaining,
+  useSigningPhase,
+} from "@/lib/signingActivity";
+import { HINT_SIGNATURES, signatureCount } from "@/lib/signingMemory";
 import { routes } from "@/lib/routes";
 
-/** The notice beside a signed write's passkey prompt; `signing` names the record it signs, as "the topic". */
-export const SignPrompt = ({ signing }: { signing?: string }) => (
-  <p role="status" className="text-xs text-muted-foreground">
-    {signing && `Signing ${signing}.`}
-  </p>
-);
+/** What a signing press's mutation reports to its button: `busy` while it runs, `signing` the record it signs, as "the vote". */
+type SignsOptions = { busy?: boolean; signing?: string };
+
+/** The app's own class for a signing button, tall enough to touch; see globals.css. */
+const signingButton = "signing-button";
 
 /**
  * Spread on a `signs` Button. Without the key it stays focusable, so the key
  * control lights for a keyboard user, and `signsLabel` says why it does nothing,
  * which holds where an open Drawer hides the key control.
  * Pass the press handler here, so a keyless press never runs it.
+ * While `busy`, or while another signing press is in flight, the button keeps its colour and label and ignores the press.
+ * A press that names a `signing` record is the one the signer explains first and counts after; a press with none signs no record.
  */
-export function signsProps(canSign: boolean, onClick?: () => void) {
-  if (canSign) return { onClick };
+export function signsProps(canSign: boolean, onClick?: () => void, { busy, signing }: SignsOptions = {}) {
+  if (!canSign) {
+    return {
+      className: signingButton,
+      "aria-disabled": true as const,
+      signsLabel: passkeyReasons.unset,
+      onClick: (event: MouseEvent) => event.preventDefault(),
+    };
+  }
   return {
-    "aria-disabled": true as const,
-    signsLabel: passkeyReasons.unset,
-    onClick: (event: MouseEvent) => event.preventDefault(),
+    className: signingButton,
+    "aria-busy": busy || undefined,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (busy || inFlight()) return event.preventDefault();
+      beginPress(signing ?? false);
+      onClick?.();
+    },
   };
+}
+
+/** Opens before the device asks on a member's first press that signs a record; mounted once in the authenticated layout. */
+export function SigningExplanation() {
+  const signing = useExplaining();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // A page the member has left no longer has a press to go on with.
+  useEffect(() => answerExplanation(false), [pathname]);
+  return (
+    <ConfirmDialog
+      open={signing !== undefined}
+      title="Your signature"
+      confirmLabel="Continue"
+      onConfirm={() => answerExplanation(true)}
+      onCancel={() => answerExplanation(false)}
+    >
+      Your device will ask for your fingerprint, face or PIN. That signs {signing}, so anyone can check it came from you and was not changed.
+    </ConfirmDialog>
+  );
+}
+
+/** Words for how many prompts a press asks. */
+const times = (count: number) => (count === 2 ? "twice" : `${count} times`);
+
+/** The prompts a press asks: each named, or a count of equal ones, as `{ count: 5, each: "paper" }`. */
+export type Asks = string[] | { count: number; each: string };
+
+/** What the line beside a signing button says before the device asks. */
+export function askingLine(asks: Asks | undefined, signatures: number): string | undefined {
+  const count = Array.isArray(asks) ? asks.length : (asks?.count ?? 1);
+  if (count > 1) {
+    const each = Array.isArray(asks) ? asks.map((record) => `once for ${record}`).join(", ") : `once for each ${asks!.each}`;
+    return signatures < HINT_SIGNATURES
+      ? `Your device will ask for your fingerprint, face or PIN ${times(count)}: ${each}.`
+      : `Asks for your passkey ${times(count)}.`;
+  }
+  return signatures < HINT_SIGNATURES ? "Your device will ask for your fingerprint, face or PIN." : undefined;
+}
+
+/** A passkey prompt the member dismissed or let time out, which the browser reports alike: their choice, not a failure. */
+export const isChoice = (error: unknown): boolean => error instanceof PasskeyError && error.reason === "cancelled";
+
+/** The classes of the row holding a signing button and its line: on a phone the line sits above the button, where the device's own sheet leaves it in view. */
+export const signRow = "flex flex-col-reverse gap-2 sm:flex-col";
+
+/**
+ * The line beside a signing button, one live region through its whole press.
+ * `signing` names the record, as "the statement"; `asks` names each prompt of a
+ * press that asks more than once; `choice` replaces the line after a cancel;
+ * `preparing` is what the press does before the device asks, as "Preparing the file…".
+ */
+export function SignPrompt({
+  signing,
+  pending,
+  error,
+  asks,
+  choice = "Not signed. Nothing was saved, and your text is kept.",
+  preparing = "Getting ready…",
+}: {
+  signing: string;
+  pending?: boolean;
+  error?: unknown;
+  asks?: Asks;
+  choice?: string;
+  preparing?: string;
+}) {
+  const phase = useSigningPhase();
+  const canSign = useCanSign();
+  const { data: key } = useQuery(sessionKeyQuery, queryClient);
+  // The write is in flight for as long as the line says so: no other press goes ahead of it, and its end clears the phase.
+  useEffect(() => (pending ? startFlight() : undefined), [pending]);
+  const text = pending
+    ? phase === "waiting"
+      ? `Waiting for your passkey: confirm on ${key?.otherDevice ? "the device that holds it" : "this device"}.`
+      : phase === "signed"
+        ? `Signed. Saving ${signing}…`
+        : preparing
+    : isChoice(error)
+      ? choice
+      : canSign
+        ? askingLine(asks, signatureCount())
+        : undefined;
+  return (
+    <p role="status" className="text-xs text-muted-foreground">
+      {text}
+    </p>
+  );
 }
 
 /** The key the session signs with, read for whether another device holds it; log-in and sign-up store it, then clear the cache. */
@@ -81,3 +191,26 @@ export function signedWriteError(error: unknown): string {
     ? error.message
     : "There was a problem with your request.";
 }
+
+/**
+ * What a failed signed write says when the member did not choose it: either the
+ * device never signed, or the signature was made and the save failed.
+ * `what` is the record, as "the vote"; `kept` is what stays in the form, when
+ * anything does; `detail` is the screen's own reason for a failed save.
+ * `signed` is whether the write got its signature, which the signer reports:
+ * a write that failed before it, like a publication that does not resolve, says no signature was made.
+ */
+export function saveFailure(
+  error: unknown,
+  what: string,
+  { kept, detail, signed = signatureMade() }: { kept?: string; detail?: string; signed?: boolean } = {}
+): string {
+  const keptLine = kept ? ` ${capital(kept)} is kept.` : "";
+  if (error instanceof PasskeyError) return `${capital(what)} was not saved: ${passkeyReasons[error.reason]}${keptLine}`;
+  const reason = detail ?? (error instanceof ApiError ? "Check your details and try again." : signedWriteError(error));
+  return signed
+    ? `Your signature was made, but ${what} was not saved.${keptLine} ${reason}`
+    : `${capital(what)} was not saved.${keptLine} ${reason}`;
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

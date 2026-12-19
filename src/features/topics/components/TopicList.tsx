@@ -54,7 +54,7 @@ export function TopicList({ topics, memberCounts, loading, filter, onFilterChang
       // A press on the ask is not the row's.
       render: (topic) => (
         <span onPointerDown={own} onClick={own} onKeyDown={own}>
-          <AskToJoin topicId={topic.id} />
+          <AskToJoin topicId={topic.id} inRow />
         </span>
       ),
     },
