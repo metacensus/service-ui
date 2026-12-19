@@ -63,7 +63,8 @@ async function logInWithSecondKey(page, origin, cdp, internal, { email, credenti
   await cdp.send("WebAuthn.addCredential", { authenticatorId, credential });
   // A fresh load, so the login starts from a page that holds no session state from the first sign-up.
   await page.goto("about:blank");
-  await page.goto(new URL("/device/approve#BCDFGHJK", origin).href);
+  // The visit ends at its commit, so the redirect to log-in follows it rather than interrupting it; the URL waited on keeps the return path.
+  await page.goto(new URL("/device/approve#BCDFGHJK", origin).href, { waitUntil: "commit" });
   await page.waitForURL("**/log-in?redirect=%2Fdevice%2Fapprove%23BCDFGHJK");
   const selfURL = new URL(`${apiPrefix}/self`, origin);
   const [selfResponse] = await Promise.all([
