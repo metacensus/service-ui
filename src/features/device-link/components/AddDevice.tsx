@@ -3,6 +3,7 @@ import { Button, StatusLine } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { badgesOf } from "@/components/shared/SignedWrite";
 import { rateLimitMessage } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { fresh, loginChallengeQuery } from "@/lib/passkeyLogin";
@@ -157,7 +158,7 @@ export default function AddDevice() {
           <p className="mt-4">
             {name} is approving {link?.deviceLabel}. Only say yes if that is you.
           </p>
-          <Button className="mt-6" onClick={join} disabled={busy} aria-busy={busy}>
+          <Button wrapperClassName="mt-6" onClick={join} disabled={busy} aria-busy={busy} badges={badgesOf(1)}>
             {busy ? "Proving…" : "Yes, join"}
           </Button>
         </>

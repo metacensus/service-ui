@@ -14,6 +14,7 @@ import {
 } from "@metacensus/library-api/signing";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { badgesOf } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
 import type { Passkey } from "@/lib/passkey";
 import { joinStep } from "../model/step";
@@ -34,6 +35,8 @@ let passkey: Passkey;
 let stored: DeviceLink | undefined;
 let keyContent: unknown;
 let keySignature: unknown;
+/** The device's prompts so far, one for each signature. */
+let prompts = 0;
 
 beforeAll(async () => {
   keys = await generateKeyPair();
@@ -41,11 +44,13 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  prompts = 0;
   const { registerPasskey } = await import("@/lib/passkey");
   vi.mocked(registerPasskey).mockResolvedValue(passkey);
   vi.stubGlobal("navigator", {
     credentials: {
       get: async (options?: CredentialRequestOptions) => {
+        prompts++;
         const assertion = await assert(
           keys.privateKey,
           options?.publicKey?.challenge as Uint8Array<ArrayBuffer>,
@@ -98,6 +103,8 @@ describe("the join, from the new device's link to the approver's CreateKey", () 
     expect(joinStep(claimed, undefined, false)).toBe("ask");
 
     await proveDevice(passkey, claimed);
+    // "Yes, join" asks for one signature, which is the one badge on its button.
+    expect(prompts).toBe(badgesOf(1).length);
     const proven = await apiClient.unsigned.getDeviceLink({ deviceLinkId: opened.id });
     expect(proven.state).toBe(Proven);
 
