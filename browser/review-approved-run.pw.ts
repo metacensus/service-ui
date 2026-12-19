@@ -65,12 +65,9 @@ test("the items to check are counted against every item of the run, 80 of 8,000"
   await serveApprovedRun(page, { papers: 4, itemsPerPaper: 2000, selectedPerPaper: 20 });
   await page.goto("/topics/t1/topic-review");
   const toCheck = page.getByTestId("to-check");
-  await expect(toCheck).toContainText("80 of 8K");
-  await expect(toCheck).toContainText("80 of 8,000");
-  await expect(toCheck).toContainText("review items in the run");
+  await expect(toCheck).toHaveText("To check: 80 of 8K80 of 8,000 review items in the run");
   await page.getByLabel("Show unselected candidates").check();
-  await expect(toCheck).toContainText("80 of 8,000");
-  await expect(toCheck).not.toContainText("8,000 of 8,000");
+  await expect(toCheck).toHaveText("To check: 80 of 8K80 of 8,000 review items in the run");
 });
 
 test.describe("a 503 on the approved version", () => {

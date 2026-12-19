@@ -149,6 +149,10 @@ describe("saving", () => {
     const unfinished: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "incomplete") };
     expect(isUnfinished(unfinished.error)).toBe(true);
     expect(saveFailedMessage(unfinished, (id) => id)).toBe(UNSEALED_MESSAGE);
+    const lost: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(500, "internal") };
+    expect(saveFailedMessage(lost, (id) => id, "remove")).toContain("reason and selection are kept");
+    expect(saveFailedMessage(lost, (id) => id, "putBack")).toMatch(/Try again\.$/);
+    expect(saveFailedMessage(lost, (id) => id, "apply")).toMatch(/Try again\.$/);
   });
 
   it("treats only a 501 as not served", () => {

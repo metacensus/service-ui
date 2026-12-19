@@ -3,7 +3,7 @@ import { axe, expect, test } from "./app";
 import { act, json, serveApprovedRun, settled, type Removal } from "./approvedRunApi";
 
 // The refusals the specs provoke (409, 429, 503) are logged by the browser as failed requests.
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/run/r1/approved-run`, `${api}/topic/t1/run/r1/message`, `${api}/topic/t1/paper`] });
+test.use({ signedIn: true, tolerated: [`${api}/topic/t1/run/r1/approved-run`, `${api}/topic/t1/run/r1/message`, `${api}/topic/t1/paper`, `${api}/topic/t1/run/r1/vocabulary`] });
 
 const removed = (paperId: string, why: string): Removal => ({ paperId, why, acts: [act("u2", "Confirmed", "2026-12-01T17:00:00Z")] });
 const TABLE = "/topics/t1/topic-review/data?mode=table";
@@ -106,6 +106,30 @@ test("a failed re-read of the papers keeps the dialog, the reason and the ticks"
   await expect(page.getByLabel("Select Synthetic study 1", { exact: true })).toBeChecked();
 });
 
+test("a failed background read of the vocabularies keeps the dialog and the reason", async ({ page }) => {
+  await page.clock.install();
+  await serveApprovedRun(page, { revision: 1 });
+  await page.goto(TABLE);
+  await page.getByLabel("Select Synthetic study 1", { exact: true }).check();
+  await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Reason (required)").fill("Typed reason");
+  let reads = 0;
+  await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => {
+    reads += 1;
+    return route.fulfill(json({ error: "x", code: "internal" }, 500));
+  });
+  await page.clock.fastForward(11 * 60_000);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect.poll(async () => { await page.clock.runFor(5000); return reads; }, { timeout: 20000 }).toBeGreaterThanOrEqual(3);
+  await page.clock.runFor(5000);
+  await expect(dialog.getByLabel("Reason (required)")).toHaveValue("Typed reason");
+  await expect(page.getByText("No extracted data is available")).toHaveCount(0);
+});
+
 test("a save and its re-read both failing keep the dialog and the reason", async ({ page }) => {
   await serveApprovedRun(page, { revision: 1 });
   await page.goto(TABLE);
@@ -116,7 +140,7 @@ test("a save and its re-read both failing keep the dialog and the reason", async
   await page.getByRole("dialog").getByRole("button", { name: /^Remove Synthetic study 1$/ }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("didn’t go through");
   await expect(page.getByLabel("Reason (required)")).toHaveValue("Typed reason");
-  await expect(page.getByRole("dialog").getByRole("alert")).not.toContainText("The list now shows it");
+  await expect(page.getByRole("dialog").getByRole("alert")).not.toContainText(/reload|shows what is saved/);
 });
 
 test("a 503 on the approved version says so and offers Try again", async ({ page }) => {
