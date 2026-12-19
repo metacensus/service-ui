@@ -105,6 +105,28 @@ function caretAt(x: number, y: number): { node: Node; offset: number } | undefin
   return range ? { node: range.startContainer, offset: range.startOffset } : undefined;
 }
 
+/** Selects the citation's words natively, across the element's text nodes. */
+export function selectCitation({
+  element,
+  citation,
+}: {
+  element: HTMLElement;
+  citation: PropCitation;
+}) {
+  const range = document.createRange();
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let at = 0;
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    const length = text.textContent!.length;
+    if (citation.start >= at && citation.start < at + length) range.setStart(text, citation.start - at);
+    if (citation.end > at && citation.end <= at + length) range.setEnd(text, citation.end - at);
+    at += length;
+  }
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
 export function excerptForCitation({
   statement,
   citation,

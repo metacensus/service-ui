@@ -14,10 +14,10 @@ import {
   Textarea,
 } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Prop } from "../../../types/Prop";
 import { positionOf, positionsFor, voteSubject, type Position } from "./positions";
-import { excerptForCitation, selectionOffsetsWithin } from "./statementCitations";
+import { excerptForCitation, selectCitation, selectionOffsetsWithin } from "./statementCitations";
 
 type VoteDialogProps = {
   open: boolean;
@@ -84,6 +84,16 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     },
   });
 
+  // Rendering the mark collapses the native selection; a settled one is put back over the same words.
+  const restored = useRef<PropCitation | undefined>(undefined);
+  useLayoutEffect(() => {
+    const element = statementRef.current;
+    const held = restored.current;
+    restored.current = undefined;
+    if (element && held && held.start === citation?.start && held.end === citation.end)
+      selectCitation({ element, citation: held });
+  }, [citation]);
+
   // A selection ends wherever the pointer is released, often past the statement's edge, or
   // changes with no pointer at all, as touch handles and the keyboard move it.
   useEffect(() => {
@@ -92,16 +102,24 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     const capture = (release?: { x: number; y: number }) => {
       const element = statementRef.current;
       const offsets = element && selectionOffsetsWithin({ element, release });
-      if (offsets)
-        setCitation((held) =>
-          held?.start === offsets.start && held.end === offsets.end ? held : offsets
-        );
+      if (!offsets) return;
+      // A selection that settled stays native, so it can still be adjusted.
+      if (!release) restored.current = offsets;
+      setCitation((held) =>
+        held?.start === offsets.start && held.end === offsets.end ? held : offsets
+      );
     };
-    const press = () => (pressed = true);
+    let within = false;
+    const press = (event: PointerEvent) => {
+      pressed = true;
+      within = !!statementRef.current?.contains(event.target as Node);
+    };
     const lift = () => (pressed = false);
     const release = (event: PointerEvent) => {
       pressed = false;
       window.clearTimeout(settle);
+      restored.current = undefined;
+      if (!within) return;
       capture({ x: event.clientX, y: event.clientY });
       // The highlight now shows the citation; a native selection left under it
       // would turn the next press into a drag of its text. Focus stays put.

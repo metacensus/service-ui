@@ -136,7 +136,7 @@ test.describe("a drag released outside the dialog cites the words it crossed", (
   }
 });
 
-test("a drag that starts inside a highlight replaces it, and leaves no native selection behind", async ({ page, baseURL }) => {
+test("a drag between two points inside a highlight replaces it, and leaves no native selection behind", async ({ page, baseURL }) => {
   const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
   const box = (await quoted.boundingBox())!;
   const end = { x: box.x + box.width + 8, y: (await pointAt(quoted, 0)).y };
@@ -146,29 +146,62 @@ test("a drag that starts inside a highlight replaces it, and leaves no native se
   await expect(dialog.locator("mark")).toHaveText("short-term memory in adults.");
   expect(await selected()).toBe("");
 
-  const word = await pointAt(quoted, statement.indexOf("memory"));
-  await page.mouse.dblclick(word.x, word.y);
-  await expect(dialog.locator("mark")).toHaveText("memory");
-  expect(await selected()).toBe("");
-
-  await dragWords(page, quoted, statement.indexOf("improves"), end);
-  await expect(dialog.locator("mark")).toHaveText("improves short-term memory in adults.");
+  await dragWords(page, quoted, statement.indexOf("memory"), await pointAt(quoted, statement.indexOf("adults")));
+  await expect(dialog.locator("mark")).toHaveText("memory in ");
   expect(await selected()).toBe("");
 });
 
-test("a selection changed without a pointer is cited once it settles", async ({ page, baseURL }) => {
-  const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
-  await quoted.evaluate((node) => {
+/** Selects the statement's characters [from, to) with no pointer. */
+const selectWords = (element: Locator, from: number, to: number) =>
+  element.evaluate((node, [from, to]) => {
     const text = node.firstChild!;
     const range = document.createRange();
-    range.setStart(text, 10);
-    range.setEnd(text, 18);
+    range.setStart(text, from);
+    range.setEnd(text, to);
     const selection = window.getSelection()!;
     selection.removeAllRanges();
     selection.addRange(range);
-  });
+  }, [from, to]);
+
+test("a selection changed without a pointer is cited once it settles, and extends with Shift+Arrow", async ({ page, baseURL }) => {
+  const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+  await quoted.focus();
+  await selectWords(quoted, 10, 18);
   await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 19));
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 20));
 });
+
+for (const touch of [false, true]) {
+  test.describe(touch ? "by touch" : "by mouse", () => {
+    test.use({ hasTouch: touch });
+    const tap = async (page: Page, target: Locator) => {
+      const box = (await target.boundingBox())!;
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      if (touch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+    };
+
+    test("pressing another control leaves a settled citation as it was", async ({ page, baseURL }) => {
+      const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+      await selectWords(quoted, 10, 18);
+      await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
+      await tap(page, dialog.getByText("For", { exact: true }).first());
+      await expect(dialog.getByRole("radio", { name: /^For\b/ })).toBeChecked();
+      await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
+    });
+
+    test("Clear citation clears a settled citation", async ({ page, baseURL }) => {
+      const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+      await selectWords(quoted, 10, 18);
+      await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
+      await tap(page, dialog.getByRole("button", { name: "Clear citation" }));
+      await expect(dialog.locator("mark")).toHaveCount(0);
+    });
+  });
+}
 
 const propose = (page: Page) => page.getByRole("button", { name: "Propose a statement", exact: true });
 const vote = (page: Page) => page.getByRole("button", { name: "Vote", exact: true });
