@@ -17,7 +17,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Prop } from "../../../types/Prop";
 import { positionOf, positionsFor, voteSubject, type Position } from "./positions";
-import { excerptForCitation, selectCitation, selectionOffsetsWithin } from "./statementCitations";
+import {
+  excerptForCitation,
+  selectCitation,
+  selectionIsBackward,
+  selectionOffsetsWithin,
+} from "./statementCitations";
 
 type VoteDialogProps = {
   open: boolean;
@@ -85,13 +90,13 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
   });
 
   // Rendering the mark collapses the native selection; a settled one is put back over the same words.
-  const restored = useRef<PropCitation | undefined>(undefined);
+  const restored = useRef<(PropCitation & { backward: boolean }) | undefined>(undefined);
   useLayoutEffect(() => {
     const element = statementRef.current;
     const held = restored.current;
     restored.current = undefined;
     if (element && held && held.start === citation?.start && held.end === citation.end)
-      selectCitation({ element, citation: held });
+      selectCitation({ element, citation: held, backward: held.backward });
   }, [citation]);
 
   // A selection ends wherever the pointer is released, often past the statement's edge, or
@@ -104,7 +109,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
       const offsets = element && selectionOffsetsWithin({ element, release });
       if (!offsets) return;
       // A selection that settled stays native, so it can still be adjusted.
-      if (!release) restored.current = offsets;
+      if (!release) restored.current = { ...offsets, backward: selectionIsBackward() };
       setCitation((held) =>
         held?.start === offsets.start && held.end === offsets.end ? held : offsets
       );
@@ -118,9 +123,9 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     const release = (event: PointerEvent) => {
       pressed = false;
       window.clearTimeout(settle);
+      capture(within ? { x: event.clientX, y: event.clientY } : undefined);
       restored.current = undefined;
       if (!within) return;
-      capture({ x: event.clientX, y: event.clientY });
       // The highlight now shows the citation; a native selection left under it
       // would turn the next press into a drag of its text. Focus stays put.
       if (statementRef.current && window.getSelection()?.containsNode(statementRef.current, true))

@@ -105,26 +105,38 @@ function caretAt(x: number, y: number): { node: Node; offset: number } | undefin
   return range ? { node: range.startContainer, offset: range.startOffset } : undefined;
 }
 
-/** Selects the citation's words natively, across the element's text nodes. */
+/** Whether the selection's focus, the end the keyboard moves, comes before its anchor. */
+export function selectionIsBackward(): boolean {
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = window.getSelection() ?? {};
+  if (!anchorNode || !focusNode) return false;
+  const anchor = document.createRange();
+  anchor.setStart(anchorNode, anchorOffset!);
+  return anchor.comparePoint(focusNode, focusOffset!) < 0;
+}
+
+/** Selects the citation's words natively, across the element's text nodes, with the focus at the start when backward. */
 export function selectCitation({
   element,
   citation,
+  backward,
 }: {
   element: HTMLElement;
   citation: PropCitation;
+  backward: boolean;
 }) {
-  const range = document.createRange();
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let from: [Node, number] | undefined;
+  let to: [Node, number] | undefined;
   let at = 0;
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
     const length = text.textContent!.length;
-    if (citation.start >= at && citation.start < at + length) range.setStart(text, citation.start - at);
-    if (citation.end > at && citation.end <= at + length) range.setEnd(text, citation.end - at);
+    if (citation.start >= at && citation.start < at + length) from = [text, citation.start - at];
+    if (citation.end > at && citation.end <= at + length) to = [text, citation.end - at];
     at += length;
   }
-  const selection = window.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
+  if (!from || !to) return;
+  const [anchor, focus] = backward ? [to, from] : [from, to];
+  window.getSelection()?.setBaseAndExtent(anchor[0], anchor[1], focus[0], focus[1]);
 }
 
 export function excerptForCitation({

@@ -136,7 +136,7 @@ test.describe("a drag released outside the dialog cites the words it crossed", (
   }
 });
 
-test("a drag between two points inside a highlight replaces it, and leaves no native selection behind", async ({ page, baseURL }) => {
+test("a drag between two points inside a highlight replaces it", async ({ page, baseURL }) => {
   const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
   const box = (await quoted.boundingBox())!;
   const end = { x: box.x + box.width + 8, y: (await pointAt(quoted, 0)).y };
@@ -151,16 +151,34 @@ test("a drag between two points inside a highlight replaces it, and leaves no na
   expect(await selected()).toBe("");
 });
 
+test("a drag that starts just left of the statement cites the words it crossed", async ({ page, baseURL }) => {
+  const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+  const box = (await quoted.boundingBox())!;
+  const first = await pointAt(quoted, 0);
+  await page.mouse.move(box.x - 6, first.y);
+  await page.mouse.down();
+  await page.mouse.move((await pointAt(quoted, statement.indexOf(" short"))).x, first.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(dialog.locator("mark")).toHaveText("Creatine improves");
+});
+
+test("a drag inside a highlight whose word was double-clicked replaces it", async ({ page, baseURL }) => {
+  const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+  const memory = statement.indexOf("memory");
+  const word = await pointAt(quoted, memory + 2);
+  await page.mouse.dblclick(word.x, word.y);
+  await expect(dialog.locator("mark")).toHaveText("memory");
+  const inside = await pointAt(quoted, memory + 2);
+  await page.mouse.dblclick(inside.x, inside.y);
+  await dragWords(page, quoted, memory + 1, await pointAt(quoted, memory + 4));
+  await expect(dialog.locator("mark")).toHaveText("emo");
+});
+
 /** Selects the statement's characters [from, to) with no pointer. */
 const selectWords = (element: Locator, from: number, to: number) =>
   element.evaluate((node, [from, to]) => {
     const text = node.firstChild!;
-    const range = document.createRange();
-    range.setStart(text, from);
-    range.setEnd(text, to);
-    const selection = window.getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
+    window.getSelection()!.setBaseAndExtent(text, from, text, to);
   }, [from, to]);
 
 test("a selection changed without a pointer is cited once it settles, and extends with Shift+Arrow", async ({ page, baseURL }) => {
@@ -172,6 +190,27 @@ test("a selection changed without a pointer is cited once it settles, and extend
   await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 19));
   await page.keyboard.press("Shift+ArrowRight");
   await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 20));
+});
+
+test("a settled selection keeps its direction when adjusted", async ({ page, baseURL }) => {
+  const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+  await quoted.focus();
+  await selectWords(quoted, 9, 17);
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(dialog.locator("mark")).toHaveText("improves ");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(dialog.locator("mark")).toHaveText("improves");
+});
+
+test("a settled backward selection keeps its direction when adjusted", async ({ page, baseURL }) => {
+  const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+  await quoted.focus();
+  await selectWords(quoted, 17, 9);
+  await expect(dialog.locator("mark")).toHaveText("improves");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(dialog.locator("mark")).toHaveText(statement.slice(8, 17));
 });
 
 for (const touch of [false, true]) {
