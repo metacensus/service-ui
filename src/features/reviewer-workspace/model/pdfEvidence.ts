@@ -1,5 +1,6 @@
 import type { Resolution } from "@metacensus/library-ui";
 import {
+  findInPdf,
   pdfPageGeometry,
   quadsFromFractions,
   type PdfAnchor,
@@ -42,6 +43,40 @@ export function declaredResolution(source: ProvSource | null): Resolution {
   return source?.resolution ? RESOLUTION[source.resolution] : "approximate";
 }
 
+/** What looking for a cited passage in the file came to. */
+export type Located =
+  | { how: "marked"; anchor: PdfAnchor }
+  /** Its words lie in more than one place, so none is marked. */
+  | { how: "several" }
+  | { how: "none" }
+  /** A table or figure: only a quote is searched for. */
+  | { how: "unsearched" }
+  /** The export cites a page and no region. */
+  | { how: "page" };
+
+/**
+ * Where the source's quote lies in the file's text, as the reader's own find
+ * reads it: marked only where it lies in exactly one place. Only a quote is
+ * searched for; a table or figure is not.
+ */
+export async function locateQuote(
+  source: (ProvSource & { kind?: string }) | null,
+  file: PdfFile,
+  signal?: AbortSignal
+): Promise<Located> {
+  if (source?.kind !== undefined && source.kind !== "Quote") return { how: "unsearched" };
+  const quote = source?.quote.trim();
+  if (!quote) return { how: "none" };
+  let first: PdfAnchor | undefined;
+  for await (const { matches } of findInPdf(file, quote, { signal })) {
+    for (const match of matches) {
+      if (first) return { how: "several" };
+      first = match;
+    }
+  }
+  return first ? { how: "marked", anchor: first } : { how: "none" };
+}
+
 /**
  * The export's highlight, page fractions of the displayed page, as an anchor
  * on the file in hand, measured on its own pages' geometry; the quote rides
@@ -52,7 +87,8 @@ export function declaredResolution(source: ProvSource | null): Resolution {
  */
 export async function citedAnchor(
   source: ProvSource | null,
-  file: PdfFile
+  file: PdfFile,
+  signal?: AbortSignal
 ): Promise<PdfAnchor | undefined> {
   if (declaredResolution(source) === "page") return undefined;
   const highlight = (source?.highlight ?? []).filter(
@@ -71,7 +107,12 @@ export async function citedAnchor(
         })
       )
     ).flat();
-    if (quads.length === 0) return undefined;
+    // A source the API gives carries no region: its quote is searched for in the file.
+    if (quads.length === 0) {
+      if (highlight.length > 0) return undefined;
+      const located = await locateQuote(source, file, signal);
+      return located.how === "marked" ? located.anchor : undefined;
+    }
 
     const quote = source?.quote.trim();
     return {
@@ -88,6 +129,19 @@ export async function citedAnchor(
   } catch {
     return undefined;
   }
+}
+
+/** What looking for the cited passage in the file came to, whether its region came with the export or only its words. */
+export async function locateCited(
+  source: ProvSource | null,
+  file: PdfFile,
+  signal?: AbortSignal
+): Promise<Located> {
+  if (declaredResolution(source) === "page") return { how: "page" };
+  const region = (source?.highlight ?? []).some(({ rects }) => rects.length > 0);
+  if (!region) return locateQuote(source, file, signal);
+  const anchor = await citedAnchor(source, file, signal);
+  return anchor ? { how: "marked", anchor } : { how: "none" };
 }
 
 /**
