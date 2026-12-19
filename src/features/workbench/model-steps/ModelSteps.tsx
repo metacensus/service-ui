@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
-import { Button, Drawer, Popover, Prose } from "@metacensus/library-ui";
+import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
+import { Button, Drawer, Notice, Popover, Prose } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionChat, type SectionProps } from "../shell/section";
+import { MEASURES, mismatches } from "../spec/measure";
 import { askToChange, callOf, codeOf, quoteOf } from "./steps";
 
 export const CAPTION = "Steps the agent chose. Click a step for why; ask to change it.";
@@ -61,9 +62,20 @@ const was = (call: string) => <span className="block text-xs">was {call}</span>;
 const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
   const saved = spec.latest?.plan ?? [];
   const removed = saved.filter((step) => changeOf(proposed, AnalysisSpec_Part.Step, step.step)?.kind === AnalysisSpec_Change_Kind.Removed);
+  const measure = view.content.selection?.measure ?? AnalysisMeasure_Kind.Unspecified;
+  const apart = mismatches(view.content.plan, measure);
   return (
     <Section title="Agent's model">
       <p className="text-sm">{CAPTION}</p>
+      {apart.map(({ step, has, wants, known }) => (
+        <Notice key={step} tone="alert">
+          {known
+            ? `Step ${step} (effect_sizes) computes ${has}, and the selection's measure is ${MEASURES[measure]} (${wants}). The result could show one measure under the other's name. Ask the agent to change the step, or set the Measure under Your data to match.`
+            : has === undefined
+              ? `Step ${step} (effect_sizes) names no measure, so the result could show a measure other than the selection's ${MEASURES[measure]}. Ask the agent to name one.`
+              : `Step ${step} (effect_sizes) names a measure the app does not know, ${has}, so the result could show a measure other than the selection's ${MEASURES[measure]}. Ask the agent to change the step.`}
+        </Notice>
+      ))}
       {view.content.plan.length + removed.length === 0 ? (
         <p className="text-sm">{NO_PLAN}</p>
       ) : (

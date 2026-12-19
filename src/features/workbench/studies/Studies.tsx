@@ -16,7 +16,8 @@ import { apiClient } from "@/lib/apiClient";
 import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
-import { checkCounts, computedChange, computedReason, plural, type ComputedCount } from "../your-data/model";
+import { writeFailure } from "../spec/write";
+import { checkCounts, fitOf, uncheckedFits, computedChange, computedReason, plural, type ComputedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
 import { ExpandableTable } from "./ExpandableTable";
@@ -97,6 +98,8 @@ export type StudiesViewProps = {
   folded: boolean;
   onReopen: () => void;
   onLeaveOut: (paperId: string) => void;
+  /** Leaves out each of the studies, in one write. */
+  onLeaveOutAll: (paperIds: string[]) => void;
   onPutBack: (paperId: string) => void;
   onConfirm: () => void;
   /** A write or a confirmation is in flight, or a proposal is previewed. */
@@ -167,6 +170,23 @@ const sourced = (view: StudiesViewProps, row: StudyRow, field: string, text: str
   return view.source && key && text !== "—" ? view.source({ reference: `${key}/${field}`, children: text }) : text;
 };
 
+/** Each field in which a study holds no value: how many studies, and where the others record it. */
+const valuelessFields = (used: StudyRow[]) => {
+  const byField = new Map<string, { papers: Set<string>; under: Map<string, Set<string>> }>();
+  for (const row of used)
+    for (const { field, under } of row.fit?.unsaid ?? []) {
+      const entry = byField.get(field) ?? { papers: new Set<string>(), under: new Map<string, Set<string>>() };
+      entry.papers.add(row.paperId);
+      for (const other of under) entry.under.set(other, (entry.under.get(other) ?? new Set<string>()).add(row.paperId));
+      byField.set(field, entry);
+    }
+  return [...byField].map(([field, entry]) => ({
+    field,
+    studies: entry.papers.size,
+    under: [...entry.under].map(([other, papers]): [string, number] => [other, papers.size]),
+  }));
+};
+
 /** The list and its confirmation, from what has been read. With no `inclusion`
  *  the count is the rows the filters keep, and the run decides the studies. */
 export function StudiesView(view: StudiesViewProps) {
@@ -174,6 +194,8 @@ export function StudiesView(view: StudiesViewProps) {
   const poolable = view.notPoolable.length === 0;
   const used = rows.filter((row) => row.state === "used");
   const left = rows.filter((row) => row.refused);
+  const unfit = rows.filter((row) => row.state === "used" && row.fit && row.fit.fails.length > 0);
+  const valueless = valuelessFields(used);
 
   const columns: DataTableColumn<StudyRow>[] = [
     {
@@ -227,6 +249,34 @@ export function StudiesView(view: StudiesViewProps) {
           </span>
         ),
     },
+    {
+      key: "fit",
+      header: "Fits the question",
+      value: (row) => (row.fit?.fails.length ? "No longer fits" : row.fit?.unchecked ? "Not checked" : row.fit?.unsaid.length ? "No value in this field" : row.fit?.unread.length ? "Cannot be read" : "—"),
+      render: (row) => {
+        const fit = row.fit;
+        if (!fit) return "—";
+        const lines = (texts: string[], quiet = false) =>
+          texts.map((text) => (
+            <span key={text} className={quiet ? "text-sm text-(--mc-ink-secondary)" : "text-sm"}>
+              {text}
+            </span>
+          ));
+        if (!fit.unchecked && fit.fails.length + fit.unsaid.length + fit.unread.length === 0) return "—";
+        return (
+          <span className="flex flex-col gap-0.5">
+            {fit.unchecked && <StatusChip tone="neutral">Not checked</StatusChip>}
+            {fit.unchecked && <span className="text-sm text-(--mc-ink-secondary)">{fit.unchecked}</span>}
+            {fit.fails.length > 0 && <StatusChip tone="caution">No longer fits</StatusChip>}
+            {lines(fit.fails)}
+            {fit.unsaid.length > 0 && <StatusChip tone="neutral">No value in this field</StatusChip>}
+            {lines(fit.unsaid.map(({ text }) => text), true)}
+            {fit.unread.length > 0 && <StatusChip tone="neutral">Cannot be read</StatusChip>}
+            {lines(fit.unread, true)}
+          </span>
+        );
+      },
+    },
   ];
 
   return (
@@ -263,6 +313,31 @@ export function StudiesView(view: StudiesViewProps) {
               : "Every study is left out"
             : `${plural(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
           : {computedReason(view.computed)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {computedChange}
+        </Notice>
+      )}
+      {unfit.length > 0 && (
+        <Notice tone="alert">
+          <span className="flex flex-col items-start gap-2">
+            <span>
+              {plural(unfit.length, "study", "studies")} {unfit.length === 1 ? "answers" : "answer"} a different question: a row {unfit.length === 1 ? "it names" : "each names"} contradicts a clause or filter of this one. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
+            </span>
+            <Button variant="secondary" size="compact" disabled={view.busy} onClick={() => view.onLeaveOutAll(unfit.map((row) => row.paperId))}>
+              {unfit.length === 1 ? "Leave it out" : `Leave out these ${unfit.length}`}
+            </Button>
+          </span>
+        </Notice>
+      )}
+      {valueless.length > 0 && (
+        <Notice tone="info">
+          <span className="flex flex-col gap-1">
+            {valueless.map(({ field, studies, under }) => (
+              <span key={field}>
+                {studies} of {used.length} {studies === 1 ? "studies has" : "studies have"} no value in {field}
+                {under.length > 0 ? `: ${under.map(([other, n]) => `${n} recorded under ${other}`).join(", ")}` : ""}.
+              </span>
+            ))}
+            <span>The app cannot tell whether they fit, so they stay in until you leave them out. Open a study to see its rows, leave it out, or change the question under Your data.</span>
+          </span>
         </Notice>
       )}
       {folded ? (
@@ -365,13 +440,29 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
         ? "The selection's counts could not be checked against these studies: the run or schema version it names is not there."
         : undefined;
 
-  const rows = studyRows(view.content.comparability, known, data.results, proposed, counting?.refused);
+  const fits = useMemo(
+    () =>
+      kept.data
+        ? fitOf(kept.data, selection, comparability)
+        : uncheckedFits(
+            comparability,
+            kept.error
+              ? "The run's rows could not be read."
+              : kept.unreadable
+                ? "The run or schema version the selection names is not there."
+                : "The run's rows are loading.",
+          ),
+    [kept.data, kept.error, kept.unreadable, selection, comparability],
+  );
+  const rows = studyRows(view.content.comparability, known, data.results, proposed, counting?.refused, fits);
   const confirmation = latest.confirmation;
-  const exclusions = latest.comparability?.exclusions ?? [];
-  const write = (next: AnalysisComparability_Exclusion[]) => {
+  /** Writes the exclusions `next` makes of those the write applies to, which are what the write before it left. */
+  const write = (next: (current: AnalysisComparability_Exclusion[]) => AnalysisComparability_Exclusion[]) => {
     setMessage(undefined);
-    void spec.write({ comparability: { exclusions: next } });
+    spec.write((content) => ({ comparability: { exclusions: next(content.comparability?.exclusions ?? []) } })).catch((cause: unknown) => setMessage({ tone: "alert", text: writeFailure(cause) }));
   };
+
+  const leaveOutAll = (paperIds: string[]) => self.data && write((current) => paperIds.reduce((next, id) => leaveOut(next, id, self.data!.id), current));
 
   const confirm = async () => {
     setConfirming(true);
@@ -414,8 +505,9 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       marks={marks}
       folded={Boolean(confirmation) && !reopened}
       onReopen={() => setReopened(true)}
-      onLeaveOut={(paperId) => self.data && write(leaveOut(exclusions, paperId, self.data.id))}
-      onPutBack={(paperId) => write(putBack(exclusions, paperId))}
+      onLeaveOut={(paperId) => leaveOutAll([paperId])}
+      onLeaveOutAll={leaveOutAll}
+      onPutBack={(paperId) => write((current) => putBack(current, paperId))}
       onConfirm={() => void confirm()}
       busy={busy}
       message={message}
