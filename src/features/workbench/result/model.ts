@@ -44,8 +44,11 @@ export const MEASURES: Record<AnalysisMeasure_Kind, { name: string; short: strin
   [AnalysisMeasure_Kind.RiskRatio]: { name: "Risk ratio", short: "RR", log: true, none: 1 },
 };
 
-/** The caution the app adds when the last fit's plan was set after a result was seen. */
-export const AFTER_RESULT_SEEN = "This plan was set after a result was seen.";
+/** What a fit says when another analysis of its spec had already completed, which the server knows and the app cannot say anyone looked at. */
+export const AFTER_EARLIER_RESULT = "after an earlier result was available";
+
+/** The caution the app adds when the last fit's plan was set after an earlier result was available. */
+export const PLAN_AFTER_EARLIER_RESULT = `This plan was set ${AFTER_EARLIER_RESULT}.`;
 
 export const CAUTIONS: Record<AnalysisCaution_Kind, string> = {
   [AnalysisCaution_Kind.Unspecified]: "A caution the app cannot name.",
@@ -63,9 +66,16 @@ export const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
   [AnalysisNotPoolable_Reason.Declined]: "The agent declined to pool.",
 };
 
+/** One pooled estimate with the heterogeneity of its own. */
+export type Estimate = { pooled: AnalysisPooledEstimate; heterogeneity?: AnalysisHeterogeneity };
+
 /** The analysis's findings, sorted by what the result draws from each. */
 export type Findings = {
+  /** Every pooled estimate in the findings' order, each with its own heterogeneity. */
+  estimates: Estimate[];
+  /** The first pooled estimate, which is the headline of a result with several. */
   pooled?: AnalysisPooledEstimate;
+  /** The first estimate's heterogeneity. */
   heterogeneity?: AnalysisHeterogeneity;
   tables: AnalysisTable[];
   narrative?: string;
@@ -74,11 +84,26 @@ export type Findings = {
   cautions: AnalysisCaution_Kind[];
 };
 
-export function findingsOf(findings: readonly AnalysisFinding[]): Findings {
+/** Whether the findings say the studies do not pool and hold no estimate. */
+export const notPoolableOnly = ({ estimates, notPoolable }: Findings) => notPoolable !== undefined && estimates.length === 0;
+
+/** The plan step a heterogeneity step reads, from its `pool` parameter. */
+const poolOf = (plan: readonly AnalysisStep[] | undefined, { step }: AnalysisHeterogeneity) =>
+  plan?.find((s) => s.step === step)?.params.find((p) => p.name === "pool")?.value;
+
+/** The findings sorted. A heterogeneity belongs to the pool its step's `pool` parameter names, which `plan` holds; with one estimate and no plan to say otherwise, to it. */
+export function findingsOf(findings: readonly AnalysisFinding[], plan?: readonly AnalysisStep[]): Findings {
   const of = (kind: AnalysisFinding_Kind) => findings.find((f) => f.kind === kind);
+  const pools = findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.PooledEstimate && f.pooledEstimate ? [f.pooledEstimate] : []));
+  const spreads = findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.Heterogeneity && f.heterogeneity ? [f.heterogeneity] : []));
+  const estimates = pools.map((pooled) => ({
+    pooled,
+    heterogeneity: spreads.find((h) => poolOf(plan, h) === pooled.step) ?? (pools.length === 1 ? spreads[0] : undefined),
+  }));
   return {
-    pooled: of(AnalysisFinding_Kind.PooledEstimate)?.pooledEstimate,
-    heterogeneity: of(AnalysisFinding_Kind.Heterogeneity)?.heterogeneity,
+    estimates,
+    pooled: estimates[0]?.pooled,
+    heterogeneity: estimates[0]?.heterogeneity,
     tables: findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.Table && f.table ? [f.table] : [])),
     narrative: of(AnalysisFinding_Kind.Narrative)?.narrative?.text,
     notPoolable: of(AnalysisFinding_Kind.NotPoolable)?.notPoolable,
@@ -86,33 +111,50 @@ export function findingsOf(findings: readonly AnalysisFinding[]): Findings {
   };
 }
 
-/** The result's tabs, each from its finding: Forest from the pooled estimate,
- *  Heterogeneity, one per table under its title, and Data beside the forest. */
+/** The result's tabs, each from its finding: Forest from each pooled estimate,
+ *  its Heterogeneity, one per table under its title, and Data beside the forest.
+ *  With several estimates each tab of one names its step. */
 export type ResultTab = { value: string; label: string } & (
   | { kind: "forest" | "data"; pooled: AnalysisPooledEstimate }
   | { kind: "heterogeneity"; heterogeneity: AnalysisHeterogeneity }
   | { kind: "table"; table: AnalysisTable }
 );
 
-export function tabsOf({ pooled, heterogeneity, tables, notPoolable }: Findings): ResultTab[] {
-  if (notPoolable) return [];
+export function tabsOf({ estimates, tables, notPoolable }: Findings): ResultTab[] {
+  if (notPoolable && estimates.length === 0) return [];
+  const several = estimates.length > 1;
+  const of = (label: string, { pooled }: Estimate) => (several ? `${label} · ${pooled.step}` : label);
+  const at = (value: string, { pooled }: Estimate) => (several ? `${value}-${pooled.step}` : value);
   return [
-    ...(pooled ? [{ value: "forest", label: "Forest", kind: "forest" as const, pooled }] : []),
-    ...(heterogeneity ? [{ value: "heterogeneity", label: "Heterogeneity", kind: "heterogeneity" as const, heterogeneity }] : []),
+    ...estimates.map((e) => ({ value: at("forest", e), label: of("Forest", e), kind: "forest" as const, pooled: e.pooled })),
+    ...estimates.flatMap((e) =>
+      e.heterogeneity ? [{ value: at("heterogeneity", e), label: of("Heterogeneity", e), kind: "heterogeneity" as const, heterogeneity: e.heterogeneity }] : [],
+    ),
     ...tables.map((table, i) => ({ value: `table-${i}`, label: table.title, kind: "table" as const, table })),
-    ...(pooled ? [{ value: "data", label: "Data", kind: "data" as const, pooled }] : []),
+    ...estimates.map((e) => ({ value: at("data", e), label: of("Data", e), kind: "data" as const, pooled: e.pooled })),
   ];
 }
 
-/** The pooling step's model, as its parameter is written: the `model` param of the step that pooled, else its call. */
+const METHODS: Record<string, string> = { fixed_effect: "Fixed effect", random_effects: "Random effects" };
+const ESTIMATORS: Record<string, string> = { reml: "REML", dersimonian_laird: "DerSimonian-Laird" };
+
+/** The pooling step's model in words, from its `method` parameter and, for random effects, its `tau_squared`: "Random effects (REML)". A step that names no method reads as its call. */
 export function modelOf(plan: readonly AnalysisStep[] | undefined, step: string | undefined): string | undefined {
   const pooling = plan?.find((s) => s.step === step);
-  return pooling && (pooling.params.find((p) => p.name === "model")?.value ?? pooling.call);
+  if (!pooling) return undefined;
+  const param = (name: string) => pooling.params.find((p) => p.name === name)?.value;
+  const method = param("method");
+  if (!method) return pooling.call;
+  const estimator = param("tau_squared");
+  return `${METHODS[method] ?? method}${estimator ? ` (${ESTIMATORS[estimator] ?? estimator})` : ""}`;
 }
 
 /** The pooled estimate as its value line: "OR 1.80 (1.30–2.40)". */
 export const estimateLine = (pooled: AnalysisPooledEstimate, values: Values) =>
   `${MEASURES[pooled.measure].short} ${resolve(values, pooled.estimate)} (${resolve(values, pooled.ci95Lower)}–${resolve(values, pooled.ci95Upper)})`;
+
+/** How many estimates beyond the headline: " +1 more", nothing for none. */
+export const moreLine = (more: number) => (more > 0 ? ` +${more} more` : "");
 
 /** What an analysis reads as on its tab, beneath its title. */
 export function valueLine(analysis: Analysis): string {
@@ -122,8 +164,8 @@ export function valueLine(analysis: Analysis): string {
     case Analysis_Status.Failed:
       return "Failed";
     default: {
-      const { pooled, notPoolable } = findingsOf(analysis.findings);
-      return notPoolable ? "Not poolable" : pooled ? estimateLine(pooled, valuesOf(analysis)) : "Complete";
+      const { pooled, estimates, notPoolable } = findingsOf(analysis.findings);
+      return pooled ? `${estimateLine(pooled, valuesOf(analysis))}${moreLine(estimates.length - 1)}` : notPoolable ? "Not poolable" : "Complete";
     }
   }
 }

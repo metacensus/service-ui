@@ -6,7 +6,7 @@ import { formatDateTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
-import { findingsOf, valueLine } from "../result/model";
+import { findingsOf, notPoolableOnly, valueLine } from "../result/model";
 import { isRunning } from "../run/query";
 import { Section, type SectionProps } from "../shell/section";
 import { AllResults } from "./AllResults";
@@ -35,7 +35,7 @@ export const shelfTabs = (analyses: readonly Analysis[], revision: (analysis: An
       model: modelIn({ analysis, revision: revision(analysis) }),
       value: valueLine(analysis),
       running: isRunning(analysis),
-      notPoolable: findingsOf(analysis.findings).notPoolable !== undefined,
+      notPoolable: notPoolableOnly(findingsOf(analysis.findings)),
       comparable: comparable(analysis),
     };
   });

@@ -1,4 +1,4 @@
-import { ResultEvidence_Kind, type Analysis, type AnalysisSpec, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
+import { ResultEvidence_Kind, type Analysis, type AnalysisPooledEstimate, type AnalysisSpec, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
 import type { Quote } from "../chat/seam";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
 import { obtained, printedCell } from "../studies/model";
@@ -46,7 +46,7 @@ export const sourceReads = (topicId: string, analysis: Analysis | undefined, rev
   runId: revision?.selection?.runId,
   schemaVersion: revision?.selection?.schemaVersion,
   analysis,
-  paperIds: (analysis && findingsOf(analysis.findings).pooled?.rows.map((row) => row.paperId)) ?? [],
+  paperIds: [...new Set((analysis ? findingsOf(analysis.findings).estimates : []).flatMap((e) => e.pooled.rows.map((row) => row.paperId)))],
 });
 
 const interval = (values: ReturnType<typeof valuesOf>, estimate: string, lower: string, upper: string) =>
@@ -58,7 +58,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 function recorded(analysis: Analysis, reference: string, context: SourceContext): Source | undefined {
   const values = valuesOf(analysis);
   if (!values.has(reference)) return undefined;
-  const { pooled } = findingsOf(analysis.findings);
+  const owns = (p: AnalysisPooledEstimate) =>
+    [p.estimate, p.ci95Lower, p.ci95Upper].includes(reference) || p.rows.some((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
+  const { estimates } = findingsOf(analysis.findings);
+  const pooled = estimates.find((e) => owns(e.pooled))?.pooled ?? estimates[0]?.pooled;
   if (pooled) {
     const measure = MEASURES[pooled.measure].name;
     if ([pooled.estimate, pooled.ci95Lower, pooled.ci95Upper].includes(reference))

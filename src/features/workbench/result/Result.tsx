@@ -13,14 +13,15 @@ import type { ShelfState } from "../shelf/useShelf";
 import { ForestPlot, forestScale, type ForestEstimate, type ForestRow } from "./ForestPlot";
 import { Headline } from "./Headline";
 import {
-  AFTER_RESULT_SEEN,
   CAUTIONS,
   MEASURES,
   NOT_POOLABLE,
+  PLAN_AFTER_EARLIER_RESULT,
   cellText,
   findingsOf,
   formatNumber,
   modelOf,
+  notPoolableOnly,
   reading,
   resolve,
   tabsOf,
@@ -156,8 +157,8 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
 
 const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProps }) => {
   const values = valuesOf(analysis);
-  const findings = findingsOf(analysis.findings);
-  const { pooled, notPoolable, narrative, cautions } = findings;
+  const findings = findingsOf(analysis.findings, view.revision?.plan);
+  const { pooled, estimates, notPoolable, narrative, cautions } = findings;
   const model = modelOf(view.revision?.plan, pooled?.step);
   const title = [
     `Result ${view.number}`,
@@ -169,7 +170,7 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
   const tabs = tabsOf(findings);
   const warnings = [
     ...cautions.map((caution) => CAUTIONS[caution]),
-    ...(analysis.receipt?.fits.at(-1)?.afterResultSeen ? [AFTER_RESULT_SEEN] : []),
+    ...(analysis.receipt?.fits.at(-1)?.afterResultSeen ? [PLAN_AFTER_EARLIER_RESULT] : []),
   ];
   return (
     <>
@@ -177,7 +178,7 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
         <span className="font-semibold">{title.join(" · ")}</span>
         <StatusChip tone="positive">Gates passed</StatusChip>
       </p>
-      {notPoolable ? (
+      {notPoolable && notPoolableOnly(findings) ? (
         <div className="flex flex-col gap-2">
           <p className="text-2xl font-semibold">Not poolable</p>
           <ul className="list-disc pl-5 text-sm">
@@ -188,19 +189,34 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
           {notPoolable.unblock && <p className="text-sm">To pool them: {notPoolable.unblock}</p>}
         </div>
       ) : (
-        pooled && (
-          through(
-            view,
-            pooled.estimate,
-            <Headline
-              countKey={analysis.id}
-              measure={MEASURES[pooled.measure].name}
-              estimate={resolve(values, pooled.estimate)}
-              lower={resolve(values, pooled.ci95Lower)}
-              upper={resolve(values, pooled.ci95Upper)}
-            />,
-          )
-        )
+        estimates.map(({ pooled: estimate }, i) => (
+          <div key={estimate.step} className="flex flex-col gap-1">
+            {estimates.length > 1 && (
+              <p className="text-sm">{[modelOf(view.revision?.plan, estimate.step), `step ${estimate.step}`].filter(Boolean).join(" · ")}</p>
+            )}
+            {through(
+              view,
+              estimate.estimate,
+              <Headline
+                size={i === 0 ? 64 : 32}
+                countKey={i === 0 ? analysis.id : `${analysis.id}/${estimate.step}`}
+                measure={MEASURES[estimate.measure].name}
+                estimate={resolve(values, estimate.estimate)}
+                lower={resolve(values, estimate.ci95Lower)}
+                upper={resolve(values, estimate.ci95Upper)}
+              />,
+            )}
+          </div>
+        ))
+      )}
+      {notPoolable && !notPoolableOnly(findings) && (
+        <Notice tone="info" title="Set aside">
+          <p>
+            {notPoolable.studies.length > 0 ? `Not pooled: ${notPoolable.studies.map((study) => view.name(study.paperId)).join(", ")}. ` : "Some studies were not pooled. "}
+            {notPoolable.reasons.map((reason) => NOT_POOLABLE[reason]).join(" ")}
+          </p>
+          {notPoolable.unblock && <p>To pool them: {notPoolable.unblock}</p>}
+        </Notice>
       )}
       {narrative && (
         <Prose size="compact">
@@ -259,7 +275,7 @@ const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) 
     enabled: analysis !== undefined,
     retry: retryUnlessRefused,
   });
-  const pooled = analysis !== undefined && findingsOf(analysis.findings).pooled !== undefined;
+  const pooled = analysis !== undefined && findingsOf(analysis.findings).estimates.length > 0;
   const papers = useQuery({ ...papersQuery(topicId), enabled: pooled });
   const users = useUsers();
   const source = useSources(sourceReads(topicId, analysis, revision.data), chat);

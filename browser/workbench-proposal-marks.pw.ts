@@ -59,7 +59,7 @@ test("previewed, the changed step and study row show what they were beneath the 
   await block.hover();
   const step = steps.locator("li[data-proposed]");
   await expect(step).toContainText("pool(model=fixed)");
-  await expect(step).toContainText("was pool(model=random_effects)");
+  await expect(step).toContainText("was pool(method=random_effects, tau_squared=reml)");
   await expect(row).toContainText("Proposed: put back");
   await expect(row).toContainText("was left out");
   await expect(studies.getByRole("img", { name: "A proposal is pending" })).toHaveCount(0);

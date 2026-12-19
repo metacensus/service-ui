@@ -34,11 +34,11 @@ describe("the shelf's tabs", () => {
   it("name each result's number and model over its headline, a not-poolable one with its own marker", () => {
     const tabs = shelfTabs(fixture.analyses, revision);
     expect(tabs.map((t) => [t.title, t.model, t.value, t.notPoolable])).toEqual([
-      ["Result 1", "random_effects", "OR 1.80 (1.30–2.40)", false],
-      ["Result 2", "fixed_effects", "OR 1.80 (1.30–2.40)", false],
-      ["Result 3", "fixed_effects", "Not poolable", true],
+      ["Result 1", "Random effects (REML)", "OR 1.80 (1.30–2.40)", false],
+      ["Result 2", "Fixed effect", "OR 1.80 (1.30–2.40)", false],
+      ["Result 3", "Fixed effect", "Not poolable", true],
     ]);
-    expect(markup({})).toContain(">Result 1 · random_effects<");
+    expect(markup({})).toContain(">Result 1 · Random effects (REML)<");
     expect(markup({}).match(/data-marker="not-poolable"/g)).toHaveLength(1);
   });
 
