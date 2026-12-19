@@ -3,7 +3,6 @@
 
 import type { ReactNode } from "react";
 import {
-  plainRule,
   sameSource,
   type RuleGroup,
   type ValueRule,
@@ -21,11 +20,14 @@ interface Props {
   stated: boolean | undefined;
   /** "value", or "values" for a list field. */
   noun: string;
-  /** The passages the page already shows, so `passage` can say a repeat. */
+  /** The passages the page already shows, in the order it numbers them, so a rule's use of one reads as a short line. */
   shown: ProvSource[];
-  /** One passage a rule used; `again` where `shown` or an earlier step holds it. */
-  passage: (passage: ProvSource, again: boolean) => ReactNode;
+  /** One passage a rule used: `where` is "new" for the first time it shows on the page, else the words of a short line naming where it shows. */
+  passage: (passage: ProvSource, where: Where, rule: ValueRule) => ReactNode;
 }
+
+/** Where a rule's passage shows: in full here, or already on the page under `label`. */
+export type Where = { kind: "new" } | { kind: "again"; label: string };
 
 const findings = (indexes: number[]) =>
   `${indexes.length === 1 ? "Finding" : "Findings"} ${indexes.map((i) => i + 1).join(", ")}`;
@@ -41,18 +43,17 @@ function intro(stated: boolean | undefined, noun: string, rules: number) {
     : `The extraction applied ${rule}${order ? `${order},` : ""} to reach ${these}.`;
 }
 
-/** A rule's labelled line: its exact name and version, each said even where the version is empty. */
-function RuleLine({ rule }: { rule: ValueRule }) {
+/** A rule's title is its exact id, which wraps where it is long; its version is printed as the run gives it. */
+function RuleTitle({ rule }: { rule: ValueRule }) {
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
-      <span>
-        Rule <code className="font-mono text-foreground">{rule.rule}</code>
+    <h4 className="flex flex-wrap items-baseline gap-x-2 leading-8">
+      <span className="min-w-0 text-base font-semibold text-foreground [overflow-wrap:anywhere]">
+        {rule.rule}
       </span>
-      <span aria-hidden>·</span>
-      <span>
-        {rule.version ? `Version ${rule.version}` : "No version given"}
+      <span className="text-sm text-muted-foreground">
+        {rule.version || "No version given"}
       </span>
-    </p>
+    </h4>
   );
 }
 
@@ -68,7 +69,11 @@ function Steps({
   shown: ProvSource[];
   passage: Props["passage"];
 }) {
-  const seen = [...shown];
+  // Each passage the page shows, with the words that name where.
+  const seen: { source: ProvSource; label: string }[] = shown.map((source, i) => ({
+    source,
+    label: shown.length > 1 ? `Used source ${i + 1}` : "Used the passage above",
+  }));
   return (
     <ol aria-label={label} className="space-y-3">
       {rules.map((rule, index) => (
@@ -83,23 +88,31 @@ function Steps({
             {index + 1}
           </span>
           <div className="min-w-0 flex-1">
-            <h4 className="text-base font-semibold leading-8 text-foreground">
-              {plainRule(rule.rule)}
-            </h4>
-            <RuleLine rule={rule} />
+            <RuleTitle rule={rule} />
             {rule.passages.length > 0 ? (
               <>
                 <p className="mt-3 text-xs font-semibold text-muted-foreground">
                   Passages it used
                 </p>
                 <ul
-                  aria-label={`Passages ${plainRule(rule.rule)} used`}
+                  aria-label={`Passages ${rule.rule} used`}
                   className="mt-1 space-y-2"
                 >
                   {rule.passages.map((p, i) => {
-                    const again = seen.some((q) => sameSource(q, p));
-                    seen.push(p);
-                    return <li key={i}>{passage(p, again)}</li>;
+                    const earlier = seen.find((q) => sameSource(q.source, p));
+                    if (!earlier)
+                      seen.push({
+                        source: p,
+                        label:
+                          rule.passages.length > 1
+                            ? `Used passage ${i + 1} in step ${index + 1}`
+                            : `Used the passage in step ${index + 1}`,
+                      });
+                    return (
+                      <li key={i}>
+                        {passage(p, earlier ? { kind: "again", label: earlier.label } : { kind: "new" }, rule)}
+                      </li>
+                    );
                   })}
                 </ul>
               </>

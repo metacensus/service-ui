@@ -8,6 +8,7 @@ export const arm1 = "First arm: 12 of 40 had the outcome.";
 export const arm2 = "Second arm: 9 of 38 had the outcome.";
 export const total = "A total of 78 were randomised.";
 export const mg = "Participants took Mg supplements nightly.";
+export const own = "The first arm enrolled 40 people.";
 /** Quoted by the evidence, and not printed in the paper's PDF. */
 export const unprinted = "The trial was registered in advance.";
 
@@ -17,6 +18,7 @@ export const evidence = [
   { key: "e3", kind: "Quote", ref: "", at: "Methods", text: total },
   { key: "e4", kind: "Quote", ref: "", at: "Methods", text: mg },
   { key: "e5", kind: "Quote", ref: "", at: "Methods", text: unprinted },
+  { key: "e6", kind: "Quote", ref: "", at: "Methods", text: own },
 ];
 
 export type Rule = { rule: string; version: string; evidenceKeys: string[] };
@@ -26,14 +28,18 @@ export type Cell = { evidenceKeys: string[]; derivations?: Rule[]; values?: unkn
 export const number = (n: string) => ({ kind: "Number", number: n });
 export const text = (t: string) => ({ kind: "Text", text: t });
 
-export const fromArms: Rule = { rule: "total_from_arms", version: "1", evidenceKeys: ["e1", "e2"] };
-export const alias: Rule = { rule: "normalizer_alias", version: "2", evidenceKeys: ["e4"] };
-export const match: Rule = { rule: "vocabulary_match", version: "1", evidenceKeys: ["e4"] };
-export const printed: Rule = { rule: "printed_number_check", version: "1", evidenceKeys: ["e3"] };
+export const fromArms: Rule = { rule: "total_from_arms", version: "v1", evidenceKeys: ["e1", "e2"] };
+export const alias: Rule = { rule: "normalizer_alias", version: "v2", evidenceKeys: ["e4"] };
+export const match: Rule = { rule: "vocabulary_match", version: "v1", evidenceKeys: ["e4"] };
+export const printed: Rule = { rule: "printed_number_check", version: "v1", evidenceKeys: ["e3"] };
+
+/** A real id runs long and mixes hyphens with underscores. */
+export const longRule: Rule = { rule: "arm-total_from_reported_subgroup_counts", version: "v1", evidenceKeys: ["e6", "e2"] };
 
 /** The cases the panel's shots and the spec share: a field, its mode in the frame, and one finding's cell. */
 export const cases = {
   "one-rule": { field: "n_events", mode: "computed", button: "21", cell: { values: [number("21")], evidenceKeys: [], derivations: [fromArms] } },
+  "several-sources": { field: "n_total", mode: "computed", button: "78", cell: { values: [number("78")], evidenceKeys: ["e1", "e2", "e3"], derivations: [longRule] } },
   "two-rules": { field: "intervention", mode: "read", button: "Magnesium", cell: { values: [text("Magnesium")], evidenceKeys: ["e4"], derivations: [alias, match] } },
   stated: { field: "n_total", mode: "stated", button: "78", cell: { values: [number("78")], evidenceKeys: ["e3"], derivations: [printed] } },
   "no-passage": { field: "intervention", mode: "read", button: "Magnesium", cell: { values: [text("Magnesium")], evidenceKeys: ["e4"], derivations: [{ rule: "normalizer_alias", version: "", evidenceKeys: [] }] } },

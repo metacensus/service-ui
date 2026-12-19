@@ -1,7 +1,7 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
-import { arm1, cases, serve, type Cell } from "./valueRulesCases";
+import { arm1, cases, mg, serve, type Cell } from "./valueRulesCases";
 
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
 
@@ -30,8 +30,7 @@ test("a value the rules made lists them as numbered steps with their passages, i
   await expect(detail.getByText("The extraction applied this rule to reach this value.")).toBeVisible();
   const step = detail.getByRole("list", { name: "Rules in the order applied" }).locator("> li");
   await expect(step).toHaveCount(1);
-  await expect(step.getByRole("heading", { name: "total from arms" })).toBeVisible();
-  await expect(step).toContainText("Version 1");
+  await expect(step.getByRole("heading")).toHaveText(/^total_from_arms\s*v1$/);
   await expect(step.getByRole("button", { name: "Show in paper" })).toHaveCount(2);
   await expect(page.getByText("Reasoning")).toHaveCount(0);
   await expect(page.getByText("none recorded")).toHaveCount(0);
@@ -54,5 +53,33 @@ test("a value with no rule shows its value line only, and says nothing of rules"
   await expect(detail.getByText("Mg")).toBeVisible();
   await expect(detail.getByRole("heading", { name: "How the extraction reached this value" })).toHaveCount(0);
   await expect(page.getByText(/no rule|Reasoning|Derivation/i)).toHaveCount(0);
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review-none.png` });
+  if (process.env.SHOTS) {
+    // The pane's search of the paper has finished.
+    await expect(page.getByText("Approximate").first()).toBeVisible();
+    await page.getByRole("heading", { name: "Where the value comes from" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await expect(detail.getByText("Value", { exact: true })).toBeInViewport();
+    await page.screenshot({ path: `${process.env.SHOTS}/review-none.png` });
+  }
 });
+
+test("a passage an earlier step showed is a short line that names the step, and opens the paper", async ({ page }) => {
+  const detail = await openUnit(page, "two-rules");
+  const second = detail.getByRole("list", { name: "Rules in the order applied" }).locator("> li").nth(1);
+  const line = second.getByRole("button", { name: /Used the passage in step 1/ });
+  await expect(line).toBeVisible();
+  await expect(second.getByText(`“${mg}”`, { exact: true })).toHaveCount(0);
+  await line.click();
+  await expect(page.locator("[data-mark]").first()).toBeVisible();
+});
+
+for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const)
+  test(`after a press the value, the rules and the marked line are all on screen at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const detail = await openUnit(page, "one-rule");
+    await detail.getByRole("button", { name: "Show in paper" }).first().click();
+    const mark = page.locator("[data-mark]").first();
+    await expect(mark).toBeVisible();
+    await expect(mark).toBeInViewport({ ratio: 0.99 });
+    await expect(detail.getByRole("heading", { name: /total_from_arms/ })).toBeInViewport();
+    await expect(detail.getByText("Value", { exact: true })).toBeInViewport();
+  });

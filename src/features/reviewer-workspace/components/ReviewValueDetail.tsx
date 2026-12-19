@@ -65,8 +65,17 @@ const ReviewValueDetail = ({
               stated={rules.stated}
               noun="value"
               shown={[]}
-              passage={(passage) => {
+              passage={(passage, where) => {
                 const index = sources.indexOf(passage as ReviewSource);
+                if (where.kind === "again")
+                  return (
+                    <p className="text-sm text-foreground">
+                      <SourceRef evidence={evidence} subject={passageSubject(index)}>
+                        {where.label}
+                        <span className="sr-only">: “{passage.quote}”</span>
+                      </SourceRef>
+                    </p>
+                  );
                 return (
                   <p className="text-sm leading-6 text-foreground">
                     <span>“{passage.quote}”</span>{" "}

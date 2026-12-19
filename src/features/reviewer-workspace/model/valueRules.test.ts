@@ -1,16 +1,9 @@
 import type { Run } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import type { ProvSource, Row } from "../types";
-import { isStated, plainRule, ruleGroupsFor, rulesOf, sameSource, type ValueRule } from "./valueRules";
+import { isStated, ruleGroupsFor, rulesOf, sameSource, type ValueRule } from "./valueRules";
 
 const passage = (quote: string): ProvSource => ({ quote, location: "Results", page: 0 });
-
-describe("plainRule", () => {
-  it("is the rule's own name with spaces for underscores", () => {
-    expect(plainRule("normalizer_alias")).toBe("normalizer alias");
-    expect(plainRule("total")).toBe("total");
-  });
-});
 
 describe("rulesOf", () => {
   it("keeps the rules' order and version as given, an empty one included", () => {

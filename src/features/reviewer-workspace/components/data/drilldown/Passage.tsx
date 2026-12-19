@@ -56,7 +56,7 @@ export function SourceCard({
   total: number;
   active: boolean;
   note?: string;
-  onSelect: () => void;
+  onSelect: (button: HTMLElement) => void;
 }) {
   // Multi-source captions follow the Chat and Review page pattern
   // (`Source i of N · {location} · article page {page}`); a single source
@@ -81,7 +81,7 @@ export function SourceCard({
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onClick={(event) => onSelect(event.currentTarget)}
       aria-pressed={active}
       className={`block w-full rounded-md border px-3 py-2.5 text-left text-sm leading-6 text-foreground transition-colors ${
         active
@@ -112,35 +112,35 @@ export function ShowInPaper({ active }: { active: boolean }) {
   );
 }
 
-/** A passage already shown on the panel, as one line that opens it again. */
+/** A passage the page already shows, as one short line that opens it, with no quote; the quote is said to a screen reader, so the line names its passage. */
 export function PassageLink({
   source,
+  label,
   active,
   onSelect,
 }: {
   source: ProvSource;
+  /** Where the passage shows: "Used source 2". */
+  label: string;
   active: boolean;
-  onSelect: () => void;
+  onSelect: (button: HTMLElement) => void;
 }) {
-  const text = source.quote?.trim() || "No quote recorded";
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onClick={(event) => onSelect(event.currentTarget)}
       aria-pressed={active}
-      className={`flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md border px-3 py-1.5 text-left text-sm text-foreground transition-colors ${
+      className={`flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-md border px-3 py-1.5 text-left text-sm text-foreground transition-colors ${
         active
           ? "border-mc-line-accent bg-secondary"
           : "hover:border-mc-line-accent hover:bg-secondary/50"
       }`}
     >
-      <span className="min-w-0 max-w-full truncate">“{text}”</span>
-      <span className="flex items-center gap-3">
-        <span className="text-xs leading-4 text-muted-foreground">
-          {source.page ? `Page ${source.page}` : source.location} · shown above
-        </span>
-        <ShowInPaper active={active} />
+      <span>
+        {label}
+        <span className="sr-only">: “{source.quote?.trim() || "No quote recorded"}”</span>
       </span>
+      <ShowInPaper active={active} />
     </button>
   );
 }

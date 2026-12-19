@@ -21,9 +21,6 @@ export type Provenance = ProvenanceEntry & {
   stated?: boolean;
 };
 
-/** A rule's name with spaces for underscores; the exact name stays beside it. */
-export const plainRule = (rule: string) => rule.replaceAll("_", " ");
-
 /** The cell's rules in order, each with the passages its evidence keys name; a key the result does not hold is left out. */
 export function rulesOf(
   cell: RuleCell,

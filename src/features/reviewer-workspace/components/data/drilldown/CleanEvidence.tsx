@@ -10,7 +10,7 @@
 // the page title), row_index, and "Show in evidence panel" links (the quote is
 // the button).
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Prose } from "@metacensus/library-ui";
 import EvidencePanel from "@/features/reviewer-workspace/components/EvidencePanel";
@@ -107,11 +107,22 @@ export default function CleanEvidence({
   const provenance = (anchor?.provenance[field] ?? null) as Provenance | null;
   const shown = activeSource ?? firstSourceFor(selection, rowsByIndex);
   const pdf = usePaperPdf(paper);
-  // Pressing a passage opens it in the paper below the panel, so the paper is brought into view with it.
+  // Pressing a passage opens it in the paper below the panel. The paper comes into view as far as it needs, and its strip keeps the value, and the rule when the passage was a rule's, in view with it.
   const paperRef = useRef<HTMLDivElement>(null);
-  const onSourceSelect = (source: ProvSource) => {
+  const pressedRef = useRef<HTMLElement | null>(null);
+  const [pressed, setPressed] = useState<{ rule?: string } | null>(null);
+  const press = (source: ProvSource, button: HTMLElement | null, rule?: string) => {
     select(source);
-    paperRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    pressedRef.current = button;
+    setPressed({ rule });
+    paperRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+  const onSourceSelect = (source: ProvSource) => press(source, null);
+  const backToRules = () => {
+    const button = pressedRef.current;
+    if (!button?.isConnected) return;
+    button.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    button.focus({ preventScroll: true });
   };
 
   const value = anchor
@@ -162,11 +173,11 @@ export default function CleanEvidence({
           stated={provenance?.stated}
           noun={noun}
           shown={listed}
-          passage={(passage, again) =>
-            again ? (
-              <PassageLink source={passage} active={sameSource(shown, passage)} onSelect={() => onSourceSelect(passage)} />
+          passage={(passage, where, rule) =>
+            where.kind === "again" ? (
+              <PassageLink source={passage} label={where.label} active={false} onSelect={(button) => press(passage, button, rule.rule)} />
             ) : (
-              <SourceCard source={passage} index={0} total={1} active={sameSource(shown, passage)} onSelect={() => onSourceSelect(passage)} />
+              <SourceCard source={passage} index={0} total={1} active={sameSource(shown, passage)} onSelect={(button) => press(passage, button, rule.rule)} />
             )
           }
         />
@@ -227,7 +238,7 @@ export default function CleanEvidence({
                     total={shared.sources.length}
                     active={index === activeIndex}
                     note={`cited by ${entry.rowIndexes.length} of ${scopeRows.length} findings`}
-                    onSelect={() => onSourceSelect(entry.source)}
+                    onSelect={(button) => press(entry.source, button)}
                   />
                 ))
               : sources.map((entry, index) => (
@@ -237,7 +248,7 @@ export default function CleanEvidence({
                     index={index}
                     total={sources.length}
                     active={index === activeIndex}
-                    onSelect={() => onSourceSelect(entry)}
+                    onSelect={(button) => press(entry, button)}
                   />
                 ))}
             {((shared && shared.sources.length === 0) || (!shared && sources.length === 0)) && (
@@ -288,12 +299,31 @@ export default function CleanEvidence({
         {provenance?.missing_reason && <Section label="Why there is no value">{provenance.missing_reason}</Section>}
       </section>
 
-      <div ref={paperRef} className="min-h-[620px] scroll-mb-4 xl:h-[calc(100vh-8rem)]">
-        <EvidencePanel
-          key={pdf === undefined ? "finding" : "found"}
-          pdfUrl={pdf}
-          source={shown}
-        />
+      <div ref={paperRef} className="flex min-h-[620px] scroll-mb-4 flex-col gap-2 xl:h-[calc(100vh-8rem)]">
+        {pressed && (
+          <div role="group" aria-label="Value and rule shown in the paper" className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border bg-white px-3 py-2 text-sm shadow-sm">
+            <p className="min-w-0 [overflow-wrap:anywhere]">
+              <span className="font-semibold text-foreground">
+                {fieldLabel(labels, field)} {value}
+              </span>
+              {pressed.rule && <span className="text-muted-foreground"> · {pressed.rule}</span>}
+            </p>
+            <button
+              type="button"
+              onClick={backToRules}
+              className="text-xs font-semibold text-mc-ink-accent underline-offset-2 hover:underline"
+            >
+              {pressed.rule ? "Back to the rules" : "Back to the sources"}
+            </button>
+          </div>
+        )}
+        <div className="min-h-0 flex-1">
+          <EvidencePanel
+            key={pdf === undefined ? "finding" : "found"}
+            pdfUrl={pdf}
+            source={shown}
+          />
+        </div>
       </div>
     </div>
   );
