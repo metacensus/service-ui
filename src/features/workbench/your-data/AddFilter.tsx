@@ -15,6 +15,7 @@ import {
   statsOf,
   toggled,
   type Field,
+  type Reading,
   type RunData,
 } from "./model";
 
@@ -29,6 +30,8 @@ type PickerProps = {
   includeDerived: boolean;
   /** The selection's counts, whose computed fields leave rows out while it keeps reported values only. */
   counts?: AnalysisCounts;
+  /** Under `counts`, the arms a row keeps one of; among `filters`. */
+  arms?: AnalysisFilter[];
   /** The confirming button's name. */
   submit: string;
   onAdd: (filter: AnalysisFilter) => void;
@@ -37,7 +40,7 @@ type PickerProps = {
 
 /** The picker's content: a search, the schema's fields in groups, the picked
  *  field's values, and the counts the filter would keep. */
-export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived, counts: selected, submit, onAdd, onCancel }: PickerProps) => {
+export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived, counts: selected, arms = [], submit, onAdd, onCancel }: PickerProps) => {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Field | undefined>();
   const [ticked, setTicked] = useState<string[]>([]);
@@ -62,10 +65,10 @@ export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived
       ? { field: picked.name, operator: AnalysisFilter_Operator.In, values: ticked, acts: [] }
       : undefined;
   // Under counts a row is a candidate when either arm keeps it, so the pair's arm is not counted with this one.
-  const alone = filters.filter((filter) => filter !== pairedWith);
-  const shown = candidate ? [...alone, candidate] : alone;
-  const counts = keeps(data, shown, includeDerived, selected);
-  const { computed } = leftOutByCounts(data, shown, includeDerived, selected);
+  const alone = filters.filter((filter) => filter !== pairedWith && !arms.includes(filter));
+  const reading: Reading = pairedWith ? { filters: alone, arms: candidate ? [candidate] : [] } : { filters: candidate ? [...alone, candidate] : alone, arms };
+  const counts = keeps(data, reading, includeDerived, selected);
+  const computed = leftOutByCounts(data, reading, includeDerived, selected);
   const heading = useId();
 
   return (

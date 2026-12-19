@@ -11,7 +11,7 @@ import { changeOf, Section, type SectionProps } from "../shell/section";
 import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterDialog } from "./AddFilter";
 import { LabelledValue } from "./LabelledValue";
-import { fieldOf, filterText, filtersOf, plural, statsOf, toggled, VALUES, type RunData } from "./model";
+import { fieldOf, filterText, filtersOf, plural, statsOf, readingOf, toggled, VALUES, type RunData } from "./model";
 import { useRunData } from "./useRunData";
 
 const MEASURES: Record<AnalysisMeasure_Kind, string> = {
@@ -199,6 +199,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               filters={filtersOf(selection)}
               includeDerived={includeDerived}
               counts={selection?.counts}
+              arms={readingOf(selection).arms}
               onAdd={(filter) => edit({ filters: [...filters, filter] })}
             />
             <FilterDialog
@@ -212,6 +213,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               heldIn={(field) => (choosing ? heldBy(selection, choosing[0], field) : [])}
               includeDerived={includeDerived}
               counts={selection?.counts}
+              arms={readingOf(selection).arms}
               onAdd={(filter) => choosing && edit({ [choosing[0]]: filter })}
             />
           </>

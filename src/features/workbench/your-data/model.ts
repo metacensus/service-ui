@@ -2,6 +2,7 @@ import {
   AnalysisFilter_Operator,
   Value_Kind,
   type AnalysisFilter,
+  type AnalysisComparability,
   type AnalysisCounts,
   type AnalysisSelection,
   type Result,
@@ -212,41 +213,76 @@ export const computedReason = (computed: ComputedCount[]): string => {
 /** What a member can change to read the studies a computed count leaves out. */
 export const computedChange = `Under Your data, set Values to "${VALUES.derived}" or choose other Counts.`;
 
-/** The rows and studies the filters keep, of the rows of the deepest entity
- *  that holds a filtered field (of all rows when nothing is filtered). A row
- *  passes a filter on its own entity by its own cells, and a filter on an
- *  ancestor entity through the row's parent chain. A filter on an entity that
- *  is neither is not applied: the counts are the results' view, and the
- *  contract's own count before a save is a gap. With `counts` and reported
- *  values only, a row whose entity, or an ancestor's, holds a count field a
- *  rule computes is not kept either, since the analysis refuses its count. */
-function read(data: RunData, filters: AnalysisFilter[], includeDerived: boolean, counts: AnalysisCounts | undefined) {
-  const placed = filters.flatMap((filter) => {
+/** The filters every candidate row keeps, and under `counts` the arms of which it keeps one. */
+export type Reading = { filters: AnalysisFilter[]; arms: AnalysisFilter[] };
+
+/** How a selection reads its rows. Without `counts`, every clause and filter
+ *  must keep a row. Under `counts`, the outcome and every filter must, and the
+ *  exposure or the comparator: the arms may share a field. */
+export const readingOf = (selection: AnalysisSelection | undefined): Reading =>
+  selection?.counts
+    ? {
+        filters: [selection.outcome, ...selection.filters].filter((filter): filter is AnalysisFilter => filter !== undefined),
+        arms: [selection.exposure, selection.comparator].filter((filter): filter is AnalysisFilter => filter !== undefined),
+      }
+    : { filters: filtersOf(selection), arms: [] };
+
+/** The ancestors of a row, itself first. */
+const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
+  const chain: Row[] = [];
+  for (let at: Row | undefined = row; at; at = byKey.get(at.parentKey)) chain.push(at);
+  return chain;
+};
+
+/** Which of the `computed` count fields a row holds: its entity or an ancestor's holds the field, or a row of the
+ *  field's entity sits beneath it. */
+const holdsOf = (data: RunData, byKey: Map<string, Row>, computed: ComputedCount[]) => {
+  const entities = new Map(computed.map(({ field }) => [field, fieldOf(data, field)!.entity]));
+  const above = new Map(computed.map(({ field }) => [field, new Set<string>()]));
+  for (const row of data.rows)
+    for (const [field, entity] of entities)
+      if (row.entity === entity) for (const at of chainOf(byKey, row)) above.get(field)!.add(at.key);
+  return (row: Row): ComputedCount[] => computed.filter(({ field }) => above.get(field)!.has(row.key) || chainOf(byKey, row).some((at) => at.entity === entities.get(field)));
+};
+
+/** The rows of the deepest entity that holds a filtered field (of all rows
+ *  when nothing is filtered), the ones every filter keeps, and the ones that
+ *  also keep clear of a computed count. A row passes a filter on its own
+ *  entity by its own cells, and a filter on an ancestor entity through the
+ *  row's parent chain. A filter on an entity that is neither is not applied:
+ *  the counts are the results' view, and the contract's own count before a save
+ *  is a gap. Under `counts` with reported values only, a row is also not kept
+ *  when its entity, an ancestor's or a descendant's holds a count field a rule
+ *  computes, since the analysis refuses its count. */
+function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined) {
+  const armed = counts ? arms : [];
+  const placed = [...filters, ...armed].flatMap((filter) => {
     const field = fieldOf(data, filter.field);
     return field ? [{ filter, entity: field.entity }] : [];
   });
   const target = placed.map((p) => p.entity).sort((a, b) => depth(data, b) - depth(data, a))[0];
   const rows = target === undefined ? data.rows : data.rows.filter((row) => row.entity === target);
   const byKey = new Map(data.rows.map((row) => [row.key, row]));
-  const ancestorIn = (row: Row, entity: string): Row | undefined => {
-    for (let at: Row | undefined = row; at; at = byKey.get(at.parentKey)) if (at.entity === entity) return at;
-    return undefined;
+  const ancestorIn = (row: Row, entity: string): Row | undefined => chainOf(byKey, row).find((at) => at.entity === entity);
+  const keeps = (row: Row, filter: AnalysisFilter) => {
+    const at = ancestorIn(row, fieldOf(data, filter.field)?.entity ?? "");
+    if (!at) return true;
+    const hit = idsOf(data, at, filter.field, includeDerived).some((id) => filter.values.includes(id));
+    return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
   };
-  const passed = rows.filter((row) =>
-    placed.every(({ filter, entity }) => {
-      const at = ancestorIn(row, entity);
-      if (!at) return true;
-      const hit = idsOf(data, at, filter.field, includeDerived).some((id) => filter.values.includes(id));
-      return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
-    }),
+  const passed = rows.filter(
+    (row) =>
+      filters.filter((filter) => fieldOf(data, filter.field)).every((filter) => keeps(row, filter)) &&
+      (armed.length === 0 || armed.some((arm) => keeps(row, arm))),
   );
   const computed = computedCounts(data, counts, includeDerived);
-  const refusedBy = (row: Row) => computed.filter(({ field }) => ancestorIn(row, fieldOf(data, field)!.entity));
+  const refusedBy = computed.length > 0 ? holdsOf(data, byKey, computed) : () => [];
   return { rows, passed, kept: passed.filter((row) => refusedBy(row).length === 0), refusedBy };
 }
 
-export function keeps(data: RunData, filters: AnalysisFilter[], includeDerived = true, counts?: AnalysisCounts): Counts {
-  const { rows, kept } = read(data, filters, includeDerived, counts);
+/** The rows and studies a reading keeps. */
+export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts): Counts {
+  const { rows, kept } = read(data, Array.isArray(filters) ? { filters, arms: [] } : filters, includeDerived, counts);
   return {
     rows: kept.length,
     ofRows: rows.length,
@@ -255,21 +291,57 @@ export function keeps(data: RunData, filters: AnalysisFilter[], includeDerived =
   };
 }
 
-/** The studies the filters keep that a computed count leaves out, and the count fields that do it. */
-export function leftOutByCounts(
+/** The computed counts that leave out a row the reading keeps. */
+export function leftOutByCounts(data: RunData, reading: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined): ComputedCount[] {
+  const { passed, refusedBy } = read(data, reading, includeDerived, counts);
+  const fields = new Set(passed.flatMap((row) => refusedBy(row).map(({ field }) => field)));
+  return computedCounts(data, counts, includeDerived).filter(({ field }) => fields.has(field));
+}
+
+/** The studies the spec holds that the analysis refuses: those whose arm rows
+ *  sit where a computed count field is held. The worker reads each study by its
+ *  arm rows and applies no filter, so the filters do not spare a study. */
+export function refusedStudies(
   data: RunData,
-  filters: AnalysisFilter[],
+  studies: { paperId: string; exposedRowId: string; comparatorRowId: string }[],
   includeDerived: boolean,
   counts: AnalysisCounts | undefined,
 ): { computed: ComputedCount[]; papers: string[] } {
-  const { passed, kept, refusedBy } = read(data, filters, includeDerived, counts);
-  const stays = new Set(kept.map((row) => row.paperId));
-  const out = passed.filter((row) => refusedBy(row).length > 0);
-  const fields = new Set(out.flatMap((row) => refusedBy(row).map(({ field }) => field)));
+  const computed = computedCounts(data, counts, includeDerived);
+  if (computed.length === 0) return { computed: [], papers: [] };
+  const byKey = new Map(data.rows.map((row) => [row.key, row]));
+  const holds = holdsOf(data, byKey, computed);
+  const out = studies.map((study) => ({
+    paperId: study.paperId,
+    fields: [study.exposedRowId, study.comparatorRowId].flatMap((key) => {
+      const row = byKey.get(key);
+      return row ? holds(row) : [];
+    }),
+  }));
+  const fields = new Set(out.flatMap((study) => study.fields.map(({ field }) => field)));
   return {
-    computed: computedCounts(data, counts, includeDerived).filter(({ field }) => fields.has(field)),
-    papers: [...new Set(out.map((row) => row.paperId))].filter((paperId) => !stays.has(paperId)),
+    computed: computed.filter(({ field }) => fields.has(field)),
+    papers: out.filter((study) => study.fields.length > 0).map((study) => study.paperId),
   };
+}
+
+/** What the spec's studies and the run's rows say of a selection's computed counts: the rows the reading keeps, the
+ *  count fields the analysis refuses, whether no study it would read is left, and each study refused with its reason. A
+ *  spec that names studies is read by them, as the worker reads it; one that names none, by the run's rows. */
+export function checkCounts(data: RunData, selection: AnalysisSelection | undefined, comparability: AnalysisComparability | undefined) {
+  const includeDerived = selection?.includeDerived ?? false;
+  const reading = readingOf(selection);
+  const counted = keeps(data, reading, includeDerived, selection?.counts);
+  const held = comparability?.studies ?? [];
+  const spec = refusedStudies(data, held, includeDerived, selection?.counts);
+  const computed = held.length > 0 ? spec.computed : leftOutByCounts(data, reading, includeDerived, selection?.counts);
+  const standing = held.filter((study) => !(comparability?.exclusions ?? []).some((e) => e.paperId === study.paperId));
+  const every =
+    computed.length > 0 &&
+    (held.length > 0 ? standing.length > 0 && standing.every((study) => spec.papers.includes(study.paperId)) : counted.studies === 0 && counted.ofStudies > 0);
+  const reason = computedReason(computed);
+  const refused = new Map(computed.length > 0 ? spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]) : []);
+  return { rowsKept: counted.rows, computed, every, refused };
 }
 
 export const keepsText = ({ rows, ofRows, studies, ofStudies }: Counts) =>
