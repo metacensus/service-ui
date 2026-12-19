@@ -1,4 +1,4 @@
-import { redirect } from "@tanstack/react-router";
+import { defaultStringifySearch, redirect } from "@tanstack/react-router";
 
 import { routes } from "@/lib/routes";
 import { LOGIN_PATH } from "@/lib/session";
@@ -25,5 +25,5 @@ export const returnSearch = (search: Record<string, unknown>): Partial<Record<ty
 /** The redirect to log-in from `href`, a path with its search and hash, which log-in returns to. */
 export const toLogIn = (href: string) => redirect({ to: LOGIN_PATH, search: { [RETURN_PARAM]: href } });
 
-/** Log-in's URL returning to `href`, for a navigation outside the router, as `toLogIn` writes it. */
-export const logInHref = (href: string): string => `${LOGIN_PATH}?${new URLSearchParams({ [RETURN_PARAM]: href })}`;
+/** Log-in's URL returning to `href`, for a navigation outside the router, serialized as the router serializes `toLogIn`'s. */
+export const logInHref = (href: string): string => LOGIN_PATH + defaultStringifySearch({ [RETURN_PARAM]: href });

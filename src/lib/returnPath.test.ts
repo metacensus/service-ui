@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { returnPath, toLogIn } from "./returnPath";
+import { logInHref, returnPath, toLogIn } from "./returnPath";
 
 describe("returnPath", () => {
   it.each([
@@ -40,5 +40,11 @@ describe("toLogIn", () => {
       to: "/log-in",
       search: { redirect: "/device/approve?a=1#BCDFGHJK" },
     });
+  });
+});
+
+describe("logInHref", () => {
+  it("writes log-in's URL carrying the path, search and hash", () => {
+    expect(logInHref("/device/approve?a=1#BCDFGHJK")).toBe("/log-in?redirect=%2Fdevice%2Fapprove%3Fa%3D1%23BCDFGHJK");
   });
 });

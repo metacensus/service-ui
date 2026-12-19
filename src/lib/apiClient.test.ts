@@ -147,4 +147,15 @@ describe("a session that ends under a request on a gated page", () => {
     const logIn = "/log-in?redirect=%2Fdevice%2Fapprove%3Fa%3D1%23BCDFGHJK";
     expect(assign.mock.calls).toEqual([[logIn], [logIn]]);
   });
+
+  it("stays on log-in, keeping its return path", async () => {
+    vi.resetModules();
+    const { apiClient } = await import("./apiClient");
+    vi.stubGlobal("fetch", async () => new Response("", { status: 401 }));
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { pathname: "/log-in", search: "?redirect=%2Fdashboard", hash: "", assign } });
+
+    await expect(apiClient.getSelf({})).rejects.toMatchObject({ status: 401 });
+    expect(assign).not.toHaveBeenCalled();
+  });
 });

@@ -12,6 +12,7 @@ import {
 import type { Passkey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { logInHref } from "@/lib/returnPath";
+import { LOGIN_PATH } from "@/lib/session";
 
 /** A 401 from these is the caller's: a passkey no account holds, or no session left. */
 const exempt = new Set(
@@ -99,12 +100,13 @@ const apiTransport: typeof globalThis.fetch = async (input, init) => {
 
 /**
  * Sends a session that ended under a request to log in, which returns to this
- * page, its search and hash included. After a logout it stays: the logout's
- * caller navigates, and a second navigation would race it.
+ * page, its search and hash included. After a logout it stays, since the
+ * logout's caller navigates and a second navigation would race it; on log-in
+ * it stays too, which keeps the page's own return path.
  */
 function toLogInPage(): void {
-  if (apiClient.ended) return;
   const { pathname, search, hash } = window.location;
+  if (apiClient.ended || pathname === LOGIN_PATH) return;
   window.location.assign(logInHref(pathname + search + hash));
 }
 
