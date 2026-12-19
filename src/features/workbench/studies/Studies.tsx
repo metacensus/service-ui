@@ -169,7 +169,7 @@ const sourced = (view: StudiesViewProps, row: StudyRow, field: string, text: str
   return view.source && key && text !== "—" ? view.source({ reference: `${key}/${field}`, children: text }) : text;
 };
 
-/** Each field in which several of the studies hold no value: how many studies, and where the others record it. */
+/** Each field in which a study holds no value: how many studies, and where the others record it. */
 const valuelessFields = (used: StudyRow[]) => {
   const byField = new Map<string, { papers: Set<string>; under: Map<string, Set<string>> }>();
   for (const row of used)
@@ -180,8 +180,7 @@ const valuelessFields = (used: StudyRow[]) => {
       byField.set(field, entry);
     }
   return [...byField]
-    .filter(([, entry]) => entry.papers.size > 1)
-    .map(([field, entry]) => ({ field, studies: entry.papers.size, under: [...entry.under].map(([other, papers]): [string, number] => [other, papers.size]) }));
+        .map(([field, entry]) => ({ field, studies: entry.papers.size, under: [...entry.under].map(([other, papers]): [string, number] => [other, papers.size]) }));
 };
 
 /** The list and its confirmation, from what has been read. With no `inclusion`
@@ -193,7 +192,6 @@ export function StudiesView(view: StudiesViewProps) {
   const left = rows.filter((row) => row.refused);
   const unfit = rows.filter((row) => row.state === "used" && row.fit && row.fit.fails.length > 0);
   const valueless = valuelessFields(used);
-  const unsaid = rows.filter((row) => row.state === "used" && row.fit && row.fit.fails.length === 0 && row.fit.unsaid.length > 0);
 
   const columns: DataTableColumn<StudyRow>[] = [
     {
@@ -252,18 +250,15 @@ export function StudiesView(view: StudiesViewProps) {
       header: "Fits the question",
       value: (row) => (row.fit?.fails.length ? "No longer fits" : row.fit?.unsaid.length ? "No value in this field" : "—"),
       render: (row) =>
-        row.fit?.fails.length ? (
+        row.fit && (row.fit.fails.length > 0 || row.fit.unsaid.length > 0) ? (
           <span className="flex flex-col gap-0.5">
-            <StatusChip tone="caution">No longer fits</StatusChip>
+            {row.fit.fails.length > 0 && <StatusChip tone="caution">No longer fits</StatusChip>}
             {row.fit.fails.map((text) => (
               <span key={text} className="text-sm">
                 {text}
               </span>
             ))}
-          </span>
-        ) : row.fit?.unsaid.length ? (
-          <span className="flex flex-col gap-0.5">
-            <StatusChip tone="neutral">No value in this field</StatusChip>
+            {row.fit.unsaid.length > 0 && <StatusChip tone="neutral">No value in this field</StatusChip>}
             {row.fit.unsaid.map(({ text }) => (
               <span key={text} className="text-sm text-(--mc-ink-secondary)">
                 {text}
@@ -316,7 +311,7 @@ export function StudiesView(view: StudiesViewProps) {
         <Notice tone="alert">
           <span className="flex flex-col items-start gap-2">
             <span>
-              {plural(unfit.length, "study", "studies")} no longer {unfit.length === 1 ? "fits" : "fit"} the question: a row {unfit.length === 1 ? "it names" : "each names"} contradicts a clause or filter. Nothing is removed. The run will refuse {unfit.length === 1 ? "it" : "them"}. Leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
+              {plural(unfit.length, "study", "studies")} {unfit.length === 1 ? "answers" : "answer"} a different question: a row {unfit.length === 1 ? "it names" : "each names"} contradicts a clause or filter of this one. Nothing is removed until you leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
             </span>
             <Button variant="secondary" size="compact" disabled={view.busy} onClick={() => view.onLeaveOutAll(unfit.map((row) => row.paperId))}>
               {unfit.length === 1 ? "Leave it out" : `Leave out these ${unfit.length}`}
@@ -324,17 +319,19 @@ export function StudiesView(view: StudiesViewProps) {
           </span>
         </Notice>
       )}
-      {unsaid.length > 0 && (
+      {valueless.length > 0 && (
         <Notice tone="info">
-          {plural(unsaid.length, "study", "studies")} {unsaid.length === 1 ? "has" : "have"} no value in a field of the question, so whether {unsaid.length === 1 ? "it fits" : "they fit"} is not known. They are kept, and not counted among those that no longer fit.
+          <span className="flex flex-col gap-1">
+            {valueless.map(({ field, studies, under }) => (
+              <span key={field}>
+                {studies} of {used.length} studies have no value in {field}
+                {under.length > 0 ? `: ${under.map(([other, n]) => `${n} recorded under ${other}`).join(", ")}` : ""}.
+              </span>
+            ))}
+            <span>Whether they fit is not known, so they are kept and not counted among those that no longer fit. Open a study to see its rows, leave it out, or change the question under Your data.</span>
+          </span>
         </Notice>
       )}
-      {valueless.map(({ field, studies, under }) => (
-        <Notice key={field} tone="info">
-          {studies} of {used.length} studies have no value in {field}
-          {under.length > 0 ? `: ${under.map(([other, n]) => `${n} recorded under ${other}`).join(", ")}` : ""}.
-        </Notice>
-      ))}
       {folded ? (
         <p className="flex flex-wrap items-center gap-3 text-sm">
           <span>{used.map((row) => name(row.paperId)).join(", ")}</span>

@@ -359,10 +359,13 @@ export function checkCounts(data: RunData, selection: AnalysisSelection | undefi
   return { rowsKept: counted.rows, computed, every, refused };
 }
 
+/** A field's name as a reader says it: "n_events" as "n events". */
+export const plainOf = (name: string) => name.replaceAll("_", " ");
+
 /** A clause's field in which a study's row holds no coded value. */
 export type Unsaid = {
   text: string;
-  /** The field of the clause or filter. */
+  /** The field of the clause or filter, as a reader names it. */
   field: string;
   /** Another field of the same printed label that holds a value on the row, if one does. */
   under?: string;
@@ -383,28 +386,36 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
   if (!selection) return out;
   const includeDerived = selection.includeDerived;
   const byKey = new Map(data.rows.map((row) => [row.key, row]));
-  const named = (label: string, filter: AnalysisFilter | undefined) => (filter ? [{ label: `${label} (${filter.field})`, filter }] : []);
-  const shared = [...named("Outcome", selection.outcome), ...selection.filters.map((filter) => ({ label: `Filter ${filter.field}`, filter }))];
+  const named = (label: string, filter: AnalysisFilter | undefined) => (filter ? [{ label, filter }] : []);
+  const shared = [...named("Outcome", selection.outcome), ...selection.filters.map((filter) => ({ label: "Filter", filter }))];
   const labels = (field: Field | undefined, ids: string[]) => ids.map((id) => labelOf(data, field, id)).join(", ");
+  const sayings = (list: { side: string; text: string }[]) => {
+    const sides = new Map<string, Set<string>>();
+    for (const { side, text } of list) sides.set(text, (sides.get(text) ?? new Set<string>()).add(side));
+    return [...sides].map(([text, held]) => [held.size > 1 ? "Both groups" : [...held][0]!, text] as const);
+  };
   for (const study of comparability?.studies ?? []) {
     if (comparability?.exclusions.some((e) => e.paperId === study.paperId)) continue;
     const reads = selection.counts
       ? [
-          { side: "The exposed row: ", key: study.exposedRowId, checks: [...shared, ...named("Exposure", selection.exposure)] },
-          { side: "The comparator row: ", key: study.comparatorRowId, checks: [...shared, ...named("Comparator", selection.comparator)] },
+          { side: "The exposed group", key: study.exposedRowId, checks: [...shared, ...named("Exposure", selection.exposure)] },
+          { side: "The comparator group", key: study.comparatorRowId, checks: [...shared, ...named("Comparator", selection.comparator)] },
         ]
       : [{ side: "", key: study.rowId, checks: [...shared, ...named("Exposure", selection.exposure), ...named("Comparator", selection.comparator)] }];
-    const fit: Fit = { fails: [], unsaid: [] };
+    const fails: { side: string; text: string }[] = [];
+    const unsaid: (Unsaid & { side: string })[] = [];
     let read = false;
     for (const { side, key, checks } of reads) {
       const row = byKey.get(key);
       if (!row) continue;
       read = true;
       const chain = chainOf(byKey, row);
-      for (const { label, filter } of checks) {
+      for (const { label: clause, filter } of checks) {
         // A name two entities share is the one the row's own chain holds.
         const field = data.fields.find((f) => f.name === filter.field && chain.some((at) => at.entity === f.entity)) ?? fieldOf(data, filter.field);
         if (!field) continue;
+        const plain = plainOf(field.name);
+        const label = clause === "Filter" ? plain : plain.toLowerCase() === clause.toLowerCase() ? clause : `${clause} (${plain})`;
         // The nearest row, the row itself or any ancestor, of the field's entity that holds a coded value for it.
         const ids = chain.filter((at) => at.entity === field.entity).map((at) => idsOf(data, at, field.name, includeDerived)).find((found) => found.length > 0) ?? [];
         if (ids.length === 0) {
@@ -416,25 +427,32 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
               )?.name
             : undefined;
           const own = chain.flatMap((at) => (at.entity === field.entity ? (at.printed?.[field.name] ?? []) : []));
-          const named = printedField ? chain.flatMap((at) => at.printed?.[printedField] ?? []) : [];
-          const words = [...new Set([...own, ...named])].join(", ");
+          const printedWords = printedField ? chain.flatMap((at) => at.printed?.[printedField] ?? []) : [];
+          const words = [...new Set([...own, ...printedWords])].join(", ");
           const pending = own.length > 0 && field.vocabulary !== "";
           const then = under
-            ? ` Recorded under ${under}.`
+            ? ` Recorded under ${plainOf(under)}.`
             : words
               ? pending
                 ? ` Its code is pending: the paper printed "${words}".`
                 : ` The paper printed "${words}".`
               : "";
-          fit.unsaid.push({ text: `${side}${label}: No value in this field.${then}`, field: filter.field, under });
+          unsaid.push({ side, text: `${label}: No value in this field.${then}`, field: plain, under: under && plainOf(under) });
           continue;
         }
         const hit = ids.some((id) => filter.values.includes(id));
         const drops = filter.operator === AnalysisFilter_Operator.NotIn;
-        if (hit === drops) fit.fails.push(`${side}${label} is ${labels(field, ids)}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.`);
+        if (hit === drops) fails.push({ side, text: `${label} is ${labels(field, ids)}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.` });
       }
     }
-    if (read) out.set(study.paperId, fit);
+    if (!read) continue;
+    const said = (side: string, text: string) => (side ? `${side}: ${text}` : text);
+    const seen = new Map<string, Unsaid>();
+    for (const [side, text] of sayings(unsaid)) {
+      const first = unsaid.find((u) => u.text === text)!;
+      seen.set(said(side, text), { text: said(side, text), field: first.field, under: first.under });
+    }
+    out.set(study.paperId, { fails: sayings(fails).map(([side, text]) => said(side, text)), unsaid: [...seen.values()] });
   }
   return out;
 }

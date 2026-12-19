@@ -1,4 +1,4 @@
-import { AnalysisSandbox_Kind, apiPrefix as api } from "@metacensus/library-api";
+import { AnalysisMeasure_Kind, AnalysisSandbox_Kind, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
@@ -38,6 +38,27 @@ test("each control shows its name above its value, and its popover lists the fie
   await expect(values.getByRole("checkbox", { name: /toxicity/ })).toBeDisabled();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a new measure sets the plan's effect_sizes steps with it, says so, and the popover shows the new measure", async ({ page }) => {
+  const fixture = yourDataFixture();
+  const plan = [{ step: "s1", call: "effect_sizes", params: [{ name: "measure", value: "odds_ratio" }], why: "" }];
+  fixture.specs = fixture.specs.map((spec) => (spec.id === "as2" ? { ...spec, plan } : spec));
+  const fake = createFake({ fixture });
+  await serveFake(page, fake);
+  await page.goto("/topics/t1/topic-workbench/as2");
+  const yourData = page.getByRole("region", { name: "Your data" });
+  await yourData.getByRole("button", { name: /Measure/ }).click();
+  await page.getByRole("radio", { name: "Risk ratio" }).click();
+  await expect(yourData).toContainText("Measure changed from Odds ratio to Risk ratio. The plan's step s1 (effect_sizes) now computes risk_ratio.");
+  await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Odds ratio" })).not.toBeChecked();
+  await expect(page.getByRole("region", { name: "Agent's model" })).toContainText("effect_sizes(measure=risk_ratio)");
+  const saved = fake.state().specs.filter((s) => s.id === "as2").at(-1)!;
+  expect(saved.selection?.measure).toBe(AnalysisMeasure_Kind.RiskRatio);
+  expect(saved.plan[0]!.params[0]!.value).toBe("risk_ratio");
+  await page.keyboard.press("Escape");
+  await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
 });
 
 test("the counts show the frame's default preselected, and a saved pick carries counts", async ({ page }) => {

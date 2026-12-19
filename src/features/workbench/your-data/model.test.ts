@@ -243,28 +243,39 @@ describe("the fit of a study to the question", () => {
   it("reads each clause from the row or its parents, and separates a contradiction from a missing value", () => {
     const fits = fitOf(data, selection({ counts: { events: "e", total: "t" } }), comparability([study("a", "", "a/f/x", "a/f/c"), study("b", "", "b/f/x", "b/f/c"), study("c", "", "c/f/x", "a/f/c")]));
     expect(fits.get("a")).toEqual({ fails: [], unsaid: [] });
-    expect(fits.get("b")!.fails).toEqual(["The exposed row: Outcome (outcome) is response, and the question keeps toxicity."]);
-    expect(fits.get("c")).toEqual({ fails: [], unsaid: [expect.objectContaining({ text: "The exposed row: Outcome (outcome): No value in this field.", field: "outcome" })] });
+    expect(fits.get("b")!.fails).toEqual(["The exposed group: Outcome is response, and the question keeps toxicity."]);
+    expect(fits.get("c")).toEqual({ fails: [], unsaid: [expect.objectContaining({ text: "The exposed group: Outcome: No value in this field.", field: "outcome" })] });
+  });
+
+  it("says a reason once for both groups when both rows give it, and a reason of one group for that group", () => {
+    const both = fitOf(data, selection({ counts: { events: "e", total: "t" }, outcome: filter("outcome", ["response"]) }), comparability([study("a", "", "a/f/x", "a/f/c")]));
+    expect(both.get("a")!.fails).toEqual(["Both groups: Outcome is toxicity, and the question keeps response."]);
+  });
+
+  it("leaves out the bracket where the field is named as the clause is, and says a field as a reader does", () => {
+    const named = { ...data, fields: [...data.fields.map((f) => (f.name === "group" ? { ...f, name: "exposure_group" } : f))], rows: data.rows.map((r) => ({ ...r, cells: r.cells.group ? { exposure_group: r.cells.group } : r.cells })) };
+    const fits = fitOf(named, selection({ comparator: undefined, exposure: filter("exposure_group", ["wild"]) }), comparability([study("a", "a/f/x")]));
+    expect(fits.get("a")!.fails).toEqual(["Exposure (exposure group) is variant, and the question keeps wild."]);
   });
 
   it("checks the exposed row against the exposure and the comparator row against the comparator", () => {
     const swapped = fitOf(data, selection({ counts: { events: "e", total: "t" } }), comparability([study("a", "", "a/f/c", "a/f/x")]));
     expect(swapped.get("a")!.fails).toEqual([
-      "The exposed row: Exposure (group) is wild, and the question keeps variant.",
-      "The comparator row: Comparator (group) is variant, and the question keeps wild.",
+      "The exposed group: Exposure (group) is wild, and the question keeps variant.",
+      "The comparator group: Comparator (group) is variant, and the question keeps wild.",
     ]);
   });
 
   it("without counts holds the one row to the outcome, both arms and every filter", () => {
     const fits = fitOf(data, selection({ exposure: filter("group", ["variant"]), comparator: undefined, filters: [filter("setting", ["outpatient"])] }), comparability([study("a", "a/f/x"), study("b", "b/f/x")]));
-    expect(fits.get("a")!.fails).toEqual(["Filter setting is inpatient, and the question keeps outpatient."]);
+    expect(fits.get("a")!.fails).toEqual(["setting is inpatient, and the question keeps outpatient."]);
     expect(fits.get("b")!.fails).toHaveLength(1);
-    expect(fits.get("b")!.unsaid.map((u) => u.text)).toEqual(["Filter setting: No value in this field."]);
+    expect(fits.get("b")!.unsaid.map((u) => u.text)).toEqual(["setting: No value in this field."]);
   });
 
   it("drops a value a NotIn filter names, and leaves out a study left out or whose row is not read", () => {
     const dropped = fitOf(data, selection({ comparator: undefined, outcome: filter("outcome", ["toxicity"], AnalysisFilter_Operator.NotIn) }), comparability([study("a", "a/f/x"), study("z", "z/f/x")], ["b"]));
-    expect(dropped.get("a")!.fails).toEqual(["Outcome (outcome) is toxicity, and the question drops toxicity."]);
+    expect(dropped.get("a")!.fails).toEqual(["Outcome is toxicity, and the question drops toxicity."]);
     expect(dropped.has("z")).toBe(false);
     expect(fitOf(data, selection(), comparability([study("b", "b/f/x")], ["b"])).has("b")).toBe(false);
   });
@@ -277,10 +288,10 @@ describe("the fit of a study to the question", () => {
     };
     const sel = selection({ comparator: undefined });
     const held = comparability([study("c", "c/f/x")]);
-    expect(fitOf(withPrinted, sel, held).get("c")!.unsaid.map((u) => u.text)).toEqual(['Outcome (outcome): No value in this field. The paper printed "grade 2 rash".']);
-    expect(fitOf(data, sel, held).get("c")!.unsaid.map((u) => u.text)).toEqual(["Outcome (outcome): No value in this field."]);
+    expect(fitOf(withPrinted, sel, held).get("c")!.unsaid.map((u) => u.text)).toEqual(['Outcome: No value in this field. The paper printed "grade 2 rash".']);
+    expect(fitOf(data, sel, held).get("c")!.unsaid.map((u) => u.text)).toEqual(["Outcome: No value in this field."]);
     const empty = { ...withPrinted, rows: data.rows };
-    expect(fitOf(empty, sel, held).get("c")!.unsaid.map((u) => u.text)).toEqual(["Outcome (outcome): No value in this field."]);
+    expect(fitOf(empty, sel, held).get("c")!.unsaid.map((u) => u.text)).toEqual(["Outcome: No value in this field."]);
   });
 
   it("reads a value from the nearest ancestor that holds it, however far up", () => {
@@ -309,9 +320,9 @@ describe("the fit of a study to the question", () => {
     const fits = fitOf(read, selection({ comparator: undefined, exposure: undefined }), comparability(["pending", "empty", "missing", "coded"].map((key) => study(key, key))));
     const said = (key: string) => fits.get(key)!.unsaid.map((u) => u.text);
     expect(fits.get("pending")!.fails).toEqual([]);
-    expect(said("pending")).toEqual(['Outcome (outcome): No value in this field. Its code is pending: the paper printed "rash, grade 2".']);
-    expect(said("empty")).toEqual(["Outcome (outcome): No value in this field."]);
-    expect(said("missing")).toEqual(["Outcome (outcome): No value in this field."]);
+    expect(said("pending")).toEqual(['Outcome: No value in this field. Its code is pending: the paper printed "rash, grade 2".']);
+    expect(said("empty")).toEqual(["Outcome: No value in this field."]);
+    expect(said("missing")).toEqual(["Outcome: No value in this field."]);
     expect(fits.get("coded")!.fails).toHaveLength(1);
   });
 
@@ -322,7 +333,7 @@ describe("the fit of a study to the question", () => {
       rows: data.rows.map((r) => (r.key === "c/f" ? { ...r, cells: { outcome_alt: ["response"], elsewhere: ["x"] } } : r)),
     };
     const unsaid = fitOf(alt, selection({ comparator: undefined, exposure: undefined }), comparability([study("c", "c/f/x")])).get("c")!.unsaid;
-    expect(unsaid).toEqual([{ text: "Outcome (outcome): No value in this field. Recorded under outcome_alt.", field: "outcome", under: "outcome_alt" }]);
+    expect(unsaid).toEqual([{ text: "Outcome: No value in this field. Recorded under outcome alt.", field: "outcome", under: "outcome alt" }]);
     const unlinked = { ...alt, fields: alt.fields.map((f) => (f.name === "outcome_alt" ? { ...f, printedField: "other" } : f)) };
     expect(fitOf(unlinked, selection({ comparator: undefined, exposure: undefined }), comparability([study("c", "c/f/x")])).get("c")!.unsaid[0]!.under).toBeUndefined();
   });
