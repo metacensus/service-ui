@@ -14,10 +14,15 @@ import {
   Textarea,
 } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Prop } from "../../../types/Prop";
 import { positionOf, positionsFor, voteSubject, type Position } from "./positions";
-import { excerptForCitation, selectionOffsetsWithin } from "./statementCitations";
+import {
+  excerptForCitation,
+  selectCitation,
+  selectionIsBackward,
+  selectionOffsetsWithin,
+} from "./statementCitations";
 
 type VoteDialogProps = {
   open: boolean;
@@ -84,18 +89,62 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     },
   });
 
-  // A selection ends wherever the pointer or key is released, often past the statement's edge.
+  // Rendering the mark collapses the native selection; a settled one is put back over the same words.
+  const restored = useRef<(PropCitation & { backward: boolean }) | undefined>(undefined);
+  useLayoutEffect(() => {
+    const element = statementRef.current;
+    const held = restored.current;
+    restored.current = undefined;
+    if (element && held && held.start === citation?.start && held.end === citation.end)
+      selectCitation({ element, citation: held, backward: held.backward });
+  }, [citation]);
+
+  // A selection ends wherever the pointer is released, often past the statement's edge, or
+  // changes with no pointer at all, as touch handles and the keyboard move it.
   useEffect(() => {
-    const capture = () => {
+    let pressed = false;
+    let settle: number | undefined;
+    const capture = (release?: { x: number; y: number }) => {
       const element = statementRef.current;
-      const offsets = element && selectionOffsetsWithin({ element });
-      if (offsets) setCitation(offsets);
+      const offsets = element && selectionOffsetsWithin({ element, release });
+      if (!offsets) return;
+      // A selection that settled stays native, so it can still be adjusted.
+      if (!release) restored.current = { ...offsets, backward: selectionIsBackward() };
+      setCitation((held) =>
+        held?.start === offsets.start && held.end === offsets.end ? held : offsets
+      );
     };
-    document.addEventListener("pointerup", capture);
-    document.addEventListener("keyup", capture);
+    let within = false;
+    const press = (event: PointerEvent) => {
+      pressed = true;
+      within = !!statementRef.current?.contains(event.target as Node);
+    };
+    const lift = () => (pressed = false);
+    const release = (event: PointerEvent) => {
+      pressed = false;
+      window.clearTimeout(settle);
+      capture(within ? { x: event.clientX, y: event.clientY } : undefined);
+      restored.current = undefined;
+      if (!within) return;
+      // The highlight now shows the citation; a native selection left under it
+      // would turn the next press into a drag of its text. Focus stays put.
+      if (statementRef.current && window.getSelection()?.containsNode(statementRef.current, true))
+        window.getSelection()?.removeAllRanges();
+    };
+    const change = () => {
+      window.clearTimeout(settle);
+      if (!pressed) settle = window.setTimeout(() => capture(), 150);
+    };
+    document.addEventListener("pointerdown", press);
+    document.addEventListener("pointerup", release);
+    document.addEventListener("pointercancel", lift);
+    document.addEventListener("selectionchange", change);
     return () => {
-      document.removeEventListener("pointerup", capture);
-      document.removeEventListener("keyup", capture);
+      window.clearTimeout(settle);
+      document.removeEventListener("pointerdown", press);
+      document.removeEventListener("pointerup", release);
+      document.removeEventListener("pointercancel", lift);
+      document.removeEventListener("selectionchange", change);
     };
   }, []);
 
