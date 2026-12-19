@@ -14,11 +14,10 @@ import {
 } from "@metacensus/library-api/signing";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { badgesOf } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
 import type { Passkey } from "@/lib/passkey";
 import { joinStep } from "../model/step";
-import { approveDevice, openDeviceLink, proveDevice } from "./flow";
+import { approveDevice, JOIN_SIGNATURES, openDeviceLink, proveDevice } from "./flow";
 
 // The new device signs for real, as passkeySigningRule.test.ts's device does; only the browser's prompt and the API are fakes.
 vi.mock("@/lib/passkey", async (importOriginal) => ({
@@ -103,8 +102,8 @@ describe("the join, from the new device's link to the approver's CreateKey", () 
     expect(joinStep(claimed, undefined, false)).toBe("ask");
 
     await proveDevice(passkey, claimed);
-    // "Yes, join" asks for one signature, which is the one badge on its button.
-    expect(prompts).toBe(badgesOf(1).length);
+    // The prompts "Yes, join" makes are the signatures its button's badges count.
+    expect(prompts).toBe(JOIN_SIGNATURES);
     const proven = await apiClient.unsigned.getDeviceLink({ deviceLinkId: opened.id });
     expect(proven.state).toBe(Proven);
 

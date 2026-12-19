@@ -29,7 +29,6 @@ async function serve(page: Page) {
   };
   await page.route(new RegExp(`${api}/topic(\\?.*)?$`), (route) => route.fulfill(json(topics)));
   await page.route(`**${api}/topic/t1/prop*`, (route) => route.fulfill(json(props)));
-  await page.route(`**${api}/topic/*/prop*`, (route) => route.fallback());
   await page.route(`**${api}/topic/t2/prop*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t3/prop*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/*/vote*`, (route) => route.fulfill(json({ items: [] })));
@@ -42,15 +41,16 @@ async function serve(page: Page) {
 
 /**
  * The visible badges of `scope` that something cuts or covers: each must lie inside every ancestor that clips,
- * inside the viewport, and be the topmost thing at its centre.
+ * inside the viewport, be the topmost thing at its centre, and meet no text but its own button's.
+ * A scene's badges are scrolled to the centre unless `recentre` is false, which judges the scroll position the caller left.
  */
-const hidden = (scope: Locator) =>
-  scope.evaluate((root) => {
+const hidden = (scope: Locator, recentre = true) =>
+  scope.evaluate((root, recentre) => {
     const faults: string[] = [];
     const badges = [...root.querySelectorAll<HTMLElement>(".mc-badge-strip .mc-badge")];
     for (const badge of badges) {
       // A button in a scrolling row or dialog is judged where it scrolls to.
-      badge.scrollIntoView({ block: "center", inline: "center" });
+      if (recentre) badge.scrollIntoView({ block: "center", inline: "center" });
       const box = badge.getBoundingClientRect();
       const name = badge.closest(".mc-button-badged")?.querySelector("button")?.textContent ?? "?";
       const inside = (outer: DOMRect) =>
@@ -61,11 +61,24 @@ const hidden = (scope: Locator) =>
         if ([style.overflowX, style.overflowY].every((overflow) => overflow === "visible")) continue;
         if (!inside(el.getBoundingClientRect())) faults.push(`${name}: clipped by ${el.tagName.toLowerCase()}.${el.className}`);
       }
+      // Text a badge meets outside its own button, like the line above it on a phone.
+      const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = words.nextNode(); node; node = words.nextNode()) {
+        const own = node.parentElement?.closest(".mc-button-badged")?.contains(badge);
+        if (!node.textContent?.trim() || own || node.parentElement?.closest(".mc-badge-panel")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const line of range.getClientRects()) {
+          const across = Math.min(line.right, box.right) - Math.max(line.left, box.left);
+          const down = Math.min(line.bottom, box.bottom) - Math.max(line.top, box.top);
+          if (across > 0.5 && down > 0.5) faults.push(`${name}: meets the text "${node.textContent.trim().slice(0, 40)}"`);
+        }
+      }
       const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       if (!top || !badge.closest(".mc-badge-strip")!.contains(top)) faults.push(`${name}: covered by ${top?.tagName.toLowerCase()}.${top?.className}`);
     }
     return { count: badges.length, faults };
-  });
+  }, recentre);
 
 type Scene = {
   name: string;
@@ -176,7 +189,7 @@ for (const width of [1200, 400]) {
       const { scope } = await scenes[0].open(page);
       await settled(page);
       await scope.getByRole("button", { name: "Create topic" }).evaluate((el) => el.scrollIntoView({ block: "end" }));
-      const seen = await hidden(scope);
+      const seen = await hidden(scope, false);
       expect(seen.count).toBe(2);
       expect(seen.faults).toEqual([]);
       await shoot(page, `create-topic-short-${width}`);

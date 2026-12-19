@@ -36,6 +36,10 @@ const signingButton = "signing-button";
 export const badgesOf = (asks?: Asks | number): ButtonBadge[] =>
   Array.from({ length: typeof asks === "number" ? asks : Array.isArray(asks) ? asks.length : 1 }, () => "user-signature");
 
+/** What a press of equal prompts says it signs, since its single badge cannot: "Signs 5 times with your passkey". Prompts each named have the library's own wording. */
+const countLabel = (asks?: Asks): string | undefined =>
+  asks && !Array.isArray(asks) ? `Signs ${asks.count} times with your passkey` : undefined;
+
 /**
  * Spread on a Button that signs, which then shows `badgesOf(asks)`. Without the key it stays focusable, so the key
  * control lights for a keyboard user, and `badgesLabel` says why it does nothing,
@@ -58,6 +62,7 @@ export function signsProps(canSign: boolean, onClick?: () => void, { busy, signi
   return {
     className: signingButton,
     badges,
+    badgesLabel: countLabel(asks),
     "aria-busy": busy || undefined,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       if (busy || inFlight()) return event.preventDefault();

@@ -9,6 +9,30 @@ const sources = (readdirSync(src, { recursive: true, encoding: "utf8" }) as stri
   .filter((file) => file.endsWith(".tsx") && !/\.test\.tsx$/.test(file) && !file.endsWith("SignedWrite.tsx"))
   .map((file) => ({ file: relative(src, join(src, file)), text: readFileSync(join(src, file), "utf8") }));
 
+/** Every non-test `.ts` and `.tsx` under `src`, `SignedWrite.tsx` too, with comments left out. */
+const everything = (readdirSync(src, { recursive: true, encoding: "utf8" }) as string[])
+  .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith(".d.ts"))
+  .map((file) => ({
+    file: relative(src, join(src, file)),
+    text: readFileSync(join(src, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, ""),
+  }));
+
+/** The argument text of each call of `name` in `text`, its parentheses balanced. */
+function calls(text: string, name: string): string[] {
+  const found: string[] = [];
+  for (const { index } of text.matchAll(new RegExp(`\\b${name}\\(`, "g"))) {
+    let depth = 0;
+    let end = index + name.length;
+    do {
+      if (text[end] === "(") depth++;
+      else if (text[end] === ")") depth--;
+      end++;
+    } while (depth > 0 && end < text.length);
+    found.push(text.slice(index, end));
+  }
+  return found;
+}
+
 /** Each `<Button …>` opening tag in `text`, its attributes' braces balanced. */
 function buttons(text: string): string[] {
   const tags: string[] = [];
@@ -73,10 +97,27 @@ describe("signed write controls", () => {
     expect(kinds, "no member's press makes an org signature or a hash chain, and the user signature is named in SignedWrite.tsx alone").toEqual([]);
   });
 
-  it("leave no prop of the library's old signs mark", () => {
-    const old = sources
-      .filter(({ text }) => buttons(text).some((tag) => /\ssigns(?=[\s=>])/.test(tag)) || /\bsignsLabel\b/.test(text))
+  it("leave no prop of the library's old signs mark, in a tag, a spread or what signsProps returns", () => {
+    const old = everything
+      .filter(
+        ({ text }) =>
+          /\bsignsLabel\b/.test(text) ||
+          // `signs` as a JSX attribute, an object key, a shorthand or a string key.
+          /(^|[\s{,])["']?signs["']?\s*(:|=(?!=)|[,}])/m.test(text) ||
+          buttons(text).some((tag) => /\ssigns(?=[\s=>/])/.test(tag))
+      )
       .map(({ file }) => file);
-    expect(old, "signs and signsLabel are badges and badgesLabel, and a spread of the old ones is silently ignored").toEqual([]);
+    expect(old, "signs and signsLabel are badges and badgesLabel, and the old ones are silently ignored").toEqual([]);
+  });
+
+  it("give a button the asks its line has, so the badges and the line count alike", () => {
+    const apart = sources
+      .filter(({ text }) => /<SignPrompt\b[^>]*\basks=/.test(text))
+      .flatMap(({ file, text }) =>
+        calls(text, "signsProps")
+          .filter((call) => !/\basks\b/.test(call))
+          .map((call) => `${file}: ${call.replace(/\s+/g, " ")}`)
+      );
+    expect(apart, "a file giving <SignPrompt> asks gives every signsProps call the same asks").toEqual([]);
   });
 });

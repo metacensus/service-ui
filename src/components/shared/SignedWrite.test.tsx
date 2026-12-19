@@ -1,4 +1,5 @@
 import { ApiError, Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { Button } from "@metacensus/library-ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -308,9 +309,19 @@ describe("a signing button's badges", () => {
     expect(badgesOf(paperAsks(false, true))).toHaveLength(1);
   });
 
+  it("says in the description how many times a press of equal prompts signs, over its one badge", () => {
+    expect(signsProps(true, undefined, { asks: importAsks(5) }).badgesLabel).toBe("Signs 5 times with your passkey");
+    const html = renderToStaticMarkup(<Button {...signsProps(true, undefined, { asks: importAsks(5) })}>Add 5 selected</Button>);
+    expect(html).toContain("Signs 5 times with your passkey");
+    expect(badgesOn(html, "Add 5 selected")).toBe(1);
+    expect(renderToStaticMarkup(<Button {...signsProps(true)}>Go</Button>)).toContain("Signs with your passkey");
+    expect(signsProps(true, undefined, { asks: importAsks(1) }).badgesLabel).toBeUndefined();
+    expect(signsProps(false, undefined, { asks: importAsks(5) }).badgesLabel).toBe(passkeyReasons.unset);
+  });
+
   it("says what the key-less button waits for in its description, over what its badges say", () => {
     expect(signsProps(false).badgesLabel).toBe(passkeyReasons.unset);
-    expect(signsProps(true)).not.toHaveProperty("badgesLabel");
+    expect(signsProps(true).badgesLabel).toBeUndefined();
   });
 });
 
