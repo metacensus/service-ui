@@ -170,10 +170,13 @@ export async function signUp(page: Page) {
   );
 }
 
-/** Holds the device's answer to a signing prompt until the spec gives it: `answer` signs, `dismiss` is the member's cancel. */
+/**
+ * Holds the device's answer to a signing prompt until the spec gives it: `answer` signs, `dismiss` is the member's cancel.
+ * It holds the page's later document loads too, and the page it stands on now, so a spec can go from sign-up to a write without a reload.
+ */
 export async function holdDevice(page: Page) {
   type Ask = { answer: () => void; dismiss: () => void };
-  await page.addInitScript(() => {
+  const install = () => {
     const real = navigator.credentials.get.bind(navigator.credentials);
     const device = window as unknown as { ask?: Ask; gets?: number };
     navigator.credentials.get = (options) =>
@@ -184,7 +187,9 @@ export async function holdDevice(page: Page) {
           dismiss: () => reject(new DOMException("The prompt was dismissed.", "NotAllowedError")),
         };
       });
-  });
+  };
+  await page.addInitScript(install);
+  if (page.url() !== "about:blank") await page.evaluate(install);
   /** Gives the held prompt `how`, once the page has asked, and forgets it. */
   const give = async (how: keyof Ask) => {
     await page.waitForFunction(() => (window as unknown as { ask?: Ask }).ask);

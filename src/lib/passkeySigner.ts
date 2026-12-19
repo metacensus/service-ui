@@ -4,7 +4,7 @@ import {
   userChallenge,
 } from "@metacensus/library-api/signing";
 
-import { explain, recordSigned, setSigningPhase } from "@/lib/signingActivity";
+import { explain, markSigned, recordSigned, setSigningPhase } from "@/lib/signingActivity";
 import { explained, markExplained, noteSignature } from "@/lib/signingMemory";
 import { getPasskey, type Passkey, passkeyCeremony, PasskeyError, passkeyKeyId } from "@/lib/passkey";
 
@@ -61,6 +61,7 @@ export const signWith = (passkey: Passkey): Signer => async (content, contentTyp
     throw error;
   }
   setSigningPhase("signed");
+  markSigned();
   if (record) noteSignature();
   const response = credential.response as AuthenticatorAssertionResponse;
 

@@ -1,4 +1,4 @@
-import { apiPrefix as api, DeviceLink_State, type PropList, type TopicSigned } from "@metacensus/library-api";
+import { apiPrefix as api, DeviceLink_State, type PropList, type TopicList, type TopicSigned } from "@metacensus/library-api";
 import { encodePublicKey } from "@metacensus/library-api/signing";
 import type { Page } from "@playwright/test";
 import { axe, expect, holdDevice, registerPasskey, settled, signUp, test } from "./app";
@@ -223,4 +223,51 @@ test("dismissing the prompt that approves a device reads as a choice, and approv
   await expect(page.getByText("Not signed. The device was not added, and its code is kept.")).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: /./ })).toHaveCount(0);
   await expect(approve).not.toHaveAttribute("aria-busy", "true");
+});
+
+test("after signing up, the first record's press says it is getting ready, not that it signed", async ({ context, page }) => {
+  await registerPasskey(context, page, { firstPress: true });
+  await signUp(page);
+  // No reload from here: the page still holds what signing up left behind.
+  const device = await holdDevice(page);
+  await page.getByRole("link", { name: "Topics", exact: true }).first().click();
+  await page.getByRole("button", { name: "Create topic" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Sleep");
+  await dialog.getByLabel("Description").fill("How sleep shapes memory.");
+  await dialog.getByLabel("Question").fill("Does sleep help memory?");
+
+  await dialog.getByRole("button", { name: "Create topic" }).click();
+
+  await expect(page.getByRole("alertdialog", { name: "Your signature" })).toBeVisible();
+  await expect(dialog.getByText("Getting ready…")).toBeVisible();
+  await expect(dialog.getByText(/^Signed\./)).toHaveCount(0);
+  expect(await device.gets()).toBe(0);
+});
+
+test("a second Ask to join waits while the first is in flight", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  const topics: TopicList = {
+    items: ["t1", "t2"].map((id) => ({ id, recorded, content: { name: `Topic ${id}`, description: "A row." } })),
+  };
+  await page.route(new RegExp(`${api}/topic(\\?.*)?$`), (route) => route.fulfill(json(topics)));
+  await page.route(`**${api}/topic/*/prop*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/*/vote*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/*/member/*`, (route) => route.fulfill(json({ id: "u1", recorded })));
+  await signUp(page);
+  const device = await holdDevice(page);
+  await page.goto("/topics");
+  const asks = page.getByRole("button", { name: "Ask to join" });
+  await expect(asks).toHaveCount(2);
+
+  await asks.first().click();
+  await expect(page.getByText("Waiting for your passkey: confirm on this device.")).toBeVisible();
+  await asks.nth(1).click();
+  await page.waitForTimeout(300);
+  expect(await device.gets()).toBe(1);
+
+  await device.dismiss();
+  await expect(page.getByText("Not signed. Nothing was saved.")).toBeVisible();
+  await asks.nth(1).click();
+  await expect.poll(() => device.gets()).toBe(2);
 });

@@ -10,11 +10,11 @@ import {
   type PublicationVersion,
   type VoteSigned,
 } from "@metacensus/library-api";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page, Route } from "@playwright/test";
 import { passkeyReasons } from "../src/lib/passkey";
-import { axe, expect, registerPasskey, settled, signUp, test } from "./app";
+import { axe, expect, holdDevice, registerPasskey, settled, signUp, test } from "./app";
 
-test.use({ tolerated: [`${api}/publication-version/v1/file`, `${api}/topic/t1/prop`] });
+test.use({ tolerated: [`${api}/publication-version/v1/file`, `${api}/topic/t1/prop`, `${api}/publication/pub1/version`] });
 
 const publication: Publication = {
   id: "pub1",
@@ -189,6 +189,44 @@ test("a paper is added, then its PDF uploaded, and a failed upload is offered ag
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(writes).toEqual(["paper", "version", "file", "version", "file"]);
   expect(multipart).toEqual([]);
+});
+
+/** A paper added with a PDF, whose PDF's version is named by `version` once the paper is signed and saved. */
+async function addWithPdf(context: BrowserContext, page: Page, version: (route: Route) => Promise<void>) {
+  await registerPasskey(context, page);
+  await answerPapers(page, () => 200);
+  await page.route(`**${api}/publication/pub1/version`, (route) => version(route));
+  await signUp(page);
+  const device = await holdDevice(page);
+  const dialog = await lookUp(page);
+  await dialog.getByLabel("PDF").setInputFiles(pdf("sleep.pdf"));
+  await dialog.getByRole("button", { name: "Add to topic" }).click();
+  await device.answer();
+  return { dialog, device };
+}
+
+test("between a paper's signature and its PDF's, the line is preparing, not signed", async ({ context, page }) => {
+  const { dialog } = await addWithPdf(context, page, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.fulfill(json(version));
+  });
+
+  await expect(dialog.getByText("Preparing the PDF…")).toBeVisible();
+  await expect(dialog.getByText(/^Signed\./)).toHaveCount(0);
+});
+
+test("a PDF whose version cannot be named says the paper was added and that no signature was made for the PDF", async ({
+  context,
+  page,
+}) => {
+  const { dialog, device } = await addWithPdf(context, page, (route) =>
+    route.fulfill({ status: 404, contentType: "text/plain", body: "gone" })
+  );
+
+  await expect(dialog.getByRole("alert").filter({ hasText: /./ })).toHaveText(
+    "The paper was added. Its PDF was not saved. The file is kept. This publication is no longer there."
+  );
+  expect(await device.gets()).toBe(1);
 });
 
 test("a member votes on a paper's screening, and its counts refresh", async ({ context, page }) => {

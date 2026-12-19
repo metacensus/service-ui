@@ -1,5 +1,5 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { setSigningPhase } from "@/lib/signingActivity";
+import { nextWrite } from "@/lib/signingActivity";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -92,7 +92,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
     onSuccess: async (_, publication) => {
       await queryClient.invalidateQueries({ queryKey: papersQuery(topicId).queryKey });
       if (pdf) {
-        setSigningPhase("idle");
+        nextWrite();
         upload.mutate({ publication, file: pdf });
       } else {
         toast({ title: "Paper added" });

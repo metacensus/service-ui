@@ -17,6 +17,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 import { PasskeyError } from "@/lib/passkey";
+import { beginPress, markSigned } from "@/lib/signingActivity";
 import { Upload } from "./Upload";
 
 const render = () =>
@@ -39,9 +40,20 @@ describe("Upload after a press", () => {
   });
 
   it("says what was not saved, with the refusal's own words, when the signature was made", () => {
+    // The device signed the file; the API refused it after.
+    markSigned();
     state.error = new ApiError("POST", "/publication-version/v1/file", 413, "x");
     expect(render()).toMatch(
       /role="alert".*Your signature was made, but the file was not saved\. The file is kept\. The file is larger than 32 MiB\./
     );
+  });
+
+  it("says no signature was made when naming the version failed before the device was asked", () => {
+    beginPress(false);
+    state.error = new ApiError("POST", "/api/publication/pub1/version", 404, "x");
+    expect(render()).toMatch(
+      /role="alert".*The file was not saved\. The file is kept\. This publication is no longer there\./
+    );
+    expect(render()).not.toContain("Your signature was made");
   });
 });

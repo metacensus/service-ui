@@ -29,6 +29,8 @@ const PRESS_WINDOW_MS = 2000;
 
 let press: { explains: string | false; at: number } | undefined;
 let flights = 0;
+/** Whether the write now running, or the last to run, got its signature. */
+let signed = false;
 
 /**
  * A signing button's press, taken when it is made: the signer asks for a signature before any render has run.
@@ -36,7 +38,23 @@ let flights = 0;
  */
 export function beginPress(explains: string | false): void {
   press = { explains, at: Date.now() };
+  // Enrolling a key or an earlier press may have left the phase at signed, which this press has not earned.
+  nextWrite();
 }
+
+/** The next write of a press is about to start, and has no signature yet: the line goes back to waiting for its prompt. */
+export function nextWrite(): void {
+  signed = false;
+  setSigningPhase("idle");
+}
+
+/** The signer got a signature from the device. */
+export function markSigned(): void {
+  signed = true;
+}
+
+/** Whether the write that failed had its signature, as one that failed before it, like looking a publication up, did not. */
+export const signatureMade = (): boolean => signed;
 
 /** Marks a write a press started as in flight for as long as its line says it is pending; the returned end clears the phase and the press once none is left. */
 export function startFlight(): () => void {

@@ -1,4 +1,3 @@
-import { signedWriteError } from "@/components/shared/SignedWrite";
 import { ApiError, type PropRecord, Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
 
 /** The screening props, in the order a paper passes them. */
@@ -63,5 +62,3 @@ export const tallyLine = (votes: readonly VoteRecord[], propId: string): string 
 export const screeningRefusal = (error: unknown): string | undefined =>
   error instanceof ApiError && error.status === 422 ? "This paper isn't part of this topic." : undefined;
 
-export const proposeError = (error: unknown): string =>
-  screeningRefusal(error) ?? `The screening was not proposed: ${signedWriteError(error)}`;

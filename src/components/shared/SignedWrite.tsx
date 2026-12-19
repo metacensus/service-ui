@@ -9,6 +9,7 @@ import { useEffect, type MouseEvent } from "react";
 import {
   answerExplanation,
   beginPress,
+  signatureMade,
   inFlight,
   startFlight,
   useExplaining,
@@ -196,16 +197,20 @@ export function signedWriteError(error: unknown): string {
  * device never signed, or the signature was made and the save failed.
  * `what` is the record, as "the vote"; `kept` is what stays in the form, when
  * anything does; `detail` is the screen's own reason for a failed save.
+ * `signed` is whether the write got its signature, which the signer reports:
+ * a write that failed before it, like a publication that does not resolve, says no signature was made.
  */
 export function saveFailure(
   error: unknown,
   what: string,
-  { kept, detail }: { kept?: string; detail?: string } = {}
+  { kept, detail, signed = signatureMade() }: { kept?: string; detail?: string; signed?: boolean } = {}
 ): string {
   const keptLine = kept ? ` ${capital(kept)} is kept.` : "";
   if (error instanceof PasskeyError) return `${capital(what)} was not saved: ${passkeyReasons[error.reason]}${keptLine}`;
   const reason = detail ?? (error instanceof ApiError ? "Check your details and try again." : signedWriteError(error));
-  return `Your signature was made, but ${what} was not saved.${keptLine} ${reason}`;
+  return signed
+    ? `Your signature was made, but ${what} was not saved.${keptLine} ${reason}`
+    : `${capital(what)} was not saved.${keptLine} ${reason}`;
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

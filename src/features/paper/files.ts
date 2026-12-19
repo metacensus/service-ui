@@ -1,4 +1,3 @@
-import { signedWriteError } from "@/components/shared/SignedWrite";
 import { apiClient, is4xx, isUnserved, sessionHeaders } from "@/lib/apiClient";
 import {
   ApiError,
@@ -99,5 +98,3 @@ export function uploadReason(error: unknown): string | undefined {
   return undefined;
 }
 
-export const uploadError = (error: unknown): string =>
-  uploadReason(error) ?? `The file was not uploaded: ${signedWriteError(error)}`;

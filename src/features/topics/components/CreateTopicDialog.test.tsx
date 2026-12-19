@@ -22,7 +22,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
-import { setSigningPhase, useSigningPhase } from "@/lib/signingActivity";
+import { markSigned, setSigningPhase, useSigningPhase } from "@/lib/signingActivity";
 import { createTopicMutation, type NewTopic } from "../data/createTopic";
 import { CreateTopicDialog } from "./CreateTopicDialog";
 
@@ -138,6 +138,7 @@ describe("creating a topic", () => {
 
   it("says why a create failed, in an alert", () => {
     failure.error = new ApiError("POST", "/topic", 400, "bad");
+    markSigned();
     try {
       expect(render()).toMatch(
         /<div[^>]*role="alert"[^>]*>Your signature was made, but the topic was not saved\. Your text is kept\. Check your details and try again\./

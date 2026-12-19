@@ -9,7 +9,7 @@ import { VoteDialog } from "@/features/consensus-statements/VoteDialog";
 import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialog";
 import { canSignQuery } from "@/hooks/useCanSign";
 import { PasskeyError, passkeyCeremony, passkeyReasons } from "@/lib/passkey";
-import { recordSigned, setSigningPhase, startFlight, type SigningPhase } from "@/lib/signingActivity";
+import { markSigned, recordSigned, setSigningPhase, signatureMade, startFlight, type SigningPhase } from "@/lib/signingActivity";
 import { HINT_SIGNATURES, noteSignature } from "@/lib/signingMemory";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
@@ -153,6 +153,24 @@ describe("signsProps", () => {
     expect(recordSigned()).toBeUndefined();
   });
 
+  it("keeps a press live for as long as a write is in flight, however slow its first signature is", () => {
+    press(vi.fn(), { signing: "the vote" });
+    const end = startFlight();
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(recordSigned()).toBe("the vote");
+    end();
+    expect(recordSigned()).toBeUndefined();
+  });
+
+  it("starts a press with no phase and no signature left over from the one before", () => {
+    setSigningPhase("signed");
+    markSigned();
+    press(vi.fn(), { signing: "the vote" });
+    expect(renderOn(true, <SignPrompt signing="the vote" pending />)).toContain("Getting ready…");
+    expect(signatureMade()).toBe(false);
+  });
+
   it("keeps the button's colour and label while it waits, and ignores the press", () => {
     const onClick = vi.fn();
     const props = signsProps(true, onClick, { busy: true, signing: "the vote" });
@@ -182,15 +200,29 @@ describe("signsProps", () => {
 describe("saveFailure", () => {
   it("names what was not saved and that the text is kept, when the signature was made", () => {
     const error = new ApiError("POST", "/topic", 400, "pq: violates constraint");
-    expect(saveFailure(error, "the statement", { kept: "your text" })).toBe(
+    expect(saveFailure(error, "the statement", { kept: "your text", signed: true })).toBe(
       "Your signature was made, but the statement was not saved. Your text is kept. Check your details and try again."
     );
   });
 
   it("gives the screen's own reason, and says nothing is kept where nothing is", () => {
-    expect(saveFailure(new ApiError("POST", "/x", 409, ""), "the paper", { detail: "This paper is already in the topic." })).toBe(
+    expect(saveFailure(new ApiError("POST", "/x", 409, ""), "the paper", { detail: "This paper is already in the topic.", signed: true })).toBe(
       "Your signature was made, but the paper was not saved. This paper is already in the topic."
     );
+  });
+
+  it("says no signature was made when the write failed before the device was asked", () => {
+    expect(saveFailure(new ApiError("POST", "/x", 404, ""), "the file", { kept: "the file", signed: false })).toBe(
+      "The file was not saved. The file is kept. Check your details and try again."
+    );
+  });
+
+  it("reads whether the signer made a signature when the caller does not say", () => {
+    startFlight()();
+    markSigned();
+    expect(saveFailure(new ApiError("POST", "/x", 500, ""), "the vote")).toContain("Your signature was made");
+    press(vi.fn(), {});
+    expect(saveFailure(new ApiError("POST", "/x", 500, ""), "the vote")).not.toContain("Your signature was made");
   });
 
   it("gives the device's reason when it never signed", () => {

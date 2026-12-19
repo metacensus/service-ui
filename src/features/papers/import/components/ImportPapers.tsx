@@ -325,7 +325,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
               <div>
                 <Button
                   signs
-                  {...signsProps(canSign, () => void addSelected(), { busy: importing, signing: "the papers" })}
+                  {...signsProps(canSign, () => void addSelected(), { busy: importing, signing: "each paper" })}
                   disabled={selected.length === 0}
                 >
                   {selected.length > 0

@@ -1,7 +1,7 @@
 import { isChoice, saveFailure } from "@/components/shared/SignedWrite";
 import { recheckSigning } from "@/hooks/useCanSign";
 import { apiClient } from "@/lib/apiClient";
-import { setSigningPhase } from "@/lib/signingActivity";
+import { nextWrite } from "@/lib/signingActivity";
 import {
   ApiError,
   type Client,
@@ -105,7 +105,7 @@ export async function importRun(
   report(progress);
   for (const [index, hit] of chosen.entries()) {
     // This paper's prompt is next, so the line goes back to waiting for it.
-    setSigningPhase("idle");
+    nextWrite();
     try {
       const outcome = await importHit(topicId, hit, client);
       progress = {

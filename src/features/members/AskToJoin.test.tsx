@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PasskeyError } from "@/lib/passkey";
+import { markSigned } from "@/lib/signingActivity";
 import type { Standing } from "./hooks";
 
 const state = vi.hoisted(() => ({ standing: undefined as Standing | undefined, error: undefined as Error | undefined }));
@@ -65,6 +66,7 @@ describe("AskToJoin", () => {
 
     it("says what was not saved when the signature was made, and keeps nothing it has nothing to keep", () => {
       state.standing = "outside";
+      markSigned();
       state.error = new ApiError("POST", "/topic/t1/prop", 500, "x");
       const markup = render(true);
       expect(markup).toMatch(/role="alert"[^>]*>Your signature was made, but your request was not saved\. Check your details and try again\./);
