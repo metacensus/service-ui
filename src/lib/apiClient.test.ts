@@ -109,9 +109,10 @@ describe("a refresh refused for rate", () => {
     await expect(client.logout()).rejects.toMatchObject({ status: 500 });
     await expect(client.resume()).resolves.toBe(false);
     const assign = vi.fn();
-    vi.stubGlobal("window", { location: { assign } });
+    vi.stubGlobal("window", { location: { pathname: "/dashboard", search: "", hash: "", assign } });
     await expect(client.getSelf({})).rejects.toMatchObject({ status: 401 });
-    expect(assign).toHaveBeenCalledWith("/log-in");
+    // The logout's caller navigates, so a 401 after it does not.
+    expect(assign).not.toHaveBeenCalled();
     await expect(client.logout()).rejects.toMatchObject({ status: 500 });
 
     expect(client.ended).toBe(true);
@@ -125,5 +126,36 @@ describe("a refresh refused for rate", () => {
   it("names when to try again", () => {
     const refused = new ApiError("POST", "/login", 429, "", new Headers({ "Retry-After": "0" }));
     expect(rateLimitMessage(refused, "sign in")).toBe("Too many attempts to sign in: the rate limit is reached. Try again in 1 second.");
+  });
+});
+
+describe("a session that ends under a request on a gated page", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("goes to log-in returning to the page, its search and hash included", async () => {
+    vi.resetModules();
+    const { apiClient, sessionHeaders } = await import("./apiClient");
+    vi.stubGlobal("fetch", async () =>
+      new Response(JSON.stringify({ error: "", code: "unauthenticated" }), { status: 401, headers: { "Content-Type": "application/json" } })
+    );
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { pathname: "/device/approve", search: "?a=1", hash: "#BCDFGHJK", assign } });
+
+    await expect(apiClient.getSelf({})).rejects.toMatchObject({ status: 401 });
+    await sessionHeaders();
+
+    const logIn = "/log-in?redirect=%2Fdevice%2Fapprove%3Fa%3D1%23BCDFGHJK";
+    expect(assign.mock.calls).toEqual([[logIn], [logIn]]);
+  });
+
+  it("stays on log-in, keeping its return path", async () => {
+    vi.resetModules();
+    const { apiClient } = await import("./apiClient");
+    vi.stubGlobal("fetch", async () => new Response("", { status: 401 }));
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { pathname: "/log-in", search: "?redirect=%2Fdashboard", hash: "", assign } });
+
+    await expect(apiClient.getSelf({})).rejects.toMatchObject({ status: 401 });
+    expect(assign).not.toHaveBeenCalled();
   });
 });

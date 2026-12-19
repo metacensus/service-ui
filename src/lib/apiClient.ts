@@ -11,6 +11,7 @@ import {
 
 import type { Passkey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
+import { logInHref } from "@/lib/returnPath";
 import { LOGIN_PATH } from "@/lib/session";
 
 /** A 401 from these is the caller's: a passkey no account holds, or no session left. */
@@ -93,9 +94,21 @@ const apiTransport: typeof globalThis.fetch = async (input, init) => {
       throw error;
     }
   );
-  if (retried.status === 401) window.location.assign(LOGIN_PATH);
+  if (retried.status === 401) toLogInPage();
   return retried;
 };
+
+/**
+ * Sends a session that ended under a request to log in, which returns to this
+ * page, its search and hash included. After a logout it stays, since the
+ * logout's caller navigates and a second navigation would race it; on log-in
+ * it stays too, which keeps the page's own return path.
+ */
+function toLogInPage(): void {
+  const { pathname, search, hash } = window.location;
+  if (apiClient.ended || pathname === LOGIN_PATH) return;
+  window.location.assign(logInHref(pathname + search + hash));
+}
 
 /** How long a refresh waits out a 429, and how often it tries, before the request fails instead. */
 const REFRESH_WAIT_LIMIT_S = 60;
@@ -226,6 +239,6 @@ export const apiClient = new SessionClient({
  */
 export async function sessionHeaders(): Promise<HeadersInit> {
   if (await apiClient.resume()) return { Authorization: `Bearer ${apiClient.token}` };
-  window.location.assign(LOGIN_PATH);
+  toLogInPage();
   return {};
 }
