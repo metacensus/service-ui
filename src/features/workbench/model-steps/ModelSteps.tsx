@@ -67,9 +67,13 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
   return (
     <Section title="Agent's model">
       <p className="text-sm">{CAPTION}</p>
-      {apart.map(({ step, has, wants }) => (
+      {apart.map(({ step, has, wants, known }) => (
         <Notice key={step} tone="alert">
-          Step {step} (effect_sizes) computes {has}, and the selection's measure is {MEASURES[measure]} ({wants}). The run will refuse the mismatch. Ask the agent to change the step, or set the Measure under Your data to match.
+          {known
+            ? `Step ${step} (effect_sizes) computes ${has}, and the selection's measure is ${MEASURES[measure]} (${wants}). The result could show one measure under the other's name. Ask the agent to change the step, or set the Measure under Your data to match.`
+            : has === undefined
+              ? `Step ${step} (effect_sizes) names no measure, so the result could show a measure other than the selection's ${MEASURES[measure]}. Ask the agent to name one.`
+              : `Step ${step} (effect_sizes) names a measure the app does not know, ${has}, so the result could show a measure other than the selection's ${MEASURES[measure]}. Ask the agent to change the step.`}
         </Notice>
       ))}
       {view.content.plan.length + removed.length === 0 ? (

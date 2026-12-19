@@ -9,6 +9,7 @@ import { CLAUSE_FIELDS, OTHER_FIELDS, yourDataFixture } from "./fixtures";
 import {
   fieldOf,
   fitOf,
+  uncheckedFits,
   filterText,
   filtersOf,
   groupsOf,
@@ -203,8 +204,8 @@ describe("the run's data", () => {
 });
 
 describe("the fit of a study to the question", () => {
-  const row = (key: string, entity: string, parentKey: string, cells: Record<string, string[]>) => ({ paperId: key.split("/")[0]!, entity, key, parentKey, cells });
-  const field = (name: string, entity: string, vocabulary = name) => ({ name, type: "string", entity, description: "", required: false, derived: false, vocabulary });
+  const row = (key: string, entity: string, parentKey: string, cells: Record<string, string[]>, printed?: Record<string, string[]>) => ({ paperId: key.split("/")[0]!, entity, key, parentKey, cells, printed });
+  const field = (name: string, entity: string, over: Partial<RunData["fields"][number]> = {}) => ({ name, type: "string", entity, description: "", required: false, derived: false, vocabulary: name, printedField: "", ...over });
   const data: RunData = {
     parents: { finding: "", arm: "finding" },
     fields: [field("outcome", "finding"), field("group", "arm"), field("setting", "finding")],
@@ -217,10 +218,12 @@ describe("the fit of a study to the question", () => {
       row("a/f/c", "arm", "a/f", { group: ["wild"] }),
       row("b/f", "finding", "", { outcome: ["response"] }),
       row("b/f/x", "arm", "b/f", { group: ["variant"] }),
+      row("b/f/c", "arm", "b/f", { group: ["wild"] }),
       row("c/f", "finding", "", {}),
       row("c/f/x", "arm", "c/f", { group: ["variant"] }),
     ],
   };
+  const counts = { events: "e", total: "t" };
   const selection = (over: Partial<AnalysisSelection> = {}): AnalysisSelection => ({
     runId: "r",
     schemaVersion: "s",
@@ -233,83 +236,90 @@ describe("the fit of a study to the question", () => {
     ...over,
   });
   const study = (paperId: string, rowId: string, exposedRowId = "", comparatorRowId = "") => ({ paperId, rowId, why: "", acts: [], exposedRowId, comparatorRowId });
-  const comparability = (studies: ReturnType<typeof study>[], exclusions: string[] = []): AnalysisComparability => ({
+  const comparability = (studies: ReturnType<typeof study>[], exclusions: string[] = [], dropped: string[] = []): AnalysisComparability => ({
     variants: [],
-    overlaps: [],
+    overlaps: dropped.map((droppedPaperId) => ({ keptPaperId: "k", droppedPaperId, why: "", acts: [] })),
     studies,
     exclusions: exclusions.map((paperId) => ({ paperId, why: "", acts: [] })),
   });
+  const one = (d: RunData, sel: AnalysisSelection, key: string, rowId: string, exposed = "", comparator = "") => fitOf(d, sel, comparability([study(key, rowId, exposed, comparator)])).get(key)!;
+  const noArms = { comparator: undefined, exposure: undefined };
 
   it("reads each clause from the row or its parents, and separates a contradiction from a missing value", () => {
-    const fits = fitOf(data, selection({ counts: { events: "e", total: "t" } }), comparability([study("a", "", "a/f/x", "a/f/c"), study("b", "", "b/f/x", "b/f/c"), study("c", "", "c/f/x", "a/f/c")]));
-    expect(fits.get("a")).toEqual({ fails: [], unsaid: [] });
-    expect(fits.get("b")!.fails).toEqual(["The exposed group: Outcome is response, and the question keeps toxicity."]);
-    expect(fits.get("c")).toEqual({ fails: [], unsaid: [expect.objectContaining({ text: "The exposed group: Outcome: No value in this field.", field: "outcome" })] });
+    const fits = fitOf(data, selection({ counts }), comparability([study("a", "", "a/f/x", "a/f/c"), study("b", "", "b/f/x", "b/f/c"), study("c", "", "c/f/x", "a/f/c")]));
+    expect(fits.get("a")).toEqual({ fails: [], unsaid: [], unread: [], unchecked: undefined });
+    expect(fits.get("b")!.fails).toEqual(["Both groups: Outcome is response, and the question keeps toxicity."]);
+    expect(fits.get("c")!.fails).toEqual([]);
+    expect(fits.get("c")!.unsaid).toEqual([{ text: "The exposed group: Outcome: No value in this field.", field: "outcome", under: [] }]);
   });
 
-  it("says a reason once for both groups when both rows give it, and a reason of one group for that group", () => {
-    const both = fitOf(data, selection({ counts: { events: "e", total: "t" }, outcome: filter("outcome", ["response"]) }), comparability([study("a", "", "a/f/x", "a/f/c")]));
-    expect(both.get("a")!.fails).toEqual(["Both groups: Outcome is toxicity, and the question keeps response."]);
-  });
-
-  it("leaves out the bracket where the field is named as the clause is, and says a field as a reader does", () => {
-    const named = { ...data, fields: [...data.fields.map((f) => (f.name === "group" ? { ...f, name: "exposure_group" } : f))], rows: data.rows.map((r) => ({ ...r, cells: r.cells.group ? { exposure_group: r.cells.group } : r.cells })) };
-    const fits = fitOf(named, selection({ comparator: undefined, exposure: filter("exposure_group", ["wild"]) }), comparability([study("a", "a/f/x")]));
-    expect(fits.get("a")!.fails).toEqual(["Exposure (exposure group) is variant, and the question keeps wild."]);
-  });
-
-  it("checks the exposed row against the exposure and the comparator row against the comparator", () => {
-    const swapped = fitOf(data, selection({ counts: { events: "e", total: "t" } }), comparability([study("a", "", "a/f/c", "a/f/x")]));
-    expect(swapped.get("a")!.fails).toEqual([
+  it("checks the exposed group against the exposure and the comparator group against the comparator", () => {
+    expect(one(data, selection({ counts }), "a", "", "a/f/c", "a/f/x").fails).toEqual([
       "The exposed group: Exposure (group) is wild, and the question keeps variant.",
       "The comparator group: Comparator (group) is variant, and the question keeps wild.",
     ]);
   });
 
+  it("holds the outcome and each filter to both rows of a study under counts, each on its own", () => {
+    const apart = { ...data, rows: data.rows.map((r) => (r.key === "a/f/c" ? { ...r, entity: "finding", parentKey: "", cells: { outcome: ["response"], setting: ["outpatient"], group: ["wild"] } } : r)) };
+    const fits = one(apart, selection({ counts, filters: [filter("setting", ["inpatient"])] }), "a", "", "a/f/x", "a/f/c");
+    expect(fits.fails).toEqual([
+      "The comparator group: Outcome is response, and the question keeps toxicity.",
+      "The comparator group: setting is outpatient, and the question keeps inpatient.",
+    ]);
+  });
+
   it("without counts holds the one row to the outcome, both arms and every filter", () => {
-    const fits = fitOf(data, selection({ exposure: filter("group", ["variant"]), comparator: undefined, filters: [filter("setting", ["outpatient"])] }), comparability([study("a", "a/f/x"), study("b", "b/f/x")]));
-    expect(fits.get("a")!.fails).toEqual(["setting is inpatient, and the question keeps outpatient."]);
-    expect(fits.get("b")!.fails).toHaveLength(1);
-    expect(fits.get("b")!.unsaid.map((u) => u.text)).toEqual(["setting: No value in this field."]);
+    const fits = one(data, selection({ exposure: filter("group", ["variant"]), comparator: undefined, filters: [filter("setting", ["outpatient"])] }), "a", "a/f/x");
+    expect(fits.fails).toEqual(["setting is inpatient, and the question keeps outpatient."]);
+    const b = one(data, selection({ comparator: undefined, filters: [filter("setting", ["outpatient"])] }), "b", "b/f/x");
+    expect(b.fails).toHaveLength(1);
+    expect(b.unsaid.map((u) => u.text)).toEqual(["setting: No value in this field."]);
   });
 
-  it("drops a value a NotIn filter names, and leaves out a study left out or whose row is not read", () => {
-    const dropped = fitOf(data, selection({ comparator: undefined, outcome: filter("outcome", ["toxicity"], AnalysisFilter_Operator.NotIn) }), comparability([study("a", "a/f/x"), study("z", "z/f/x")], ["b"]));
-    expect(dropped.get("a")!.fails).toEqual(["Outcome is toxicity, and the question drops toxicity."]);
-    expect(dropped.has("z")).toBe(false);
-    expect(fitOf(data, selection(), comparability([study("b", "b/f/x")], ["b"])).has("b")).toBe(false);
+  it("without counts holds the one row to the comparator as well", () => {
+    expect(one(data, selection({ exposure: undefined }), "a", "a/f/x").fails).toEqual(["Comparator (group) is variant, and the question keeps wild."]);
+    expect(one(data, selection({ exposure: undefined }), "a", "a/f/c").fails).toEqual([]);
   });
 
-  it("shows what the paper printed where a row has no value, through the field the schema names, and says nothing more without it", () => {
-    const withPrinted = {
-      ...data,
-      fields: [...data.fields.map((f) => (f.name === "outcome" ? { ...f, printedField: "outcome_text" } : f)), field("outcome_text", "finding")],
-      rows: data.rows.map((r) => (r.key === "c/f" ? { ...r, printed: { outcome_text: ["grade 2 rash"] } } : r)),
-    };
-    const sel = selection({ comparator: undefined });
-    const held = comparability([study("c", "c/f/x")]);
-    expect(fitOf(withPrinted, sel, held).get("c")!.unsaid.map((u) => u.text)).toEqual(['Outcome: No value in this field. The paper printed "grade 2 rash".']);
-    expect(fitOf(data, sel, held).get("c")!.unsaid.map((u) => u.text)).toEqual(["Outcome: No value in this field."]);
-    const empty = { ...withPrinted, rows: data.rows };
-    expect(fitOf(empty, sel, held).get("c")!.unsaid.map((u) => u.text)).toEqual(["Outcome: No value in this field."]);
+  it("keeps a row whose cell holds several values when any of them is one the clause keeps", () => {
+    const many = { ...data, rows: data.rows.map((r) => (r.key === "a/f" ? { ...r, cells: { ...r.cells, outcome: ["response", "toxicity"] } } : r)) };
+    expect(one(many, selection(noArms), "a", "a/f/x").fails).toEqual([]);
+    expect(one(many, selection({ ...noArms, outcome: filter("outcome", ["survival"]) }), "a", "a/f/x").fails).toEqual(["Outcome is response, toxicity, and the question keeps survival."]);
+    expect(one(many, selection({ ...noArms, outcome: filter("outcome", ["toxicity"], AnalysisFilter_Operator.NotIn) }), "a", "a/f/x").fails).toHaveLength(1);
   });
 
-  it("reads a value from the nearest ancestor that holds it, however far up", () => {
-    const deep = {
-      ...data,
-      parents: { finding: "", arm: "finding", detail: "arm" },
-      fields: [...data.fields],
-      rows: [...data.rows, row("a/f/x/d", "detail", "a/f/x", {})],
-    };
-    expect(fitOf(deep, selection({ comparator: undefined, exposure: undefined }), comparability([study("a", "a/f/x/d")])).get("a")).toEqual({ fails: [], unsaid: [] });
-    expect(fitOf(deep, selection({ comparator: undefined, outcome: filter("outcome", ["response"]) }), comparability([study("a", "a/f/x/d")])).get("a")!.fails).toHaveLength(1);
+  it("drops a value a NotIn filter names, and leaves out a study left out, dropped by an overlap, or whose row is not read", () => {
+    const sel = selection({ comparator: undefined, outcome: filter("outcome", ["toxicity"], AnalysisFilter_Operator.NotIn) });
+    const fits = fitOf(data, sel, comparability([study("a", "a/f/x"), study("b", "b/f/x"), study("z", "z/f/x")], ["b"]));
+    expect(fits.get("a")!.fails).toEqual(["Outcome is toxicity, and the question drops toxicity."]);
+    expect(fits.has("b")).toBe(false);
+    expect(fitOf(data, selection(), comparability([study("a", "a/f/x")], [], ["a"])).has("a")).toBe(false);
   });
 
-  it("reads a pending term, an empty cell and a Missing value as not saying, and shows what a pending term printed", () => {
+  it("says a study was not checked when its rows are not in the run, or only one of its two groups", () => {
+    expect(fitOf(data, selection({ counts }), comparability([study("z", "", "z/f/x", "z/f/c")])).get("z")).toMatchObject({ fails: [], unchecked: "Its rows are not in the run." });
+    expect(fitOf(data, selection(noArms), comparability([study("z", "z/f/x")])).get("z")!.unchecked).toBe("Its rows are not in the run.");
+    const half = fitOf(data, selection({ counts }), comparability([study("a", "", "a/f/x", "z/f/c")])).get("a")!;
+    expect(half.unchecked).toBe("Its comparator group is not in the run, so only the other was checked.");
+  });
+
+  it("reads a field from the first row up whose entity has it, taking a name two levels share from the lower", () => {
+    const shared = { ...data, fields: [...data.fields, field("outcome", "arm")], rows: [...data.rows, row("d/f", "finding", "", { outcome: ["response"] }), row("d/f/x", "arm", "d/f", { outcome: ["toxicity"], group: ["variant"] })] };
+    expect(one(shared, selection(noArms), "d", "d/f/x")).toMatchObject({ fails: [], unsaid: [] });
+    expect(one(shared, selection(noArms), "d", "d/f")).toMatchObject({ fails: ["Outcome is response, and the question keeps toxicity."] });
+  });
+
+  it("reads a value from an ancestor however far up, where the entities between do not have the field", () => {
+    const deep = { ...data, parents: { finding: "", arm: "finding", detail: "arm" }, rows: [...data.rows, row("a/f/x/d", "detail", "a/f/x", {})] };
+    expect(one(deep, selection(noArms), "a", "a/f/x/d")).toMatchObject({ fails: [], unsaid: [], unread: [] });
+    expect(one(deep, selection({ ...noArms, outcome: filter("outcome", ["response"]) }), "a", "a/f/x/d").fails).toHaveLength(1);
+  });
+
+  it("reads a pending term, an empty cell and a Missing value as no value, and shows what a pending term printed", () => {
     const value = (kind: Value_Kind, over: object = {}) => ({ kind, text: "", number: "", flag: false, missing: "", ...over }) as unknown as Value;
-    const cellsOf = (values: Value[] | undefined) => (values ? [{ field: "outcome", values, evidenceKeys: [] }] : []);
     const resultOf = (key: string, values: Value[] | undefined) =>
-      ({ paperId: key, schemaVersion: "s", rows: [{ entity: "finding", key, parentKey: "", cells: cellsOf(values) }] }) as unknown as Result;
+      ({ paperId: key, schemaVersion: "s", rows: [{ entity: "finding", key, parentKey: "", cells: values ? [{ field: "outcome", values, evidenceKeys: [] }] : [] }] }) as unknown as Result;
     const run = { frames: [{ version: "s", entities: [{ name: "finding", parent: "", fields: [{ name: "outcome", type: "string", mode: "stated", required: false, vocabulary: "v", printedField: "" }] }] }] } as unknown as Run;
     const read = dataOf(run, "s", [], [
       resultOf("pending", [value(Value_Kind.Term, { term: { vocabulary: "v", id: "", printed: "rash, grade 2" } })]),
@@ -317,7 +327,7 @@ describe("the fit of a study to the question", () => {
       resultOf("missing", [value(Value_Kind.Missing, { missing: "not_reported" })]),
       resultOf("coded", [value(Value_Kind.Term, { term: { vocabulary: "v", id: "response", printed: "response" } })]),
     ]);
-    const fits = fitOf(read, selection({ comparator: undefined, exposure: undefined }), comparability(["pending", "empty", "missing", "coded"].map((key) => study(key, key))));
+    const fits = fitOf(read, selection(noArms), comparability(["pending", "empty", "missing", "coded"].map((key) => study(key, key))));
     const said = (key: string) => fits.get(key)!.unsaid.map((u) => u.text);
     expect(fits.get("pending")!.fails).toEqual([]);
     expect(said("pending")).toEqual(['Outcome: No value in this field. Its code is pending: the paper printed "rash, grade 2".']);
@@ -326,27 +336,61 @@ describe("the fit of a study to the question", () => {
     expect(fits.get("coded")!.fails).toHaveLength(1);
   });
 
-  it("names another field of the same printed label that holds a value on the row or an ancestor", () => {
+  it("names the other fields of the same printed label that hold a value, and says only that the same words are coded there", () => {
     const alt = {
       ...data,
-      fields: [...data.fields.map((f) => (f.name === "outcome" ? { ...f, printedField: "label" } : f)), { ...field("outcome_alt", "finding"), printedField: "label" }, { ...field("elsewhere", "finding"), printedField: "other" }],
-      rows: data.rows.map((r) => (r.key === "c/f" ? { ...r, cells: { outcome_alt: ["response"], elsewhere: ["x"] } } : r)),
+      fields: [
+        ...data.fields.map((f) => (f.name === "outcome" ? { ...f, printedField: "label" } : f)),
+        field("outcome_alt", "finding", { printedField: "label" }),
+        field("outcome_more", "finding", { printedField: "label" }),
+        field("elsewhere", "finding", { printedField: "other" }),
+        field("outcome_lower", "arm", { printedField: "label" }),
+      ],
+      rows: data.rows.map((r) => (r.key === "c/f" ? { ...r, cells: { outcome_alt: ["response"], outcome_more: ["toxicity"], elsewhere: ["x"] } } : r)),
     };
-    const unsaid = fitOf(alt, selection({ comparator: undefined, exposure: undefined }), comparability([study("c", "c/f/x")])).get("c")!.unsaid;
-    expect(unsaid).toEqual([{ text: "Outcome: No value in this field. Recorded under outcome alt.", field: "outcome", under: "outcome alt" }]);
-    const unlinked = { ...alt, fields: alt.fields.map((f) => (f.name === "outcome_alt" ? { ...f, printedField: "other" } : f)) };
-    expect(fitOf(unlinked, selection({ comparator: undefined, exposure: undefined }), comparability([study("c", "c/f/x")])).get("c")!.unsaid[0]!.under).toBeUndefined();
+    const unsaid = one(alt, selection(noArms), "c", "c/f/x").unsaid;
+    expect(unsaid).toEqual([{ text: "Outcome: No value in this field. The same printed words are coded under outcome alt, outcome more.", field: "outcome", under: ["outcome alt", "outcome more"] }]);
+    const unlinked = { ...alt, fields: alt.fields.map((f) => (f.name === "outcome_alt" || f.name === "outcome_more" ? { ...f, printedField: "other" } : f)) };
+    expect(one(unlinked, selection(noArms), "c", "c/f/x").unsaid[0]!.under).toEqual([]);
   });
 
-  it("reads a field two entities share from the entity the row's own chain holds", () => {
-    const shared = { ...data, fields: [...data.fields, field("outcome", "cohort")], rows: [...data.rows, row("d/k", "cohort", "", { outcome: ["toxicity"] })] };
-    expect(fitOf(shared, selection({ comparator: undefined, exposure: undefined }), comparability([study("d", "d/k")])).get("d")).toEqual({ fails: [], unsaid: [] });
+  it("says a pending code first, then the other fields, and reads printed words only from the field's own entity", () => {
+    const base = {
+      ...data,
+      fields: [...data.fields.map((f) => (f.name === "outcome" ? { ...f, printedField: "label" } : f)), field("outcome_alt", "finding", { printedField: "label" }), field("label", "finding", { vocabulary: "" }), field("label", "arm", { vocabulary: "" })],
+    };
+    const both = { ...base, rows: base.rows.map((r) => (r.key === "c/f" ? { ...r, cells: { outcome_alt: ["response"] }, printed: { outcome: ["mild rash"], label: ["finding words"] } } : r.key === "c/f/x" ? { ...r, printed: { label: ["arm words"] } } : r)) };
+    expect(one(both, selection(noArms), "c", "c/f/x").unsaid[0]!.text).toBe('Outcome: No value in this field. Its code is pending: the paper printed "mild rash". The same printed words are coded under outcome alt.');
+    const words = { ...both, fields: both.fields.filter((f) => f.name !== "outcome_alt"), rows: both.rows.map((r) => (r.key === "c/f" ? { ...r, cells: {}, printed: { label: ["finding words"] } } : r)) };
+    expect(one(words, selection(noArms), "c", "c/f/x").unsaid[0]!.text).toBe('Outcome: No value in this field. The paper printed "finding words".');
   });
 
-  it("reads a derived value only when the selection keeps derived values", () => {
+  it("reads a derived value only when the selection keeps derived values, and says why it cannot be read otherwise", () => {
     const derived = { ...data, fields: data.fields.map((f) => (f.name === "outcome" ? { ...f, derived: true } : f)) };
-    const study_ = comparability([study("a", "a/f/x")]);
-    expect(fitOf(derived, selection({ comparator: undefined, includeDerived: false }), study_).get("a")!.unsaid).toHaveLength(1);
-    expect(fitOf(derived, selection({ comparator: undefined, includeDerived: true }), study_).get("a")).toEqual({ fails: [], unsaid: [] });
+    const off = one(derived, selection({ ...noArms, includeDerived: false }), "a", "a/f/x");
+    expect(off.unsaid).toEqual([]);
+    expect(off.unread).toEqual(["Outcome: a rule computed this field, and Values is set to Reported, so it cannot be read."]);
+    expect(one(derived, selection({ ...noArms, includeDerived: true }), "a", "a/f/x")).toMatchObject({ fails: [], unsaid: [], unread: [] });
+  });
+
+  it("says a field the row does not reach, or the schema lacks, cannot be read, and is not no value", () => {
+    const reach = one(data, selection({ ...noArms, filters: [filter("group", ["variant"])] }), "b", "b/f");
+    expect(reach.unread).toEqual(["group: this row and the rows above it do not hold the field, so it cannot be read for this study."]);
+    expect(reach.unsaid).toEqual([]);
+    const lacks = one(data, selection({ ...noArms, filters: [filter("nowhere", ["x"])] }), "a", "a/f/x");
+    expect(lacks.unread).toEqual(["nowhere: the schema has no such field, so it cannot be read for this study."]);
+  });
+
+  it("says a field with no vocabulary that holds a value has no codes to compare, and is not no value", () => {
+    const plain = { ...data, fields: data.fields.map((f) => (f.name === "setting" ? { ...f, vocabulary: "" } : f)), rows: data.rows.map((r) => (r.key === "a/f" ? { ...r, cells: { outcome: ["toxicity"] }, printed: { setting: ["ward 3"] } } : r)) };
+    const fits = one(plain, selection({ ...noArms, filters: [filter("setting", ["inpatient"])] }), "a", "a/f/x");
+    expect(fits.unread).toEqual(["setting: the field has no codes to compare, so its value cannot be checked against the question."]);
+    expect(fits.unsaid).toEqual([]);
+    expect(one(plain, selection({ ...noArms, filters: [filter("setting", ["inpatient"])] }), "b", "b/f/x").unsaid).toHaveLength(1);
+  });
+
+  it("holds a fit that says every study was not checked, apart from those left out or dropped", () => {
+    const held = comparability([study("a", "a/f/x"), study("b", "b/f/x"), study("c", "c/f/x")], ["b"], ["c"]);
+    expect([...uncheckedFits(held, "loading")]).toEqual([["a", { fails: [], unsaid: [], unread: [], unchecked: "loading" }]]);
   });
 });
