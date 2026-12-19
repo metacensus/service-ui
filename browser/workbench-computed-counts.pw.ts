@@ -42,7 +42,7 @@ async function open(page: Page, fixture: Fixture) {
   return page.getByRole("region", { name: "Studies" });
 }
 
-test("a computed count leaves every study out, and the page says which count and what to change", async ({ page }, info) => {
+test("a computed count leaves every study out, and the page says which count and what to change", async ({ page }) => {
   const studies = await open(page, withCounts(false));
   await expect(studies.getByText("Every study is left out by its count.")).toBeVisible();
   const note = studies.getByRole("note");
@@ -55,7 +55,6 @@ test("a computed count leaves every study out, and the page says which count and
   await expect(studies.getByRole("button", { name: `Leave out ${TITLES.p5}` })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your data" }).getByRole("button", { name: /Values Reported$/ })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await studies.screenshot({ path: `/private/tmp/claude-502/s/070367460507/scratchpad/computed-counts/every-study-${info.project.name}.png` });
 });
 
 test("with derived values included the studies read as they did", async ({ page }) => {
