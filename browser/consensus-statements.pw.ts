@@ -192,25 +192,28 @@ test("a selection changed without a pointer is cited once it settles, and extend
   await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 20));
 });
 
+/** The mark's exact text: `toHaveText` trims spaces. */
+const markText = (dialog: Locator) => expect.poll(() => dialog.locator("mark").evaluate((node) => node.textContent));
+
 test("a settled selection keeps its direction when adjusted", async ({ page, baseURL }) => {
   const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
   await quoted.focus();
   await selectWords(quoted, 9, 17);
   await page.keyboard.press("Shift+ArrowRight");
-  await expect(dialog.locator("mark")).toHaveText("improves ");
+  await markText(dialog).toBe("improves ");
   await page.waitForTimeout(400);
   await page.keyboard.press("Shift+ArrowLeft");
-  await expect(dialog.locator("mark")).toHaveText("improves");
+  await markText(dialog).toBe("improves");
 });
 
 test("a settled backward selection keeps its direction when adjusted", async ({ page, baseURL }) => {
   const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
   await quoted.focus();
   await selectWords(quoted, 17, 9);
-  await expect(dialog.locator("mark")).toHaveText("improves");
+  await markText(dialog).toBe("improves");
   await page.waitForTimeout(400);
   await page.keyboard.press("Shift+ArrowLeft");
-  await expect(dialog.locator("mark")).toHaveText(statement.slice(8, 17));
+  await markText(dialog).toBe(statement.slice(8, 17));
 });
 
 for (const touch of [false, true]) {
