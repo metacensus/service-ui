@@ -169,3 +169,32 @@ export async function signUp(page: Page) {
     route.fulfill(json({ token: "t", expiresIn: 900, refreshToken: "" }))
   );
 }
+
+/** Holds the device's answer to a signing prompt until the spec gives it: `answer` signs, `dismiss` is the member's cancel. */
+export async function holdDevice(page: Page) {
+  type Ask = { answer: () => void; dismiss: () => void };
+  await page.addInitScript(() => {
+    const real = navigator.credentials.get.bind(navigator.credentials);
+    const device = window as unknown as { ask?: Ask; gets?: number };
+    navigator.credentials.get = (options) =>
+      new Promise((resolve, reject) => {
+        device.gets = (device.gets ?? 0) + 1;
+        device.ask = {
+          answer: () => real(options).then(resolve, reject),
+          dismiss: () => reject(new DOMException("The prompt was dismissed.", "NotAllowedError")),
+        };
+      });
+  });
+  /** Gives the held prompt `how`, once the page has asked, and forgets it. */
+  const give = async (how: keyof Ask) => {
+    await page.waitForFunction(() => (window as unknown as { ask?: Ask }).ask);
+    await page.evaluate((how) => {
+      const device = window as unknown as { ask?: Ask };
+      device.ask![how]();
+      device.ask = undefined;
+    }, how);
+  };
+  /** How many times the page asked the device. */
+  const gets = () => page.evaluate(() => (window as unknown as { gets?: number }).gets ?? 0);
+  return { answer: () => give("answer"), dismiss: () => give("dismiss"), gets };
+}

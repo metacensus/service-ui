@@ -4,8 +4,8 @@ import {
   userChallenge,
 } from "@metacensus/library-api/signing";
 
-import { noteSignature } from "@/lib/signingMemory";
-import { setSigningPhase } from "@/lib/signingActivity";
+import { explain, recordSigned, setSigningPhase } from "@/lib/signingActivity";
+import { explained, markExplained, noteSignature } from "@/lib/signingMemory";
 import { getPasskey, type Passkey, passkeyCeremony, PasskeyError, passkeyKeyId } from "@/lib/passkey";
 
 /** A passkey's assertion as the contract carries it. */
@@ -30,6 +30,13 @@ export const passkeySigner: Signer = async (content, contentType) => {
  * covers two. `passkeySigningRule.test.ts` holds it for every signed write.
  */
 export const signWith = (passkey: Passkey): Signer => async (content, contentType) => {
+  // Only a write a signing button started signs a record: enrolling a key signs none, so it neither counts nor explains.
+  const record = recordSigned();
+  // The explanation comes before the time is taken, so a slow reader does not stale the signature.
+  if (record && !explained()) {
+    markExplained();
+    await explain(record);
+  }
   const interp = interpretation(contentType);
   const kid = await passkeyKeyId(passkey);
   // Whole seconds: the server re-emits `time` through protojson, which drops a
@@ -54,7 +61,7 @@ export const signWith = (passkey: Passkey): Signer => async (content, contentTyp
     throw error;
   }
   setSigningPhase("signed");
-  noteSignature();
+  if (record) noteSignature();
   const response = credential.response as AuthenticatorAssertionResponse;
 
   return {

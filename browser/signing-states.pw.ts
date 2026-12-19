@@ -1,8 +1,9 @@
-import { apiPrefix as api, type PropList, type TopicSigned } from "@metacensus/library-api";
+import { apiPrefix as api, DeviceLink_State, type PropList, type TopicSigned } from "@metacensus/library-api";
+import { encodePublicKey } from "@metacensus/library-api/signing";
 import type { Page } from "@playwright/test";
-import { axe, expect, registerPasskey, settled, signUp, test } from "./app";
+import { axe, expect, holdDevice, registerPasskey, settled, signUp, test } from "./app";
 
-test.use({ signedIn: false, tolerated: [`${api}/topic/t1/prop`, `${api}/topic/t9/prop`] });
+test.use({ signedIn: false, tolerated: [`${api}/topic/t1/prop`, `${api}/topic/t9/prop`, `${api}/topic`] });
 
 const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
 const recorded = "2026-01-01T00:00:00Z";
@@ -10,32 +11,6 @@ const recorded = "2026-01-01T00:00:00Z";
 /** Where the screenshots of each state go, when a person asks for them. */
 const shots = process.env.SIGNING_SHOTS;
 const shoot = (page: Page, name: string) => (shots ? page.screenshot({ path: `${shots}/${name}.png` }) : undefined);
-
-/** Holds the device's answer to a signing prompt until the spec gives it: `answer` signs, `dismiss` is the member's cancel. */
-async function holdDevice(page: Page) {
-  type Ask = { answer: () => void; dismiss: () => void };
-  await page.addInitScript(() => {
-    const real = navigator.credentials.get.bind(navigator.credentials);
-    const device = window as unknown as { ask?: Ask };
-    navigator.credentials.get = (options) =>
-      new Promise((resolve, reject) => {
-        device.ask = {
-          answer: () => real(options).then(resolve, reject),
-          dismiss: () => reject(new DOMException("The prompt was dismissed.", "NotAllowedError")),
-        };
-      });
-  });
-  /** Gives the held prompt `how`, once the page has asked, and forgets it. */
-  const give = async (how: keyof Ask) => {
-    await page.waitForFunction(() => (window as unknown as { ask?: Ask }).ask);
-    await page.evaluate((how) => {
-      const device = window as unknown as { ask?: Ask };
-      device.ask![how]();
-      device.ask = undefined;
-    }, how);
-  };
-  return { answer: () => give("answer"), dismiss: () => give("dismiss") };
-}
 
 async function asMember(page: Page) {
   const props: PropList = { items: [] };
@@ -71,6 +46,12 @@ for (const width of [1200, 400]) {
     const dialog = page.getByRole("dialog");
     const propose = dialog.getByRole("button", { name: "Propose", exact: true });
     const line = dialog.getByRole("status").filter({ hasText: /./ }).last();
+
+    // A form that is not valid yet spends nothing: no explanation opens, and the device is not asked.
+    await propose.click();
+    await expect(dialog.getByText("Write the statement to vote on.")).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(await device.gets()).toBe(0);
     await dialog.getByLabel("Statement", { exact: true }).fill("Creatine helps short-term memory.");
 
     // Before: the button's label names the act, it is a touch target, and one line says what the device will ask.
@@ -83,6 +64,7 @@ for (const width of [1200, 400]) {
     const explanation = page.getByRole("alertdialog", { name: "Your signature" });
     await expect(explanation).toContainText("That signs the statement, so anyone can check it came from you");
     await settled(page);
+    expect(await device.gets()).toBe(0);
     await shoot(page, `2-first-press-${width}`);
     await explanation.getByRole("button", { name: "Continue" }).click();
 
@@ -97,7 +79,7 @@ for (const width of [1200, 400]) {
     else expect(above!.y).toBeGreaterThanOrEqual(button!.y + button!.height);
     await shoot(page, `3-waiting-${width}`);
     await propose.click({ force: true });
-    expect(saved).toBe(0);
+    expect(await device.gets()).toBe(1);
 
     // A cancel is the member's choice: nothing saved, the text kept, the button ready.
     await device.dismiss();
@@ -118,6 +100,7 @@ for (const width of [1200, 400]) {
     await expect(dialog.getByRole("alert")).toContainText("Your text is kept.");
     await expect(dialog.getByLabel("Statement", { exact: true })).toHaveValue("Creatine helps short-term memory.");
     await expect(line).not.toContainText("Waiting");
+    expect(await device.gets()).toBe(2);
     expect(saved).toBe(1);
     await shoot(page, `5-save-failed-${width}`);
     expect((await axe(page).analyze()).violations).toEqual([]);
@@ -153,4 +136,91 @@ test("a topic whose question is not saved offers only the question, and says wha
   await expect(dialog.getByRole("button", { name: "Propose question" })).toBeEnabled();
   await expect(dialog.getByRole("button", { name: "Create topic" })).toHaveCount(0);
   await expect(dialog.getByLabel("Question")).toHaveValue("Does sleep help memory?");
+});
+
+test("pressing Enter in a single-line field is the press: nothing opens on an empty form, and the explanation comes before the device", async ({
+  context,
+  page,
+}) => {
+  await registerPasskey(context, page, { firstPress: true });
+  await page.route(new RegExp(`${api}/topic$`), (route) =>
+    route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "text/plain", body: "refused" }) : route.fallback()
+  );
+  await signUp(page);
+  const device = await holdDevice(page);
+  await page.goto("/topics");
+  await page.getByRole("button", { name: "Create topic" }).click();
+  const dialog = page.getByRole("dialog");
+
+  await dialog.getByLabel("Name").press("Enter");
+  await expect(dialog.getByText("This field is required").first()).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(await device.gets()).toBe(0);
+
+  await dialog.getByLabel("Name").fill("Sleep");
+  await dialog.getByLabel("Description").fill("How sleep shapes memory.");
+  await dialog.getByLabel("Question").fill("Does sleep help memory?");
+  await dialog.getByLabel("Name").press("Enter");
+  await expect(page.getByRole("alertdialog", { name: "Your signature" })).toBeVisible();
+  expect(await device.gets()).toBe(0);
+
+  await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
+  await expect(dialog.getByText("Waiting for your passkey: confirm on this device.")).toBeVisible();
+  expect(await device.gets()).toBe(1);
+  await device.dismiss();
+  await expect(dialog.getByText("Not signed. Nothing was saved, and your text is kept.")).toBeVisible();
+});
+
+test("leaving the page closes an open explanation and reads as a cancel", async ({ context, page }) => {
+  await registerPasskey(context, page, { firstPress: true });
+  await signUp(page);
+  const device = await holdDevice(page);
+  await page.goto("/topics");
+  await page.getByRole("button", { name: "Create topic" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Sleep");
+  await dialog.getByLabel("Description").fill("How sleep shapes memory.");
+  await dialog.getByLabel("Question").fill("Does sleep help memory?");
+  await dialog.getByRole("button", { name: "Create topic" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+
+  await page.goBack();
+  await page.getByRole("link", { name: "Dashboard" }).first().click();
+
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(await device.gets()).toBe(0);
+});
+
+test("dismissing the prompt that approves a device reads as a choice, and approving signs no record to explain", async ({
+  context,
+  page,
+}) => {
+  await registerPasskey(context, page, { firstPress: true });
+  await signUp(page);
+  const device = await holdDevice(page);
+  const { publicKey } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const link = {
+    id: "link:1",
+    recorded,
+    publicKey: await encodePublicKey(publicKey),
+    credentialId: "AQID",
+    deviceLabel: "Chrome on macOS",
+    code: "BCDFGHJK",
+    state: DeviceLink_State.Proven,
+    claim: { userId: "u1", userName: "Test User" },
+    possession: { time: "2026-01-01T00:00:00Z", assertion: { authenticatorData: "AA", clientDataJson: "AA", signature: "AA" } },
+  };
+  await page.route(`**${api}/device-link?*`, (route) => route.fulfill(json(link)));
+  await page.route(new RegExp(`${api}/device-link/link(:|%3A)1$`), (route) => route.fulfill(json(link)));
+  await page.goto("/device/approve#BCDFGHJK");
+  const approve = page.getByRole("button", { name: "Add this device to my account" });
+
+  await approve.click();
+  await expect(page.getByText("Waiting for your passkey: confirm on this device.")).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await device.dismiss();
+
+  await expect(page.getByText("Not signed. The device was not added, and its code is kept.")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: /./ })).toHaveCount(0);
+  await expect(approve).not.toHaveAttribute("aria-busy", "true");
 });

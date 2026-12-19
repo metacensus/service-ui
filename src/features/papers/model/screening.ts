@@ -60,7 +60,8 @@ export const tallyLine = (votes: readonly VoteRecord[], propId: string): string 
 };
 
 /** Why a screening was not proposed: a 422 means its subject is not one of the topic's papers. */
+export const screeningRefusal = (error: unknown): string | undefined =>
+  error instanceof ApiError && error.status === 422 ? "This paper isn't part of this topic." : undefined;
+
 export const proposeError = (error: unknown): string =>
-  error instanceof ApiError && error.status === 422
-    ? "This paper isn't part of this topic."
-    : `The screening was not proposed: ${signedWriteError(error)}`;
+  screeningRefusal(error) ?? `The screening was not proposed: ${signedWriteError(error)}`;

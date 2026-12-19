@@ -162,7 +162,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
         state={cast.isError && !isChoice(cast.error) ? "failed" : "idle"}
       >
         {cast.isError && !isChoice(cast.error)
-          ? saveFailure(cast.error, "your vote", "your choice")
+          ? saveFailure(cast.error, "your vote", { kept: "your choice" })
           : mine
               ? `You voted ${positionOf(mine.position)?.label}. A new vote replaces it.`
               : "You have not voted."}
@@ -174,7 +174,12 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
             Cast vote
           </Button>
         </div>
-        <SignPrompt signing="the vote" pending={cast.isPending} error={cast.error} />
+        <SignPrompt
+          signing="the vote"
+          pending={cast.isPending}
+          error={cast.error}
+          choice="Not signed. Nothing was saved, and your choice is kept."
+        />
       </div>
     </form>
   );

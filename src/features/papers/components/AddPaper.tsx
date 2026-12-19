@@ -1,11 +1,11 @@
-import { isChoice, signRow, SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { setSigningPhase } from "@/lib/signingActivity";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import {
   filesQuery,
   stageLabels,
-  uploadError,
+  uploadReason,
   uploadFile,
   versionsQuery,
 } from "@/features/paper/files";
@@ -57,10 +57,8 @@ type AddPaperFormProps = {
   onBusy?: (busy: boolean) => void;
 };
 
-const addError = (error: unknown): string =>
-  error instanceof ApiError && error.status === 409
-    ? "This paper is already in the topic."
-    : `The paper was not added: ${signedWriteError(error)}`;
+const addRefusal = (error: unknown): string | undefined =>
+  error instanceof ApiError && error.status === 409 ? "This paper is already in the topic." : undefined;
 
 /** One DOI or PMID, looked up, then added to the topic by a signed write, with an optional PDF uploaded after. */
 export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
@@ -144,12 +142,14 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const failed = (add.isError && !isChoice(add.error)) || (upload.isError && !isChoice(upload.error));
   const status =
     add.isError && !isChoice(add.error)
-      ? addError(add.error)
+      ? saveFailure(add.error, "the paper", { detail: addRefusal(add.error) })
       : upload.isError && !isChoice(upload.error)
-        ? `The paper was added; its PDF was not. ${uploadError(upload.error)}`
+        ? `The paper was added. ${saveFailure(upload.error, "its PDF", { kept: "the file", detail: uploadReason(upload.error) })}`
         : add.isSuccess
-            ? "The paper was added. Choose its PDF to upload it."
-            : "Adding it puts it in the topic for screening.";
+          ? pdf
+            ? "The paper was added. Its PDF is not uploaded yet."
+            : "The paper was added. Choose its PDF to upload it."
+          : "Adding it puts it in the topic for screening.";
 
   return (
     <div className="grid gap-4">
@@ -247,6 +247,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
               pending={busy}
               error={add.error ?? upload.error}
               asks={pdf && !add.isSuccess ? ["the paper", "its PDF"] : undefined}
+              preparing={upload.isPending ? "Preparing the PDF…" : "Getting ready…"}
               choice={
                 add.isSuccess
                   ? "Not signed. The paper was added; its PDF was not, and your file is kept."

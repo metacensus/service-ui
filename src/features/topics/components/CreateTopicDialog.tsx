@@ -41,7 +41,6 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
       <form
         noValidate
         className="flex flex-col gap-4"
-        aria-busy={create.isPending}
         onSubmit={handleSubmit((topic) => create.mutate({ ...topic, topicId: created }))}
       >
         <Field error={errors.name?.message}>
@@ -60,7 +59,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
           <Notice tone="alert" role="alert">
             {created
               ? `The topic was created. Its question was not saved, and your text is kept. Proposing it asks for your passkey once.`
-              : saveFailure(create.error, "the topic")}
+              : saveFailure(create.error, "the topic", { kept: "your text" })}
           </Notice>
         )}
         <div className={signRow}>

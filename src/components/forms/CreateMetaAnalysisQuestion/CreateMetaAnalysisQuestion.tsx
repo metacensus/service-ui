@@ -66,7 +66,7 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
       if (!isChoice(error)) {
         toast({
           title: "Meta Analysis Question",
-          description: saveFailure(error, "the question"),
+          description: saveFailure(error, "the question", { kept: "your text" }),
           variant: "destructive",
         });
       }
@@ -92,7 +92,7 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
             variant="primary"
             {...signsProps(canSign, undefined, { busy: isSubmitting, signing: "the question" })}
           >
-            Submit
+            Propose question
           </Button>
         </div>
         <SignPrompt signing="the question" pending={isSubmitting} error={failure} />

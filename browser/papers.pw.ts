@@ -181,7 +181,7 @@ test("a paper is added, then its PDF uploaded, and a failed upload is offered ag
   await expect(dialog.getByLabel("Version")).toHaveValue(Stage.VersionOfRecord);
   await dialog.getByRole("button", { name: "Add to topic" }).click();
 
-  await expect(dialog.getByText("The paper was added; its PDF was not.", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("The paper was added. Your signature was made, but its PDF was not saved.", { exact: false })).toBeVisible();
   expect(writes).toEqual(["paper", "version", "file"]);
 
   fileStatus = 200;

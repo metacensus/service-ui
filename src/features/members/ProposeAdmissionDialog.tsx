@@ -87,7 +87,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
       </Field>
       <StatusLine state={propose.isError && !isChoice(propose.error) ? "failed" : "idle"}>
         {propose.isError && !isChoice(propose.error)
-          ? saveFailure(propose.error, "the admission")
+          ? saveFailure(propose.error, "the admission", { kept: "your text" })
           : "Members vote on it once it is proposed, and a passed vote admits them."}
       </StatusLine>
       <div className={signRow}>

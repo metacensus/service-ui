@@ -9,8 +9,8 @@ import { VoteDialog } from "@/features/consensus-statements/VoteDialog";
 import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialog";
 import { canSignQuery } from "@/hooks/useCanSign";
 import { PasskeyError, passkeyCeremony, passkeyReasons } from "@/lib/passkey";
-import { setSigningPhase, type SigningPhase } from "@/lib/signingActivity";
-import { explained, HINT_SIGNATURES, noteSignature } from "@/lib/signingMemory";
+import { recordSigned, setSigningPhase, startFlight, type SigningPhase } from "@/lib/signingActivity";
+import { HINT_SIGNATURES, noteSignature } from "@/lib/signingMemory";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
 import { askingLine, isChoice, KeyStatus, saveFailure, SignPrompt, signedWriteError, signsProps } from "./SignedWrite";
@@ -38,10 +38,8 @@ function line(props: Partial<ComponentProps<typeof SignPrompt>>, phase: SigningP
 /** A press of a `signs` button, as far as signsProps reads it. */
 function press(onClick: () => void, options: Parameters<typeof signsProps>[2]) {
   const prevented = vi.fn();
-  const submit = vi.fn();
-  const target = { type: "submit", form: { requestSubmit: submit }, isConnected: true };
-  signsProps(true, onClick, options).onClick({ preventDefault: prevented, currentTarget: target } as never);
-  return { prevented, submit };
+  signsProps(true, onClick, options).onClick({ preventDefault: prevented } as never);
+  return { prevented };
 }
 
 describe("SignPrompt", () => {
@@ -56,6 +54,31 @@ describe("SignPrompt", () => {
 
   it("says what to do while the device asks", () => {
     expect(line({ pending: true }, "waiting")).toContain("Waiting for your passkey: confirm on this device.");
+  });
+
+  it("says it is getting ready, and not that the device waits, until the device is asked", () => {
+    expect(line({ pending: true }, "idle")).toContain("Getting ready…");
+    expect(line({ pending: true, preparing: "Preparing the file…" }, "idle")).toContain("Preparing the file…");
+    expect(line({ pending: true }, "idle")).not.toContain("Waiting");
+  });
+
+  it("names the device that holds the key when another device does", () => {
+    setSigningPhase("waiting");
+    queryClient.clear();
+    queryClient.setQueryData(canSignQuery.queryKey, true);
+    queryClient.setQueryData(["session-key"], { credentialId: new ArrayBuffer(1), publicKey: "k", otherDevice: true });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <SignPrompt signing="the statement" pending />
+      </QueryClientProvider>
+    );
+    expect(html).toContain("Waiting for your passkey: confirm on the device that holds it.");
+  });
+
+  it("clears a stale signed phase when the write that signed it ends", () => {
+    setSigningPhase("signed");
+    startFlight()();
+    expect(renderOn(true, <SignPrompt signing="the statement" pending />)).toContain("Getting ready…");
   });
 
   it("says the signature was made while the save runs", () => {
@@ -109,26 +132,25 @@ describe("SignPrompt", () => {
 });
 
 describe("signsProps", () => {
-  beforeEach(() => vi.stubGlobal("window", { localStorage: fakeStorage() }));
-  afterEach(() => vi.unstubAllGlobals());
+  beforeEach(() => {
+    // No write is in flight and no press stands, as on a page that has just loaded.
+    startFlight()();
+  });
+  afterEach(() => vi.useRealTimers());
 
-  it("explains the first press that signs a record before the device asks, and only once", () => {
-    const onClick = vi.fn();
-    const first = press(onClick, { signing: "the vote" });
-    expect(first.prevented).toHaveBeenCalled();
-    expect(onClick).not.toHaveBeenCalled();
-    expect(explained()).toBe(true);
-
-    const second = press(onClick, { signing: "the vote" });
-    expect(second.prevented).not.toHaveBeenCalled();
-    expect(onClick).toHaveBeenCalledOnce();
+  it("names the record the press signs for the signer, and a press that names none signs no record", () => {
+    press(vi.fn(), { signing: "the vote" });
+    expect(recordSigned()).toBe("the vote");
+    press(vi.fn(), {});
+    expect(recordSigned()).toBeUndefined();
   });
 
-  it("does not explain a press that names no record", () => {
-    const onClick = vi.fn();
-    press(onClick, {});
-    expect(onClick).toHaveBeenCalledOnce();
-    expect(explained()).toBe(false);
+  it("is no press at all for a signature nobody pressed for, which is enrolling a key", () => {
+    expect(recordSigned()).toBeUndefined();
+    press(vi.fn(), { signing: "the vote" });
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(recordSigned()).toBeUndefined();
   });
 
   it("keeps the button's colour and label while it waits, and ignores the press", () => {
@@ -136,35 +158,43 @@ describe("signsProps", () => {
     const props = signsProps(true, onClick, { busy: true, signing: "the vote" });
     expect(props["aria-busy"]).toBe(true);
     expect(props).not.toHaveProperty("disabled");
-    const prevented = vi.fn();
-    props.onClick({ preventDefault: prevented } as never);
+    const { prevented } = press(onClick, { busy: true, signing: "the vote" });
     expect(prevented).toHaveBeenCalled();
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("works when the browser's storage is blocked", () => {
-    vi.stubGlobal("window", {
-      get localStorage() {
-        throw new DOMException("denied", "SecurityError");
-      },
-    });
+  it("ignores a press while another signing write is in flight", () => {
+    const end = startFlight();
     const onClick = vi.fn();
-    expect(() => press(onClick, { signing: "the vote" })).not.toThrow();
-    press(onClick, { signing: "the vote" });
+    expect(press(onClick, { signing: "your request" }).prevented).toHaveBeenCalled();
+    expect(onClick).not.toHaveBeenCalled();
+    end();
+    press(onClick, { signing: "your request" });
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("gives the app's own class for the touch height, keyless too", () => {
+    expect(signsProps(true).className).toBe("signing-button");
+    expect(signsProps(false).className).toBe("signing-button");
   });
 });
 
 describe("saveFailure", () => {
   it("names what was not saved and that the text is kept, when the signature was made", () => {
-    const text = saveFailure(new ApiError("POST", "/topic", 400, "pq: violates constraint"), "the statement");
-    expect(text).toBe(
+    const error = new ApiError("POST", "/topic", 400, "pq: violates constraint");
+    expect(saveFailure(error, "the statement", { kept: "your text" })).toBe(
       "Your signature was made, but the statement was not saved. Your text is kept. Check your details and try again."
     );
   });
 
+  it("gives the screen's own reason, and says nothing is kept where nothing is", () => {
+    expect(saveFailure(new ApiError("POST", "/x", 409, ""), "the paper", { detail: "This paper is already in the topic." })).toBe(
+      "Your signature was made, but the paper was not saved. This paper is already in the topic."
+    );
+  });
+
   it("gives the device's reason when it never signed", () => {
-    expect(saveFailure(new PasskeyError("failed"), "your vote", "your choice")).toBe(
+    expect(saveFailure(new PasskeyError("failed"), "your vote", { kept: "your choice" })).toBe(
       `Your vote was not saved: ${passkeyReasons.failed} Your choice is kept.`
     );
   });

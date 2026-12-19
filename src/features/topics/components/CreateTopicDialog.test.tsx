@@ -1,5 +1,6 @@
 import { ApiError, Prop_Type } from "@metacensus/library-api";
 import { MutationObserver, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +22,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
+import { setSigningPhase, useSigningPhase } from "@/lib/signingActivity";
 import { createTopicMutation, type NewTopic } from "../data/createTopic";
 import { CreateTopicDialog } from "./CreateTopicDialog";
 
@@ -69,6 +71,24 @@ describe("creating a topic", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["topics"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["props", "topic:1"] });
     expect(onCreated.mock.calls[0]?.[0]).toBe("topic:1");
+  });
+
+  it("goes back to waiting between the topic's prompt and its question's", async () => {
+    const phases: string[] = [];
+    const phase = () =>
+      renderToStaticMarkup(createElement(() => createElement("i", null, useSigningPhase()))).replace(/<\/?i>/g, "");
+    createTopic.mockImplementation(async () => {
+      setSigningPhase("signed");
+      return { id: "topic:1" };
+    });
+    createProp.mockImplementation(async () => {
+      phases.push(phase());
+      return { id: "prop:1" };
+    });
+
+    await submitter().submit(topic);
+
+    expect(phases).toEqual(["idle"]);
   });
 
   it("keeps the dialog open on a failed create", async () => {

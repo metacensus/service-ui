@@ -2,7 +2,8 @@ import { ApiError, Identifier_Scheme, type Publication } from "@metacensus/libra
 import { describe, expect, it, vi } from "vitest";
 import { formatDateTime } from "@/lib/date";
 import { apiClient } from "@/lib/apiClient";
-import { type HitRow, hitsQuery, hitsSummary, importHit } from "./hits";
+import { PasskeyError } from "@/lib/passkey";
+import { type HitRow, hitKey, hitsQuery, hitsSummary, importHit, importRun } from "./hits";
 
 const publication = (id: string): Publication => ({
   id,
@@ -114,5 +115,58 @@ describe("hitsSummary", () => {
 
   it("omits the search time when the answer has none", () => {
     expect(hitsSummary(1, 0)).toBe("1 hit.");
+  });
+});
+
+describe("importRun", () => {
+  /** Three hits, each found by an identifier of its own. */
+  const hits = [1, 2, 3].map((n) => {
+    const found = hit(`pub-${n}`);
+    return { ...found, publication: { ...found.publication, identifiers: [{ scheme: Identifier_Scheme.Pmid, value: String(n) }] } };
+  });
+  const taken = (outcomes: (Error | "added" | "already")[]) => {
+    let next = 0;
+    return writes(async () => {
+      const outcome = outcomes[next++];
+      if (outcome === "already") throw new ApiError("POST", "/paper", 409, "");
+      if (outcome instanceof Error) throw outcome;
+      return {};
+    });
+  };
+
+  it("counts what the topic took and held, and leaves nothing to try again", async () => {
+    const reported = vi.fn();
+
+    const { progress, left } = await importRun("t1", hits, reported, taken(["added", "already", "added"]) as never);
+
+    expect(progress).toMatchObject({ done: 3, of: 3, added: 2, already: 1, failed: 0 });
+    expect(left).toEqual([]);
+    expect(reported).toHaveBeenLastCalledWith(progress);
+  });
+
+  it("keeps the first failure's words and the failed papers, and goes on", async () => {
+    const { progress, left } = await importRun(
+      "t1",
+      hits,
+      () => {},
+      taken([new ApiError("POST", "/paper", 500, "first"), "added", new PasskeyError("failed")]) as never
+    );
+
+    expect(progress).toMatchObject({ done: 3, added: 1, failed: 2 });
+    expect(progress.error).toBe("Your signature was made, but the paper was not saved. Check your details and try again.");
+    expect(left).toEqual([hitKey(hits[0]), hitKey(hits[2])]);
+  });
+
+  it("ends the run at a dismissed prompt, saying how many were added and leaving that paper and the rest", async () => {
+    const { progress, left } = await importRun(
+      "t1",
+      hits,
+      () => {},
+      taken(["added", new PasskeyError("cancelled"), "added"]) as never
+    );
+
+    expect(progress).toMatchObject({ done: 1, of: 3, added: 1, failed: 0 });
+    expect(progress.choice).toBeInstanceOf(PasskeyError);
+    expect(left).toEqual([hitKey(hits[1]), hitKey(hits[2])]);
   });
 });

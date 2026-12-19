@@ -15,7 +15,7 @@ import {
 } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { isChoice, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
 import { VoteMeters } from "@/features/topic-dashboard";
 import { useToast } from "@/hooks/use-toast";
@@ -312,7 +312,7 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
       )}
       <StatusLine state={propose.isError && !isChoice(propose.error) ? "failed" : "idle"}>
         {propose.isError && !isChoice(propose.error)
-          ? `The guideline statement was not proposed: ${proposeError(propose.error)}`
+          ? saveFailure(propose.error, "the guideline statement", { kept: "your draft", detail: proposeError(propose.error) })
             : "Members vote on it once it is proposed."}
       </StatusLine>
       <div className={signRow}>

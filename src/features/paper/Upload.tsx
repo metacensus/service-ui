@@ -1,4 +1,4 @@
-import { isChoice, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
@@ -9,7 +9,7 @@ import {
   filesQuery,
   maxBytes,
   stageLabels,
-  uploadError,
+  uploadReason,
   uploadFile,
   versionLabel,
   versionsQuery,
@@ -154,7 +154,7 @@ export function Upload({
       )}
       <StatusLine state={upload.isError && !isChoice(upload.error) ? "failed" : "idle"}>
         {upload.isError && !isChoice(upload.error)
-          ? uploadError(upload.error)
+          ? saveFailure(upload.error, "the file", { kept: "the file", detail: uploadReason(upload.error) })
             : "Your key signs the upload, so the file is recorded as yours."}
       </StatusLine>
       <div className={signRow}>
@@ -163,7 +163,13 @@ export function Upload({
             Upload
           </Button>
         </div>
-        <SignPrompt signing="the file" pending={upload.isPending} error={upload.error} />
+        <SignPrompt
+          signing="the file"
+          pending={upload.isPending}
+          error={upload.error}
+          preparing="Preparing the file…"
+          choice="Not signed. The file was not uploaded, and it is still chosen."
+        />
       </div>
     </form>
   );

@@ -1,4 +1,4 @@
-import { isChoice, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
 import { useCanSign } from "@/hooks/useCanSign";
 import { formatDate } from "@/lib/date";
@@ -22,7 +22,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { PaperRow } from "../data/papers";
 import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
-import { proposeError, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
+import { screeningRefusal, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
 
 /** One paper's screening: the props proposed on it, voted on and counted, and a form to propose another. */
 export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
@@ -155,7 +155,7 @@ function ProposeScreening({
       </Field>
       <StatusLine state={propose.isError && !isChoice(propose.error) ? "failed" : "idle"}>
         {propose.isError && !isChoice(propose.error)
-          ? proposeError(propose.error)
+          ? saveFailure(propose.error, "the screening", { kept: "your text", detail: screeningRefusal(propose.error) })
             : "Members vote on it once it is proposed."}
       </StatusLine>
       <div className={signRow}>

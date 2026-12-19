@@ -11,11 +11,15 @@ import {
   TYPE_GET,
   verifyUser,
 } from "@metacensus/library-api/signing";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "./apiClient";
 import { type Passkey, PasskeyError } from "./passkey";
 import { passkeySigner } from "./passkeySigner";
+import { answerExplanation, beginPress, setSigningPhase, startFlight, useSigningPhase } from "./signingActivity";
+import { markExplained, signatureCount } from "./signingMemory";
 
 const { getPasskey } = vi.hoisted(() => ({
   getPasskey: vi.fn<() => Promise<Passkey | undefined>>(),
@@ -136,6 +140,103 @@ describe("passkeySigner", () => {
       message: "This device holds no key to sign with.",
     });
     expect(get).not.toHaveBeenCalled();
+  });
+});
+
+/** The signing phase the page would read now. */
+const phaseNow = () =>
+  renderToStaticMarkup(createElement(() => createElement("i", null, useSigningPhase())))
+    .replace(/<\/?i>/g, "");
+
+describe("signing activity", () => {
+  const storage = new Map<string, string>();
+
+  beforeEach(() => {
+    storage.clear();
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) },
+    });
+    startFlight()();
+  });
+  afterEach(() => setSigningPhase("idle"));
+
+  it("waits on the device, then reports the signature made", async () => {
+    const phases: string[] = [];
+    get.mockImplementation(async (options) => {
+      phases.push(phaseNow());
+      return authenticator(options);
+    });
+
+    await sign();
+
+    expect(phases).toEqual(["waiting"]);
+    expect(phaseNow()).toBe("signed");
+  });
+
+  it("goes idle when the member cancels", async () => {
+    get.mockRejectedValue(new DOMException("no", "NotAllowedError"));
+
+    await sign().catch(() => {});
+
+    expect(phaseNow()).toBe("idle");
+  });
+
+  it("counts a signature a press for a record asked for", async () => {
+    markExplained();
+    beginPress("the vote");
+
+    await sign();
+
+    expect(signatureCount()).toBe(1);
+  });
+
+  it("counts no signature that enrolling a key asked for: sign-up and a second key leave the count at 0", async () => {
+    await sign();
+    await sign();
+    await sign();
+
+    expect(signatureCount()).toBe(0);
+  });
+
+  it("counts no signature the device did not give", async () => {
+    markExplained();
+    beginPress("the vote");
+    get.mockRejectedValue(new DOMException("no", "NotAllowedError"));
+
+    await sign().catch(() => {});
+
+    expect(signatureCount()).toBe(0);
+  });
+
+  it("explains a first press that signs a record before the device asks, and once", async () => {
+    beginPress("the vote");
+    const first = sign();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(get).not.toHaveBeenCalled();
+
+    answerExplanation(true);
+    await first;
+    expect(get).toHaveBeenCalledOnce();
+
+    await sign();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads a cancelled explanation as the member's choice, with nothing asked of the device", async () => {
+    beginPress("the vote");
+    const first = sign();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    answerExplanation(false);
+
+    await expect(first).rejects.toMatchObject({ reason: "cancelled" });
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("does not explain enrolling a key", async () => {
+    await sign();
+
+    expect(get).toHaveBeenCalledOnce();
   });
 });
 

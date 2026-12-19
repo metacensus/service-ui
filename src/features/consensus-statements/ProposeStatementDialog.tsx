@@ -83,7 +83,7 @@ function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
         />
       </Field>
       <StatusLine state={failed ? "failed" : "idle"}>
-        {failed ? saveFailure(propose.error, "the statement") : "Members vote on it once it is proposed."}
+        {failed ? saveFailure(propose.error, "the statement", { kept: "your text" }) : "Members vote on it once it is proposed."}
       </StatusLine>
       <div className={signRow}>
         <div>

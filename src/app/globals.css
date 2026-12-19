@@ -90,8 +90,8 @@
 }
 
 @layer components {
-  /* A signing button is at least a touch target tall, which also leaves its key room. */
-  .mc-button-signs {
+  /* The class signsProps gives a signing button: at least a touch target tall, which also leaves its key room. */
+  .signing-button {
     min-block-size: 44px;
   }
 

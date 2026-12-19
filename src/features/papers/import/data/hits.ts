@@ -1,4 +1,7 @@
+import { isChoice, saveFailure } from "@/components/shared/SignedWrite";
+import { recheckSigning } from "@/hooks/useCanSign";
 import { apiClient } from "@/lib/apiClient";
+import { setSigningPhase } from "@/lib/signingActivity";
 import {
   ApiError,
   type Client,
@@ -74,4 +77,60 @@ export async function importHit(
     if (error instanceof ApiError && error.status === 409) return "already";
     throw error;
   }
+}
+
+/** `added` and `already` are the papers the topic took or held; `error` is the first failure's words, and `choice` the dismissed prompt that ended the run. */
+export type ImportProgress = {
+  done: number;
+  of: number;
+  added: number;
+  already: number;
+  failed: number;
+  error?: string;
+  choice?: unknown;
+};
+
+/**
+ * Each chosen hit in order, one signed write apiece, reporting its progress after every one.
+ * `left` holds the keys of the hits to try again: the ones that failed, and, when the member dismisses a prompt, that one and the rest, since a dismissal ends the run.
+ */
+export async function importRun(
+  topicId: string,
+  chosen: HitRow[],
+  report: (progress: ImportProgress) => void,
+  client: Writes = apiClient,
+): Promise<{ progress: ImportProgress; left: string[] }> {
+  let progress: ImportProgress = { done: 0, of: chosen.length, added: 0, already: 0, failed: 0 };
+  const left: string[] = [];
+  report(progress);
+  for (const [index, hit] of chosen.entries()) {
+    // This paper's prompt is next, so the line goes back to waiting for it.
+    setSigningPhase("idle");
+    try {
+      const outcome = await importHit(topicId, hit, client);
+      progress = {
+        ...progress,
+        done: progress.done + 1,
+        added: progress.added + (outcome === "added" ? 1 : 0),
+        already: progress.already + (outcome === "already" ? 1 : 0),
+      };
+    } catch (error) {
+      recheckSigning(error);
+      if (isChoice(error)) {
+        left.push(...chosen.slice(index).map(hitKey));
+        progress = { ...progress, choice: error };
+        report(progress);
+        break;
+      }
+      left.push(hitKey(hit));
+      progress = {
+        ...progress,
+        done: progress.done + 1,
+        failed: progress.failed + 1,
+        error: progress.error ?? saveFailure(error, "the paper"),
+      };
+    }
+    report(progress);
+  }
+  return { progress, left };
 }
