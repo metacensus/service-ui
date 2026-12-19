@@ -131,7 +131,7 @@ test("a 503 on the approved version says so and offers Try again", async ({ page
   await expect(summary).toContainText("3 of 4 papers approved");
 });
 
-test("an unsealed run takes no change, and says its run isn't finished", async ({ page }) => {
+test("an unsealed run takes no change, and says only a sealed run can have an approved version", async ({ page }) => {
   await serveApprovedRun(page, { revision: 1, removed: [removed("p2", "A letter, not a study")], unsealed: true });
   await page.goto(TABLE);
   await expect(page.getByText(/this run isn’t sealed\. Choose another run\./)).toBeVisible();
