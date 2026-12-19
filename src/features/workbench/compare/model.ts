@@ -47,7 +47,10 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
   const estimate = pooled ? { estimate: resolve(values, pooled.estimate), lower: resolve(values, pooled.ci95Lower), upper: resolve(values, pooled.ci95Upper) } : undefined;
   return {
     side,
-    title: [`Result ${side.number}`, model, k && `k = ${k}`, `rev ${analysis.specRevision}`, side.member].filter(Boolean).join(" · "),
+    // With several estimates the model and k are each estimate's own, not the result's.
+    title: [`Result ${side.number}`, estimates.length < 2 && model, estimates.length < 2 && k && `k = ${k}`, `rev ${analysis.specRevision}`, side.member]
+      .filter(Boolean)
+      .join(" · "),
     measure: pooled?.measure ?? side.revision?.selection?.measure ?? AnalysisMeasure_Kind.Unspecified,
     headline: estimate,
     pooled: pooled ? { label: "Pooled", estimate: number(values, pooled.estimate), lower: number(values, pooled.ci95Lower), upper: number(values, pooled.ci95Upper) } : undefined,
@@ -65,7 +68,7 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
       ]),
     ),
     cells: {
-      estimate: estimate ? `${estimate.estimate}${moreLine(estimates.length - 1)}` : "Not poolable",
+      estimate: estimate ? [estimate.estimate, moreLine(estimates.length - 1)].filter(Boolean).join(" ") : "Not poolable",
       interval: estimate ? `${estimate.lower} to ${estimate.upper}` : "—",
       iSquared: heterogeneity ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
       k: k ?? "—",

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FixtureBuilder, SET_ASIDE_PAPER, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
+import { FixtureBuilder, LEFT_OUT_PAPER, LEFT_OUT_PLAN, SET_ASIDE_PAPER, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { countedTo } from "./Headline";
 import { forestScale, ForestPlot } from "./ForestPlot";
 import { planLines } from "./PlanFold";
@@ -14,8 +14,9 @@ const fixture = new FixtureBuilder()
   .analysis("a4", "s", "NotPoolable")
   .analysis("a5", "s", "TwoEstimates")
   .analysis("a6", "s", "SetAside")
+  .analysis("a7", "s", "LeftOutOfOne")
   .build();
-const [complete, failed, running, notPoolable, two, aside] = fixture.analyses;
+const [complete, failed, running, notPoolable, two, aside, leftOut] = fixture.analyses;
 const revision = fixture.specs.at(-1)!;
 
 const markup = (over: Partial<ResultViewProps>) =>
@@ -64,24 +65,48 @@ describe("the result", () => {
     expect(html).not.toContain('role="tablist"');
   });
 
-  it("shows every estimate, each with the model and step it came from, and a tab of its own", () => {
+  it("shows every estimate, each captioned with its model, step and k, and says them once, not in the title", () => {
     const html = markup({ analysis: two, revision: { ...revision, plan: TWO_ESTIMATES_PLAN } });
-    expect(html).toContain("Random effects (REML) · step s1");
-    expect(html).toContain("Fixed effect · step s3");
+    expect(html).toContain("Random effects (REML) · step s1 · k = 3");
+    expect(html).toContain("Fixed effect · step s3 · k = 3");
     expect(html).toContain('aria-label="Odds ratio 1.80, 95% CI 1.30 to 2.40"');
     expect(html).toContain('aria-label="Odds ratio 1.60, 95% CI 1.20 to 2.10"');
     expect(html.match(/text-\[64px\]/g)).toHaveLength(1);
-    for (const tab of ["Forest · s1", "Forest · s3", "Heterogeneity · s1", "Heterogeneity · s3", "Data · s3"]) expect(html).toContain(`>${tab}<`);
-    expect(html).toContain("Result 2 · Random effects (REML) · k = 3 · rev 2 · Ada");
+    expect(html).toContain("Result 2 · rev 2 · Ada");
+    expect(html).not.toContain("Result 2 · Random");
   });
 
-  it("shows the estimate of a result that set some studies aside, and which and why", () => {
+  it("chooses the estimate once, above one set of tabs under their ordinary names", () => {
+    const html = markup({ analysis: two, revision: { ...revision, plan: TWO_ESTIMATES_PLAN } });
+    expect(html).toContain("Estimate shown below");
+    expect(html.match(/type="radio"/g)).toHaveLength(2);
+    for (const tab of ["Forest", "Heterogeneity", "Leave one out", "Data"]) expect(html.match(new RegExp(`>${tab}<`, "g"))).toHaveLength(1);
+    expect(markup({ analysis: complete })).not.toContain("Estimate shown below");
+  });
+
+  it("shows the estimate of a result that set a study aside, and says which estimate left it out and why", () => {
     const html = markup({ analysis: aside, name: (id) => `Paper ${id}` });
     expect(html).toContain('aria-label="Odds ratio 1.80, 95% CI 1.30 to 2.40"');
-    expect(html).toContain(`Not pooled: Paper ${SET_ASIDE_PAPER}.`);
+    expect(html).toContain(`Left out of Random effects (REML) · step s1: Paper ${SET_ASIDE_PAPER}.`);
     expect(html).toContain("Adjusted and unadjusted ratios are mixed.");
     expect(html).toContain(">Forest<");
     expect(html).not.toContain("Not poolable");
+  });
+
+  it("names only the estimate that left a study out, never one that pooled it", () => {
+    const html = markup({ analysis: leftOut, revision: { ...revision, plan: LEFT_OUT_PLAN }, name: (id) => `Paper ${id}` });
+    expect(html).toContain(`Left out of Fixed effect · step s4: Paper ${LEFT_OUT_PAPER}.`);
+    expect(html).not.toContain("Left out of Random effects");
+  });
+
+  it("claims no study left out where the finding names none or every estimate pooled it, and still gives its reasons", () => {
+    const named = aside!.findings.at(-1)!;
+    const without = { ...aside!, findings: [...aside!.findings.slice(0, -1), { ...named, notPoolable: { ...named.notPoolable!, studies: [] } }] };
+    const html = markup({ analysis: without });
+    expect(html).toContain("Set aside");
+    expect(html).toContain("Adjusted and unadjusted ratios are mixed.");
+    expect(html).not.toContain("Left out of");
+    expect(markup({ analysis: aside, name: (id) => id, revision: { ...revision, plan: [] } })).toContain(`Left out of step s1: ${SET_ASIDE_PAPER}.`);
   });
 
   it("draws an ordinary result with no step caption and no set-aside notice", () => {

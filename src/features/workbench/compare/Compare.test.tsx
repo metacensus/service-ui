@@ -41,6 +41,8 @@ describe("the comparison's figures", () => {
     const built = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").analysis("u", "s", "SetAside").build();
     const revision = { ...built.specs[0]!, plan: TWO_ESTIMATES_PLAN };
     const [two, aside] = built.analyses.map((analysis, i) => columnOf({ analysis, number: i + 1, revision, member: "Ada" }, name));
+    expect(two!.title).toBe("Result 1 · rev 1 · Ada");
+    expect(aside!.title).toBe("Result 2 · Random effects (REML) · k = 3 · rev 1 · Ada");
     expect(two!.cells).toMatchObject({ estimate: "1.80 +1 more", interval: "1.30 to 2.40", iSquared: "12.50%", k: "3" });
     expect(aside!.cells).toMatchObject({ estimate: "1.80", interval: "1.30 to 2.40", k: "3" });
     expect(aside!.headline).toEqual({ estimate: "1.80", lower: "1.30", upper: "2.40" });

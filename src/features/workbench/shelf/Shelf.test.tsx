@@ -42,6 +42,18 @@ describe("the shelf's tabs", () => {
     expect(markup({}).match(/data-marker="not-poolable"/g)).toHaveLength(1);
   });
 
+  it("keep a tab's title whole and put \"+1 more\" on a line of its own, beneath the headline", () => {
+    const two = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").build();
+    const tabs = shelfTabs(two.analyses);
+    expect(tabs.map((t) => [t.value, t.more])).toEqual([["OR 1.80 (1.30–2.40)", "+1 more"]]);
+    const html = markup({ tabs, selected: "t" });
+    expect(html).toContain('<span class="w-full">+1 more</span>');
+    expect(html).toContain("flex shrink-0 flex-wrap");
+    expect(html).toMatch(/<span class="w-full shrink-0 [^"]*break-words">Result 1<\/span>/);
+    expect(html).not.toContain("truncate");
+    expect(markup({}).match(/\+\d+ more/g)).toBeNull();
+  });
+
   it("show each tab's checkbox only on hover or focus, unless it is ticked, and keep the tab in view marked", () => {
     const html = markup({ ticked: ["c1"] });
     expect(checkbox(html, "Compare Result 1")?.[1]).toContain("opacity-100");

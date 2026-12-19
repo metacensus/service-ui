@@ -60,6 +60,8 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
   if (!values.has(reference)) return undefined;
   const owns = (p: AnalysisPooledEstimate) =>
     [p.estimate, p.ci95Lower, p.ci95Upper].includes(reference) || p.rows.some((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
+  // A value belongs to the step its reference begins with: a study's to the effect sizes, the estimate and its weights to the pool.
+  const [step = ""] = reference.split("/");
   const { estimates } = findingsOf(analysis.findings);
   const pooled = estimates.find((e) => owns(e.pooled))?.pooled ?? estimates[0]?.pooled;
   if (pooled) {
@@ -68,13 +70,13 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
       return {
         label: `Pooled ${measure.toLowerCase()}`,
         value: interval(values, pooled.estimate, pooled.ci95Lower, pooled.ci95Upper),
-        how: `Pooled by step ${pooled.step} from ${plural(pooled.rows.length, "study", "studies")}`,
+        how: `Pooled by step ${step} from ${plural(pooled.rows.length, "study", "studies")}`,
         printed: [],
         sought: [],
       };
     const row = pooled.rows.find((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
     if (row && reference === row.weight)
-      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${pooled.step}`, printed: [], sought: [] };
+      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${step}`, printed: [], sought: [] };
     if (row) {
       const result = context.results.get(row.paperId);
       // Until the paper's result is read, where its cells are printed is not known.
@@ -85,13 +87,13 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
         label: measure,
         paperId: row.paperId,
         value: interval(values, row.estimate, row.ci95Lower, row.ci95Upper),
-        how: `Rebuilt by step ${pooled.step}${fields.length ? ` from the row's ${fields.join(", ")}` : ""}`,
+        how: `Rebuilt by step ${step}${fields.length ? ` from the row's ${fields.join(", ")}` : ""}`,
         printed,
         sought: row.from.map((cell) => printedCell(cellOf(result, cell.rowId, cell.field))).filter(Boolean),
       };
     }
   }
-  const [step = "", name = reference] = reference.split("/");
+  const [, name = reference] = reference.split("/");
   return { label: name.replaceAll("_", " "), value: resolve(values, reference), how: `Recorded by step ${step}`, printed: [], sought: [] };
 }
 

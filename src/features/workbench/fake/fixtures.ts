@@ -26,8 +26,9 @@ import { applyPatch, contentOf, type SpecPatch } from "../spec/model";
 /** How an analysis ends, or whether it has. `NotPoolable` is a `Complete`
  *  analysis whose only findings say why the studies do not pool; `TwoEstimates`
  *  one that pools twice, by `TWO_ESTIMATES_PLAN`; `SetAside` one that pools the
- *  studies it kept and says why it set another aside. */
-export type AnalysisState = "Running" | "Complete" | "Failed" | "NotPoolable" | "TwoEstimates" | "SetAside";
+ *  studies it kept and says why it set another aside; `LeftOutOfOne` one that
+ *  pools twice, the second leaving out a study, by `LEFT_OUT_PLAN`. */
+export type AnalysisState = "Running" | "Complete" | "Failed" | "NotPoolable" | "TwoEstimates" | "SetAside" | "LeftOutOfOne";
 
 export type SpecOptions = {
   owner?: string;
@@ -64,24 +65,41 @@ const filter = (field: string, values: string[]) => ({
   acts: [],
 });
 
-const pool = (step: string, ...params: [string, string][]): AnalysisStep => ({
-  step,
-  call: "pool",
+const step = (key: string, call: string, ...params: [string, string][]): AnalysisStep => ({
+  step: key,
+  call,
   params: params.map(([name, value]) => ({ name, value })),
   why: "",
 });
 
-const heterogeneity = (step: string, of: string): AnalysisStep => ({ step, call: "heterogeneity", params: [{ name: "pool", value: of }], why: "" });
+/** A pool of the effect sizes `from`, as the library's `pool` names its parameters. */
+const pool = (key: string, from: string, ...params: [string, string][]) => step(key, "pool", ["effect_sizes", from], ...params);
 
-/** The plan a spec holds: one random-effects pool. */
-const PLAN: AnalysisStep[] = [pool("s1", ["method", "random_effects"], ["tau_squared", "reml"])];
+const effectSizes = step("s0", "effect_sizes", ["input", "studies.csv"], ["measure", "odds_ratio"]);
 
-/** The plan a `TwoEstimates` analysis ran from: a random-effects pool and a fixed-effect one, each with its heterogeneity. */
+/** The plan a spec holds: one random-effects pool, which a spec that is run holds beside its effect sizes in `TWO_ESTIMATES_PLAN`. */
+const PLAN: AnalysisStep[] = [step("s1", "pool", ["method", "random_effects"], ["tau_squared", "reml"])];
+
+/** The plan a `TwoEstimates` analysis ran from: the effect sizes, a random-effects pool and a fixed-effect one over them, each with its heterogeneity. */
 export const TWO_ESTIMATES_PLAN: AnalysisStep[] = [
-  ...PLAN,
-  heterogeneity("s2", "s1"),
-  pool("s3", ["method", "fixed_effect"]),
-  heterogeneity("s4", "s3"),
+  effectSizes,
+  pool("s1", "s0", ["method", "random_effects"], ["tau_squared", "reml"]),
+  step("s2", "heterogeneity", ["pool", "s1"]),
+  pool("s3", "s0", ["method", "fixed_effect"]),
+  step("s4", "heterogeneity", ["pool", "s3"]),
+];
+
+/** The study a `LeftOutOfOne` analysis marks not poolable after its first pool, so its second pool leaves it out. */
+export const LEFT_OUT_PAPER = "paper-3";
+
+/** The plan a `LeftOutOfOne` analysis ran from: `LEFT_OUT_PAPER` marked after the first pool, left out of the second. */
+export const LEFT_OUT_PLAN: AnalysisStep[] = [
+  effectSizes,
+  pool("s1", "s0", ["method", "random_effects"], ["tau_squared", "reml"]),
+  step("s2", "heterogeneity", ["pool", "s1"]),
+  step("s3", "not_poolable", ["effect_sizes", "s0"], ["reason", "declined"], ["row", `${LEFT_OUT_PAPER}-0`]),
+  pool("s4", "s0", ["method", "fixed_effect"]),
+  step("s5", "heterogeneity", ["pool", "s4"]),
 ];
 
 const specAt = (id: string, revision: number, options: SpecOptions, confirmed: ReadonlySet<number>): AnalysisSpec => ({
@@ -141,14 +159,22 @@ const receipt = (specRevision: number, values: { ref: string; value: string }[])
 
 type Studies = NonNullable<AnalysisOptions["studies"]>;
 
-/** One pool's values and findings over `studies`: its pooled estimate with a
- *  row per study, and the heterogeneity of the step after it. */
-const pooling = (studies: Studies, at: { pool: string; spread: string; estimate: [string, string, string]; spreadValues: [string, string, string] }, cautions: AnalysisCaution_Kind[]) => {
-  const rows = studies.map(({ paperId, rowId }, i) => {
+/** A study's row as the effect sizes step records it: its references are under that step, by paper. */
+const rowsOf = (studies: Studies) =>
+  studies.map(({ paperId, rowId }, i) => {
     const [estimate, lower, upper, weight] = STUDY_VALUES[i % STUDY_VALUES.length]!;
     return { paperId, rowId, estimate, lower, upper, weight };
   });
-  const { pool, spread } = at;
+
+type Row = ReturnType<typeof rowsOf>[number];
+
+/** One pool's values and findings over `rows`: its pooled estimate, a row per study that points at the effect sizes step `from`, and the heterogeneity of the step after it. */
+const pooling = (
+  rows: readonly Row[],
+  at: { from: string; pool: string; spread: string; estimate: [string, string, string]; spreadValues: [string, string, string] },
+  cautions: AnalysisCaution_Kind[],
+) => {
+  const { from, pool, spread } = at;
   const values = [
     value(`${pool}/estimate`, at.estimate[0]),
     value(`${pool}/ci95_lower`, at.estimate[1]),
@@ -156,12 +182,7 @@ const pooling = (studies: Studies, at: { pool: string; spread: string; estimate:
     value(`${spread}/i_squared`, at.spreadValues[0]),
     value(`${spread}/tau_squared`, at.spreadValues[1]),
     value(`${spread}/p_value`, at.spreadValues[2]),
-    ...rows.flatMap((row) => [
-      value(`${pool}/estimate/${row.rowId}`, row.estimate),
-      value(`${pool}/ci95_lower/${row.rowId}`, row.lower),
-      value(`${pool}/ci95_upper/${row.rowId}`, row.upper),
-      value(`${pool}/weight/${row.rowId}`, row.weight),
-    ]),
+    ...rows.map((row) => value(`${pool}/weight/${row.paperId}`, row.weight)),
   ];
   const findings: AnalysisFinding[] = [
     {
@@ -176,10 +197,10 @@ const pooling = (studies: Studies, at: { pool: string; spread: string; estimate:
         rows: rows.map(({ paperId, rowId }) => ({
           paperId,
           rowId,
-          estimate: `${pool}/estimate/${rowId}`,
-          ci95Lower: `${pool}/ci95_lower/${rowId}`,
-          ci95Upper: `${pool}/ci95_upper/${rowId}`,
-          weight: `${pool}/weight/${rowId}`,
+          estimate: `${from}/estimate/${paperId}`,
+          ci95Lower: `${from}/ci95_lower/${paperId}`,
+          ci95Upper: `${from}/ci95_upper/${paperId}`,
+          weight: `${pool}/weight/${paperId}`,
           from: [],
           exposedRowId: "",
           comparatorRowId: "",
@@ -192,22 +213,30 @@ const pooling = (studies: Studies, at: { pool: string; spread: string; estimate:
       heterogeneity: { step: spread, iSquared: `${spread}/i_squared`, tauSquared: `${spread}/tau_squared`, pValue: `${spread}/p_value` },
     },
   ];
-  return { rows, values, findings };
+  return { values, findings };
 };
 
 /** A `Complete` analysis's receipt and findings over `studies`: the pooled
  *  estimate with a row per study, the heterogeneity, a leave-one-out table and
  *  the narrative, each caution as the server's rules would set it; with
- *  `again`, a second pooled estimate and its heterogeneity. */
-const complete = (studies: Studies, specRevision: number, again = false): Pick<Analysis, "receipt" | "findings"> => {
+ *  `again`, a second pooled estimate and its heterogeneity, over every study
+ *  or, `left-out`, over all but `LEFT_OUT_PAPER`. */
+const complete = (studies: Studies, specRevision: number, again?: "same" | "left-out"): Pick<Analysis, "receipt" | "findings"> => {
   const cautions = studies.length < 5 ? [AnalysisCaution_Kind.FewerThanFiveStudies] : [];
+  const rows = rowsOf(studies);
   const spread = again ? "s2" : "s1";
-  const first = pooling(studies, { pool: "s1", spread, estimate: ["1.8", "1.3", "2.4"], spreadValues: ["12.5", "0.01", "0.32"] }, cautions);
+  const first = pooling(rows, { from: "s0", pool: "s1", spread, estimate: ["1.8", "1.3", "2.4"], spreadValues: ["12.5", "0.01", "0.32"] }, cautions);
+  const rest = again === "left-out" ? rows.filter((row) => row.paperId !== LEFT_OUT_PAPER) : rows;
+  const [pool2, spread2] = again === "left-out" ? ["s4", "s5"] : ["s3", "s4"];
   const second = again
-    ? pooling(studies, { pool: "s3", spread: "s4", estimate: ["1.6", "1.2", "2.1"], spreadValues: ["40", "0.1", "0.05"] }, cautions)
+    ? pooling(rest, { from: "s0", pool: pool2, spread: spread2, estimate: ["1.6", "1.2", "2.1"], spreadValues: ["40", "0.1", "0.05"] }, cautions)
     : undefined;
-  const { rows } = first;
   const values = [
+    ...rows.flatMap((row) => [
+      value(`s0/estimate/${row.paperId}`, row.estimate),
+      value(`s0/ci95_lower/${row.paperId}`, row.lower),
+      value(`s0/ci95_upper/${row.paperId}`, row.upper),
+    ]),
     ...first.values,
     ...(second?.values ?? []),
     ...rows.flatMap((row) => [
@@ -250,6 +279,7 @@ const complete = (studies: Studies, specRevision: number, again = false): Pick<A
           text: `Carriers had higher odds of toxicity, {s1/estimate} times those of non-carriers (95% CI {s1/ci95_lower} to {s1/ci95_upper}). The studies disagree little (I² {${spread}/i_squared}%).`,
         },
       },
+      ...(again === "left-out" ? [leftOut] : []),
     ],
   };
 };
@@ -257,12 +287,21 @@ const complete = (studies: Studies, specRevision: number, again = false): Pick<A
 /** The study a `SetAside` analysis leaves out, which the plan marked not poolable. */
 export const SET_ASIDE_PAPER = "paper-4";
 
+const study = (paperId: string) => ({ paperId, rowId: `${paperId}-0`, estimate: "", ci95Lower: "", ci95Upper: "", weight: "", from: [], exposedRowId: "", comparatorRowId: "" });
+
+/** The finding of the not-poolable step of `LEFT_OUT_PLAN`. */
+const leftOut: AnalysisFinding = {
+  kind: AnalysisFinding_Kind.NotPoolable,
+  cautions: [],
+  notPoolable: { reasons: [AnalysisNotPoolable_Reason.Declined], studies: [study(LEFT_OUT_PAPER)], unblock: "" },
+};
+
 const setAside: AnalysisFinding = {
   kind: AnalysisFinding_Kind.NotPoolable,
   cautions: [],
   notPoolable: {
     reasons: [AnalysisNotPoolable_Reason.MixedAdjustment],
-    studies: [{ paperId: SET_ASIDE_PAPER, rowId: `${SET_ASIDE_PAPER}-0`, estimate: "", ci95Lower: "", ci95Upper: "", weight: "", from: [], exposedRowId: "", comparatorRowId: "" }],
+    studies: [study(SET_ASIDE_PAPER)],
     unblock: "",
   },
 };
@@ -289,9 +328,10 @@ export const outcome = (state: AnalysisState, options: AnalysisOptions): Pick<An
       return { status: Analysis_Status.Complete, error: "", receipt: receipt(specRevision, []), findings: [notPoolable] };
     case "Complete":
     case "TwoEstimates":
-    case "SetAside": {
+    case "SetAside":
+    case "LeftOutOfOne": {
       const studies = options.studies ?? POOLED_PAPERS.map((paperId) => ({ paperId, rowId: `${paperId}-0` }));
-      const { receipt, findings } = complete(studies, specRevision, state === "TwoEstimates");
+      const { receipt, findings } = complete(studies, specRevision, state === "TwoEstimates" ? "same" : state === "LeftOutOfOne" ? "left-out" : undefined);
       return { status: Analysis_Status.Complete, error: "", receipt, findings: state === "SetAside" ? [...findings, setAside] : findings };
     }
   }
