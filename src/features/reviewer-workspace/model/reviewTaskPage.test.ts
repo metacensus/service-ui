@@ -51,8 +51,8 @@ function sectionedDoc(): { doc: ReviewTasksDocument; task: ReviewTaskDetail } {
         value_text: "2",
         spans: [[1, 1], [2, 2]],
         values: [
-          { field: "n_events", value: 2, sources: [3, 4], reasoning: 0, derivation: 0, rows: [0] },
-          { field: "n_events", value: 2, sources: [3], reasoning: 1, rows: [1, 2] },
+          { field: "n_events", value: 2, sources: [3, 4], rows: [0] },
+          { field: "n_events", value: 2, sources: [3], rows: [1, 2] },
         ],
       },
       {
@@ -97,8 +97,6 @@ function sectionedDoc(): { doc: ReviewTasksDocument; task: ReviewTaskDetail } {
         source("first  quote", 3),
         source("other quote", 4),
       ],
-      reasoning: ["The count is read from the text.", "Other reasoning."],
-      derivation: ["2 of 111"],
     },
     tasks: [],
   };

@@ -86,10 +86,6 @@ export type ReviewTaskValue = {
   extraction_certainty?: string;
   /** Indices into `evidence.sources`. */
   sources: number[];
-  /** Index into `evidence.reasoning`. */
-  reasoning?: number;
-  /** Index into `evidence.derivation`. */
-  derivation?: number;
   rows: number[];
   /** The rules behind the value, whose passages are objects of `evidence.sources`; absent where no cell names one. */
   rules?: ValueRuleSet;
@@ -120,8 +116,6 @@ export type ReviewTasksDocument = {
   rows: Record<string, Identity | null>;
   evidence: {
     sources: ReviewSource[];
-    reasoning: string[];
-    derivation: string[];
   };
   tasks: ReviewTaskDetail[];
 };

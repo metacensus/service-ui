@@ -58,22 +58,22 @@ const result: Result = {
       entity: "group",
       key: "g1",
       parentKey: "",
-      cells: [{ field: "colour_id", values: [value({ kind: Value_Kind.Term, term: { vocabulary: "colours", id: "red", printed: "Red" } })], evidenceKeys: ["e1"] }],
+      cells: [{ field: "colour_id", values: [value({ kind: Value_Kind.Term, term: { vocabulary: "colours", id: "red", printed: "Red" } })], evidenceKeys: ["e1"], derivations: [] }],
     },
     {
       entity: "finding",
       key: "f1",
       parentKey: "g1",
       cells: [
-        { field: "size", values: [value({ kind: Value_Kind.Number, number: "12" })], evidenceKeys: ["e2"] },
-        { field: "ratio", values: [value({ kind: Value_Kind.Missing, missing: "not_reported" })], evidenceKeys: [] },
+        { field: "size", values: [value({ kind: Value_Kind.Number, number: "12" })], evidenceKeys: ["e2"], derivations: [] },
+        { field: "ratio", values: [value({ kind: Value_Kind.Missing, missing: "not_reported" })], evidenceKeys: [], derivations: [] },
       ],
     },
     {
       entity: "finding",
       key: "f2",
       parentKey: "g1",
-      cells: [{ field: "tags", values: [value({ kind: Value_Kind.Text, text: "x" }), value({ kind: Value_Kind.Flag, flag: true })], evidenceKeys: [] }],
+      cells: [{ field: "tags", values: [value({ kind: Value_Kind.Text, text: "x" }), value({ kind: Value_Kind.Flag, flag: true })], evidenceKeys: [], derivations: [] }],
     },
   ],
 };

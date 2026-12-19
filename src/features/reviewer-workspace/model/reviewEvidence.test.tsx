@@ -33,8 +33,6 @@ const doc = {
       source("supplement", { pdf: "pdfs/p9-supplement.pdf" }),
       source("no file", { pdf: undefined }),
     ],
-    reasoning: [],
-    derivation: [],
   },
 } as unknown as ReviewTasksDocument;
 

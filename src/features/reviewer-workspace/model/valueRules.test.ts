@@ -20,8 +20,9 @@ describe("rulesOf", () => {
     ]);
   });
 
-  it("is empty for a cell without the field", () => {
-    expect(rulesOf({ evidenceKeys: ["k"] }, passage.bind(null))).toEqual([]);
+  it("is empty for a cell naming no rule, or without the field", () => {
+    expect(rulesOf({ derivations: [] }, passage.bind(null))).toEqual([]);
+    expect(rulesOf({}, passage.bind(null))).toEqual([]);
   });
 });
 

@@ -114,7 +114,7 @@ export function taskHistory(judgments: readonly Judgment[], itemKey: string): Ta
       state: reviewState([judgment], itemKey),
       userId: judgment.userId,
       at: judgment.recorded || judgment.acts[0]?.time || "",
-      corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [] }),
+      corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [], derivations: [] }),
       note: judgment.acts[0]?.note ?? "",
     }))
     .reverse();

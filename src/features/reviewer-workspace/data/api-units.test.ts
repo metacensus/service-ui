@@ -31,14 +31,14 @@ const result = (paperId: string, rows: Result["rows"], evidence: Result["evidenc
 const P1 = result(
   "P1",
   [
-    { entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: ["e1"] }] },
+    { entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: ["e1"], derivations: [] }] },
     {
       entity: "arm",
       key: "r2",
       parentKey: "",
       cells: [
-        { field: "dose", values: [text("5")], evidenceKeys: ["e1"] },
-        { field: "arm", values: [text("A")], evidenceKeys: ["e2"] },
+        { field: "dose", values: [text("5")], evidenceKeys: ["e1"], derivations: [] },
+        { field: "arm", values: [text("A")], evidenceKeys: ["e2"], derivations: [] },
       ],
     },
   ],
@@ -49,7 +49,7 @@ const P1 = result(
 );
 
 const P2 = result("P2", [
-  { entity: "arm", key: "s1", parentKey: "", cells: [{ field: "dose", values: [text("9")], evidenceKeys: [] }] },
+  { entity: "arm", key: "s1", parentKey: "", cells: [{ field: "dose", values: [text("9")], evidenceKeys: [], derivations: [] }] },
 ]);
 
 const item = (key: string, over: Partial<ReviewItem> = {}): ReviewItem => ({
@@ -111,7 +111,7 @@ describe("reviewIndexFromSets", () => {
         item("c", { covers: [{ rowKey: "p", field: "design" }] }),
       ]),
     ];
-    const p3 = result("P3", [{ entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [] }] }]);
+    const p3 = result("P3", [{ entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [], derivations: [] }] }]);
     const [paper] = reviewIndexFromSets("R", flagged, new Map([["P3", p3]])).papers;
     expect(paper.task_list.map((t) => [t.selected, t.mandatory])).toEqual([
       [true, true],
@@ -177,7 +177,7 @@ describe("reviewTasksFromSets", () => {
 
 describe("a parent row's cell", () => {
   const P3 = result("P3", [
-    { entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [] }] },
+    { entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [], derivations: [] }] },
     { entity: "arm", key: "c1", parentKey: "p", cells: [] },
     { entity: "arm", key: "c2", parentKey: "p", cells: [] },
   ]);
@@ -217,7 +217,7 @@ describe("a cell's rules", () => {
   });
 
   it("leaves a value no cell names a rule for without rules", () => {
-    const bare = result("P5", [{ entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: [] }] }], []);
+    const bare = result("P5", [{ entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: [], derivations: [] }] }], []);
     expect(reviewTasksFromSets("P5", [set("P5", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], bare).tasks[0].questions[0].values[0].rules).toBeUndefined();
   });
 

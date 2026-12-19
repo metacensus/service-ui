@@ -237,7 +237,7 @@ export function reviewTasksFromSets(
     rows: Object.fromEntries(
       Array.from({ length: leaves.count }, (_, i) => [String(i), { document_id: paperId }])
     ),
-    evidence: { sources, reasoning: [], derivation: [] },
+    evidence: { sources },
     tasks: paperTasks(paperId, sets, result).map(detail),
   };
 }

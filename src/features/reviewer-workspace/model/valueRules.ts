@@ -3,7 +3,7 @@
 // says what a rule does; the app holds only the rule's own name.
 
 import type { Run } from "@metacensus/library-api";
-import type { RuleCell } from "@/lib/cellEvidence";
+import type { ResultCell } from "@metacensus/library-api";
 import type { ProvenanceEntry, ProvSource } from "../types";
 
 /** A passage as the result holds it: the evidence's key, so two with the same words and place stay two, and its kind, so a table or figure is not searched for as a quote. */
@@ -26,7 +26,7 @@ export type Provenance = ProvenanceEntry & {
 
 /** The cell's rules in order, each with the passages its evidence keys name; a key the result does not hold is left out. */
 export function rulesOf(
-  cell: RuleCell,
+  cell: Partial<Pick<ResultCell, "derivations">>,
   passageOf: (key: string) => Passage | undefined,
 ): ValueRule[] {
   return (cell.derivations ?? []).map(({ rule, version, evidenceKeys }) => ({
