@@ -1,7 +1,7 @@
 import {
   Analysis_Status,
   AnalysisDrop_Reason,
-  AnalysisMessage_Role,
+  AnalysisChatMessage_Role,
   AnalysisSandbox_Kind,
   ApiError,
   Client,
@@ -115,14 +115,14 @@ describe("the Analysis fake", () => {
     const fixture = new FixtureBuilder().spec("as1", { sandbox: AnalysisSandbox_Kind.StatsPython }).build();
     const api = client({ fixture, replies: [[{ text: "Three can." }]] });
     const at = { topicId: TOPIC, analysisSpecId: "as1" };
-    const sent = await api.sendAnalysisMessage({ ...at, text: "Which pool?" });
-    expect([sent.seq, sent.role, sent.userId]).toEqual([1, AnalysisMessage_Role.Member, "u1"]);
-    const read = await api.listAnalysisMessages(at);
+    const sent = await api.sendAnalysisChatMessage({ ...at, text: "Which pool?" });
+    expect([sent.seq, sent.role, sent.userId]).toEqual([1, AnalysisChatMessage_Role.Member, "u1"]);
+    const read = await api.listAnalysisChatMessages(at);
     expect(read.map((m) => [m.seq, m.role, m.text])).toEqual([
-      [1, AnalysisMessage_Role.Member, "Which pool?"],
-      [2, AnalysisMessage_Role.Agent, "Three can."],
+      [1, AnalysisChatMessage_Role.Member, "Which pool?"],
+      [2, AnalysisChatMessage_Role.Agent, "Three can."],
     ]);
-    expect(await api.listAnalysisMessages({ ...at, after: 2 })).toEqual([]);
+    expect(await api.listAnalysisChatMessages({ ...at, after: 2 })).toEqual([]);
 
     const spec = (await api.getAnalysisSpec(at))!;
     for (const sandbox of [AnalysisSandbox_Kind.StatsR, AnalysisSandbox_Kind.Unspecified]) {
@@ -132,7 +132,7 @@ describe("the Analysis fake", () => {
   });
 
   it("refuses a send to a spec naming no sandbox", async () => {
-    const error = await failure(client().sendAnalysisMessage({ topicId: TOPIC, analysisSpecId: "as1", text: "Hello" }));
+    const error = await failure(client().sendAnalysisChatMessage({ topicId: TOPIC, analysisSpecId: "as1", text: "Hello" }));
     expect([error.status, error.failure?.code]).toEqual([409, "sandbox_required"]);
   });
 

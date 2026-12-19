@@ -97,6 +97,12 @@ const signed = {
       content: { topicId: "t", propId: "p", userId: "u", position: Vote_Position.For, explanation: "", citations: [] },
     }),
   createPaper: () => apiClient.createPaper({ topicId: "t", content: { topicId: "t", publicationId: "pub" } }),
+  createProtocolRegistration: () =>
+    apiClient.createProtocolRegistration({
+      topicId: "t",
+      protocolId: "p",
+      content: { topicId: "t", protocolId: "p", protocolSha256: "sha256:00" },
+    }),
   createPublicationFile: () =>
     apiClient.createPublicationFile({
       publicationVersionId: "v",
@@ -157,6 +163,10 @@ const reads = {
   listUsersSigned: () => apiClient.listUsersSigned({}),
   getUser: () => apiClient.getUser({ userId: "u" }),
   getUserSigned: () => apiClient.getUserSigned({ userId: "u" }),
+  listProtocolRegistrations: () => apiClient.listProtocolRegistrations({ topicId: "t", protocolId: "p" }),
+  listProtocolRegistrationsSigned: () => apiClient.listProtocolRegistrationsSigned({ topicId: "t", protocolId: "p" }),
+  listUserKeys: () => apiClient.listUserKeys({ userId: "u" }),
+  listUserKeysSigned: () => apiClient.listUserKeysSigned({ userId: "u" }),
   listKeys: () => apiClient.listKeys({}),
   listKeysSigned: () => apiClient.listKeysSigned({}),
   getSelf: () => apiClient.getSelf({}),

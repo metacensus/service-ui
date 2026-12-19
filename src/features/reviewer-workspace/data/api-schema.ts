@@ -85,9 +85,9 @@ export function useSchemaGroups(topicId: string, runId: string | null) {
     run,
     vocabularies: served,
     groups,
-    vocabulariesFailed: vocabularies.isError,
+    vocabulariesFailed: vocabularies.isError && !vocabularies.data,
     isLoading: runs.isLoading || vocabularies.isLoading,
-    isError: runs.isError || (runs.isSuccess && run === undefined),
+    isError: (runs.isError && !runs.data) || (runs.isSuccess && run === undefined),
   };
 }
 
@@ -128,7 +128,7 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
     failed,
     total: summaries.data?.length,
     isLoading: read.isLoading,
-    isError: read.isError || summaries.isError,
+    isError: read.isError || (summaries.isError && !summaries.data),
   };
 }
 

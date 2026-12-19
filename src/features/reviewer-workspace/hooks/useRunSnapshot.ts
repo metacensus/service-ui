@@ -19,8 +19,6 @@ export const reviewerWorkspaceQueryKeys = {
     ] as const,
   schemaIndex: (runId: string) =>
     ["reviewer-workspace", runId, "schema-index"] as const,
-  workingSet: (runId: string, topicId: string) =>
-    ["reviewer-workspace", runId, "working-set", topicId] as const,
 };
 
 export function useRunSnapshot(topicId: string) {

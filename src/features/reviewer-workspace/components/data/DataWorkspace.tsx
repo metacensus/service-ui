@@ -11,7 +11,8 @@ import {
   reviewerWorkspaceQueryKeys,
   useRunSnapshot,
 } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
-import { useWorkingSet } from "@/features/reviewer-workspace/hooks/useWorkingSet";
+import { useApprovedRun } from "@/features/reviewer-workspace/hooks/useApprovedRun";
+import { useMemberName } from "@/features/reviewer-workspace/hooks/useMemberName";
 import type { PaperMeta } from "@/features/reviewer-workspace/types";
 import {
   type TableState,
@@ -56,7 +57,8 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     queryFn: () => fetchSchemaIndex(queryClient, topicId, runId!),
     enabled: Boolean(runId),
   });
-  const workingSet = useWorkingSet(topicId, runId);
+  const approved = useApprovedRun(topicId, runId);
+  const nameOf = useMemberName(topicId);
 
   // The table lists the papers at once; each paper's category counts follow as its result is read.
   const read = useRunResults(topicId, runId, schema.groups !== undefined && !schema.isError);
@@ -183,7 +185,11 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     onTableStateChange(snapshot);
   }, [onTableStateChange, index, schema.isLoading, schema.isError, state, focus, terms]);
 
-  const runDataError = manifestQuery.isError || schema.isError;
+  // A query has failed only while it holds nothing: a failed background read keeps what is shown.
+  const runDataError =
+    (manifestQuery.isError && !manifestQuery.data) ||
+    groupsRead.vocabulariesFailed ||
+    (groupsRead.isError && groupsRead.groups === undefined);
   const indexPending = indexQuery.isPending || runLabelsQuery.isPending || schema.isLoading;
 
   return (
@@ -200,7 +206,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
         <LoadingState label="Loading extracted data" className="mt-6" />
       )}
 
-      {!runDataError && indexQuery.isError && (
+      {!runDataError && indexQuery.isError && !indexQuery.data && (
         <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           Could not load the paper index for this run.
         </div>
@@ -215,7 +221,8 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
           setState={setState}
           terms={terms}
           colorOf={colorOf}
-          workingSet={workingSet}
+          approved={approved}
+          nameOf={nameOf}
           renderPaper={(paperId) => {
             const paper = paperById.get(paperId);
             if (!paper) return null;

@@ -3,8 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./app";
 import { pdfSaying } from "./pdf";
 
-// The working set is the demo's, which this spec leaves unserved.
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
+test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -116,7 +115,7 @@ test("the file list is read once a finding is open, and once across two opens", 
 });
 
 test.describe("when the paper's file route fails", () => {
-  test.use({ tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/publication/pub1/file/f1`] });
+  test.use({ tolerated: [`${api}/publication/pub1/file/f1`] });
 
   test("a finding's evidence says the PDF could not be loaded, not that it is missing", async ({ page }) => {
     await stubRun(page);
@@ -148,17 +147,6 @@ for (const [name, served] of [["", run], [" from its publication's file when the
     };
     await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
       route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),
-    );
-    await page.route(`**${api}/topic/t1/runs/r1/working-set`, (route) =>
-      route.fulfill(
-        json({
-          topic_id: "t1",
-          run_id: "r1",
-          revision: 1,
-          members: [{ paper_id: "p1", membership: "active", decision_origin: "default", reason: null, actor: null, changed_at: null }],
-          history: [],
-        }),
-      ),
     );
     await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
     await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
