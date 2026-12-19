@@ -1,4 +1,4 @@
-import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec } from "@metacensus/library-api";
+import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { SpecContent } from "../spec/model";
@@ -83,5 +83,22 @@ describe("Agent's model", () => {
     const html = render(draftFor("run-1", "s001"));
     expect(html).toContain(NO_PLAN);
     expect(html).not.toContain("<ol");
+  });
+});
+
+describe("a plan whose measure is not the selection's", () => {
+  const content = (measure: string): SpecContent => ({
+    ...stepsFixture().specs[0]!,
+    plan: [{ step: "s1", call: "effect_sizes", params: [{ name: "measure", value: measure }], why: "" }],
+  });
+
+  it("names the step and both measures", () => {
+    const html = render({ ...content("risk_ratio"), selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } });
+    expect(html).toContain("Step s1 (effect_sizes) computes risk_ratio");
+    expect(html).toContain("Odds ratio (odds_ratio)");
+  });
+
+  it("says nothing when they agree", () => {
+    expect(render({ ...content("odds_ratio"), selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } })).not.toContain("computes");
   });
 });

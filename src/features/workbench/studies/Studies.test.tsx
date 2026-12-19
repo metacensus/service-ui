@@ -22,6 +22,7 @@ const props = (over: Partial<StudiesViewProps> = {}): StudiesViewProps => ({
   folded: false,
   onReopen: vi.fn(),
   onLeaveOut: vi.fn(),
+  onLeaveOutAll: vi.fn(),
   onPutBack: vi.fn(),
   onConfirm: vi.fn(),
   busy: false,
@@ -223,5 +224,47 @@ describe("the studies list of a revision the server has not counted", () => {
     expect(html).toContain("the run decides which studies it pools. 4 agent choices inside.");
     expect(html).not.toMatch(/Confirm \d/);
     expect(uncounted({ rowsKept: 0 })).toMatch(/<button[^>]*disabled[^>]*>Confirm these rows as inputs/);
+  });
+});
+
+describe("the studies that no longer fit the question", () => {
+  const fits = new Map([
+    ["p1", { fails: ["Outcome (outcome) is response, and the question keeps toxicity."], unsaid: [] }],
+    ["p2", { fails: ["Filter region is US, and the question keeps EU."], unsaid: [{ text: "Outcome (outcome): No value in this field.", field: "outcome" }] }],
+    ["p5", { fails: [], unsaid: [{ text: "Outcome (outcome): No value in this field. Recorded under outcome_text.", field: "outcome", under: "outcome_text" }] }],
+  ]);
+  const fitted = () => studyRows(spec.comparability, known, results, undefined, undefined, fits);
+
+  it("marks each with the clause it fails, counts them above the list, and removes none", () => {
+    const html = markup({ rows: fitted() });
+    expect(html).toContain("2 studies no longer fit the question");
+    expect(html).toContain("Nothing is removed");
+    expect(html).toContain("Outcome (outcome) is response, and the question keeps toxicity.");
+    expect(html).toContain("Filter region is US, and the question keeps EU.");
+    expect(html.match(/No longer fits/g)).toHaveLength(2);
+    expect(fitted().filter((row) => row.state === "used")).toHaveLength(3);
+  });
+
+  it("marks a study with no value in a field apart from one that fails, and counts it apart", () => {
+    const html = markup({ rows: fitted() });
+    expect(html).toContain("1 study has no value in a field of the question");
+    expect(html).toContain("Outcome (outcome): No value in this field. Recorded under outcome_text.");
+    expect(html.match(/No value in this field<\/span>/g)).toHaveLength(1);
+    expect(html).not.toContain("doesn&#x27;t say");
+    expect(markup({ rows: studyRows(spec.comparability, known, results, undefined, undefined, new Map([["p5", fits.get("p5")!]])) })).not.toContain("no longer fit the question");
+  });
+
+  it("says in one line how many studies have no value in a field, and under which other field the rest record it", () => {
+    const html = markup({ rows: fitted() });
+    expect(html).toContain("2 of 3 studies have no value in outcome: 1 recorded under outcome_text.");
+    const one = markup({ rows: studyRows(spec.comparability, known, results, undefined, undefined, new Map([["p5", fits.get("p5")!]])) });
+    expect(one).not.toContain("of 3 studies have no value");
+  });
+
+  it("offers to leave them out in one step, and says nothing when every study fits", () => {
+    const onLeaveOutAll = vi.fn();
+    expect(markup({ rows: fitted(), onLeaveOutAll })).toContain("Leave out these 2");
+    expect(markup()).not.toContain("no longer fit the question");
+    expect(markup()).not.toContain("no value in");
   });
 });

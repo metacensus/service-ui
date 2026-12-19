@@ -8,17 +8,12 @@ import {
 } from "@metacensus/library-api";
 import { Checkbox, Notice, RadioGroup } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionProps } from "../shell/section";
+import { MEASURES, measureChange } from "../spec/measure";
 import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterDialog } from "./AddFilter";
 import { LabelledValue } from "./LabelledValue";
 import { fieldOf, filterText, filtersOf, plural, statsOf, readingOf, toggled, VALUES, type RunData } from "./model";
 import { useRunData } from "./useRunData";
-
-const MEASURES: Record<AnalysisMeasure_Kind, string> = {
-  [AnalysisMeasure_Kind.Unspecified]: "Not set",
-  [AnalysisMeasure_Kind.OddsRatio]: "Odds ratio",
-  [AnalysisMeasure_Kind.RiskRatio]: "Risk ratio",
-};
 
 const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
 
@@ -90,10 +85,23 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   const was = spec.latest && spec.latest.selection;
   const { data, error } = useRunData(topicId, selection);
   const [failure, setFailure] = useState<string>();
+  const [note, setNote] = useState<string>();
   const [choosing, setChoosing] = useState<(typeof CLAUSES)[number]>();
   const edit: Edit = (patch) => {
     setFailure(undefined);
+    setNote(undefined);
     spec.write({ selection: patch }).catch((cause: unknown) => setFailure(writeFailure(cause)));
+  };
+  /** A new measure also sets the measure of the plan's `effect_sizes` steps, and the note says so, and names any step it leaves. */
+  const setMeasure = (measure: AnalysisMeasure_Kind) => {
+    setFailure(undefined);
+    setNote(undefined);
+    const before = selection?.measure ?? AnalysisMeasure_Kind.Unspecified;
+    const { patch, note: told } = measureChange(spec.content?.plan ?? view.content.plan, before, measure);
+    spec
+      .write(patch)
+      .then((outcome) => outcome.kind !== "stale" && setNote(told))
+      .catch((cause: unknown) => setFailure(writeFailure(cause)));
   };
   const filters = selection?.filters ?? [];
   const includeDerived = selection?.includeDerived ?? false;
@@ -110,6 +118,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     <Section title="Your data">
       <p className="text-sm">Filters you set. Click a value to change it.</p>
       {failure && <Notice tone="alert">{failure}</Notice>}
+      {note && <Notice tone="info">{note}</Notice>}
       {Boolean(error) && <Notice tone="alert">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
       <div className="flex flex-wrap items-start gap-4">
         {CLAUSES.map((clause) => {
@@ -140,7 +149,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               label="Measure"
               name="measure"
               value={selection?.measure ?? null}
-              onChange={(measure) => edit({ measure })}
+              onChange={setMeasure}
               options={[AnalysisMeasure_Kind.OddsRatio, AnalysisMeasure_Kind.RiskRatio].map((kind) => ({
                 value: kind,
                 label: MEASURES[kind],
