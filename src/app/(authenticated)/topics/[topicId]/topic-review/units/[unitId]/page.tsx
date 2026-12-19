@@ -15,14 +15,14 @@ import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction"
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { useRunParam, useSelectedRun } from "@/features/extraction";
-import { isListed, resolveReviewScope, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
+import { isListed, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
   useReviewIndex,
   useReviewTasksDocument,
 } from "@/features/reviewer-workspace/hooks/useReviewIndex";
+import { useReviewScope } from "@/features/reviewer-workspace/hooks/useReviewScope";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import { useReviewSessionFlag } from "@/features/reviewer-workspace/hooks/useSessionValue";
-import { useWorkingSet } from "@/features/reviewer-workspace/hooks/useWorkingSet";
 
 interface Props {
   params: { topicId: string; unitId: string };
@@ -41,10 +41,8 @@ const TopicReviewUnit = ({ params }: Props) => {
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
-  const workingSet = useWorkingSet(topicId, runId);
-  const [workingSetChosen] = useReviewSessionFlag("useWorkingSet");
-  // With no API serving the working set, Review covers every paper of the run.
-  const workingSetOn = workingSetChosen && !workingSet.unserved;
+  const approved = useReviewScope(topicId, runId, index);
+  const { scope } = approved;
   const [includeNonAmbiguous] = useReviewSessionFlag("includeNonAmbiguous");
   const [showCandidates] = useReviewSessionFlag("showCandidates");
   const {
@@ -60,14 +58,6 @@ const TopicReviewUnit = ({ params }: Props) => {
     addComment,
   } = useReviewState(topicId, runId);
 
-  const workingSetReady = !workingSetOn || workingSet.status === "ready";
-  const scope = useMemo(
-    () =>
-      index && workingSetReady
-        ? resolveReviewScope(index, workingSetOn, workingSetOn ? workingSet.active : null)
-        : null,
-    [index, workingSetReady, workingSetOn, workingSet.active]
-  );
   const task = useMemo(() => tasks?.find((t) => t.id === taskId) ?? null, [tasks, taskId]);
   const inScope = task && scope?.paperIds.includes(task.paperId) ? task : null;
   const docQuery = useReviewTasksDocument(topicId, runId, inScope?.paperId ?? null);
@@ -129,16 +119,16 @@ const TopicReviewUnit = ({ params }: Props) => {
     return message("The review index could not be loaded, so this task can't be shown.", "error");
   }
   if (tasks && !task) return message("This review task isn't in the review index.");
-  if (workingSetOn && workingSet.status === "loading") return loading;
-  if (workingSetOn && workingSet.status === "error") {
+  if (approved.loading) return loading;
+  if (approved.failed) {
     return message(
-      "The working set could not be loaded, so no tasks are shown. Try again later, or turn off “Use working set” to review all papers.",
+      "The approved version could not be loaded, so no tasks are shown. Try again later, or turn off “Approved papers only” to review all papers.",
       "error"
     );
   }
   if (scope && task && !inScope) {
     return message(
-      `This task's paper (${task.paperLabel}) isn't in the working set, so the task isn't shown. Add the paper in Data → Table, or turn off “Use working set” on the Review page.`
+      `This task's paper (${task.paperLabel}) isn't in the approved version, so the task isn't shown. Put the paper back in Data → Table, or turn off “Approved papers only” on the Review page.`
     );
   }
   if (!inScope || docQuery.isPending || judgmentsStatus.isPending) return loading;

@@ -18,27 +18,27 @@ function memoryStorage() {
 }
 
 describe("the landing's session toggles", () => {
-  it("a new session starts with the working set on and non-ambiguous extractions off", () => {
+  it("a new session starts with approved papers only on and non-ambiguous extractions off", () => {
     const storage = memoryStorage();
-    expect(readReviewSessionFlag(storage, "useWorkingSet")).toBe(true);
+    expect(readReviewSessionFlag(storage, "approvedOnly")).toBe(true);
     expect(readReviewSessionFlag(storage, "includeNonAmbiguous")).toBe(false);
-    expect(readReviewSessionFlag(null, "useWorkingSet")).toBe(true);
+    expect(readReviewSessionFlag(null, "approvedOnly")).toBe(true);
   });
 
   it("a written value is read back, each under its own key", () => {
     const storage = memoryStorage();
-    writeReviewSessionFlag(storage, "useWorkingSet", false);
+    writeReviewSessionFlag(storage, "approvedOnly", false);
     writeReviewSessionFlag(storage, "includeNonAmbiguous", true);
-    expect(readReviewSessionFlag(storage, "useWorkingSet")).toBe(false);
+    expect(readReviewSessionFlag(storage, "approvedOnly")).toBe(false);
     expect(readReviewSessionFlag(storage, "includeNonAmbiguous")).toBe(true);
     expect(storage.items).toEqual(
       new Map([
-        [REVIEW_SESSION_KEYS.useWorkingSet, "false"],
+        [REVIEW_SESSION_KEYS.approvedOnly, "false"],
         [REVIEW_SESSION_KEYS.includeNonAmbiguous, "true"],
       ])
     );
-    writeReviewSessionFlag(storage, "useWorkingSet", true);
-    expect(readReviewSessionFlag(storage, "useWorkingSet")).toBe(true);
+    writeReviewSessionFlag(storage, "approvedOnly", true);
+    expect(readReviewSessionFlag(storage, "approvedOnly")).toBe(true);
   });
 
   it("an unreadable, unwritable or unknown stored value falls back to the default", () => {
@@ -53,8 +53,8 @@ describe("the landing's session toggles", () => {
     expect(readReviewSessionFlag(throwing, "includeNonAmbiguous")).toBe(false);
     expect(() => writeReviewSessionFlag(throwing, "includeNonAmbiguous", true)).not.toThrow();
     const storage = memoryStorage();
-    storage.items.set(REVIEW_SESSION_KEYS.useWorkingSet, "yes");
-    expect(readReviewSessionFlag(storage, "useWorkingSet")).toBe(true);
+    storage.items.set(REVIEW_SESSION_KEYS.approvedOnly, "yes");
+    expect(readReviewSessionFlag(storage, "approvedOnly")).toBe(true);
   });
 });
 

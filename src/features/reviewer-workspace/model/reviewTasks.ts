@@ -86,27 +86,31 @@ export function reviewTasksFromIndex(index: ReviewIndex): ReviewTask[] {
 
 export type ReviewScope = {
   paperIds: string[];
-  emptyWorkingSet: boolean;
+  /** Approved papers only, and none of the run's papers is in the approved version. */
+  emptyApproved: boolean;
 };
 
+/**
+ * The papers Review covers: every paper of the run, or only those the approved
+ * version holds. The approved version is required then, so a version that is
+ * not read never falls back to all papers.
+ */
 export function resolveReviewScope(
   index: ReviewIndex,
-  useWorkingSet: boolean,
-  active: ReadonlySet<string> | null
+  approvedOnly: boolean,
+  removed: ReadonlyMap<string, unknown> | null
 ): ReviewScope {
   const all = index.papers.map((paper) => paper.paper_id);
-  if (!useWorkingSet) {
-    return { paperIds: all, emptyWorkingSet: false };
+  if (!approvedOnly) {
+    return { paperIds: all, emptyApproved: false };
   }
-  if (!active) {
+  if (!removed) {
     throw new Error(
-      "Review scope needs the working set: it is not loaded, and Review never falls back to all papers."
+      "Review scope needs the approved version: it is not loaded, and Review never falls back to all papers."
     );
   }
-  return {
-    paperIds: all.filter((paperId) => active.has(paperId)),
-    emptyWorkingSet: active.size === 0,
-  };
+  const paperIds = all.filter((paperId) => !removed.has(paperId));
+  return { paperIds, emptyApproved: paperIds.length === 0 };
 }
 
 // ---- progress, filters, sections, queue ------------------------------------
@@ -280,6 +284,10 @@ export function decidedTaskHistory(
 export type ReviewLanding = {
   scope: ReviewScope;
   rows: ReviewTaskRow[];
+  /** Every review item of the run, whatever the scope and whether or not candidates are shown: what the tasks to check are counted against. */
+  whole: number;
+  /** The mandatory and selected tasks not yet decided, whether or not candidates are shown. */
+  toCheck: number;
   sections: ReviewKindSection[];
   panel: ReviewPanelStats;
   next: ReviewTaskRow | null;
@@ -306,6 +314,17 @@ export function buildReviewLanding(input: {
   return {
     scope: input.scope,
     rows,
+    whole: input.tasks.length,
+    toCheck: computeReviewPanelStats(
+      reviewTaskRows(
+        input.tasks.filter((task) => isListed(task, false)),
+        input.scope,
+        input.judgments
+      ),
+      input.scope,
+      input.includeNonAmbiguous,
+      kinds
+    ).remaining,
     sections: reviewKindSections(
       filterReviewTaskRows(rows, input.filters),
       input.includeNonAmbiguous,

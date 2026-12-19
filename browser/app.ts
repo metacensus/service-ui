@@ -62,6 +62,15 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   await respond("/topic/*/run", 200, { items: [] });
   await respond("/topic/*/run/*/judgment", 200, { items: [] });
   await respond("/topic/*/member", 200, { items: [] });
+  // No run has an approved version, nor a conversation, unless a spec serves one.
+  await page.route(new RegExp(`${origin}${api}/topic/[^/]+/run/[^/]+/approved-run(\\?.*)?$`), (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ status: 200, ...json({ topicId: "t", runId: "r", revision: 0, userId: "", removed: [] }) })
+      : route.abort()
+  );
+  await page.route(new RegExp(`${origin}${api}/topic/[^/]+/run/[^/]+/message(\\?.*)?$`), (route) =>
+    route.request().method() === "GET" ? route.fulfill({ status: 200, ...json({ items: [] }) }) : route.abort()
+  );
   // `ListKeys` leaves out the sign-up key: an account holding a second key lists one.
   const key = { id: "key:1", content: { publicKey: "k", credentialId: "c", userId: self.id } };
   let keys = enrolled ? [key] : [];
