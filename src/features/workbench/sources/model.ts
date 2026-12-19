@@ -1,4 +1,5 @@
 import { ResultEvidence_Kind, type Analysis, type AnalysisSpec, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
+import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import type { Quote } from "../chat/seam";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
 import { obtained, printedCell } from "../studies/model";
@@ -97,7 +98,8 @@ const rowOf = (result: Result | undefined, rowId: string) => result?.rows.find((
 const cellOf = (result: Result | undefined, rowId: string, field: string) => rowOf(result, rowId)?.cells.find((c) => c.field === field);
 
 function cellEvidence(result: Result | undefined, rowId: string, field: string): Printed[] {
-  return (cellOf(result, rowId, field)?.evidenceKeys ?? []).flatMap((key) => {
+  const cell = cellOf(result, rowId, field);
+  return (cell ? cellEvidenceKeys(cell) : []).flatMap((key) => {
     const evidence = result?.evidence.find((e) => e.key === key);
     return evidence ? [{ paperId: result!.paperId, evidence }] : [];
   });

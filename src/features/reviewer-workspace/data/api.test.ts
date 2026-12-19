@@ -95,9 +95,10 @@ describe("rowsOf", () => {
     expect(first.provenance.colour_id).toEqual({
       type: "paper",
       sources: [{ quote: "A quoted passage.", location: "Methods", page: 0 }],
+      rules: [],
     });
     expect(first.provenance.size.sources).toEqual([{ quote: "12", location: "Table 2, row 3, column 1", page: 0 }]);
-    expect(first.provenance.ratio).toEqual({ type: "derived", sources: [], missing_reason: "not reported" });
+    expect(first.provenance.ratio).toEqual({ type: "derived", sources: [], rules: [], missing_reason: "not reported" });
   });
 });
 

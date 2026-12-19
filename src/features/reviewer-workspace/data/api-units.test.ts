@@ -192,3 +192,21 @@ describe("a parent row's cell", () => {
     expect(question.values).toEqual([{ field: "design", value: "RCT", sources: [], rows: [0, 1], cell: text("RCT") }]);
   });
 });
+
+describe("a cell's rules", () => {
+  // The cell cites nothing itself; a rule behind it used the passage.
+  const ruled = { field: "dose", values: [text("5")], evidenceKeys: [], derivations: [{ rule: "total_from_arms", version: "1", evidenceKeys: ["e1"] }] } as unknown as Result["rows"][number]["cells"][number];
+  const P4 = result("P4", [{ entity: "arm", key: "r1", parentKey: "", cells: [ruled] }], [{ key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "q1" }]);
+  const sets = [set("P4", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] }), item("a", { kind: "atom", evidenceKeys: ["e1"] })])];
+
+  it("gives a question the passages of the cell's rules as its sources", () => {
+    const [task] = reviewTasksFromSets("P4", sets, P4).tasks;
+    expect(task.questions[0].values[0].sources).toEqual([0]);
+    expect(task.citations.map((c) => c.quote)).toEqual(["q1"]);
+  });
+
+  it("takes an uncovering item's members from the cells whose rules used its evidence", () => {
+    const [, atom] = reviewIndexFromSets("R", sets, new Map([["P4", P4]])).papers[0].task_list;
+    expect(atom.members).toEqual([[0, 0]]);
+  });
+});

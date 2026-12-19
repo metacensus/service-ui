@@ -1,5 +1,6 @@
 import type { Result, ResultRow, ReviewItem, ReviewSet, Value } from "@metacensus/library-api";
 import { cellText } from "@/features/extraction";
+import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import type {
   ReviewIndex,
   ReviewIndexTask,
@@ -58,7 +59,7 @@ function paperTasks(paperId: string, sets: readonly ReviewSet[], result: Result)
   const citing = new Map<string, Member[]>();
   for (const row of result.rows)
     for (const cell of row.cells)
-      for (const key of cell.evidenceKeys)
+      for (const key of cellEvidenceKeys(cell))
         citing.set(key, [
           ...(citing.get(key) ?? []),
           ...leaves.under(row.key).map((i): Member => [i, cell.field]),
@@ -161,7 +162,7 @@ export function reviewTasksFromSets(
         const text = cell ? cellText(cell) : "";
         const value = byText.get(text) ?? { rows: [], sources: [], cell: cell?.values[0] };
         value.rows.push(row);
-        value.sources.push(...sourcesOf(cell?.evidenceKeys ?? []));
+        value.sources.push(...sourcesOf(cell ? cellEvidenceKeys(cell) : []));
         byText.set(text, value);
       }
       return {

@@ -81,3 +81,22 @@ describe("what a result's values are read against", () => {
     expect(sourceReads("t1", undefined, undefined)).toMatchObject({ runId: undefined, paperIds: [] });
   });
 });
+
+describe("a row's cell whose rules used the passages", () => {
+  it("rests on them as on the cell's own evidence", () => {
+    const ruled = new Map(
+      [...context.results].map(([id, result]) => [
+        id,
+        {
+          ...result,
+          rows: result.rows.map((row) => ({
+            ...row,
+            cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "total_from_arms", version: "1", evidenceKeys: cell.evidenceKeys }] })),
+          })),
+        },
+      ]),
+    );
+    const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, { ...context, results: ruled })!;
+    expect(source.printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+  });
+});

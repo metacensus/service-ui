@@ -3,9 +3,9 @@
 //
 // Everything that explains provenance is shown, open, in labelled sections:
 // derivation kind, certainty, every source (with location quality and table
-// cell), how the value was derived, the reasoning, derivation inputs, and why a
-// value is missing. For a shared value it also says which findings cite which
-// source and whether the explanation differs between them. Only page chrome is
+// cell), the rules behind the value and the passages each used, the reasoning,
+// derivation inputs, and why a value is missing. For a shared value it also says
+// which findings cite which source and name which rules. Only page chrome is
 // dropped: the "Evidence inspection" kicker, field code, paper title (already
 // the page title), row_index, and "Show in evidence panel" links (the quote is
 // the button).
@@ -20,20 +20,13 @@ import {
   dataWorkspaceValueText,
   humanizeDataWorkspaceField,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
-import type { PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels } from "@/features/reviewer-workspace/types";
+import type { PaperMeta, ProvSource, Row, RunLabels } from "@/features/reviewer-workspace/types";
+import { ruleGroupsFor, sameSource, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
+import { SourceCard } from "./Passage";
+import { RulesList } from "./ValueRules";
 import { firstSourceFor, type Selection } from "./selection";
 import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { prettyValue } from "@/features/reviewer-workspace/model/drilldown/displayLabel";
-
-/** Location quality, in words. */
-const RESOLUTION_WORDS: Record<string, string> = {
-  exact: "exact quote match",
-  partial_quote: "partial quote match",
-  table_region: "table region",
-  figure_region: "figure region",
-  page_only: "page only — quote not located on the page",
-  not_resolved_for_demo: "location not resolved",
-};
 
 /** How the value relates to the paper. Glosses are authored presentation text. */
 const KIND: Record<string, { label: string; gloss: string; tone: string }> = {
@@ -60,8 +53,6 @@ const CERTAINTY: Record<string, { label: string; tone: string }> = {
   abstained: { label: "Abstained", tone: "bg-mc-alert-fill text-mc-alert-ink" },
 };
 
-type Provenance = ProvenanceEntry & { missing_reason?: string };
-
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="mt-5">
@@ -81,86 +72,6 @@ function spread(values: (string | undefined)[]): string | null {
   for (const value of values) counts.set(value ?? "not recorded", (counts.get(value ?? "not recorded") ?? 0) + 1);
   if (counts.size < 2) return null;
   return [...counts.entries()].map(([value, count]) => `${count} ${value}`).join(", ");
-}
-
-const sameSource = (a: ProvSource | null, b: ProvSource) =>
-  Boolean(a) && a!.location === b.location && a!.page === b.page && a!.quote === b.quote;
-
-/** A quote copied from a markdown table row ("| a | b | c |") reads as cells, not pipes. */
-function Quote({ text }: { text: string }) {
-  const trimmed = text.trim();
-  if (!trimmed) return <span className="italic text-muted-foreground">No quote recorded</span>;
-  if (trimmed.startsWith("|")) {
-    const cells = trimmed
-      .replace(/^\|/, "")
-      .replace(/\|$/, "")
-      .split("|")
-      .map((cell) => cell.trim())
-      .filter(Boolean);
-    return (
-      <span className="flex flex-wrap gap-1">
-        {cells.map((cell, index) => (
-          <span key={index} className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[12px] text-foreground">
-            {cell}
-          </span>
-        ))}
-      </span>
-    );
-  }
-  return <span>“{trimmed}”</span>;
-}
-
-function SourceCard({
-  source,
-  index,
-  total,
-  active,
-  note,
-  onSelect,
-}: {
-  source: ProvSource;
-  index: number;
-  total: number;
-  active: boolean;
-  note?: string;
-  onSelect: () => void;
-}) {
-  // Multi-source captions follow the Chat and Review page pattern
-  // (`Source i of N · {location} · article page {page}`); a single source
-  // keeps the mock-up's caption. The rest (resolution words, cell, note) is
-  // unchanged.
-  // A source the API gives has no page (0): its location stands for it.
-  const page = source.page ? `article page ${source.page}` : null;
-  const where = [
-    total > 1
-      ? [`Source ${index + 1} of ${total}`, source.location, page].filter(Boolean).join(" · ")
-      : source.page ? `Page ${source.page}` : source.location,
-    RESOLUTION_WORDS[source.resolution ?? ""] ?? source.resolution,
-    source.cell ? `cell ${source.cell.row} × ${source.cell.column}` : null,
-    note,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={active}
-      title="Show this source in the PDF"
-      className={`block w-full rounded-md border px-3 py-2.5 text-left text-sm leading-6 text-foreground transition-colors ${
-        active
-          ? "border-mc-line-accent bg-secondary"
-          : "hover:border-mc-line-accent hover:bg-secondary/50"
-      }`}
-    >
-      <Quote text={source.quote ?? ""} />
-      <span
-        className={`mt-1 block text-xs ${source.resolution === "page_only" ? "text-amber-800" : "text-muted-foreground"}`}
-      >
-        {where}
-      </span>
-    </button>
-  );
 }
 
 export default function CleanEvidence({
@@ -223,6 +134,28 @@ export default function CleanEvidence({
         : ` · same on all ${scopeRows.length} findings`
       : "";
 
+  const ruled = ruleGroupsFor(scopeRows, field);
+  const cellValues = anchor?.fields[field];
+  const noun = Array.isArray(cellValues) && cellValues.length > 1 ? "values" : "value";
+  // A value a rule made cites no source of its own; its rules hold the passages.
+  const showSources = listed.length > 0 || ruled.groups.length === 0;
+  const rulesSection =
+    ruled.groups.length === 0 ? null : (
+      <Section label="How the engine reached this value">
+        <RulesList
+          groups={ruled.groups}
+          withoutRules={ruled.withoutRules.length}
+          total={scopeRows.length}
+          shared={Boolean(shared)}
+          stated={provenance?.stated}
+          sources={listed}
+          noun={noun}
+          active={shown}
+          onSelect={onSourceSelect}
+        />
+      </Section>
+    );
+
   return (
     <div className="flex flex-col gap-4 xl:sticky xl:top-4">
       <section className="rounded-lg border bg-white p-5 shadow-sm">
@@ -262,48 +195,48 @@ export default function CleanEvidence({
           </div>
         )}
 
-        <Section
-          label={`Sources${
-            shared ? ` (${shared.sources.length})` : sources.length > 1 ? ` (${sources.length})` : ""
-          }`}
-        >
-          <div className="space-y-2">
-            {shared
-              ? shared.sources.map((entry, index) => (
-                  <SourceCard
-                    key={`${entry.location}:${entry.page}:${index}`}
-                    source={entry.source}
-                    index={index}
-                    total={shared.sources.length}
-                    active={index === activeIndex}
-                    note={`cited by ${entry.rowIndexes.length} of ${scopeRows.length} findings`}
-                    onSelect={() => onSourceSelect(entry.source)}
-                  />
-                ))
-              : sources.map((entry, index) => (
-                  <SourceCard
-                    key={`${entry.location}:${entry.page}:${index}`}
-                    source={entry}
-                    index={index}
-                    total={sources.length}
-                    active={index === activeIndex}
-                    onSelect={() => onSourceSelect(entry)}
-                  />
-                ))}
-            {((shared && shared.sources.length === 0) || (!shared && sources.length === 0)) && (
-              <p className="text-muted-foreground">No source quote recorded.</p>
-            )}
-            {shared && shared.rowsWithoutSource.length > 0 && shared.sources.length > 0 && (
-              <p className="text-xs text-amber-800">
-                {shared.rowsWithoutSource.length} of {scopeRows.length} findings cite no source for this value.
-              </p>
-            )}
-          </div>
-        </Section>
-
-        {provenance?.derivation && (
-          <Section label={`How it was derived${explainedFor}`}>{provenance.derivation}</Section>
+        {showSources && (
+          <Section
+            label={`Sources${
+              shared ? ` (${shared.sources.length})` : sources.length > 1 ? ` (${sources.length})` : ""
+            }`}
+          >
+            <div className="space-y-2">
+              {shared
+                ? shared.sources.map((entry, index) => (
+                    <SourceCard
+                      key={`${entry.location}:${entry.page}:${index}`}
+                      source={entry.source}
+                      index={index}
+                      total={shared.sources.length}
+                      active={index === activeIndex}
+                      note={`cited by ${entry.rowIndexes.length} of ${scopeRows.length} findings`}
+                      onSelect={() => onSourceSelect(entry.source)}
+                    />
+                  ))
+                : sources.map((entry, index) => (
+                    <SourceCard
+                      key={`${entry.location}:${entry.page}:${index}`}
+                      source={entry}
+                      index={index}
+                      total={sources.length}
+                      active={index === activeIndex}
+                      onSelect={() => onSourceSelect(entry)}
+                    />
+                  ))}
+              {((shared && shared.sources.length === 0) || (!shared && sources.length === 0)) && (
+                <p className="text-muted-foreground">No source quote recorded.</p>
+              )}
+              {shared && shared.rowsWithoutSource.length > 0 && shared.sources.length > 0 && (
+                <p className="text-xs text-amber-800">
+                  {shared.rowsWithoutSource.length} of {scopeRows.length} findings cite no source for this value.
+                </p>
+              )}
+            </div>
+          </Section>
         )}
+
+        {rulesSection}
         {provenance?.reasoning && (
           <Section label={`Reasoning${explainedFor}`}>
             <Prose size="compact">
