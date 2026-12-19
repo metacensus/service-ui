@@ -3,7 +3,7 @@ import { axe, expect, test } from "./app";
 import { act, json, serveApprovedRun, settled, type Removal } from "./approvedRunApi";
 
 // The refusals the specs provoke (409, 429, 503) are logged by the browser as failed requests.
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/run/r1/approved-run`, `${api}/topic/t1/run/r1/message`] });
+test.use({ signedIn: true, tolerated: [`${api}/topic/t1/run/r1/approved-run`, `${api}/topic/t1/run/r1/message`, `${api}/topic/t1/paper`] });
 
 const removed = (paperId: string, why: string): Removal => ({ paperId, why, acts: [act("u2", "Confirmed", "2026-12-01T17:00:00Z")] });
 const TABLE = "/topics/t1/topic-review/data?mode=table";
@@ -90,6 +90,72 @@ test.describe("when no API serves the approved version", () => {
   });
 });
 
+test("a failed re-read of the papers keeps the dialog, the reason and the ticks", async ({ page }) => {
+  await serveApprovedRun(page, { revision: 1 });
+  await page.goto(TABLE);
+  await page.getByLabel("Select Synthetic study 1", { exact: true }).check();
+  await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
+  const reason = page.getByLabel("Reason (required)");
+  await reason.fill("Typed reason");
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ error: "x", code: "internal" }, 500)));
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForResponse((response) => response.url().endsWith(`${api}/topic/t1/paper`) && response.status() === 500);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(reason).toHaveValue("Typed reason");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Select Synthetic study 1", { exact: true })).toBeChecked();
+});
+
+test("a save and its re-read both failing keep the dialog and the reason", async ({ page }) => {
+  await serveApprovedRun(page, { revision: 1 });
+  await page.goto(TABLE);
+  await page.getByLabel("Select Synthetic study 1", { exact: true }).check();
+  await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
+  await page.getByLabel("Reason (required)").fill("Typed reason");
+  await page.route(`**${api}/topic/t1/run/r1/approved-run*`, (route) => route.fulfill(json({ error: "x", code: "internal" }, 500)));
+  await page.getByRole("dialog").getByRole("button", { name: /^Remove Synthetic study 1$/ }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("didn’t go through");
+  await expect(page.getByLabel("Reason (required)")).toHaveValue("Typed reason");
+  await expect(page.getByRole("dialog").getByRole("alert")).not.toContainText("The list now shows it");
+});
+
+test("a 503 on the approved version says so and offers Try again", async ({ page }) => {
+  await serveApprovedRun(page, { revision: 1, removed: [removed("p2", "A letter, not a study")] });
+  let down = true;
+  await page.route(`**${api}/topic/t1/run/r1/approved-run*`, (route) => (down ? route.fulfill(json({ error: "x", code: "unavailable" }, 503)) : route.fallback()));
+  await page.goto(TABLE);
+  const summary = page.getByTestId("approved-summary");
+  await expect(summary).toContainText("could not be read", { timeout: 15000 });
+  down = false;
+  await summary.getByRole("button", { name: "Try again" }).click();
+  await expect(summary).toContainText("3 of 4 papers approved");
+});
+
+test("an unsealed run takes no change, and says its run isn't finished", async ({ page }) => {
+  await serveApprovedRun(page, { revision: 1, removed: [removed("p2", "A letter, not a study")], unsealed: true });
+  await page.goto(TABLE);
+  await expect(page.getByText(/this run isn’t sealed\. Choose another run\./)).toBeVisible();
+  await expect(page.getByLabel("Select Synthetic study 1", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Remove \d+ from approved version/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Synthetic study 2\b/ }).click();
+  await expect(page.getByTestId("removed-detail")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Put back" })).toHaveCount(0);
+});
+
+test("a 422 on save says only a sealed run can have an approved version", async ({ page }) => {
+  await serveApprovedRun(page, { revision: 1 });
+  await page.goto(TABLE);
+  await page.getByLabel("Select Synthetic study 1", { exact: true }).check();
+  await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
+  await page.getByLabel("Reason (required)").fill("Typed reason");
+  await page.route(`**${api}/topic/t1/run/r1/approved-run`, (route) =>
+    route.request().method() === "POST" ? route.fulfill(json({ error: "x", code: "incomplete" }, 422)) : route.fallback(),
+  );
+  await page.getByRole("dialog").getByRole("button", { name: /^Remove Synthetic study 1$/ }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("this run isn’t sealed. Choose another run.");
+  await expect(page.getByLabel("Reason (required)")).toHaveValue("Typed reason");
+});
+
 test.describe("the chat", () => {
   test("with no agent connected says so, keeps the typed text, and looks like no error", async ({ page }) => {
     await serveApprovedRun(page, { sendRefusal: { status: 503, code: "unavailable" } });
@@ -167,6 +233,14 @@ test.describe("the chat", () => {
     const putBack = page.getByRole("region", { name: "Papers to put back" });
     await expect(putBack).toContainText("Dana Ortiz removed it");
     await expect(putBack).toContainText("A letter, not a study");
+  });
+
+  test("an unsealed run's proposal shows the sealed-run line and no Apply", async ({ page }) => {
+    const served = await serveApprovedRun(page, { revision: 3, removed: [], unsealed: true });
+    served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Remove p4.", cites: [], proposal: { baseRevision: 3, removed: [{ paperId: "p4", why: "Off topic", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }] } });
+    await page.goto(CHAT);
+    await expect(page.getByText("this run isn’t sealed. Choose another run.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
   });
 
   test("a proposal made against an older version offers no Apply", async ({ page }) => {

@@ -111,12 +111,12 @@ const AFTER_STALE: Record<SaveAction, string> = {
 /** Who changed the version a save found moved, and to which revision. */
 export function staleMessage(latest: ApprovedRun | null, nameOf: (userId: string) => string, action: SaveAction = "remove"): string {
   const who = latest?.userId ? nameOf(latest.userId) : "Another member";
-  return `${who} saved a newer approved version${latest ? ` (revision ${latest.revision})` : ""}. The list now shows it.${AFTER_STALE[action]}`;
+  return `${who} saved a newer approved version${latest ? ` (revision ${latest.revision})` : ""}. ${latest ? "The list now shows it." : "The list could not be read again; reload to see it."}${AFTER_STALE[action]}`;
 }
 
 export const FAILED_SAVE_MESSAGE = "That save didn’t go through, or its answer was lost. The list shows what is saved; try again if it is not there.";
 
-export const UNFINISHED_MESSAGE = "This run isn’t finished, so its approved version can’t be changed yet.";
+export const UNSEALED_MESSAGE = "Only a finished, sealed run can have an approved version, and this run isn’t sealed. Choose another run.";
 
 export const saveFailedMessage = (
   outcome: Extract<SaveOutcome, { ok: false }>,
@@ -126,7 +126,7 @@ export const saveFailedMessage = (
   outcome.kind === "stale"
     ? staleMessage(outcome.latest, nameOf, action)
     : isUnfinished(outcome.error)
-      ? UNFINISHED_MESSAGE
+      ? UNSEALED_MESSAGE
       : FAILED_SAVE_MESSAGE;
 
 /**

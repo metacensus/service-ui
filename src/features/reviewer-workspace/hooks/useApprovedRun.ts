@@ -3,14 +3,14 @@
 // The run's approved version for the Data and Review views: the server's read,
 // and saves that change what the version holds only once the server confirms them.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApprovedRun } from "@metacensus/library-api";
 import {
   approvedRunQuery,
   hasApprovedVersion,
   isNotServed,
-  isUnfinished,
+  useSelectedRun,
   removalsOf,
   saveApprovedRun,
   withoutRemovals,
@@ -24,8 +24,10 @@ export type ApprovedRunControls = {
   status: "loading" | "ready" | "error";
   /** No API serves the approved version, so its controls stay out of view. */
   unserved: boolean;
-  /** A save was refused because the run has no seal: its removal controls stay out of view. */
+  /** The run has no seal yet, so its approved version takes no change: removal controls stay out of view. */
   unfinished: boolean;
+  /** Reads the approved version again. */
+  retry: () => void;
   /** The server's read while `status` is "ready"; never a guessed version. */
   version: ApprovedRun | null;
   /** Revision 0, no approved version yet, holds every paper. */
@@ -48,18 +50,15 @@ export function useApprovedRun(topicId: string, runId: string | null): ApprovedR
   const id = runId ?? "";
   const query = useQuery({ ...approvedRunQuery(topicId, id), enabled: runId !== null });
 
-  const [unfinished, setUnfinished] = useState(false);
+  const run = useSelectedRun(topicId).data;
+  const unfinished = run?.id === runId && !run.seal;
   // A query that holds a version is ready, whatever a later read did.
   const status = query.data ? "ready" : query.isPending ? "loading" : query.isError ? "error" : "ready";
   const version = status === "ready" ? (query.data ?? null) : null;
   const removed = useMemo(() => (version ? removalsOf(version) : new Map<string, Removal>()), [version]);
 
   const save = useCallback(
-    async (list: Removal[], expectedRevision: number) => {
-      const outcome = await saveApprovedRun(queryClient, topicId, id, expectedRevision, list);
-      if (!outcome.ok && outcome.kind === "failed" && isUnfinished(outcome.error)) setUnfinished(true);
-      return outcome;
-    },
+    (list: Removal[], expectedRevision: number) => saveApprovedRun(queryClient, topicId, id, expectedRevision, list),
     [queryClient, topicId, id]
   );
   const latest = useCallback(
@@ -89,6 +88,7 @@ export function useApprovedRun(topicId: string, runId: string | null): ApprovedR
       status,
       unserved: !query.data && isNotServed(query.error),
       unfinished,
+      retry: () => void query.refetch(),
       version,
       hasVersion: version !== null && hasApprovedVersion(version),
       removed,
@@ -96,6 +96,6 @@ export function useApprovedRun(topicId: string, runId: string | null): ApprovedR
       putBack,
       save,
     }),
-    [status, query.error, query.data, unfinished, version, removed, remove, putBack, save]
+    [status, query.error, query.data, query.refetch, unfinished, version, removed, remove, putBack, save]
   );
 }

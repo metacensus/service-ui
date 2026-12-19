@@ -10,12 +10,15 @@ type ReviewProgressHeaderProps = {
   panel: ReviewPanelStats;
   /** Every review item of the run, which the tasks to check are counted against. */
   whole: number;
+  /** The tasks to check: mandatory and selected ones not yet decided. */
+  toCheck: number;
   onIncludeNonAmbiguous: (include: boolean) => void;
 };
 
 const ReviewProgressHeader = ({
   panel,
   whole,
+  toCheck,
   onIncludeNonAmbiguous,
 }: ReviewProgressHeaderProps) => {
   return (
@@ -44,7 +47,7 @@ const ReviewProgressHeader = ({
     >
       <div>
         <p className="mt-4 text-sm text-foreground" data-testid="to-check">
-          To check: <strong><Of count={panel.remaining} total={whole} /></strong> review items in the run
+          To check: <strong><Of count={toCheck} total={whole} /></strong> review items in the run
         </p>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {Object.entries(panel.byKind).map(([kind, progress]) => {

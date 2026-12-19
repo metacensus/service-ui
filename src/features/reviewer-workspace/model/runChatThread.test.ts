@@ -2,7 +2,7 @@ import { ApiError, AnalysisChatMessage_Role, type RunChatMessage } from "@metace
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POLL_MS } from "@/features/workbench/run/query";
 import type { RunMessages } from "../data/runChat";
-import { NOT_CONNECTED, NOT_READ, NOT_SENT, PENDING, RunChatThread } from "./runChatThread";
+import { NOT_CONNECTED, NOT_READ, NOT_SENT, PENDING, RunChatThread, SENDING } from "./runChatThread";
 
 const message = (seq: number, role: AnalysisChatMessage_Role, text: string): RunChatMessage => ({
   topicId: "t1",
@@ -51,7 +51,7 @@ describe("Data's chat thread", () => {
     await vi.runOnlyPendingTimersAsync();
     chat.fill("Pool?");
     const sent = chat.send();
-    expect(chat.getState()).toMatchObject({ composer: "", note: { tone: "info", text: PENDING } });
+    expect(chat.getState()).toMatchObject({ composer: "", note: { tone: "info", text: SENDING } });
     expect(chat.getState().entries).toEqual([{ from: "member", text: "Pool?" }]);
     await sent;
 

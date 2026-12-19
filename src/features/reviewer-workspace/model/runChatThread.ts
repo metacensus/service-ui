@@ -14,6 +14,7 @@ const MAX_WAIT_MS = 15_000;
 
 export const NOT_CONNECTED = "No agent is connected yet, so it can't answer here. Your message stays in the box.";
 export const PENDING = "The agent will answer here.";
+export const SENDING = "Sending…";
 export const NOT_SENT = "Your message was not sent. Send it again.";
 export const NOT_READ = "The conversation could not be read. Reload the page to try again.";
 
@@ -142,7 +143,11 @@ export class RunChatThread {
       ...this.#sending.map((text): Entry => ({ from: "member", text })),
     ];
     const note =
-      this.#refused ?? this.#failure ?? (this.#sending.length > 0 || this.#pending() ? { tone: "info" as const, text: PENDING } : undefined);
+      this.#refused ?? this.#failure ?? (this.#sending.length > 0
+        ? { tone: "info" as const, text: SENDING }
+        : this.#pending()
+          ? { tone: "info" as const, text: PENDING }
+          : undefined);
     this.#state = { ...this.#state, ...next, entries, note };
     for (const listener of this.#listeners) listener();
   }

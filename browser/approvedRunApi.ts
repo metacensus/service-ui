@@ -31,6 +31,8 @@ export type Options = {
   selectedPerPaper?: number | ((paper: number) => number);
   revision?: number;
   removed?: Removal[];
+  /** The run has no seal yet, as before it is complete. */
+  unsealed?: boolean;
   /** Answers every send with this status and code. */
   sendRefusal?: { status: number; code: string; headers?: Record<string, string> };
   /** Answers the next update with a 409 once. */
@@ -67,7 +69,7 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
   let stale = options.staleOnce;
 
   await page.route(`**${api}/topic/t1/run`, (route) =>
-    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] }] })),
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], ...(options.unsealed ? {} : { seal: {} }) }] })),
   );
   await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
     route.fulfill(json({ items: ids.map((i) => ({ id: `res${i + 1}`, paperId: paperIdOf(i), schemaVersion: "s1", rows: 1 })) })),

@@ -286,6 +286,8 @@ export type ReviewLanding = {
   rows: ReviewTaskRow[];
   /** Every review item of the run, whatever the scope and whether or not candidates are shown: what the tasks to check are counted against. */
   whole: number;
+  /** The mandatory and selected tasks not yet decided, whether or not candidates are shown. */
+  toCheck: number;
   sections: ReviewKindSection[];
   panel: ReviewPanelStats;
   next: ReviewTaskRow | null;
@@ -313,6 +315,16 @@ export function buildReviewLanding(input: {
     scope: input.scope,
     rows,
     whole: input.tasks.length,
+    toCheck: computeReviewPanelStats(
+      reviewTaskRows(
+        input.tasks.filter((task) => isListed(task, false)),
+        input.scope,
+        input.judgments
+      ),
+      input.scope,
+      input.includeNonAmbiguous,
+      kinds
+    ).remaining,
     sections: reviewKindSections(
       filterReviewTaskRows(rows, input.filters),
       input.includeNonAmbiguous,

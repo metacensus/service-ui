@@ -34,5 +34,6 @@ export function useReviewScope(topicId: string, runId: string | null, index: Rev
     /** The toggle's state; null where it is not offered. */
     approvedOnly: versioned || readFailed ? chosen : null,
     setApprovedOnly: setChosen,
+    retry: approved.retry,
   };
 }

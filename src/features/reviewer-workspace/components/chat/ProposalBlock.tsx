@@ -7,6 +7,7 @@ import { Button, ChatBlock, Notice } from "@metacensus/library-ui";
 import type { RunChatMessage_Proposal } from "@metacensus/library-api";
 import type { ApprovedRunControls } from "../../hooks/useApprovedRun";
 import { proposalChanges, proposalState } from "../../model/runChat";
+import { UNSEALED_MESSAGE } from "@/features/extraction";
 import { removedBy } from "../approved/RemovedPaper";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -76,7 +77,8 @@ export function ProposalBlock({
           </ul>
         </section>
       )}
-      {state === "open" && (
+      {state === "open" && approved.unfinished && <p className="mt-3 text-xs text-muted-foreground">{UNSEALED_MESSAGE}</p>}
+      {state === "open" && !approved.unfinished && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <Button type="button" size="compact" aria-busy={pending} aria-disabled={pending || !canApply} onClick={() => canApply && void apply()}>
             Apply

@@ -8,7 +8,7 @@ import {
   isUnfinished,
   saveApprovedRun,
   saveFailedMessage,
-  UNFINISHED_MESSAGE,
+  UNSEALED_MESSAGE,
   cleanReason,
   hasApprovedVersion,
   isStale,
@@ -148,7 +148,7 @@ describe("saving", () => {
     expect(saveFailedMessage(stale, (id) => id, "remove")).toContain("reason and selection are kept");
     const unfinished: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "incomplete") };
     expect(isUnfinished(unfinished.error)).toBe(true);
-    expect(saveFailedMessage(unfinished, (id) => id)).toBe(UNFINISHED_MESSAGE);
+    expect(saveFailedMessage(unfinished, (id) => id)).toBe(UNSEALED_MESSAGE);
   });
 
   it("treats only a 501 as not served", () => {

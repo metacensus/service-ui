@@ -185,7 +185,11 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     onTableStateChange(snapshot);
   }, [onTableStateChange, index, schema.isLoading, schema.isError, state, focus, terms]);
 
-  const runDataError = manifestQuery.isError || schema.isError;
+  // A query has failed only while it holds nothing: a failed background read keeps what is shown.
+  const runDataError =
+    (manifestQuery.isError && !manifestQuery.data) ||
+    groupsRead.vocabulariesFailed ||
+    (groupsRead.isError && groupsRead.groups === undefined);
   const indexPending = indexQuery.isPending || runLabelsQuery.isPending || schema.isLoading;
 
   return (
@@ -202,7 +206,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
         <LoadingState label="Loading extracted data" className="mt-6" />
       )}
 
-      {!runDataError && indexQuery.isError && (
+      {!runDataError && indexQuery.isError && !indexQuery.data && (
         <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           Could not load the paper index for this run.
         </div>

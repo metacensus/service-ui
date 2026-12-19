@@ -37,7 +37,7 @@ export {
   saveFailedMessage,
   isNotServed,
   isUnfinished,
-  UNFINISHED_MESSAGE,
+  UNSEALED_MESSAGE,
   type SaveAction,
   withoutRemovals,
   withRemovals,

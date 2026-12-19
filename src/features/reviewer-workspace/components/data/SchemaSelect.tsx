@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Info } from "lucide-react";
 import { Button, Chip, Combobox, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
-import { cleanReason, saveFailedMessage, UNFINISHED_MESSAGE } from "@/features/extraction";
+import { cleanReason, saveFailedMessage, UNSEALED_MESSAGE } from "@/features/extraction";
 import { fmt } from "@/features/reviewer-workspace/model/display";
 import { formatOf } from "@/features/reviewer-workspace/model/counts";
 import { ApprovedSummary } from "@/features/reviewer-workspace/components/approved/ApprovedSummary";
@@ -359,7 +359,7 @@ export default function SchemaSelect({
         />
         {approved.unfinished && (
           <p role="status" className="text-sm text-muted-foreground">
-            {UNFINISHED_MESSAGE}
+            {UNSEALED_MESSAGE}
           </p>
         )}
         {terms.length > 0 && (

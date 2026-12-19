@@ -19,6 +19,6 @@ export function useCiteLabels(topicId: string, runId: string | null, wanted: boo
     const field = fieldLabel(labels, cell.field);
     const place = locateCell(loaded, cell);
     const paper = place && papers?.find((p) => p.paper_id === place.paperId);
-    return paper ? `${paper.title}: ${field}` : field;
+    return paper?.title ? `${paper.title}: ${field}` : field;
   };
 }

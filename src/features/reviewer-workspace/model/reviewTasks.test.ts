@@ -433,7 +433,8 @@ describe("the whole the tasks to check are counted against", () => {
     const scope = { paperIds: ["p1"], emptyApproved: false };
     const base = { tasks: many, scope, judgments: [], filters: REVIEW_TASK_DEFAULT_FILTERS, includeNonAmbiguous: false };
     expect(buildReviewLanding(base).whole).toBe(8000);
-    expect(buildReviewLanding(base).panel.remaining).toBe(80);
+    expect(buildReviewLanding(base).toCheck).toBe(80);
+    expect(buildReviewLanding({ ...base, showCandidates: true }).toCheck).toBe(80);
     expect(buildReviewLanding({ ...base, showCandidates: true }).whole).toBe(8000);
   });
 });

@@ -192,8 +192,11 @@ const TopicReview = ({ params }: Props) => {
           {filterBar}
           <ErrorState>
             The approved version could not be loaded, so no tasks are shown. Try
-            again later, or turn off “Approved papers only” to review all papers.
+            again, or turn off “Approved papers only” to review all papers.
           </ErrorState>
+          <Button type="button" variant="secondary" size="compact" onClick={approved.retry}>
+            Try again
+          </Button>
         </div>
       )}
 
@@ -215,6 +218,7 @@ const TopicReview = ({ params }: Props) => {
           <ReviewProgressHeader
             panel={landing.panel}
             whole={landing.whole}
+            toCheck={landing.toCheck}
             onIncludeNonAmbiguous={setIncludeNonAmbiguous}
           />
 

@@ -33,7 +33,14 @@ export function ApprovedSummary({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Approved version</span>
         {approved.status === "loading" && <span className="text-muted-foreground">Checking the approved version…</span>}
-        {approved.status === "error" && <span className="text-mc-alert-ink">The approved version is unavailable</span>}
+        {approved.status === "error" && (
+          <>
+            <span className="text-mc-alert-ink">The approved version could not be read.</span>
+            <button type="button" onClick={approved.retry} className="text-xs font-bold text-mc-ink-accent underline underline-offset-2">
+              Try again
+            </button>
+          </>
+        )}
         {version && (
           <>
             <span className="font-semibold text-foreground">
