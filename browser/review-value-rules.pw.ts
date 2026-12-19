@@ -43,6 +43,9 @@ test("a rule's passage opens in the unit page's paper pane", async ({ page }) =>
   await detail.getByRole("button", { name: "Show in paper" }).first().click();
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   await expect(page.getByText(arm1).first()).toBeVisible();
+  // The paper finds the passage by its quote, so the pane does not say it is not found.
+  await expect(page.locator("[data-mark]").first()).toBeVisible();
+  await expect(page.getByText("Not found")).toHaveCount(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review-open.png` });
 });
 

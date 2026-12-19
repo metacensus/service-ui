@@ -8,12 +8,15 @@ export const arm1 = "First arm: 12 of 40 had the outcome.";
 export const arm2 = "Second arm: 9 of 38 had the outcome.";
 export const total = "A total of 78 were randomised.";
 export const mg = "Participants took Mg supplements nightly.";
+/** Quoted by the evidence, and not printed in the paper's PDF. */
+export const unprinted = "The trial was registered in advance.";
 
 export const evidence = [
   { key: "e1", kind: "Quote", ref: "", at: "Results", text: arm1 },
   { key: "e2", kind: "Quote", ref: "", at: "Results", text: arm2 },
   { key: "e3", kind: "Quote", ref: "", at: "Methods", text: total },
   { key: "e4", kind: "Quote", ref: "", at: "Methods", text: mg },
+  { key: "e5", kind: "Quote", ref: "", at: "Methods", text: unprinted },
 ];
 
 export type Rule = { rule: string; version: string; evidenceKeys: string[] };
@@ -91,7 +94,7 @@ export const serve = async (page: Page, mode: string, findings: Cell[], field: s
   await page.route(`**${api}/publication/pub1/file`, (route) =>
     route.fulfill(json({ items: [{ id: "f1", recorded: "2026-12-01T00:00:00Z", authorId: "u1", content: { publicationVersionId: "v1", sha256: "", name: "synthetic.pdf" } }] })),
   );
-  await page.route(`**${api}/publication/pub1/file/f1`, (route) => route.fulfill({ contentType: "application/pdf", body: pdfOf(evidence.map((e) => e.text)) }));
+  await page.route(`**${api}/publication/pub1/file/f1`, (route) => route.fulfill({ contentType: "application/pdf", body: pdfOf(evidence.filter((e) => e.text !== unprinted).map((e) => e.text)) }));
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) => route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: findings.length }] })));
   await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) => route.fulfill(json(result)));

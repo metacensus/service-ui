@@ -4,9 +4,11 @@ import type { PdfFile } from "../data/pdfFile";
 import type { ProvSource } from "../types";
 
 const geometry = vi.hoisted(() => vi.fn());
+const finding = vi.hoisted(() => vi.fn());
 vi.mock("@metacensus/library-ui/pdf", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@metacensus/library-ui/pdf")>()),
   pdfPageGeometry: geometry,
+  findInPdf: finding,
 }));
 
 import {
@@ -35,6 +37,29 @@ const selectors = (anchor: Awaited<ReturnType<typeof citedAnchor>>) =>
 beforeEach(() => {
   geometry.mockReset();
   geometry.mockResolvedValue(letter);
+});
+
+describe("citedAnchor, for a source with no region", () => {
+  const anchor = { "@context": "http://www.w3.org/ns/anno.jsonld", type: "Annotation", target: { source: { sha256: "abc" }, selector: [] } } as PdfAnchor;
+  const bare = source({ highlight: undefined });
+
+  it("takes the first place its quote is found in the file", async () => {
+    finding.mockImplementation(async function* () {
+      yield { page: 3, matches: [anchor] };
+    });
+    expect(await citedAnchor(bare, file)).toBe(anchor);
+    expect(finding).toHaveBeenCalledWith(file, "12 of 40 patients");
+  });
+
+  it("has no anchor where the file does not hold the quote, or the source has none", async () => {
+    finding.mockImplementation(async function* () {
+      yield* [];
+    });
+    expect(await citedAnchor(bare, file)).toBeUndefined();
+    finding.mockClear();
+    expect(await citedAnchor(source({ highlight: undefined, quote: " " }), file)).toBeUndefined();
+    expect(finding).not.toHaveBeenCalled();
+  });
 });
 
 describe("citedAnchor", () => {

@@ -1,7 +1,7 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
 import { axe, expect, settled, test } from "./app";
-import { arm1, arm2, cases, fromArms, mg, number, printed, serve, total, type Cell, type Rule } from "./valueRulesCases";
+import { arm1, arm2, cases, fromArms, mg, number, printed, serve, total, unprinted, type Cell, type Rule } from "./valueRulesCases";
 
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
 
@@ -34,7 +34,7 @@ test("a value made by one rule shows it on opening: its name, exact name and ver
   await expect(step.getByRole("heading", { name: "total from arms" })).toBeVisible();
   await expect(step).toContainText(/Rule\s*total_from_arms\s*·\s*Version 1/);
   await expect(step.getByRole("list", { name: "Passages total from arms used" }).getByRole("button")).toHaveCount(2);
-  await expect(card(panel, arm1)).toContainText("Shown in the paper");
+  await expect(card(panel, arm1)).toContainText("Showing in paper");
   await expect(card(panel, arm2)).toContainText("Show in paper");
   await expect(panel.getByText("No source quote recorded")).toHaveCount(0);
   // The tree's own rows label themselves with the value they hold, which is the tree's and not this panel's.
@@ -54,7 +54,7 @@ test("several rules read as an ordered list in the order given, with the passage
 
 test("for a field the paper prints, the rules read as confirming the value", async ({ page }) => {
   const panel = await openCase(page, "stated");
-  await expect(panel.getByText("The paper prints this value. The extraction applied this rule to confirm it.")).toBeVisible();
+  await expect(panel.getByText("The paper prints this value. The extraction confirmed it with this rule.")).toBeVisible();
   await expect(panel.getByText(/to reach this value/)).toHaveCount(0);
 });
 
@@ -69,7 +69,7 @@ test("a list field's rules are the cell's, said of its values", async ({ page })
 
 test("a rule that names no passage, or no version, says so", async ({ page }) => {
   const panel = await openCase(page, "no-passage");
-  await expect(panel.getByText("The run names no passage for this rule.")).toHaveCount(1);
+  await expect(panel.getByText("The extraction names no passage for this rule.")).toHaveCount(1);
   await expect(steps(panel).first()).toContainText(/Rule\s*normalizer_alias\s*·\s*No version given/);
   await expect(panel.getByText("No source quote recorded")).toHaveCount(0);
 });
@@ -79,14 +79,14 @@ test("a rule's passage opens in the paper as a source does, and the selected pas
   // The value's source is shown in the paper on opening; a rule's passage takes its place.
   const source = card(panel, mg).first();
   await expect(source).toHaveAttribute("aria-pressed", "true");
-  await expect(source).toContainText("Shown in the paper");
+  await expect(source).toContainText("Showing in paper");
   const own = panel.getByRole("list", { name: "Passages normalizer alias used" }).getByRole("button");
   await expect(own).toHaveAttribute("aria-pressed", "true");
   const again = panel.getByRole("list", { name: "Passages vocabulary match used" }).getByRole("button");
   await expect(again).toContainText("shown above");
   await again.click();
   await expect(again).toHaveAttribute("aria-pressed", "true");
-  await expect(again).toContainText("Shown in the paper");
+  await expect(again).toContainText("Showing in paper");
 });
 
 test("a rule's passage other than the value's source takes the selection, and its text shows in the paper's Source text", async ({ page }) => {
@@ -96,7 +96,7 @@ test("a rule's passage other than the value's source takes the selection, and it
   await expect(other).toContainText("Show in paper");
   await other.click();
   await expect(other).toHaveAttribute("aria-pressed", "true");
-  await expect(other).toContainText("Shown in the paper");
+  await expect(other).toContainText("Showing in paper");
   await expect(card(panel, total).first()).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Source text" }).click();
   await expect(page.getByText(arm1).last()).toBeVisible();
@@ -173,14 +173,30 @@ test("the passages are reached and opened by keyboard, and the panel fits a narr
 });
 
 for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const)
-  test(`pressing a rule's passage brings the paper into view at ${width}x${height}`, async ({ page }) => {
+  test(`pressing a rule's passage brings its line in the paper into view at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const panel = await openCase(page, "two-rules", { ...cases["two-rules"].cell, derivations: [{ rule: "normalizer_alias", version: "2", evidenceKeys: ["e4"] }, { rule: "total_from_arms", version: "1", evidenceKeys: ["e1"] }] });
     const own = card(panel, arm1);
     await own.scrollIntoViewIfNeeded();
     await own.click();
-    await expect(own).toContainText("Shown in the paper");
-    const paper = page.getByRole("button", { name: "Source text" });
-    await expect(paper).toBeInViewport({ ratio: 1 });
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/open-${width}x${height}.png` });
+    await expect(own).toContainText("Showing in paper");
+    // The paper finds the passage by its quote and marks it; the mark is the line itself.
+    const line = page.getByRole("img", { name: `Cited passage: ${arm1}` });
+    await expect(line).toBeVisible();
+    await expect(line).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByText("Not found")).toHaveCount(0);
+    if (process.env.SHOTS) {
+      // Settled: the scroll has stopped.
+      let last = "";
+      await expect.poll(async () => { const now = JSON.stringify(await line.boundingBox()); const same = now === last; last = now; return same; }).toBe(true);
+      await page.screenshot({ path: `${process.env.SHOTS}/open-${width}x${height}.png` });
+    }
   });
+
+test("a source the paper does not print is marked not found, and its card says only that it is showing", async ({ page }) => {
+  const panel = await openCase(page, "source-only", { ...cases["source-only"].cell, evidenceKeys: ["e5"] });
+  const source = card(panel, unprinted);
+  await expect(source).toContainText("Showing in paper");
+  await expect(page.getByText("Not found")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Cited passage/ })).toHaveCount(0);
+});

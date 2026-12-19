@@ -1,6 +1,6 @@
 // A passage of the paper as a button that opens it in the PDF: the source cards of a value and the passages of a rule.
 
-import { Check, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
 import { type ProvSource } from "@/features/reviewer-workspace/types";
 
 /** Location quality, in words. */
@@ -90,9 +90,9 @@ export function SourceCard({
       }`}
     >
       <Quote text={source.quote ?? ""} />
-      <span className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
+      <span className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
         <span
-          className={`text-xs ${source.resolution === "page_only" ? "text-amber-800" : "text-muted-foreground"}`}
+          className={`text-xs leading-4 ${source.resolution === "page_only" ? "text-amber-800" : "text-muted-foreground"}`}
         >
           {where}
         </span>
@@ -102,12 +102,12 @@ export function SourceCard({
   );
 }
 
-/** What pressing a passage does, said on it and on its selected state: the passage opens in the paper beside this panel. */
+/** What pressing a passage does, and that it is what the paper is showing now; it says nothing of whether the paper finds the passage. */
 export function ShowInPaper({ active }: { active: boolean }) {
   return (
-    <span className="flex items-center gap-1 text-xs font-semibold text-mc-ink-accent">
-      {active ? <Check aria-hidden className="h-3.5 w-3.5" /> : <FileText aria-hidden className="h-3.5 w-3.5" />}
-      {active ? "Shown in the paper" : "Show in paper"}
+    <span className="flex items-center gap-1 text-xs font-semibold leading-4 text-mc-ink-accent">
+      {!active && <FileText aria-hidden className="h-3.5 w-3.5" />}
+      {active ? "Showing in paper" : "Show in paper"}
     </span>
   );
 }
@@ -135,8 +135,8 @@ export function PassageLink({
       }`}
     >
       <span className="min-w-0 max-w-full truncate">“{text}”</span>
-      <span className="flex items-baseline gap-3">
-        <span className="text-xs text-muted-foreground">
+      <span className="flex items-center gap-3">
+        <span className="text-xs leading-4 text-muted-foreground">
           {source.page ? `Page ${source.page}` : source.location} · shown above
         </span>
         <ShowInPaper active={active} />

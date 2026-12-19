@@ -1,5 +1,6 @@
 import type { Resolution } from "@metacensus/library-ui";
 import {
+  findInPdf,
   pdfPageGeometry,
   quadsFromFractions,
   type PdfAnchor,
@@ -42,6 +43,16 @@ export function declaredResolution(source: ProvSource | null): Resolution {
   return source?.resolution ? RESOLUTION[source.resolution] : "approximate";
 }
 
+/** Where the source's quote first lies in the file's text, as the reader's own find reads it. */
+async function found(source: ProvSource | null, file: PdfFile): Promise<PdfAnchor | undefined> {
+  const quote = source?.quote.trim();
+  if (!quote) return undefined;
+  for await (const { matches } of findInPdf(file, quote)) {
+    if (matches[0]) return matches[0];
+  }
+  return undefined;
+}
+
 /**
  * The export's highlight, page fractions of the displayed page, as an anchor
  * on the file in hand, measured on its own pages' geometry; the quote rides
@@ -71,7 +82,8 @@ export async function citedAnchor(
         })
       )
     ).flat();
-    if (quads.length === 0) return undefined;
+    // A source the API gives carries no region: its quote is searched for in the file.
+    if (quads.length === 0) return highlight.length === 0 ? await found(source, file) : undefined;
 
     const quote = source?.quote.trim();
     return {

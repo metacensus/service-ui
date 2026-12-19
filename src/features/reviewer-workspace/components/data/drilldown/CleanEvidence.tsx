@@ -111,7 +111,7 @@ export default function CleanEvidence({
   const paperRef = useRef<HTMLDivElement>(null);
   const onSourceSelect = (source: ProvSource) => {
     select(source);
-    paperRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    paperRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
   const value = anchor

@@ -37,7 +37,7 @@ function intro(stated: boolean | undefined, noun: string, rules: number) {
   const rule = rules === 1 ? "this rule" : "these rules";
   const order = rules === 1 ? "" : ", in this order";
   return stated
-    ? `The paper prints ${these}. The extraction applied ${rule} to confirm ${it}${order}.`
+    ? `The paper prints ${these}. The extraction confirmed ${it} with ${rule}${order}.`
     : `The extraction applied ${rule}${order ? `${order},` : ""} to reach ${these}.`;
 }
 
@@ -105,7 +105,7 @@ function Steps({
               </>
             ) : (
               <p className="mt-3 text-sm text-muted-foreground">
-                The run names no passage for this rule.
+                The extraction names no passage for this rule.
               </p>
             )}
           </div>
