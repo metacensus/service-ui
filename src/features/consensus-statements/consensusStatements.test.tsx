@@ -259,7 +259,7 @@ describe("signed dialogs", () => {
     return renderToStaticMarkup(<QueryClientProvider client={queryClient}>{node}</QueryClientProvider>);
   };
 
-  it.each(dialogs)("%s names no device prompt", (_, dialog) => {
-    expect(renderOn(true, dialog)).not.toMatch(/Face ID|Touch ID|PIN/);
+  it.each(dialogs)("%s names no device's own prompt", (_, dialog) => {
+    expect(renderOn(true, dialog)).not.toMatch(/Face ID|Touch ID/);
   });
 });

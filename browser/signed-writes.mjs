@@ -178,7 +178,7 @@ export async function checkWrites(browser, origin, api) {
     return stored;
   }
 
-  /** The POST is held until the dialog's notice names the record its prompt signed. */
+  /** The POST is held until the dialog's notice says the prompt signed and the record is saving. */
   async function submitSignedRecord({ path, notice, button, content }) {
     const url = new URL(path, origin).href;
     await page.route(url, async (route) => {
@@ -202,12 +202,12 @@ export async function checkWrites(browser, origin, api) {
   }
 
   // One submit signs the topic, then proposes its question. Each POST is held
-  // until the dialog's notice names the record its prompt signed.
+  // until the dialog's notice says its prompt signed.
   const topicPath = `${apiPrefix}/topic`;
   const before = await credential();
   const topicURL = new URL(topicPath, origin).href;
   const isQuestion = (url) => url.href.startsWith(`${topicURL}/`) && url.href.endsWith("/prop");
-  for (const [matches, notice] of [[(url) => url.href === topicURL, "Signing the topic."], [isQuestion, "Signing its question."]]) {
+  for (const [matches, notice] of [[(url) => url.href === topicURL, "Signed. Saving the topic…"], [isQuestion, "Signed. Saving its question…"]]) {
     await page.route(matches, async (route) => {
       if (route.request().method() === "POST") await dialog.getByText(notice, { exact: true }).waitFor();
       await route.continue();
@@ -217,7 +217,11 @@ export async function checkWrites(browser, origin, api) {
     page.waitForResponse(posted(topicURL)),
     page.waitForResponse((response) =>
       response.request().method() === "POST" && response.url().startsWith(`${topicURL}/`) && response.url().endsWith("/prop")),
-    dialog.getByRole("button", { name: "Create topic", exact: true }).click(),
+    // A member's first press that signs a record opens its explanation before the device asks.
+    (async () => {
+      await dialog.getByRole("button", { name: "Create topic", exact: true }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Continue", exact: true }).click();
+    })(),
   ]);
   const topic = await readBack({ created: createdTopic, path: topicPath, content: { name, description } });
   const questionPath = `${topicPath}/${encodeURIComponent(topic.id)}/prop`;
@@ -240,7 +244,7 @@ export async function checkWrites(browser, origin, api) {
   const statement = "Review the evidence for this topic.";
   await dialog.getByLabel("Statement", { exact: true }).fill(statement);
   const proposal = await submitSignedRecord({
-    path: `${topicPath}/${topicID}/prop`, notice: "Signing the statement.",
+    path: `${topicPath}/${topicID}/prop`, notice: "Signed. Saving the statement…",
     button: "Propose", content: { topicId: topic.id, type: "Statement", description: statement },
   });
 
@@ -268,7 +272,7 @@ export async function checkWrites(browser, origin, api) {
   await dialog.getByText(`Citing “${cited}”`, { exact: true }).waitFor();
   await submitSignedRecord({
     path: `${topicPath}/${topicID}/prop/${encodeURIComponent(proposal.id)}/vote`,
-    notice: "Signing the vote.",
+    notice: "Signed. Saving the vote…",
     button: "Cast vote",
     content: {
       topicId: topic.id, propId: proposal.id, userId, position: "For", explanation,

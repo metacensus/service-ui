@@ -1,6 +1,7 @@
 import { propsQuery } from "@/hooks/useProps";
 import { topicsQuery } from "@/hooks/useTopics";
 import { apiClient } from "@/lib/apiClient";
+import { setSigningPhase } from "@/lib/signingActivity";
 import { Prop_Type, type TopicRecord } from "@metacensus/library-api";
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 
@@ -22,6 +23,8 @@ export const createTopicMutation = (
       if (topicId === undefined) {
         topicId = (await apiClient.createTopic({ content })).id;
         onTopicCreated(topicId);
+        // The question's own prompt is next, so the line goes back to waiting for it.
+        setSigningPhase("idle");
         await queryClient.invalidateQueries({ queryKey: topicsQuery.queryKey });
       }
       await apiClient.createProp({

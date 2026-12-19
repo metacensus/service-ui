@@ -9,7 +9,7 @@ import {
 import { Footer, FooterColumn } from "@/components/Footer";
 import Navbar, { APP_LINKS } from "@/components/Navbar";
 import { Toaster } from "@/components/ui/toaster";
-import { KeyStatus } from "@/components/shared/SignedWrite";
+import { KeyStatus, SigningExplanation } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
 import Providers from "@/app/providers";
 import { DocumentHead } from "@/components/DocumentHead";
@@ -96,6 +96,7 @@ const authenticatedLayoutRoute = createRoute({
         <Outlet />
       </div>
       <KeyStatus />
+      <SigningExplanation />
       <Footer>
         <FooterColumn title="App" links={APP_LINKS} />
       </Footer>

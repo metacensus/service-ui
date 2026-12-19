@@ -1,4 +1,5 @@
-import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, signRow, SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { setSigningPhase } from "@/lib/signingActivity";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -93,6 +94,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
     onSuccess: async (_, publication) => {
       await queryClient.invalidateQueries({ queryKey: papersQuery(topicId).queryKey });
       if (pdf) {
+        setSigningPhase("idle");
         upload.mutate({ publication, file: pdf });
       } else {
         toast({ title: "Paper added" });
@@ -139,15 +141,13 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
       ].filter((item) => item.value) satisfies ComponentProps<typeof DescriptionList>["items"])
     : [];
 
-  const status = add.isPending
-    ? "Adding the paper…"
-    : upload.isPending
-      ? "Uploading its PDF…"
-      : add.isError
-        ? addError(add.error)
-        : upload.isError
-          ? `The paper was added; its PDF was not. ${uploadError(upload.error)}`
-          : add.isSuccess
+  const failed = (add.isError && !isChoice(add.error)) || (upload.isError && !isChoice(upload.error));
+  const status =
+    add.isError && !isChoice(add.error)
+      ? addError(add.error)
+      : upload.isError && !isChoice(upload.error)
+        ? `The paper was added; its PDF was not. ${uploadError(upload.error)}`
+        : add.isSuccess
             ? "The paper was added. Choose its PDF to upload it."
             : "Adding it puts it in the topic for screening.";
 
@@ -213,30 +213,46 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
               </Select>
             </Field>
           )}
-          <StatusLine state={busy ? "busy" : add.isError || upload.isError ? "failed" : "idle"}>
+          <StatusLine state={failed ? "failed" : "idle"}>
             {status}
           </StatusLine>
-          <div className="flex flex-col gap-2">
+          <div className={signRow}>
             <div>
               {add.isSuccess ? (
                 <Button
                   signs
-                  {...signsProps(canSign, () => pdf && upload.mutate({ publication, file: pdf }))}
-                  disabled={busy || !pdf}
+                  {...signsProps(canSign, () => pdf && upload.mutate({ publication, file: pdf }), {
+                    busy,
+                    signing: "the PDF",
+                  })}
+                  disabled={!pdf}
                 >
                   Upload the PDF
                 </Button>
               ) : (
                 <Button
                   signs
-                  {...signsProps(canSign, () => add.mutate(publication))}
-                  disabled={busy || !!fileError}
+                  {...signsProps(canSign, () => add.mutate(publication), {
+                    busy,
+                    signing: pdf ? "the paper and its PDF" : "the paper",
+                  })}
+                  disabled={!!fileError}
                 >
                   Add to topic
                 </Button>
               )}
             </div>
-            <SignPrompt signing={add.isPending ? "the paper" : upload.isPending ? "the PDF" : undefined} />
+            <SignPrompt
+              signing={add.isPending ? "the paper" : "the PDF"}
+              pending={busy}
+              error={add.error ?? upload.error}
+              asks={pdf && !add.isSuccess ? ["the paper", "its PDF"] : undefined}
+              choice={
+                add.isSuccess
+                  ? "Not signed. The paper was added; its PDF was not, and your file is kept."
+                  : undefined
+              }
+            />
           </div>
         </div>
       )}

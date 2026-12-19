@@ -4,6 +4,8 @@ import {
   userChallenge,
 } from "@metacensus/library-api/signing";
 
+import { noteSignature } from "@/lib/signingMemory";
+import { setSigningPhase } from "@/lib/signingActivity";
 import { getPasskey, type Passkey, passkeyCeremony, PasskeyError, passkeyKeyId } from "@/lib/passkey";
 
 /** A passkey's assertion as the contract carries it. */
@@ -35,15 +37,24 @@ export const signWith = (passkey: Passkey): Signer => async (content, contentTyp
   const time = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const challenge = await userChallenge(content, interp, kid, time);
 
-  const credential = await passkeyCeremony(() =>
-    navigator.credentials.get({
-      publicKey: {
-        challenge,
-        allowCredentials: [{ type: "public-key", id: passkey.credentialId }],
-        userVerification: "required",
-      },
-    })
-  );
+  setSigningPhase("waiting");
+  let credential: PublicKeyCredential;
+  try {
+    credential = await passkeyCeremony(() =>
+      navigator.credentials.get({
+        publicKey: {
+          challenge,
+          allowCredentials: [{ type: "public-key", id: passkey.credentialId }],
+          userVerification: "required",
+        },
+      })
+    );
+  } catch (error) {
+    setSigningPhase("idle");
+    throw error;
+  }
+  setSigningPhase("signed");
+  noteSignature();
   const response = credential.response as AuthenticatorAssertionResponse;
 
   return {

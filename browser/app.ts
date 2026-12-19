@@ -136,8 +136,12 @@ export const axe = (page: Page) =>
     "wcag22aa",
   ]);
 
-/** A write is signed, so signing up registers a passkey on this authenticator. */
-export async function registerPasskey(context: BrowserContext, page: Page) {
+/**
+ * A write is signed, so signing up registers a passkey on this authenticator.
+ * The member has seen the explanation of a first signing press unless `firstPress` is set, so a write's spec need not step through it.
+ */
+export async function registerPasskey(context: BrowserContext, page: Page, { firstPress = false } = {}) {
+  if (!firstPress) await context.addInitScript(() => localStorage.setItem("mc.signing.explained", "1"));
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {

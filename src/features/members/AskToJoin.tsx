@@ -1,4 +1,4 @@
-import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { Button, StatusChip } from "@metacensus/library-ui";
@@ -19,24 +19,25 @@ export function AskToJoin({ topicId }: { topicId: string }) {
   if (standing === "asking") return <StatusChip tone="neutral">Request pending</StatusChip>;
   if (standing !== "outside" || !self) return null;
   return (
-    <div className="flex flex-col gap-1">
+    <div className={signRow}>
       <div>
         <Button
           signs
           variant="secondary"
-          disabled={ask.isPending}
-          {...signsProps(canSign, () => ask.mutate(selfAdmission(self)))}
+          {...signsProps(canSign, () => ask.mutate(selfAdmission(self)), { busy: ask.isPending, signing: "your request" })}
         >
           Ask to join
         </Button>
       </div>
-      {ask.isError && (
+      {ask.isError && !isChoice(ask.error) && (
         <p role="alert" className="text-xs text-mc-alert-ink">
-          {signedWriteError(ask.error)}
+          {saveFailure(ask.error, "your request", "your request")}
         </p>
       )}
       {/* The layout's notice says once why a device can't sign, not once per row. */}
-      {ask.isPending && <SignPrompt signing="your request" />}
+      {(ask.isPending || isChoice(ask.error)) && (
+        <SignPrompt signing="your request" pending={ask.isPending} error={ask.error} choice="Not signed. Nothing was saved." />
+      )}
     </div>
   );
 }

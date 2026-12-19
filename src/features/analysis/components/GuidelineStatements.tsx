@@ -15,7 +15,7 @@ import {
 } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { SignPrompt, signsProps } from "@/components/shared/SignedWrite";
+import { isChoice, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
 import { VoteMeters } from "@/features/topic-dashboard";
 import { useToast } from "@/hooks/use-toast";
@@ -310,20 +310,18 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
           <Textarea value={draft.reason} onChange={(e) => set({ reason: e.target.value })} />
         </Field>
       )}
-      <StatusLine state={propose.isPending ? "busy" : propose.isError ? "failed" : "idle"}>
-        {propose.isPending
-          ? "Proposing the guideline statement…"
-          : propose.isError
-            ? `The guideline statement was not proposed: ${proposeError(propose.error)}`
+      <StatusLine state={propose.isError && !isChoice(propose.error) ? "failed" : "idle"}>
+        {propose.isError && !isChoice(propose.error)
+          ? `The guideline statement was not proposed: ${proposeError(propose.error)}`
             : "Members vote on it once it is proposed."}
       </StatusLine>
-      <div className="flex flex-col gap-2">
+      <div className={signRow}>
         <div>
-          <Button signs type="submit" disabled={propose.isPending} {...signsProps(canSign)}>
+          <Button signs type="submit" {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the guideline statement" })}>
             Propose
           </Button>
         </div>
-        <SignPrompt signing={propose.isPending ? "the guideline statement" : undefined} />
+        <SignPrompt signing="the guideline statement" pending={propose.isPending} error={propose.error} />
       </div>
     </form>
   );

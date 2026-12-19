@@ -110,15 +110,17 @@ describe("creating a topic", () => {
     expect(html).toMatch(/<label[^>]*>Question<\/label>/);
   });
 
-  it("says before the first submit that the device asks for the passkey twice", () => {
-    expect(render()).toContain("Your device asks for your passkey twice: once for the topic, once for its question.");
+  it("says before the first submit that the device asks twice, and what for", () => {
+    expect(render()).toContain(
+      "Your device will ask for your fingerprint, face or PIN twice: once for the topic, once for its question."
+    );
   });
 
   it("says why a create failed, in an alert", () => {
     failure.error = new ApiError("POST", "/topic", 400, "bad");
     try {
       expect(render()).toMatch(
-        /<div[^>]*role="alert"[^>]*>.*We couldn(&#x27;|')t save this\. Check your details and try again\./
+        /<div[^>]*role="alert"[^>]*>Your signature was made, but the topic was not saved\. Your text is kept\. Check your details and try again\./
       );
     } finally {
       failure.error = undefined;

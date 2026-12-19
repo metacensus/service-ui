@@ -1,4 +1,4 @@
-import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { propsQuery } from "@/hooks/useProps";
@@ -68,6 +68,8 @@ function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
     },
   });
 
+  const failed = propose.isError && !isChoice(propose.error);
+
   return (
     <form
       className="grid gap-4"
@@ -80,20 +82,20 @@ function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
           placeholder="What should the topic agree on?"
         />
       </Field>
-      <StatusLine state={propose.isPending ? "busy" : propose.isError ? "failed" : "idle"}>
-        {propose.isPending
-          ? "Proposing the statement…"
-          : propose.isError
-            ? `The statement was not proposed: ${signedWriteError(propose.error)}`
-            : "Members vote on it once it is proposed."}
+      <StatusLine state={failed ? "failed" : "idle"}>
+        {failed ? saveFailure(propose.error, "the statement") : "Members vote on it once it is proposed."}
       </StatusLine>
-      <div className="flex flex-col gap-2">
+      <div className={signRow}>
         <div>
-          <Button signs type="submit" disabled={propose.isPending} {...signsProps(canSign)}>
+          <Button
+            signs
+            type="submit"
+            {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the statement" })}
+          >
             Propose
           </Button>
         </div>
-        <SignPrompt signing={propose.isPending ? "the statement" : undefined} />
+        <SignPrompt signing="the statement" pending={propose.isPending} error={propose.error} />
       </div>
     </form>
   );

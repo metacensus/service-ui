@@ -1,4 +1,4 @@
-import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import type { UserRecord } from "@metacensus/library-api";
@@ -85,20 +85,18 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
           placeholder="What they bring to the review"
         />
       </Field>
-      <StatusLine state={propose.isPending ? "busy" : propose.isError ? "failed" : "idle"}>
-        {propose.isPending
-          ? "Proposing the admission…"
-          : propose.isError
-            ? `The admission was not proposed: ${signedWriteError(propose.error)}`
-            : "Members vote on it once it is proposed, and a passed vote admits them."}
+      <StatusLine state={propose.isError && !isChoice(propose.error) ? "failed" : "idle"}>
+        {propose.isError && !isChoice(propose.error)
+          ? saveFailure(propose.error, "the admission")
+          : "Members vote on it once it is proposed, and a passed vote admits them."}
       </StatusLine>
-      <div className="flex flex-col gap-2">
+      <div className={signRow}>
         <div>
-          <Button signs type="submit" disabled={propose.isPending} {...signsProps(canSign)}>
+          <Button signs type="submit" {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the admission" })}>
             Propose
           </Button>
         </div>
-        <SignPrompt signing={propose.isPending ? "the admission" : undefined} />
+        <SignPrompt signing="the admission" pending={propose.isPending} error={propose.error} />
       </div>
     </form>
   );

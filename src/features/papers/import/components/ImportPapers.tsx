@@ -1,5 +1,6 @@
-import { SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
+import { isChoice, signRow, SignPrompt, signsProps, signedWriteError } from "@/components/shared/SignedWrite";
 import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
+import { setSigningPhase } from "@/lib/signingActivity";
 import {
   Button,
   Card,
@@ -85,7 +86,7 @@ const columns = (open: (hit: HitRow) => void) =>
     },
   ] satisfies DataTableColumn<HitRow>[];
 
-type Progress = { done: number; of: number; failed: number; error?: string };
+type Progress = { done: number; of: number; failed: number; error?: string; choice?: unknown };
 
 type ImportPapersProps = {
   topicId: string;
@@ -117,7 +118,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const rows = hits.data?.rows ?? [];
   const searched = hits.data?.searched;
   const inTopic = new Set(rows.filter((hit) => hit.paperId).map(hitKey));
-  const importing = progress !== undefined && progress.done < progress.of;
+  const importing = progress !== undefined && progress.done < progress.of && !progress.choice;
   const tooLong = new TextEncoder().encode(term).length > MAX_TERM;
 
   const add = (clause: string | null) => {
@@ -142,11 +143,19 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
     let state: Progress = { done: 0, of: chosen.length, failed: 0 };
     setProgress(state);
     for (const hit of chosen) {
+      setSigningPhase("idle");
       try {
         if ((await importHit(topicId, hit)) === "added") added += 1;
         state = { ...state, done: state.done + 1 };
       } catch (error) {
         recheckSigning(error);
+        if (isChoice(error)) {
+          // The member's choice ends the run: this paper and the ones after it stay selected.
+          failed.push(...chosen.slice(chosen.indexOf(hit)).map(hitKey));
+          state = { ...state, choice: error };
+          setProgress(state);
+          break;
+        }
         failed.push(hitKey(hit));
         state = {
           ...state,
@@ -328,8 +337,8 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             <div>
               <Button
                 signs
-                {...signsProps(canSign, () => void addSelected())}
-                disabled={selected.length === 0 || importing}
+                {...signsProps(canSign, () => void addSelected(), { busy: importing, signing: "the papers" })}
+                disabled={selected.length === 0}
               >
                 {selected.length > 0
                   ? `Add ${selected.length} selected`
@@ -342,12 +351,20 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
               >
                 {importing
                   ? `Adding ${progress.done + 1} of ${progress.of}…`
-                  : progress.failed
+                  : progress.choice
+                    ? `${progress.done} of ${progress.of} added.`
+                    : progress.failed
                     ? `${progress.failed} of ${progress.of} not added: ${progress.error}`
                     : `${progress.of} of ${progress.of} done.`}
               </StatusLine>
             )}
-            <SignPrompt signing={importing ? `paper ${progress.done + 1} of ${progress.of}` : undefined} />
+            <SignPrompt
+              signing={progress ? `paper ${progress.done + 1} of ${progress.of}` : "the papers"}
+              pending={importing}
+              error={progress?.choice}
+              asks={selected.length > 1 ? { count: selected.length, each: "paper" } : undefined}
+              choice={`Not signed. ${progress?.done ?? 0} of ${progress?.of ?? 0} added, and the rest stay selected.`}
+            />
           </div>
         </>
       )}
